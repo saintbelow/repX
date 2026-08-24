@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/repx-asm",
+    "crates/repx-core",
+    "crates/trnx-node",
+    "crates/repx-cli",
+    "crates/repx-wasm",
+]
+# The native toolchain (asm/core/trnx/cli) stays zero-dependency and builds
+# offline. repx-wasm is the only crate that pulls third-party deps
+# (wasm-bindgen/serde), so it is intentionally excluded from the default set —
+# a bare `cargo build`/`cargo test` never touches it. Build it explicitly with
+# `wasm-pack build crates/repx-wasm` (see .github/workflows/wasm.yml).
+default-members = [
+    "crates/repx-asm",
+    "crates/repx-core",
+    "crates/trnx-node",
+    "crates/repx-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Rishi Saha"]
+repository = "https://github.com/saintbelow/repX"
+rust-version = "1.80"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

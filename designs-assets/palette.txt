@@ -1,0 +1,12 @@
+# repX terminal palette — ANSI SGR codes, one per line: name=code
+# Consumed by repx-cli/src/design.rs. Kept as data so the look can be
+# retuned without touching Rust. Lines starting with '#' are comments.
+reset=0
+bold=1
+dim=2
+accent=38;5;45
+accent2=38;5;39
+ok=38;5;42
+warn=38;5;214
+err=38;5;203
+muted=38;5;244

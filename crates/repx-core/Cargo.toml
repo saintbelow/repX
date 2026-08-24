@@ -1,0 +1,13 @@
+[package]
+name = "repx-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "repX core: binary format & architecture detection, entropy, and the IR/CFG graph"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+repx-asm = { path = "../repx-asm" }

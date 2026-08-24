@@ -1,0 +1,21 @@
+# Rust
+/target
+**/target
+Cargo.lock.orig
+*.rs.bk
+
+# macOS
+.DS_Store
+
+# editor / IDE
+.idea/
+.vscode/
+*.swp
+
+# repX scratch
+/samples/*
+!/samples/.gitkeep
+*.repx-cache
+
+# wasm-pack output (built in CI / vendored into the site)
+**/pkg/
