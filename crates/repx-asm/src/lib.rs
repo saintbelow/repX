@@ -47,13 +47,17 @@ pub mod reference {
 // a leading underscore; ELF (Linux/BSD) does not. We build the referenced
 // label with `concat!` so the same body works on both.
 
+// Unused on targets without a compiled-in asm kernel (e.g. Windows x86-64,
+// which falls back to the Rust reference); allow that rather than fail -D warnings.
 #[cfg(target_os = "macos")]
+#[allow(unused_macros)]
 macro_rules! asm_sym {
     () => {
         "_repx_fnv1a64_asm"
     };
 }
 #[cfg(not(target_os = "macos"))]
+#[allow(unused_macros)]
 macro_rules! asm_sym {
     () => {
         "repx_fnv1a64_asm"
