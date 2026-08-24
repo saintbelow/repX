@@ -85,7 +85,11 @@ core::arch::global_asm!(
     "    ret",
 );
 
-#[cfg(target_arch = "x86_64")]
+// The x86-64 kernel uses the System V AMD64 ABI (args in rdi/rsi). Windows x64
+// uses a different convention (rcx/rdx) and treats rdi/rsi as callee-saved, so
+// this exact body is not portable there — on Windows we compile it out and use
+// the Rust reference instead (identical result, guaranteed by the cross-check).
+#[cfg(all(target_arch = "x86_64", not(target_os = "windows")))]
 core::arch::global_asm!(
     ".text",
     concat!(".globl ", asm_sym!()),
@@ -107,19 +111,25 @@ core::arch::global_asm!(
     "    ret",
 );
 
-#[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+#[cfg(any(
+    target_arch = "aarch64",
+    all(target_arch = "x86_64", not(target_os = "windows"))
+))]
 extern "C" {
     fn repx_fnv1a64_asm(data: *const u8, len: usize) -> u64;
 }
 
 /// `true` when a hand-written assembly backend is compiled in for this target.
-pub const HAS_ASM_BACKEND: bool = cfg!(any(target_arch = "aarch64", target_arch = "x86_64"));
+pub const HAS_ASM_BACKEND: bool = cfg!(any(
+    target_arch = "aarch64",
+    all(target_arch = "x86_64", not(target_os = "windows"))
+));
 
 /// Human-readable name of the active hash backend.
 pub const fn active_backend() -> &'static str {
     if cfg!(target_arch = "aarch64") {
         "aarch64 assembly (global_asm!)"
-    } else if cfg!(target_arch = "x86_64") {
+    } else if cfg!(all(target_arch = "x86_64", not(target_os = "windows"))) {
         "x86-64 assembly (global_asm!)"
     } else {
         "portable Rust reference"
@@ -132,14 +142,20 @@ pub const fn active_backend() -> &'static str {
 /// implementation, so the result is identical everywhere.
 #[inline]
 pub fn fnv1a64(data: &[u8]) -> u64 {
-    #[cfg(any(target_arch = "aarch64", target_arch = "x86_64"))]
+    #[cfg(any(
+        target_arch = "aarch64",
+        all(target_arch = "x86_64", not(target_os = "windows"))
+    ))]
     {
         // SAFETY: the assembly reads exactly `len` bytes starting at `data`,
         // which is the length and start of a valid Rust slice. A zero length
         // is handled inside the routine and never dereferences the pointer.
         unsafe { repx_fnv1a64_asm(data.as_ptr(), data.len()) }
     }
-    #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
+    #[cfg(not(any(
+        target_arch = "aarch64",
+        all(target_arch = "x86_64", not(target_os = "windows"))
+    )))]
     {
         reference::fnv1a64(data)
     }
