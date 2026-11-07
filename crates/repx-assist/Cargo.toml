@@ -1,0 +1,12 @@
+[package]
+name = "repx-assist"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "repX assistant: rule-based findings + a propose-only local-model client"
+
+# Zero third-party dependencies, like the rest of the native toolchain: the
+# HTTP/1.1 client is hand-rolled over std::net and JSON comes from repx-core.
+[dependencies]
+repx-core = { path = "../repx-core" }

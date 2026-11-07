@@ -103,3 +103,52 @@ pub fn spin_for(label: &str, dur: Duration) {
     let _ = write!(out, "\r\x1b[2K");
     let _ = out.flush();
 }
+
+/// Run `work` while animating a spinner with elapsed seconds, then clear it.
+///
+/// The spinner goes to **stderr** (and only when stderr is a TTY), so stdout
+/// stays clean for pipes and `--json` even during long model calls.
+pub fn spin_while<T: Send>(label: &str, work: impl FnOnce() -> T + Send) -> T {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    if !std::io::stderr().is_terminal() {
+        return work();
+    }
+    let frames = spinner_frames();
+    let done = AtomicBool::new(false);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            let start = std::time::Instant::now();
+            let mut err = std::io::stderr();
+            let mut i = 0usize;
+            while !done.load(Ordering::Relaxed) {
+                let f = frames.get(i % frames.len().max(1)).copied().unwrap_or("*");
+                let _ = write!(
+                    err,
+                    "\r{} {} {}",
+                    paint_err("accent", f),
+                    label,
+                    paint_err("muted", &format!("{}s", start.elapsed().as_secs()))
+                );
+                let _ = err.flush();
+                i += 1;
+                std::thread::sleep(Duration::from_millis(80));
+            }
+            let _ = write!(err, "\r\x1b[2K");
+            let _ = err.flush();
+        });
+        let out = work();
+        done.store(true, Ordering::Relaxed);
+        out
+    })
+}
+
+/// Like [`paint`], but decides on color from stderr's TTY status.
+pub fn paint_err(name: &str, text: &str) -> String {
+    if std::env::var_os("NO_COLOR").is_some() || !std::io::stderr().is_terminal() {
+        return text.to_string();
+    }
+    match palette().get(name) {
+        Some(code) => format!("\x1b[{code}m{text}\x1b[0m"),
+        None => text.to_string(),
+    }
+}

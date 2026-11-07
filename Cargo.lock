@@ -55,10 +55,18 @@ name = "repx-asm"
 version = "0.1.0"
 
 [[package]]
+name = "repx-assist"
+version = "0.1.0"
+dependencies = [
+ "repx-core",
+]
+
+[[package]]
 name = "repx-cli"
 version = "0.1.0"
 dependencies = [
  "repx-asm",
+ "repx-assist",
  "repx-core",
  "trnx-node",
 ]

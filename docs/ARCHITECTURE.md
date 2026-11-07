@@ -5,7 +5,9 @@
 ```
 repx-cli  (bin: repx)     mainframe entry point, subcommands, UI/animation
    │  depends on
-   ├── repx-core          format/arch detection, entropy, IR/CFG graph, triage
+   ├── repx-assist        rule-based findings, prompt builder, local-model client
+   │      └── repx-core
+   ├── repx-core          detection, parsing, strings, JSON, IR/CFG graph, triage
    │      └── repx-asm     native ASM<->Rust primitives (FNV-1a-64 today)
    └── trnx-node          node registry, heartbeats, worker scheduling
 ```
@@ -37,9 +39,33 @@ entropy windows, disassembly inner loops) can follow the identical pattern.
   The Mach-O-fat vs. Java-class `0xCAFEBABE` collision is disambiguated on the
   following field.
 - `entropy`: Shannon entropy + a magic-byte dump for packing/encryption hints.
+- `parse`: structural parsing (`elf`, `macho`, `pe`) into one normalized
+  `Program` — entry, segments + RWX perms, sections, symbols, libraries —
+  built on `read`, a bounded endian-aware reader where every access returns
+  `Option`. Hostile offsets become `None` and a note, never a panic; tests
+  truncate and bit-flip real compiler output to enforce that.
+- `strings` (ASCII + UTF-16LE with offsets) and `json`, a ~150-line
+  dependency-free serializer behind every `--json` flag and the WASM
+  `inspect_json`. Addresses are hex strings so JavaScript never rounds them.
 - `ir`: a typed control-flow graph (`Cfg` of `BasicBlock`s and classified
   edges) with `to_dot()` for Graphviz, cyclomatic complexity, and room for a
   future lifter to attach decoded instructions and SSA values.
+
+### repx-assist — the assistant
+
+- `findings`: deterministic rules over an `Inspection` plus its strings.
+  Each `Finding` has a stable id, a severity, and concrete evidence.
+  Capability rules describe what a binary *can* do, never intent.
+- `prompt`: packs facts, findings, and a budgeted selection of strings into a
+  system/user pair. Strings are attacker-controlled, so they sit inside a
+  fence whose delimiters are stripped from the data, with control characters
+  escaped and lengths capped. The system prompt marks findings as
+  authoritative and the fenced data as non-instructions.
+- `http`: hand-rolled HTTP/1.1 over `std::net` (timeouts, `Content-Length`
+  and chunked bodies, a 16 MiB cap). Plain `http://` only, so no TLS dependency.
+- `client`: the whole model contract is `Model::complete(&Prompt) -> String`,
+  with no tools and no callbacks into repX. `OpenAiCompat` talks to
+  `/chat/completions` and refuses non-loopback hosts unless `allow_remote`.
 
 ### trnx-node — the network control plane
 

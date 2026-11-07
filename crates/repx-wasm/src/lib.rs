@@ -68,6 +68,18 @@ pub fn triage_json(data: &[u8]) -> String {
     serde_json::to_string(&TriageJson::from(&report)).unwrap_or_else(|_| "{}".to_string())
 }
 
+/// Run triage **plus structural parsing** (segments, sections, symbols,
+/// libraries) and return `{"triage": …, "program": … | null}` as JSON.
+///
+/// This uses repx-core's own dependency-free serializer, so the shape is
+/// byte-for-byte what `repx info --json` prints natively (snake_case keys,
+/// addresses as `0x…` strings). `program` is `null` for formats repX does not
+/// structurally parse yet.
+#[wasm_bindgen]
+pub fn inspect_json(data: &[u8]) -> String {
+    repx_core::inspect(data).to_json().to_string()
+}
+
 /// The repX crate version this WASM module was built from.
 #[wasm_bindgen]
 pub fn version() -> String {
@@ -91,5 +103,22 @@ mod tests {
         assert!(json.contains("\"arch\":\"x86-64\""));
         assert!(json.contains("\"contentHash\":\"0x"));
         assert!(json.contains("\"wordSize\":\"64-bit\""));
+    }
+
+    #[test]
+    fn inspect_json_includes_structure_for_real_elf() {
+        let b = include_bytes!("../../repx-core/tests/fixtures/hello_x64.o");
+        let json = inspect_json(b);
+        assert!(json.starts_with("{\"triage\":{"));
+        assert!(json.contains("\"name\":\".text\""));
+        assert!(json.contains("\"name\":\"main\""));
+        // Addresses are hex strings, never raw u64 numbers.
+        assert!(json.contains("\"addr\":\"0x"));
+    }
+
+    #[test]
+    fn inspect_json_null_program_for_unparsed_formats() {
+        let json = inspect_json(b"!<arch>\nnot parsed yet");
+        assert!(json.ends_with("\"program\":null}"));
     }
 }

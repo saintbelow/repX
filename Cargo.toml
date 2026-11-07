@@ -4,10 +4,11 @@ members = [
     "crates/repx-asm",
     "crates/repx-core",
     "crates/trnx-node",
+    "crates/repx-assist",
     "crates/repx-cli",
     "crates/repx-wasm",
 ]
-# The native toolchain (asm/core/trnx/cli) stays zero-dependency and builds
+# The native toolchain (asm/core/trnx/assist/cli) stays zero-dependency and builds
 # offline. repx-wasm is the only crate that pulls third-party deps
 # (wasm-bindgen/serde), so it is intentionally excluded from the default set —
 # a bare `cargo build`/`cargo test` never touches it. Build it explicitly with
@@ -16,6 +17,7 @@ default-members = [
     "crates/repx-asm",
     "crates/repx-core",
     "crates/trnx-node",
+    "crates/repx-assist",
     "crates/repx-cli",
 ]
 

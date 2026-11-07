@@ -14,10 +14,18 @@ repo. This is a foundation, not a finished tool.
 - [x] `designs-assets`: banner, spinner, palette + TTY/`NO_COLOR`-aware renderer
 
 ## v0.2 — Real parsing
-- [ ] Full ELF: program/section headers, symbols, relocations, dynamic info
-- [ ] Full PE: sections, imports/exports, resources
-- [ ] Full Mach-O: load commands, segments, symbol table; walk fat slices
-- [ ] ZIP central-directory walk (真 APK/JAR member listing, DEX extraction)
+- [x] Normalized `Program` model (`repx-core::parse`): entry, segments,
+      sections, symbols, libraries — one vocabulary across formats
+- [x] ELF: program/section headers, `.symtab`/`.dynsym`, `DT_NEEDED`
+      (32/64-bit, LE/BE; regression-tested on real clang output)
+  - [ ] ELF relocations, versioned symbols, notes
+- [x] Mach-O: load commands, segments/sections, `LC_SYMTAB`, `LC_MAIN`,
+      dylibs; fat slices (host-preferred, `--slice N`)
+  - [ ] `LC_UNIXTHREAD` entry decode, `LC_DYLD_INFO`/chained fixups, exports trie
+- [x] PE: sections + permissions, entry point, import DLLs
+  - [ ] PE exports, per-function imports (thunks), resources
+- [x] `repx sections` / `symbols` / `strings` (ASCII + UTF-16LE) and `--json`
+- [ ] ZIP central-directory walk (APK/JAR member listing, DEX extraction)
 - [ ] `repx-asm`: add a SIMD-accelerated byte/pattern scanner kernel
 
 ## v0.3 — Disassembly & IR
@@ -29,8 +37,13 @@ repo. This is a foundation, not a finished tool.
 
 ## v0.4 — Interface
 - [ ] Interactive GUI (graph view, hex/disasm panes) — likely `egui`/`wgpu`
-- [ ] Prompt-driven assistant as a **thin client** to a local SLM; propose
-      annotations/renames/patch suggestions, human approves
+- [x] Prompt-driven assistant as a **thin client** to a local model
+      (`repx explain`): offline findings, bounded injection-aware prompt,
+      loopback-only OpenAI-compatible client, `--ask`/`--prompt`/`--json`
+  - [ ] Structured proposals (JSON) + an approve/reject log that feeds
+        renames/annotations back into analysis
+  - [ ] Ignore code-signature blobs (Apple CRL URLs) in string indicators;
+        analyze only the selected fat slice's strings
 - [ ] Scoped, reversible patching workflow (apply/preview/revert)
 
 ## v0.5 — trnX network
