@@ -480,9 +480,9 @@ impl Model {
             tick(0, &mut tk);
             self.attention(s, li, nb, pos);
             tick(1, &mut tk);
-            for b in 0..nb {
-                s.att[b].touch();
-                s.att[b].prepare(l.wo.ty);
+            for attention in &mut s.att[..nb] {
+                attention.touch();
+                attention.prepare(l.wo.ty);
             }
             self.matmul(&l.wo, 0, &s.att[..nb], &mut s.tmp[..nb * d]);
             for (x, t) in s.x[..nb * d].iter_mut().zip(&s.tmp[..nb * d]) {
@@ -497,9 +497,9 @@ impl Model {
             match &l.ffn {
                 Ffn::Dense { gate, up, down } => {
                     let f = gate.rows;
-                    for b in 0..nb {
-                        s.xs[b].prepare(gate.ty);
-                        s.xs[b].prepare(up.ty);
+                    for input in &mut s.xs[..nb] {
+                        input.prepare(gate.ty);
+                        input.prepare(up.ty);
                     }
                     self.matmul(gate, 0, &s.xs[..nb], &mut s.g[..nb * f]);
                     self.matmul(up, 0, &s.xs[..nb], &mut s.u[..nb * f]);
@@ -636,10 +636,10 @@ impl Model {
     fn moe(&self, s: &mut Session, nb: usize, router: &Mat, gate: &Mat, up: &Mat, down: &Mat) {
         let c = &self.cfg;
         let (d, k, f) = (c.n_embd, c.n_expert_used, gate.rows);
-        for b in 0..nb {
-            s.xs[b].prepare(router.ty);
-            s.xs[b].prepare(gate.ty);
-            s.xs[b].prepare(up.ty);
+        for input in &mut s.xs[..nb] {
+            input.prepare(router.ty);
+            input.prepare(gate.ty);
+            input.prepare(up.ty);
         }
         let mut logits = vec![0f32; nb * c.n_expert];
         self.matmul(router, 0, &s.xs[..nb], &mut logits);
