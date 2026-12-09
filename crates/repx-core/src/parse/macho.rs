@@ -9,7 +9,7 @@
 use super::{Perms, Program, Section, Segment, SymKind, Symbol};
 use crate::arch::{Arch, Endianness, WordSize};
 use crate::format::Format;
-use crate::read::{cstr_at, fixed_name, to_usize, u32_at, u64_at, u8_at};
+use crate::read::{cstr_at, fixed_name, to_usize, u16_at, u32_at, u64_at, u8_at};
 
 const LC_SEGMENT: u32 = 0x1;
 const LC_SYMTAB: u32 = 0x2;
@@ -18,7 +18,10 @@ const LC_LOAD_DYLIB: u32 = 0xc;
 const LC_SEGMENT_64: u32 = 0x19;
 const LC_LOAD_WEAK_DYLIB: u32 = 0x8000_0018;
 const LC_MAIN: u32 = 0x8000_0028;
+const LC_CODE_SIGNATURE: u32 = 0x1d;
 const LC_REEXPORT_DYLIB: u32 = 0x8000_001f;
+const LC_LAZY_LOAD_DYLIB: u32 = 0x20;
+const LC_LOAD_UPWARD_DYLIB: u32 = 0x8000_0023;
 
 const CPU_ARCH_ABI64: u32 = 0x0100_0000;
 const MAX_SYMBOLS: usize = 200_000;
@@ -112,6 +115,7 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
         },
         entry: None,
         image_base: None,
+        code_signature: None,
         segments: Vec::new(),
         sections: Vec::new(),
         symbols: Vec::new(),
@@ -147,6 +151,14 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
             LC_SEGMENT_64 => parse_segment(b, &mut p, cmd_off, image_off, true, end),
             LC_SEGMENT => parse_segment(b, &mut p, cmd_off, image_off, false, end),
             LC_SYMTAB => parse_symtab(b, &mut p, cmd_off, image_off, is64, end),
+            LC_CODE_SIGNATURE => {
+                // linkedit_data_command: dataoff, datasize (image-relative).
+                if let (Some(off), Some(size)) =
+                    (u32_at(b, cmd_off + 8, end), u32_at(b, cmd_off + 12, end))
+                {
+                    p.code_signature = Some((off as u64 + image_off as u64, size as u64));
+                }
+            }
             LC_MAIN => {
                 p.entry = u64_at(b, cmd_off + 8, end);
                 p.notes
@@ -156,19 +168,18 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
                 p.notes
                     .push("LC_UNIXTHREAD present (entry in thread state; not decoded)".into());
             }
-            LC_LOAD_DYLIB | LC_LOAD_WEAK_DYLIB | LC_REEXPORT_DYLIB => {
+            LC_LOAD_DYLIB | LC_LOAD_WEAK_DYLIB | LC_REEXPORT_DYLIB | LC_LAZY_LOAD_DYLIB
+            | LC_LOAD_UPWARD_DYLIB => {
                 // dylib_command: name is an lc_str offset (u32 @ +8) measured
-                // from the start of THIS load command.
-                if let Some(name_off) = u32_at(b, cmd_off + 8, end) {
-                    if let Some(name) = cmd_off
-                        .checked_add(name_off as usize)
-                        .and_then(|o| cstr_at(b, o))
-                    {
-                        if !name.is_empty() {
-                            p.libraries.push(name);
-                        }
-                    }
-                }
+                // from the start of THIS load command. Every one of these
+                // commands takes a library ordinal, in order, so always push
+                // an entry — a missing name must not shift later ordinals.
+                let name = u32_at(b, cmd_off + 8, end)
+                    .and_then(|off| cmd_off.checked_add(off as usize))
+                    .and_then(|o| cstr_at(b, o))
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "<unnamed dylib>".into());
+                p.libraries.push(name);
             }
             _ => {}
         }
@@ -313,6 +324,9 @@ fn parse_symtab(
         } else {
             SymKind::Other
         };
+        // Two-level namespace: an import's n_desc high byte is the 1-based
+        // ordinal of the dylib it binds to (GET_LIBRARY_ORDINAL).
+        let n_desc = u16_at(b, o + 6, end).unwrap_or(0);
         p.symbols.push(Symbol {
             name,
             value: n_value,
@@ -320,6 +334,7 @@ fn parse_symtab(
             kind,
             global,
             defined,
+            lib_ordinal: (!defined).then_some((n_desc >> 8) as u8),
         });
     }
 }
@@ -429,6 +444,26 @@ mod tests {
         assert_eq!(text.addr, 0x1_0000_1000);
 
         assert_eq!(p.libraries, vec!["/usr/lib/libSystem.B.dylib".to_string()]);
+    }
+
+    #[test]
+    fn code_signature_points_at_a_superblob() {
+        // Every slice of a signed system binary: the parsed LC_CODE_SIGNATURE
+        // range must start with the CS SuperBlob magic 0xfade0cc0 (big-endian).
+        if let Ok(b) = std::fs::read("/bin/ls") {
+            for i in 0..4 {
+                let Some(p) = parse_fat_slice(&b, i) else {
+                    break;
+                };
+                let (off, size) = p.code_signature.expect("signed slice");
+                assert!(size > 0 && off as usize + size as usize <= b.len());
+                assert_eq!(
+                    u32_at(&b, off as usize, Endianness::Big),
+                    Some(0xfade_0cc0),
+                    "slice {i}"
+                );
+            }
+        }
     }
 
     #[test]

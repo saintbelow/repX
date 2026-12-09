@@ -17,11 +17,14 @@
 pub mod arch;
 pub mod entropy;
 pub mod format;
+pub mod graph;
+pub mod ident;
 pub mod ir;
 pub mod json;
 pub mod parse;
 pub mod read;
 pub mod strings;
+pub mod wasm;
 
 pub use arch::{Arch, Endianness, WordSize};
 pub use format::{detect, Detection, Format, ZipKind};
@@ -155,9 +158,22 @@ fn program_to_json(p: &Program) -> Json {
             ("kind".into(), Json::str(s.kind.to_string())),
             ("global".into(), Json::Bool(s.global)),
             ("defined".into(), Json::Bool(s.defined)),
+            // Library an import binds to (Mach-O two-level namespace), if known.
+            (
+                "from".into(),
+                match parse::import_library(p, s) {
+                    Some(l) => Json::str(l),
+                    None => Json::Null,
+                },
+            ),
         ])
     };
     Json::Object(vec![
+        // The parsed image's own layout: for a fat binary this is the chosen
+        // slice, while `triage` describes the container.
+        ("arch".into(), Json::str(p.arch.to_string())),
+        ("word_size".into(), Json::str(p.word_size.to_string())),
+        ("endianness".into(), Json::str(p.endianness.to_string())),
         (
             "entry".into(),
             match p.entry {
@@ -230,5 +246,22 @@ mod tests {
         assert!(s.contains("\"format\":\"ELF\""));
         assert!(s.contains("\"triage\""));
         assert!(s.contains("\"program\""));
+    }
+
+    #[test]
+    fn program_json_carries_slice_layout() {
+        if let Ok(b) = std::fs::read("/bin/ls") {
+            if detect(&b).format == Format::MachOFat {
+                let s = inspect(&b).to_json().to_string();
+                // Container arch is unknown; the parsed slice's is not.
+                assert!(s.contains("\"arch\":\"unknown(0x0)\""), "{s}");
+                let prog = &s[s.find("\"program\"").unwrap()..];
+                assert!(
+                    !prog.starts_with("\"program\":{\"arch\":\"unknown"),
+                    "{prog}"
+                );
+                assert!(prog.contains("\"word_size\":\"64-bit\""), "{prog}");
+            }
+        }
     }
 }

@@ -356,6 +356,7 @@ fn parse_symbols(
                 },
                 global: bind != 0, // STB_LOCAL == 0
                 defined,
+                lib_ordinal: None,
             });
         }
     }

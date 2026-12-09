@@ -2,6 +2,7 @@
 name = "repx-cli"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 description = "repX mainframe CLI"
@@ -15,3 +16,4 @@ repx-core = { path = "../repx-core" }
 repx-asm = { path = "../repx-asm" }
 trnx-node = { path = "../trnx-node" }
 repx-assist = { path = "../repx-assist" }
+remx = { path = "../remx" }

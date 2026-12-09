@@ -1,0 +1,13 @@
+[package]
+name = "remx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "remX: repX's own offline language-model engine (GGUF loader, quantized kernels, tokenizer, transformer + MoE inference)"
+
+# Zero third-party dependencies, like the rest of the native toolchain:
+# file mapping is a direct mmap(2) call, SIMD comes from core::arch, and
+# threads are std's.
+[dependencies]

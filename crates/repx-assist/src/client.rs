@@ -29,6 +29,8 @@ pub enum AssistError {
     BadResponse(String),
     /// The server lists no models to choose from.
     NoModel,
+    /// remX (the in-process engine) couldn't find, load, or run a model.
+    Local(String),
 }
 
 impl fmt::Display for AssistError {
@@ -43,6 +45,7 @@ impl fmt::Display for AssistError {
             AssistError::Status(code, msg) => write!(f, "model server returned HTTP {code}: {msg}"),
             AssistError::BadResponse(why) => write!(f, "unexpected model response: {why}"),
             AssistError::NoModel => write!(f, "the model server has no models installed"),
+            AssistError::Local(m) => write!(f, "remX: {m}"),
         }
     }
 }

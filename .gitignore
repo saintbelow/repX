@@ -19,3 +19,6 @@ Cargo.lock.orig
 
 # wasm-pack output (built in CI / vendored into the site)
 **/pkg/
+
+# landing page build output (site/build.sh)
+/site/sample/

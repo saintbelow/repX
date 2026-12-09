@@ -1,0 +1,35 @@
+#!/usr/bin/env sh
+# Build the repX landing page: compile repx-core + repx-assist to WebAssembly
+# and place the module next to the static page. Serve the site/ directory:
+#
+#   site/build.sh && python3 -m http.server -d site 8000
+#
+# Requires wasm-pack and the wasm32-unknown-unknown target (via rustup).
+set -eu
+cd "$(dirname "$0")/.."
+
+# If another rustc (e.g. Homebrew's) shadows rustup on PATH, cargo can't find
+# rustup's wasm32 standard library. Prefer rustup's toolchain for this build.
+if command -v rustup >/dev/null 2>&1; then
+  PATH="$(dirname "$(rustup which cargo)"):$PATH"
+  export PATH
+fi
+
+# WebAssembly SIMD (every current browser has it) lets remX's portable
+# kernels vectorize; it roughly doubles in-page model speed.
+RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+simd128" \
+  wasm-pack build crates/repx-wasm --target web --release \
+  --out-dir ../../site/pkg --no-pack
+
+# The sample buttons load real compiler-produced ELF objects: one for the
+# inspector, and a small set for the graph (main.o resolves helpers from
+# liba.o; all share a compiler).
+mkdir -p site/sample
+F=crates/repx-core/tests/fixtures
+cp "$F/hello_x64.o" site/sample/hello_x64.o
+cp "$F/sample.wasm" site/sample/sample.wasm
+cp "$F/graph_main_x64.o" site/sample/main.o
+cp "$F/graph_liba_x64.o" site/sample/liba.o
+for a in x86 a64 a64be armeb; do cp "$F/hello_$a.o" "site/sample/hello_$a.o"; done
+
+echo "site ready: python3 -m http.server -d site 8000"

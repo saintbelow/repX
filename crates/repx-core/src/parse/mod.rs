@@ -100,6 +100,11 @@ pub struct Symbol {
     pub global: bool,
     /// Has a concrete definition in this image (vs. an undefined import).
     pub defined: bool,
+    /// Mach-O two-level namespace: for an import, the 1-based index into
+    /// [`Program::libraries`] of the library it binds to (0 = this image,
+    /// 0xfe = dynamic lookup, 0xff = main executable). `None` elsewhere —
+    /// ELF and PE resolve by name/search order instead.
+    pub lib_ordinal: Option<u8>,
 }
 
 /// A parsed program image: the normalized result of structural parsing.
@@ -114,6 +119,10 @@ pub struct Program {
     /// Preferred load address, when the format defines one (PE `ImageBase`).
     /// PE section addresses are RVAs relative to it.
     pub image_base: Option<u64>,
+    /// Code-signature blob as (whole-file offset, size), when present
+    /// (Mach-O `LC_CODE_SIGNATURE`). Its certificates and URLs are signing
+    /// metadata, not program content.
+    pub code_signature: Option<(u64, u64)>,
     pub segments: Vec<Segment>,
     pub sections: Vec<Section>,
     pub symbols: Vec<Symbol>,
@@ -134,6 +143,7 @@ impl Program {
             word_size: d.word_size,
             entry: None,
             image_base: None,
+            code_signature: None,
             segments: Vec::new(),
             sections: Vec::new(),
             symbols: Vec::new(),
@@ -163,6 +173,16 @@ impl Program {
     }
 }
 
+/// The library an import is bound to, when the format records it (Mach-O
+/// two-level namespace ordinals 1..=n). `None` for definitions, flat-namespace
+/// or dynamic-lookup imports, and formats that bind by name.
+pub fn import_library<'a>(p: &'a Program, s: &Symbol) -> Option<&'a str> {
+    match s.lib_ordinal? {
+        0 | 0xfe | 0xff => None,
+        n => p.libraries.get(n as usize - 1).map(String::as_str),
+    }
+}
+
 /// Parse a byte buffer into a normalized [`Program`], or `None` for formats we
 /// do not structurally parse yet (archives, bytecode containers, unknown).
 ///
@@ -176,6 +196,7 @@ pub fn parse(bytes: &[u8]) -> Option<Program> {
         Format::MachO => macho::parse_thin(bytes, 0),
         Format::MachOFat => macho::parse_fat_preferred(bytes),
         Format::Pe => pe::parse(bytes, &det),
+        Format::Wasm => crate::wasm::to_program(bytes),
         _ => None,
     }
 }

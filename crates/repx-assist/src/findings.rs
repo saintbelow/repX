@@ -70,6 +70,37 @@ impl Finding {
 /// Max evidence lines per finding, so one noisy rule can't flood the report.
 const MAX_EVIDENCE: usize = 8;
 
+/// String needles are stored XOR-masked, like repx-core's signature table.
+/// In plaintext they would sit in repX's own binary (and in anything built
+/// with this crate), so repX analyzing itself would report its own rules as
+/// a UPX marker, a shell reference, and a URL.
+const MASK: u8 = 0x5a;
+
+const fn m<const N: usize>(plain: &[u8; N]) -> [u8; N] {
+    let mut out = [0u8; N];
+    let mut i = 0;
+    while i < N {
+        out[i] = plain[i] ^ MASK;
+        i += 1;
+    }
+    out
+}
+
+/// The plain needle, in memory only.
+fn unmask(masked: &[u8]) -> String {
+    masked.iter().map(|b| char::from(b ^ MASK)).collect()
+}
+
+const UPX_MAGIC: [u8; 4] = m(b"UPX!");
+const UPX_INFO: [u8; 39] = m(b"$Info: This file is packed with the UPX");
+const URL_SCHEMES: [&[u8]; 2] = [&m(b"http://"), &m(b"https://")];
+const SHELLS: [&[u8]; 4] = [
+    &m(b"/bin/sh"),
+    &m(b"/bin/bash"),
+    &m(b"cmd.exe"),
+    &m(b"powershell"),
+];
+
 /// Overall entropy at or above this suggests packing/compression/encryption.
 const HIGH_ENTROPY: f64 = 7.2;
 
@@ -143,13 +174,11 @@ fn packer_markers(p: &Program, strings: &[FoundString], out: &mut Vec<Finding>) 
             .filter(|s| s.name.starts_with("UPX") || s.name == "__XHDR")
             .map(|s| format!("segment {}", s.name)),
     );
+    let (magic, info) = (unmask(&UPX_MAGIC), unmask(&UPX_INFO));
     ev.extend(
         strings
             .iter()
-            .filter(|s| {
-                s.text.contains("UPX!")
-                    || s.text.contains("$Info: This file is packed with the UPX")
-            })
+            .filter(|s| s.text.contains(&magic) || s.text.contains(&info))
             .take(2)
             .map(|s| format!("string @0x{:x}: {}", s.offset, clip(&s.text, 60))),
     );
@@ -437,15 +466,14 @@ fn capabilities(p: &Program, out: &mut Vec<Finding>) {
 }
 
 fn indicators(strings: &[FoundString], out: &mut Vec<Finding>) {
-    let urls = unique_hits(strings, |t| {
-        (t.contains("http://") || t.contains("https://")).then(|| clip(t, 100))
-    });
+    let schemes: Vec<String> = URL_SCHEMES.iter().map(|n| unmask(n)).collect();
+    let urls = unique_hits(strings, |t| url_in(t, &schemes).map(|u| clip(u, 100)));
     if !urls.is_empty() {
         out.push(
             Finding::new(
                 Severity::Info,
                 "ind-url",
-                format!("{} distinct embedded URL string(s)", urls.len()),
+                format!("{} distinct embedded URL(s)", urls.len()),
             )
             .with(urls.into_iter().take(MAX_EVIDENCE)),
         );
@@ -466,10 +494,13 @@ fn indicators(strings: &[FoundString], out: &mut Vec<Finding>) {
         );
     }
 
-    const SHELLS: &[&str] = &["/bin/sh", "/bin/bash", "cmd.exe", "powershell"];
+    let shell_names: Vec<String> = SHELLS.iter().map(|n| unmask(n)).collect();
     let shells = unique_hits(strings, |t| {
         let l = t.to_ascii_lowercase();
-        SHELLS.iter().any(|m| l.contains(m)).then(|| clip(t, 100))
+        shell_names
+            .iter()
+            .any(|m| l.contains(m))
+            .then(|| clip(t, 100))
     });
     if !shells.is_empty() {
         out.push(
@@ -492,6 +523,25 @@ fn unique_hits(strings: &[FoundString], matcher: impl Fn(&str) -> Option<String>
                 .then(|| format!("@0x{:x} {v}", s.offset))
         })
         .collect()
+}
+
+/// The first URL inside `s`: from a scheme to the next whitespace, quote, or
+/// bracket. A string that merely contains a URL reports the URL, not prose.
+fn url_in<'a>(s: &'a str, schemes: &[String]) -> Option<&'a str> {
+    let start = schemes.iter().filter_map(|sc| s.find(sc.as_str())).min()?;
+    let rest = &s[start..];
+    let end = rest
+        .find(|c: char| {
+            c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '`' | ')' | ']' | '}')
+        })
+        .unwrap_or(rest.len());
+    // A host must follow the scheme: "http://https://" is two scheme names.
+    let url = rest[..end].trim_end_matches(['.', ',', ';', ':']);
+    let host = schemes
+        .iter()
+        .find_map(|sc| url.strip_prefix(sc.as_str()))?;
+    let starts_ok = host.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '[');
+    (starts_ok && !host.contains("://")).then_some(url)
 }
 
 /// First dotted-quad (each octet 0..=255, no leading zeros) inside `s`.
@@ -534,6 +584,7 @@ mod tests {
             word_size: WordSize::Bits64,
             entry: None,
             image_base: None,
+            code_signature: None,
             segments: vec![],
             sections: vec![],
             symbols: vec![],
@@ -561,6 +612,7 @@ mod tests {
             kind: SymKind::Other,
             global: true,
             defined: false,
+            lib_ordinal: None,
         }
     }
 
@@ -698,10 +750,41 @@ mod tests {
         );
         assert!(ids(&f).contains(&"ind-url"));
         assert!(ids(&f).contains(&"ind-shell"));
+        let url = f.iter().find(|f| f.id == "ind-url").unwrap();
+        assert_eq!(url.evidence, vec!["@0x0 https://example.invalid/x"]);
         let ip = f.iter().find(|f| f.id == "ind-ipv4").unwrap();
         assert_eq!(ip.evidence.len(), 1, "{:?}", ip.evidence);
         assert_eq!(ipv4_in("999.1.1.1"), None);
         assert_eq!(ipv4_in("01.2.3.4"), None);
+    }
+
+    #[test]
+    fn urls_are_extracted_not_quoted() {
+        let schemes: Vec<String> = URL_SCHEMES.iter().map(|n| unmask(n)).collect();
+        let u = |s: &'static str| url_in(s, &schemes);
+        assert_eq!(
+            u("See http://go/deadlock for details."),
+            Some("http://go/deadlock")
+        );
+        assert_eq!(u("(\"https://a.invalid/x\")"), Some("https://a.invalid/x"));
+        assert_eq!(u("https://a.invalid/x."), Some("https://a.invalid/x"));
+        // Rule text that just names schemes is not a URL.
+        assert_eq!(u("http://https://"), None);
+        assert_eq!(u("http:// or https://"), None);
+        assert_eq!(u("no url"), None);
+    }
+
+    /// The rules' own needles must not be findable in plaintext, or repX
+    /// analyzing itself reports its rules (the bug this masking fixed).
+    #[test]
+    fn needles_are_masked() {
+        for n in [&UPX_MAGIC[..], &UPX_INFO[..], URL_SCHEMES[0], SHELLS[3]] {
+            let plain = unmask(n);
+            assert!(!n.windows(plain.len()).any(|w| w == plain.as_bytes()));
+            assert!(plain.is_ascii());
+        }
+        assert_eq!(unmask(&UPX_MAGIC), "UPX!");
+        assert_eq!(unmask(SHELLS[1]), "/bin/bash");
     }
 
     #[test]
