@@ -28,7 +28,19 @@ pub enum Status {
 struct Live {
     remote: Arc<Mutex<Remote>>,
     modules: Vec<Module>,
+    /// The stopped process one or more steps ahead: worked out here, not yet
+    /// written back.
+    shadow: Option<Machine>,
+    /// Memory the shadow wrote: start and size.
+    written: Vec<(u64, u8)>,
+    /// Steps taken since the process itself last moved.
+    ahead: u32,
 }
+
+/// Steps worked out here before the CPU takes one, so that memory shared with
+/// other processes is looked at again.
+#[cfg(not(target_family = "wasm"))]
+const AHEAD: u32 = 256;
 
 pub struct Session {
     pub arch: Arch,
@@ -45,6 +57,9 @@ pub struct Session {
     goal: Option<(u64, u64)>,
     before: Vec<(String, u64)>,
     output: String,
+    /// Work out steps of a live process here where the result is certain.
+    /// Otherwise the CPU takes every step.
+    pub quick: bool,
     /// Time the last command took, for display.
     took: Duration,
 }
@@ -119,6 +134,7 @@ impl Session {
             goal: None,
             before: Vec::new(),
             output: String::new(),
+            quick: false,
             took: Duration::ZERO,
         }
     }
@@ -175,9 +191,14 @@ impl Session {
         let mut s = Session::with(r.arch);
         let modules = r.modules();
         s.slide = find_slide(a, &mut r, &modules);
+        // On a bare machine, reading memory can change a device.
+        s.quick = !modules.is_empty() || r.auxv(9).is_some();
         s.live = Some(Live {
             remote: Arc::new(Mutex::new(r)),
             modules,
+            shadow: None,
+            written: Vec::new(),
+            ahead: 0,
         });
         s.reason = "connected".into();
         Ok(s)
@@ -215,29 +236,19 @@ impl Session {
             return (m.regs, m.pc);
         }
         #[cfg(not(target_family = "wasm"))]
+        if let Some(m) = self.live.as_ref().and_then(|l| l.shadow.as_ref()) {
+            return (m.regs, m.pc);
+        }
+        #[cfg(not(target_family = "wasm"))]
         {
             let (arch, names) = (self.arch, names(self.arch));
             let read = |r: &mut Remote| {
                 let mut v = [0u64; 32];
                 for (k, n) in names.iter().enumerate() {
-                    // Apple's server calls x29 and x30 by their roles.
-                    let n = match n.as_str() {
-                        "x29" => "fp",
-                        "x30" => "lr",
-                        n => n,
-                    };
-                    let mut x = r.register(n).unwrap_or(0);
-                    if x == 0 && matches!(n, "fp" | "lr") {
-                        x = r.register(&names[k]).unwrap_or(0);
-                    }
-                    v[k] = x as u64;
+                    let n = r.known_as(n);
+                    v[k] = r.register(&n).unwrap_or(0) as u64;
                 }
-                let pc = match arch {
-                    Arch::AArch64 => "pc",
-                    Arch::X86 => "eip",
-                    _ => "rip",
-                };
-                (v, r.register(pc).unwrap_or(0) as u64)
+                (v, r.register(counter(arch)).unwrap_or(0) as u64)
             };
             if let Some(x) = self.with_remote(read) {
                 return x;
@@ -258,6 +269,10 @@ impl Session {
     /// Read runtime memory.
     pub fn read(&mut self, at: u64, out: &mut [u8]) -> bool {
         if let Some(m) = &mut self.machine {
+            return m.peek(at, out);
+        }
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(m) = self.live.as_mut().and_then(|l| l.shadow.as_mut()) {
             return m.peek(at, out);
         }
         #[cfg(not(target_family = "wasm"))]
@@ -317,26 +332,198 @@ impl Session {
         }
         #[cfg(not(target_family = "wasm"))]
         {
-            let here = self.registers().1;
-            let at = self.breakpoints.contains(&here.wrapping_sub(self.slide));
-            let size = self.trap_size();
-            let halt = self
-                .with_remote(|r| {
-                    if at {
-                        r.point(false, 0, here, size)?;
-                    }
-                    r.start_step()?;
-                    let h = r.wait(Duration::from_secs(10))?;
-                    if at && matches!(h, Some(Halt::Signal(_))) {
-                        r.point(true, 0, here, size)?;
-                    }
-                    Ok::<_, String>(h)
-                })
-                .ok_or("no program")??;
-            self.halted(halt);
+            if !self.quick_step() {
+                self.cpu_step()?;
+            }
             self.took = t.elapsed();
         }
         Ok(())
+    }
+
+    /// Have the CPU take one step.
+    #[cfg(not(target_family = "wasm"))]
+    fn cpu_step(&mut self) -> Result<(), String> {
+        self.sync()?;
+        let here = self.registers().1;
+        let at = self.breakpoints.contains(&here.wrapping_sub(self.slide));
+        let size = self.trap_size();
+        let halt = self
+            .with_remote(|r| {
+                if at {
+                    r.point(false, 0, here, size)?;
+                }
+                r.start_step()?;
+                let h = r.wait(Duration::from_secs(10))?;
+                if at && matches!(h, Some(Halt::Signal(_))) {
+                    r.point(true, 0, here, size)?;
+                }
+                Ok::<_, String>(h)
+            })
+            .ok_or("no program")??;
+        self.halted(halt);
+        Ok(())
+    }
+
+    /// Work out the next step here. `false`, with nothing changed, if only the
+    /// CPU can say what it does.
+    #[cfg(not(target_family = "wasm"))]
+    fn quick_step(&mut self) -> bool {
+        if !self.quick {
+            return false;
+        }
+        let arch = self.arch;
+        let (regs, pc) = self.registers();
+        let Some(l) = &mut self.live else {
+            return false;
+        };
+        if l.ahead >= AHEAD {
+            return false;
+        }
+        if l.shadow.is_none() {
+            let Ok(mut r) = l.remote.lock() else {
+                return false;
+            };
+            let Ok(flags) = r.register(flag_register(arch)) else {
+                return false;
+            };
+            drop(r);
+            let remote = l.remote.clone();
+            let reader = move |at: u64, page: &mut [u8; 4096]| {
+                remote.lock().is_ok_and(|mut r| r.read(at, page))
+            };
+            l.shadow = Some(Machine::shadow(
+                arch,
+                pc,
+                regs,
+                flags as u64,
+                Box::new(reader),
+            ));
+            l.written.clear();
+        }
+        let Some(m) = &mut l.shadow else { return false };
+        if m.step() != Stop::Step {
+            return false;
+        }
+        let c = m.changes();
+        // x86 has flags the emulator doesn't compute.
+        let sure = !(c.flags && arch != Arch::AArch64)
+            && c.memory.iter().all(|&(a, n)| {
+                let end = a.wrapping_add(n as u64 - 1);
+                l.remote
+                    .lock()
+                    .is_ok_and(|mut r| r.writable(a) && r.writable(end))
+            });
+        if !sure {
+            m.back();
+            return false;
+        }
+        l.written.extend(c.memory);
+        l.ahead += 1;
+        let here = self.pc();
+        self.reason = if self.breakpoints.contains(&here) {
+            "breakpoint"
+        } else {
+            "stepped"
+        }
+        .into();
+        true
+    }
+
+    /// Bring the process to where the steps worked out here have got to.
+    #[cfg(not(target_family = "wasm"))]
+    fn sync(&mut self) -> Result<(), String> {
+        let (arch, names) = (self.arch, names(self.arch));
+        let Some(l) = &mut self.live else {
+            return Ok(());
+        };
+        let (shadow, mut written) = (l.shadow.take(), std::mem::take(&mut l.written));
+        if std::mem::take(&mut l.ahead) == 0 {
+            return Ok(());
+        }
+        let Some(mut m) = shadow else { return Ok(()) };
+        // Merge neighbouring writes, so a filled buffer is one request.
+        written.sort_unstable();
+        let mut ranges: Vec<(u64, u64)> = Vec::new();
+        for (a, n) in written {
+            match ranges.last_mut() {
+                Some(r) if a <= r.1 => r.1 = r.1.max(a.saturating_add(n as u64)),
+                _ => ranges.push((a, a.saturating_add(n as u64))),
+            }
+        }
+        let mut r = l.remote.lock().map_err(|_| "the session is broken")?;
+        for (a, end) in ranges {
+            let mut b = vec![0u8; (end - a) as usize];
+            if m.peek(a, &mut b) {
+                r.write(a, &b)?;
+            }
+        }
+        for (k, n) in names.iter().enumerate() {
+            let n = r.known_as(n);
+            if r.register(&n)? as u64 != m.regs[k] {
+                r.set_register(&n, m.regs[k])?;
+            }
+        }
+        if arch == Arch::AArch64 {
+            let old = r.register(flag_register(arch))? as u64;
+            let new = m.nzcv().iter().fold(0, |v, &b| v << 1 | b as u64) << 28 | old & 0x0fff_ffff;
+            if new != old {
+                r.set_register(flag_register(arch), new)?;
+            }
+        }
+        r.set_register(counter(arch), m.pc)
+    }
+
+    /// Work a step out here, have the CPU take it too, and describe any
+    /// difference. `None` if only the CPU could take it.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn audit_step(&mut self) -> Result<Option<Result<(), String>>, String> {
+        self.sync()?;
+        self.quick = true;
+        let at = self.registers().1;
+        if !self.quick_step() {
+            self.cpu_step()?;
+            return Ok(None);
+        }
+        let l = self.live.as_mut().ok_or("no program")?;
+        let mut m = l.shadow.take().ok_or("no shadow")?;
+        let written = std::mem::take(&mut l.written);
+        l.ahead = 0;
+        self.cpu_step()?;
+        let (regs, pc) = self.registers();
+        let mut wrong = Vec::new();
+        if pc != m.pc {
+            wrong.push(format!("went to {pc:#x}, expected {:#x}", m.pc));
+        }
+        for (k, n) in names(self.arch).iter().enumerate() {
+            if regs[k] != m.regs[k] {
+                wrong.push(format!("{n} is {:#x}, expected {:#x}", regs[k], m.regs[k]));
+            }
+        }
+        if self.arch == Arch::AArch64 {
+            let f = self
+                .with_remote(|r| r.register("cpsr"))
+                .ok_or("no program")?? as u64;
+            let real = [31, 30, 29, 28].map(|b| f >> b & 1 != 0);
+            if real != m.nzcv() {
+                wrong.push(format!("flags are {real:?}, expected {:?}", m.nzcv()));
+            }
+        }
+        for (a, n) in written {
+            let (mut x, mut y) = ([0u8; 16], [0u8; 16]);
+            self.read(a, &mut x[..n as usize]);
+            m.peek(a, &mut y[..n as usize]);
+            if x != y {
+                wrong.push(format!("memory at {a:#x} differs"));
+            }
+        }
+        if wrong.is_empty() {
+            return Ok(Some(Ok(())));
+        }
+        let mut b = [0u8; 15];
+        let n = if self.arch == Arch::AArch64 { 4 } else { 15 };
+        self.read(at, &mut b[..n]);
+        let what = disasm::decode(self.arch, &b[..n], at).map_or(String::new(), |i| i.to_string());
+        Ok(Some(Err(format!("{at:#x} {what}: {}", wrong.join(", ")))))
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -400,11 +587,14 @@ impl Session {
             // Step off a breakpoint here before running on.
             let here = self.registers().1;
             if self.breakpoints.contains(&here.wrapping_sub(self.slide)) {
-                self.step()?;
+                if !self.quick_step() {
+                    self.cpu_step()?;
+                }
                 if self.status != Status::Stopped || self.at_goal()? {
                     return Ok(());
                 }
             }
+            self.sync()?;
             self.with_remote(|r| r.start_continue())
                 .ok_or("no program")??;
             self.status = Status::Running;
@@ -732,6 +922,7 @@ impl Session {
         }
         #[cfg(not(target_family = "wasm"))]
         if self.live.is_some() {
+            self.sync()?;
             return self
                 .with_remote(|r| r.set_register(name, v))
                 .ok_or("no program")?;
@@ -749,6 +940,7 @@ impl Session {
         }
         #[cfg(not(target_family = "wasm"))]
         if self.live.is_some() {
+            self.sync()?;
             return self.with_remote(|r| r.write(at, b)).ok_or("no program")?;
         }
         Err("no program".into())
@@ -771,6 +963,7 @@ impl Session {
             return Err("already emulating".into());
         }
         self.begin()?;
+        self.sync()?;
         let (regs, pc) = self.registers();
         let arm = self.arch == Arch::AArch64;
         let (vectors, flags) = self
@@ -1127,6 +1320,34 @@ impl Session {
     #[cfg(not(target_family = "wasm"))]
     pub fn threads(&mut self) -> Vec<u64> {
         self.with_remote(|r| r.threads()).unwrap_or_default()
+    }
+}
+
+/// Leave a process repX attached to exactly where the session got to.
+impl Drop for Session {
+    fn drop(&mut self) {
+        #[cfg(not(target_family = "wasm"))]
+        if self.status == Status::Stopped {
+            let _ = self.sync();
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn flag_register(arch: Arch) -> &'static str {
+    match arch {
+        Arch::AArch64 => "cpsr",
+        Arch::X86 => "eflags",
+        _ => "rflags",
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+fn counter(arch: Arch) -> &'static str {
+    match arch {
+        Arch::AArch64 => "pc",
+        Arch::X86 => "eip",
+        _ => "rip",
     }
 }
 

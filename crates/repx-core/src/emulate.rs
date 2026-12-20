@@ -84,7 +84,7 @@ struct Flags {
     a: u64,
     b: u64,
     size: u8,
-    /// AArch64 literal `nzcv` from a failed `ccmp`.
+    /// Known values: AArch64 `nzcv`, with x86 parity above it.
     literal: Option<u8>,
     /// Carry and overflow computed by an `adc`-like instruction.
     carry: Option<bool>,
@@ -138,6 +138,52 @@ pub struct Machine {
     pub count: u64,
     /// What modelled functions such as `printf` would have written.
     pub output: String,
+    /// Standing in for a real CPU: refuse anything whose result could differ
+    /// from the hardware's. See [`shadow`](Self::shadow).
+    strict: bool,
+}
+
+/// What the last instruction changed besides general registers.
+#[derive(Default, Debug)]
+pub struct Changes {
+    pub flags: bool,
+    pub memory: Vec<(u64, u8)>,
+}
+
+/// Whether an instruction uses state a shadow doesn't have.
+fn needs_cpu(d: &Decoded) -> bool {
+    let m = &*d.insn.mnemonic;
+    let signed = |p: &str| m.starts_with(p);
+    let keys = signed("pac")
+        || signed("aut")
+        || signed("xpac")
+        || signed("ldra")
+        || matches!(m, "retaa" | "retab" | "braa" | "brab" | "braaz" | "brabz")
+        || signed("blraa")
+        || signed("blrab");
+    let vector = |r: &Reg| {
+        !matches!(
+            r.class,
+            RegClass::Gp8
+                | RegClass::Gp8High
+                | RegClass::Gp16
+                | RegClass::Gp32
+                | RegClass::Gp64
+                | RegClass::W
+                | RegClass::X
+        )
+    };
+    // These move either way, depending on a flag the emulator doesn't keep.
+    let string = ["movs", "stos", "lods", "scas", "cmps"].iter().any(|s| {
+        m.strip_prefix(s)
+            .is_some_and(|t| matches!(t, "b" | "w" | "d" | "q"))
+    });
+    keys || string
+        || d.insn.ops.iter().any(|o| match o {
+            Operand::Reg(r) => vector(r),
+            Operand::Vec(..) | Operand::List(..) => true,
+            _ => false,
+        })
 }
 
 fn ones(n: u8) -> u64 {
@@ -185,7 +231,32 @@ impl Machine {
             watch_hit: None,
             count: 0,
             output: String::new(),
+            strict: false,
         }
+    }
+
+    /// Like [`fork`](Self::fork), for working out a real process's next step
+    /// exactly. Vector registers are unknown, and signed pointers need the
+    /// CPU's keys, so instructions using either are unsupported.
+    pub fn shadow(arch: Arch, pc: u64, regs: [u64; 32], flags: u64, reader: Reader) -> Machine {
+        let mut m = Machine::fork(arch, pc, regs, [0; 32], reader);
+        m.set_flags(flags);
+        m.strict = true;
+        m
+    }
+
+    /// What the last instruction did.
+    pub fn changes(&self) -> Changes {
+        let mut c = Changes::default();
+        for u in self.undo.iter().rev() {
+            match u {
+                Undo::Insn(_) => break,
+                Undo::Flags(_) => c.flags = true,
+                Undo::Memory(a, n, _) => c.memory.push((*a, *n)),
+                _ => {}
+            }
+        }
+        c
     }
 
     /// Ready to call the function at `addr` with these integer arguments.
@@ -261,7 +332,7 @@ impl Machine {
         } else {
             // Stored with the AArch64 sense of carry: set means no borrow.
             let bit = |n: u32| (raw >> n & 1) as u8;
-            bit(7) << 3 | bit(6) << 2 | (1 - bit(0)) << 1 | bit(11)
+            bit(2) << 4 | bit(7) << 3 | bit(6) << 2 | (1 - bit(0)) << 1 | bit(11)
         };
         self.flags = Flags {
             op: FlagOp::Cmp,
@@ -469,7 +540,7 @@ impl Machine {
         let arm = self.arch == Arch::AArch64;
         let (n, z, mut c, v, parity);
         if let Some(l) = f.literal {
-            (n, z, c, v, parity) = (l & 8 != 0, l & 4 != 0, l & 2 != 0, l & 1 != 0, false);
+            (n, z, c, v, parity) = (l & 8 != 0, l & 4 != 0, l & 2 != 0, l & 1 != 0, l & 16 != 0);
         } else if f.op == FlagOp::Float {
             let (a, b) = if f.size == 4 {
                 (
@@ -747,6 +818,9 @@ impl Machine {
             Ok(d) => d,
             Err(s) => return s,
         };
+        if self.strict && needs_cpu(&d) {
+            return Stop::Unsupported(d.insn.mnemonic.to_string());
+        }
         let pc = self.pc;
         self.undo.push_back(Undo::Insn(pc));
         match self.execute(&d) {

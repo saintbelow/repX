@@ -82,6 +82,10 @@ pub struct Remote {
     complete: bool,
     pages: HashMap<u64, Option<Box<[u8]>>>,
     binary_reads: bool,
+    /// Whether `p` reads one register. Apple's `g` sends 27 kB.
+    single: bool,
+    /// Memory regions seen since the process last ran: start, size, writable.
+    regions: Vec<(u64, u64, bool)>,
     pub thread: Option<u64>,
     /// What the program printed since last taken.
     pub output: String,
@@ -148,6 +152,8 @@ impl Remote {
             complete: false,
             pages: HashMap::new(),
             binary_reads: false,
+            single: false,
+            regions: Vec::new(),
             thread: None,
             output: String::new(),
             arch,
@@ -344,6 +350,7 @@ impl Remote {
             }
             next = offset + bytes;
         }
+        self.single = !self.registers.is_empty();
         if self.registers.is_empty() && features.contains("qXfer:features:read+") {
             let xml = self.document("target.xml", 0)?;
             let (mut number, mut offset) = (0, 0);
@@ -422,14 +429,17 @@ impl Remote {
         self.registers.iter().find(|r| r.name == name)
     }
 
+    fn suffix(&self) -> String {
+        self.thread
+            .map(|t| format!(";thread:{t:x};"))
+            .unwrap_or_default()
+    }
+
     fn fetch_registers(&mut self) -> Result<(), String> {
         if self.complete {
             return Ok(());
         }
-        let suffix = self
-            .thread
-            .map(|t| format!(";thread:{t:x};"))
-            .unwrap_or_default();
+        let suffix = self.suffix();
         let mut r = self.ask(&format!("g{suffix}"))?;
         if r.first() == Some(&b'E') || r.is_empty() {
             r = self.ask("g")?;
@@ -449,11 +459,32 @@ impl Remote {
         Ok(())
     }
 
+    /// The server's name for a register: Apple's calls `x29` and `x30` by
+    /// their roles.
+    pub fn known_as(&self, name: &str) -> String {
+        let role = match name {
+            "x29" => "fp",
+            "x30" => "lr",
+            n => n,
+        };
+        if self.find(name).is_none() && self.find(role).is_some() {
+            return role.into();
+        }
+        name.into()
+    }
+
     /// Read a register by name; 0 if the server doesn't have it.
     pub fn register(&mut self, name: &str) -> Result<u128, String> {
         let Some(n) = self.find(name).map(|r| r.number) else {
             return Ok(0);
         };
+        if !self.values.contains_key(&n) && self.single {
+            let suffix = self.suffix();
+            let r = self.ask(&format!("p{n:x}{suffix}"))?;
+            if let Some(b) = unhex(&r).filter(|b| !b.is_empty()) {
+                self.values.insert(n, b);
+            }
+        }
         if !self.values.contains_key(&n) {
             self.fetch_registers()?;
         }
@@ -467,10 +498,7 @@ impl Remote {
             .ok_or_else(|| format!("no register {name}"))?;
         let mut bytes = v.to_le_bytes().to_vec();
         bytes.resize(r.bytes, 0);
-        let suffix = self
-            .thread
-            .map(|t| format!(";thread:{t:x};"))
-            .unwrap_or_default();
+        let suffix = self.suffix();
         let mut reply = self.ask(&format!("P{:x}={}{suffix}", r.number, hex(&bytes)))?;
         if reply != b"OK" {
             reply = self.ask(&format!("P{:x}={}", r.number, hex(&bytes)))?;
@@ -540,8 +568,37 @@ impl Remote {
                 return Err(format!("could not write to 0x{at:x}"));
             }
         }
-        self.pages.clear();
+        for (k, v) in b.iter().enumerate() {
+            let a = at.wrapping_add(k as u64);
+            if let Some(Some(p)) = self.pages.get_mut(&(a & !(PAGE - 1))) {
+                if let Some(x) = p.get_mut((a % PAGE) as usize) {
+                    *x = *v;
+                }
+            }
+        }
         Ok(())
+    }
+
+    /// Whether the process itself could write here. `false` if unknown.
+    pub fn writable(&mut self, at: u64) -> bool {
+        if let Some(r) = self.regions.iter().find(|r| at.wrapping_sub(r.0) < r.1) {
+            return r.2;
+        }
+        let Ok(r) = self.ask(&format!("qMemoryRegionInfo:{at:x}")) else {
+            return false;
+        };
+        let t = String::from_utf8_lossy(&r).into_owned();
+        let get = |k: &str| {
+            t.split(';')
+                .find_map(|p| p.strip_prefix(k)?.strip_prefix(':'))
+        };
+        let n = |k: &str| get(k).and_then(|v| u64::from_str_radix(v, 16).ok());
+        let (Some(start), Some(size)) = (n("start"), n("size")) else {
+            return false;
+        };
+        let w = get("permissions").is_some_and(|p| p.contains('w'));
+        self.regions.push((start, size, w));
+        w
     }
 
     // ---- control ----
@@ -568,6 +625,7 @@ impl Remote {
         self.values.clear();
         self.complete = false;
         self.pages.clear();
+        self.regions.clear();
     }
 
     pub fn start_step(&mut self) -> Result<(), String> {

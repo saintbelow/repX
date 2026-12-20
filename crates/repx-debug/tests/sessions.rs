@@ -165,6 +165,28 @@ fn a_live_process() {
         (Status::Ended, "exited with code 58")
     );
 
+    // Steps worked out here must match the CPU's, and reach the process.
+    let mut s = Session::launch(&a, path, &["four".into()]).unwrap();
+    let mut matched = 0;
+    for _ in 0..400 {
+        match s.audit_step().unwrap() {
+            Some(Ok(())) => matched += 1,
+            Some(Err(e)) => panic!("{e}"),
+            None => {}
+        }
+    }
+    assert!(matched > 200, "{matched} of 400");
+    s.quick = true;
+    for _ in 0..300 {
+        s.step().unwrap();
+    }
+    s.go().unwrap();
+    settle(&mut s);
+    assert_eq!(
+        (s.status, &*s.reason),
+        (Status::Ended, "exited with code 58")
+    );
+
     let mut s = Session::launch(&a, path, &["four".into()]).unwrap();
     s.run_to(find("down")).unwrap();
     settle(&mut s);
