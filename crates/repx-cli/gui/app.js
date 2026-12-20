@@ -432,9 +432,10 @@ const dbg = new Debugger({
     graph.stops = dbg.stops;
     if (s?.status === "running") pc = null;
     else if (s?.registers) {
+      const before = pc;
       pc = s.inside ? s.pc : null;
       if (s.inside && (outside || !listing.rows.some((r) => r.a === pc))) await load(pc, pc).catch(() => {});
-      if (s.inside) { pseudo.at = lineFor(pc); choose(pc, "debugger"); }
+      if (s.inside) { pseudo.at = lineFor(pc); if (pc !== before) choose(pc, "debugger"); }
       else if (s.code) {
         // Somewhere else in the process, such as a system library.
         outside = true;

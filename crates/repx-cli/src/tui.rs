@@ -9,8 +9,15 @@ use repx_assist::{Mind, Session};
 use repx_core::analysis::{Analysis, RefKind};
 use repx_core::decompile;
 use repx_core::disasm::{Flow, Operand};
-use std::collections::BTreeMap;
+use repx_core::Json;
+use repx_debug::session::parse_number;
+use repx_debug::Status;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::sync::OnceLock;
+
+use crate::palettes::Palette;
+use crate::{design, settings};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Key {
@@ -29,6 +36,8 @@ pub enum Key {
     End,
     Click(u16, u16),
     Wheel(u16, i8),
+    /// A function key, and whether Shift was held.
+    F(u8, bool),
     Quit,
 }
 
@@ -50,9 +59,36 @@ pub enum Style {
 }
 
 impl Style {
-    /// ANSI colors only, so the terminal's own theme decides the palette.
-    fn sgr(self) -> &'static str {
-        match self {
+    /// Escape parameters. With no theme chosen these are plain ANSI colors,
+    /// so the terminal's own palette decides.
+    fn sgr(self, selected: bool) -> String {
+        if let Some(p) = theme() {
+            let c = match self {
+                Style::Text | Style::Title => p.text,
+                Style::Dim => p.dim,
+                Style::Accent => p.second,
+                Style::Keyword => p.kw,
+                Style::Number => p.num,
+                Style::Str => p.string,
+                Style::Call => p.call,
+                Style::Jump => p.jump,
+                Style::Return | Style::Error => p.ret,
+                Style::Bar => p.ink,
+            };
+            let under = match self {
+                Style::Bar => p.accent,
+                _ if selected => p.sel,
+                _ => p.bg,
+            };
+            let bold = matches!(self, Style::Title | Style::Bar | Style::Call | Style::Error);
+            return format!(
+                "0;{}{};{}",
+                if bold { "1;" } else { "" },
+                design::sgr(38, c),
+                design::sgr(48, under)
+            );
+        }
+        let plain = match self {
             Style::Text => "0",
             Style::Dim => "0;90",
             Style::Accent => "0;36",
@@ -65,8 +101,14 @@ impl Style {
             Style::Title => "0;1",
             Style::Bar => "0;7",
             Style::Error => "0;1;31",
-        }
+        };
+        format!("{plain}{}", if selected { ";7" } else { "" })
     }
+}
+
+fn theme() -> Option<&'static Palette> {
+    static THEME: OnceLock<Option<&'static Palette>> = OnceLock::new();
+    *THEME.get_or_init(settings::theme)
 }
 
 type Spans = Vec<(Style, String)>;
@@ -133,6 +175,14 @@ impl Screen {
         }
     }
 
+    /// Put one mark over what is there.
+    fn mark(&mut self, x: usize, y: usize, c: char, style: Style) {
+        if x < self.w && y < self.h {
+            let cell = &mut self.cells[y * self.w + x];
+            *cell = (c, style, cell.2);
+        }
+    }
+
     /// Plain text of one row, for tests.
     #[cfg(test)]
     fn row(&self, y: usize) -> String {
@@ -165,7 +215,7 @@ impl Screen {
             let mut last = None;
             for &(c, s, sel) in &self.cells[row] {
                 if last != Some((s, sel)) {
-                    let _ = write!(out, "\x1b[{}{}m", s.sgr(), if sel { ";7" } else { "" });
+                    let _ = write!(out, "\x1b[{}m", s.sgr(sel));
                     last = Some((s, sel));
                 }
                 out.push(c);
@@ -213,6 +263,8 @@ enum Ask {
     Rename(u64),
     Comment(u64),
     Question,
+    Debug,
+    Answer,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -254,6 +306,12 @@ pub struct App {
     popup: Option<Popup>,
     message: String,
     size: (usize, usize),
+    /// Where the file is, if it can be run from there.
+    pub path: Option<String>,
+    debug: Option<repx_debug::Session>,
+    /// The debugger's last full report.
+    state: Json,
+    stops: BTreeSet<u64>,
     pub done: bool,
 }
 
@@ -339,8 +397,12 @@ impl App {
             history: vec![],
             prompt: None,
             popup: None,
-            message: "? ask · / filter · : go to · x xrefs · n rename · ; comment · v view · Tab pane · F1 keys".into(),
+            message: "? ask · / filter · : go to · x xrefs · n rename · ; comment · d debug · v view · F1 keys".into(),
             size,
+            path: None,
+            debug: None,
+            state: Json::Null,
+            stops: BTreeSet::new(),
             done: false,
         };
         app.fill_list();
@@ -878,7 +940,173 @@ impl App {
                 };
             }
             Ask::Question => self.question(&text),
+            Ask::Debug => self.start_debugging(text.trim()),
+            Ask::Answer => match parse_number(&text) {
+                Some(v) => self.command("answer", vec![("value".into(), Json::U64(v))]),
+                None => self.message = format!("{text:?} is not a number"),
+            },
         }
+    }
+
+    /// Numbers emulate the function on display, `run` starts the program, and
+    /// `host:port` connects to a debug server.
+    fn start_debugging(&mut self, how: &str) {
+        let words: Vec<String> = how.split_whitespace().map(str::to_string).collect();
+        let s = if words.first().is_some_and(|w| w == "run") {
+            match &self.path {
+                Some(p) => repx_debug::Session::launch(&self.a, p, &words[1..]),
+                None => Err("this file isn't a program on disk".into()),
+            }
+        } else if words.len() == 1 && how.contains(':') {
+            repx_debug::Session::connect(&self.a, how)
+        } else {
+            match words
+                .iter()
+                .map(|w| parse_number(w))
+                .collect::<Option<Vec<u64>>>()
+            {
+                Some(args) => Ok(repx_debug::Session::emulate(&self.a, self.cur, &args)),
+                None => Err("type numbers, `run [ARGS]`, or HOST:PORT".into()),
+            }
+        };
+        match s {
+            Ok(mut s) => {
+                for b in &self.stops {
+                    let _ = s.toggle_breakpoint(*b);
+                }
+                self.debug = Some(s);
+                self.command("state", vec![]);
+            }
+            Err(e) => self.message = e,
+        }
+    }
+
+    fn command(&mut self, act: &str, mut more: Vec<(String, Json)>) {
+        let Some(s) = &mut self.debug else { return };
+        more.insert(0, ("act".into(), Json::str(act)));
+        match s.request(&self.a, &Json::Object(more)) {
+            Ok(j) => self.arrived(j),
+            Err(e) => self.message = e,
+        }
+    }
+
+    /// Whether the program is running and needs [`tick`](Self::tick).
+    pub fn running(&self) -> bool {
+        self.debug
+            .as_ref()
+            .is_some_and(|s| s.status == Status::Running)
+    }
+
+    /// Look at a running program again.
+    pub fn tick(&mut self) {
+        if self.running() {
+            self.command("poll", vec![]);
+        }
+    }
+
+    fn field<'j>(j: &'j Json, k: &str) -> &'j str {
+        j.get(k).and_then(Json::as_str).unwrap_or("")
+    }
+
+    fn arrived(&mut self, j: Json) {
+        let took = j.get("took_us").and_then(Json::as_u64).unwrap_or(0);
+        self.message = format!("{}: {}", Self::field(&j, "mode"), Self::field(&j, "reason"));
+        if took > 0 && !self.running() {
+            let _ = write!(self.message, "  ({} µs)", took);
+        }
+        let out = Self::field(&j, "output");
+        if !out.trim().is_empty() {
+            let _ = write!(
+                self.message,
+                "  output: {}",
+                out.trim().replace('\n', " ⏎ ")
+            );
+        }
+        if j.get("import").is_some() {
+            self.prompt = Some((Ask::Answer, "0".into()));
+        }
+        if let Some(Json::Array(b)) = j.get("breakpoints") {
+            self.stops = b.iter().filter_map(|b| parse_number(b.as_str()?)).collect();
+        }
+        if matches!(j.get("inside"), Some(Json::Bool(true))) {
+            // Setting a breakpoint must not move the cursor; moving must.
+            let before = parse_number(Self::field(&self.state, "pc"));
+            let now = parse_number(Self::field(&j, "pc"));
+            if let Some(pc) = now.filter(|_| now != before) {
+                let here = self
+                    .code
+                    .iter()
+                    .position(|r| r.addr == Some(pc) && r.spans.len() > 1);
+                self.focus = Focus::Code;
+                if matches!(self.view, View::Hex | View::Pseudo) {
+                    self.view = View::Split;
+                }
+                match here {
+                    Some(i) if self.a.function_at(pc).is_some_and(|f| f.addr == self.cur) => {
+                        self.line = i;
+                    }
+                    _ => self.open(pc, Some(pc)),
+                }
+            }
+        }
+        self.state = j;
+    }
+
+    fn pc(&self) -> Option<u64> {
+        self.debug.as_ref()?;
+        parse_number(Self::field(&self.state, "pc"))
+    }
+
+    /// Registers, then the stack, in place of the pseudo-C.
+    fn machine(&self, width: usize) -> Vec<Row> {
+        let list = |k: &str| self.state.get(k).and_then(Json::as_array).unwrap_or(&[]);
+        let plain = |spans: Spans| Row {
+            spans,
+            ..Row::default()
+        };
+        let mut rows = vec![];
+        let regs = list("registers");
+        let columns = if width >= 74 { 2 } else { 1 };
+        let high = regs.len().div_ceil(columns);
+        let room = (width / columns).saturating_sub(24);
+        for y in 0..high {
+            let mut spans: Spans = vec![];
+            for r in (0..columns).filter_map(|c| regs.get(y + c * high)) {
+                let changed = matches!(r.get("changed"), Some(Json::Bool(true)));
+                let value = Self::field(r, "value");
+                let note: String = Self::field(r, "note").chars().take(room).collect();
+                spans.push((Style::Dim, format!(" {:<4}", Self::field(r, "name"))));
+                spans.push((
+                    if changed { Style::Error } else { Style::Text },
+                    format!("{value:<19}"),
+                ));
+                spans.push((Style::Accent, format!("{note:<room$}")));
+            }
+            rows.push(plain(spans));
+        }
+        if let Some(Json::Object(f)) = self.state.get("flags") {
+            let spans = f.iter().map(|(n, v)| match v {
+                Json::Bool(true) => (Style::Bar, format!(" {n} ")),
+                _ => (Style::Dim, format!(" {n} ")),
+            });
+            rows.push(plain(spans.collect()));
+        }
+        rows.push(plain(vec![(Style::Title, " calls".into())]));
+        for f in list("frames") {
+            rows.push(plain(vec![
+                (Style::Dim, format!("  {:<14} ", Self::field(f, "addr"))),
+                (Style::Call, Self::field(f, "name").into()),
+            ]));
+        }
+        rows.push(plain(vec![(Style::Title, " stack".into())]));
+        for s in list("stack") {
+            rows.push(plain(vec![
+                (Style::Dim, format!("  {:<14} ", Self::field(s, "addr"))),
+                (Style::Text, format!("{:<19}", Self::field(s, "value"))),
+                (Style::Accent, Self::field(s, "note").into()),
+            ]));
+        }
+        rows
     }
 
     fn page(&self) -> usize {
@@ -924,6 +1152,9 @@ impl App {
                 self.fill_list();
             }
             self.prompt = Some((what, text));
+            return;
+        }
+        if self.debugger_key(k) {
             return;
         }
         match k {
@@ -1035,6 +1266,64 @@ impl App {
         }
     }
 
+    /// Keys that drive the debugger, the same as in the GUI, with letters for
+    /// terminals that keep function keys to themselves.
+    fn debugger_key(&mut self, k: Key) -> bool {
+        if self.popup.is_some() {
+            return false;
+        }
+        let cursor = |s: &Self| s.active().get(s.line).and_then(|r| r.addr);
+        match k {
+            Key::Char('d') if self.debug.is_none() => {
+                self.prompt = Some((Ask::Debug, String::new()));
+                return true;
+            }
+            Key::Char('b') | Key::F(2, _) => {
+                if let Some(at) = cursor(self).filter(|_| self.focus == Focus::Code) {
+                    if self.debug.is_some() {
+                        self.command("break", vec![("addr".into(), Json::U64(at))]);
+                    } else if !self.stops.remove(&at) {
+                        self.stops.insert(at);
+                    }
+                }
+                return true;
+            }
+            _ if self.debug.is_none() => return false,
+            _ => {}
+        }
+        if self.running() {
+            if matches!(k, Key::Char('p' | ' ') | Key::Esc) {
+                self.command("pause", vec![]);
+            }
+            return !matches!(k, Key::Char('q'));
+        }
+        let act = match k {
+            Key::Char('s') | Key::F(7, false) => "step",
+            Key::Char('o') | Key::F(8, _) => "over",
+            Key::Char('u') => "out",
+            Key::Char('c') | Key::F(9, false) => "go",
+            Key::Char('B') | Key::F(7, true) => "back",
+            Key::Char('R') | Key::F(9, true) => "rewind",
+            Key::Char('f') if self.debug.as_ref().is_some_and(|s| s.mode() == "live") => "fork",
+            Key::Char('f') => "rejoin",
+            Key::Char('t') | Key::F(4, _) => {
+                if let Some(at) = cursor(self) {
+                    self.command("to", vec![("addr".into(), Json::U64(at))]);
+                }
+                return true;
+            }
+            Key::Char('D') => {
+                self.debug = None;
+                self.state = Json::Null;
+                self.message = "debugging ended".into();
+                return true;
+            }
+            _ => return false,
+        };
+        self.command(act, vec![]);
+        true
+    }
+
     fn help(&mut self) {
         let rows = [
             "↑ ↓ PgUp PgDn Home End   move          Enter   follow call, jump or data",
@@ -1046,6 +1335,11 @@ impl App {
             "n   rename (suggests a name from what the function does)",
             ";   comment              ?   ask a question about the program",
             "q   quit                 the mouse works too",
+            "",
+            "d   debug: numbers emulate this function, run [ARGS], or HOST:PORT",
+            "b   breakpoint (F2)      c   continue (F9)     p   pause",
+            "s   step into (F7)       o   step over (F8)    u   out   t   to here (F4)",
+            "B   step back            R   rewind            f   fork or rejoin   D   end",
         ];
         self.popup = Some(Popup {
             title: "keys".into(),
@@ -1182,7 +1476,30 @@ impl App {
         if rows.is_empty() {
             s.line(x, 1, cw, &[(Style::Dim, "no code to show".into())], false);
         }
-        if split {
+        let pc = self.pc();
+        for y in 0..body {
+            let Some(at) = rows
+                .get(self.scroll + y)
+                .filter(|r| r.spans.len() > 1 && r.target != Some(0))
+            else {
+                continue;
+            };
+            let first = self.scroll + y > 0;
+            if at.addr.is_some_and(|a| self.stops.contains(&a)) && first {
+                s.mark(x, y + 1, '●', Style::Error);
+            }
+            if at.addr.is_some() && at.addr == pc && first {
+                s.mark(x + 1, y + 1, '▶', Style::Jump);
+            }
+        }
+        if split && self.debug.is_some() {
+            let shown = self.machine(cw - left - 1);
+            for y in 0..body {
+                s.line(x + left, y + 1, 1, &[(Style::Dim, "│".into())], false);
+                let spans = shown.get(y).map_or(&[][..], |r| &r.spans);
+                s.line(x + left + 1, y + 1, cw - left - 1, spans, false);
+            }
+        } else if split {
             // Keep the pseudo-C line for the instruction under the cursor in view.
             let at = rows.get(self.line).and_then(|r| r.addr);
             let mine = at.and_then(|at| {
@@ -1249,6 +1566,10 @@ impl App {
                     Ask::Rename(a) => format!("name for 0x{a:x}: "),
                     Ask::Comment(a) => format!("comment at 0x{a:x}: "),
                     Ask::Question => "ask: ".to_string(),
+                    Ask::Debug => {
+                        "debug (numbers emulate this function; run [ARGS]; HOST:PORT): ".to_string()
+                    }
+                    Ask::Answer => format!("{}. Return: ", Self::field(&self.state, "reason")),
                 };
                 vec![
                     (Style::Accent, label),
@@ -1298,6 +1619,18 @@ fn parse_key(b: &[u8]) -> (usize, Option<Key>) {
                 (b'~', "5") => Some(Key::PageUp),
                 (b'~', "6") => Some(Key::PageDown),
                 (b'P', _) | (b'~', "11") => Some(Key::Char('H')),
+                (b'Q', _) | (b'~', "12") => Some(Key::F(2, false)),
+                (b'S', _) | (b'~', "14") => Some(Key::F(4, false)),
+                (b'~', m) => {
+                    let (n, mods) = m.split_once(';').unwrap_or((m, "1"));
+                    let f = match n {
+                        "18" => 7,
+                        "19" => 8,
+                        "20" => 9,
+                        _ => 0,
+                    };
+                    (f > 0).then_some(Key::F(f, mods == "2"))
+                }
                 (b'M', m) if m.starts_with('<') => {
                     let n: Vec<u16> = m[1..].split(';').filter_map(|x| x.parse().ok()).collect();
                     match n[..] {
@@ -1335,10 +1668,16 @@ fn parse_key(b: &[u8]) -> (usize, Option<Key>) {
 }
 
 /// Run until the user quits.
-pub fn run(a: Analysis, title: String, project: Project) -> std::io::Result<()> {
+pub fn run(
+    a: Analysis,
+    title: String,
+    project: Project,
+    path: Option<String>,
+) -> std::io::Result<()> {
     use std::io::{Read, Write};
     let size = term::size().ok_or_else(|| std::io::Error::other("the terminal interface needs a terminal; use `repx disasm` or `repx decompile` in scripts"))?;
     let mut app = App::new(a, title, project, size);
+    app.path = path;
     let _raw = term::Raw::enter()?;
     let mut out = std::io::stdout();
     let mut shown: Option<Screen> = None;
@@ -1352,7 +1691,9 @@ pub fn run(a: Analysis, title: String, project: Project) -> std::io::Result<()> 
         out.flush()?;
         shown = Some(next);
         // Wake now and then to notice a resize.
-        if !term::wait(250) {
+        // A running program is polled, which itself waits a moment.
+        if !term::wait(if app.running() { 0 } else { 250 }) {
+            app.tick();
             if pending == [0x1b] {
                 pending.clear();
                 app.key(Key::Esc);
@@ -1629,6 +1970,45 @@ mod tests {
         a.key(Key::Back);
         assert!(a.draw().row(0).ends_with("start"));
         assert_eq!(a.line, i, "the cursor returns to the call");
+    }
+
+    #[test]
+    fn emulating_a_function_in_both_directions() {
+        let mut a = app(170, 44);
+        a.key(Key::Char(':'));
+        keys(&mut a, "tree_sum");
+        a.key(Key::Enter);
+        a.key(Key::Char('d'));
+        keys(&mut a, "0");
+        a.key(Key::Enter);
+        let t = a.draw().text();
+        assert!(
+            t.contains("emulated: ready") && t.contains("rdi") && t.contains(" stack"),
+            "{t}"
+        );
+        assert!(t.contains('▶'), "{t}");
+        a.key(Key::Char('s'));
+        a.key(Key::F(7, false));
+        assert!(a.message.contains("stepped"), "{}", a.message);
+        a.key(Key::Char('B'));
+        a.key(Key::F(7, true));
+        assert_eq!(a.state.get("count").and_then(Json::as_u64), Some(0));
+        a.key(Key::Down);
+        a.key(Key::Down);
+        a.key(Key::Char('b'));
+        assert!(a.stops.len() == 1 && a.draw().text().contains('●'));
+        a.key(Key::Char('b'));
+        a.key(Key::Char('c'));
+        while a.running() {
+            a.tick();
+        }
+        assert!(a.message.contains("returned 0x0"), "{}", a.message);
+        a.key(Key::Char('D'));
+        assert!(a.draw().text().contains("tree_sum("), "pseudo-C is back");
+        a.key(Key::Char('d'));
+        keys(&mut a, "run away");
+        a.key(Key::Enter);
+        assert!(a.message.contains("isn't a program"), "{}", a.message);
     }
 
     #[test]

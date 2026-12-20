@@ -378,7 +378,10 @@ pub fn run_tui(bytes: &[u8], args: &Args) -> ExitCode {
         .file_name()
         .map_or(path.into(), |n| n.to_string_lossy().into_owned());
     let project = repx_assist::project::Project::open(repx_core::triage(bytes).content_hash);
-    match crate::tui::run(a, title, project) {
+    // Only a whole file on disk can be run, not an archive member.
+    let full = std::fs::canonicalize(path).ok();
+    let full = full.map(|p| p.to_string_lossy().into_owned());
+    match crate::tui::run(a, title, project, full) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => fail(e),
     }

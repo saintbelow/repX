@@ -70,6 +70,15 @@ export function layout(blocks, rowsOf) {
     }
   }
   const edges = succ.flatMap((s, u) => s.map(([v, kind], i) => ({ u, v, kind, slot: (i + 1) / (s.length + 1), back: rank[v] <= rank[u] })));
+  // An edge that skips layers goes through the nearest gap, not behind blocks.
+  for (const e of edges) {
+    if (e.back || rank[e.v] - rank[e.u] < 2) continue;
+    const a = nodes[e.u], b = nodes[e.v], x1 = a.x + a.w * e.slot, x2 = b.x + b.w / 2;
+    const between = layers.slice(rank[e.u] + 1, rank[e.v]).flat().map((u) => nodes[u]);
+    const clear = (x) => between.every((n) => x < n.x - 8 || x > n.x + n.w + 8);
+    const ways = [x1, x2, ...between.flatMap((n) => [n.x - 14, n.x + n.w + 14])].filter(clear);
+    e.via = ways.sort((p, q) => Math.abs(p - x1) + Math.abs(p - x2) - Math.abs(q - x1) - Math.abs(q - x2))[0];
+  }
   return { nodes, edges };
 }
 
@@ -179,7 +188,8 @@ export class Graph {
         k.lineTo(x1, y1 + 12); k.lineTo(side, y1 + 12); k.lineTo(side, y2 - 16); k.lineTo(x2, y2 - 16); k.lineTo(x2, y2 - 5);
       } else {
         const mid = y2 - GAP_Y / 2 + (e.slot - 0.5) * 14;
-        k.lineTo(x1, mid); k.lineTo(x2, mid); k.lineTo(x2, y2 - 5);
+        if (e.via !== undefined && e.via !== x1) { const y = y1 + GAP_Y / 2 + (e.slot - 0.5) * 14; k.lineTo(x1, y); k.lineTo(e.via, y); k.lineTo(e.via, mid); } else k.lineTo(x1, mid);
+        k.lineTo(x2, mid); k.lineTo(x2, y2 - 5);
       }
       k.stroke();
       k.beginPath(); k.moveTo(x2 - 4, y2 - 7); k.lineTo(x2 + 4, y2 - 7); k.lineTo(x2, y2); k.fill();
@@ -202,7 +212,7 @@ export class Graph {
         if (r.addr && r.addr === this.pc) { k.fillStyle = v("accent"); k.fillRect(n.x + 1, y, 4, LINE); k.globalAlpha = 0.18; k.fillRect(n.x + 1, y, n.w - 2, LINE); k.globalAlpha = 1; }
         if (this.stops.has(r.addr)) { k.fillStyle = v("ret"); k.beginPath(); k.arc(n.x + 6, y + LINE / 2, 3.2, 0, 7); k.fill(); }
         let x = n.x + PAD;
-        for (const [t, cls] of r) { k.fillStyle = v({ a: "dim", dim: "dim", call: "call", jump: "jump", branch: "jump", return: "ret", stop: "ret", str: "str", note: "note", label: "accent" }[cls] || "text"); k.fillText(t, x, y + LINE / 2); x += t.length * CHAR; }
+        for (const [t, cls] of r) { k.fillStyle = v({ a: "dim", dim: "dim", call: "call", jump: "jump", branch: "jump", return: "ret", stop: "ret", str: "str", note: "note", label: "second" }[cls.replace(/^m /, "")] || "text"); k.fillText(t, x, y + LINE / 2); x += t.length * CHAR; }
       });
       k.restore();
     }
