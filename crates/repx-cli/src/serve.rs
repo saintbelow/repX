@@ -39,6 +39,7 @@ struct Server {
     port: u16,
     engine: Mutex<Engine>,
     memory: Mutex<Memory>,
+    atlas_locks: [Mutex<()>; 3],
 }
 
 pub fn run_serve(args: &Args) -> ExitCode {
@@ -62,6 +63,7 @@ pub fn run_serve(args: &Args) -> ExitCode {
     let state = Arc::new(Server {
         site: site.clone(),
         port,
+        atlas_locks: [Mutex::new(()), Mutex::new(()), Mutex::new(())],
         engine: Mutex::new(Engine::Loading(spec.clone())),
         memory: Mutex::new(Memory::load(&Memory::default_path())),
     });
@@ -232,6 +234,16 @@ fn handle(st: &Server, mut s: TcpStream) -> std::io::Result<()> {
             );
         }
         return match (req.method.as_str(), req.path.as_str()) {
+            (
+                "GET",
+                "/api/atlas/sinkholes"
+                | "/api/atlas/controllers"
+                | "/api/atlas/claims"
+                | "/api/atlas/sensor",
+            ) => atlas(st, &req.path, &mut s),
+            ("GET", path) if path.starts_with("/api/atlas/tag/") && path.len() <= 160 => {
+                atlas(st, path, &mut s)
+            }
             ("GET", "/api/remx") => json(&mut s, "200 OK", &status(st)),
             ("POST", "/api/remx/chat") => chat(st, &req, &mut s),
             ("GET", "/api/remx/memory") => memory(st, &req, &mut s),
@@ -490,6 +502,31 @@ fn percent_decode(s: &str) -> String {
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Use the collector bundled at compile time, including when serving a custom site directory.
+fn atlas(st: &Server, path: &str, stream: &mut TcpStream) -> std::io::Result<()> {
+    let layer = percent_decode(path.trim_start_matches("/api/atlas/"));
+    let _guard = match layer.as_str() {
+        tag if tag.starts_with("tag/") => Some(st.atlas_locks[0].lock().unwrap()),
+        "sinkholes" => Some(st.atlas_locks[0].lock().unwrap()),
+        "claims" => Some(st.atlas_locks[1].lock().unwrap()),
+        "controllers" => Some(st.atlas_locks[2].lock().unwrap()),
+        _ => None,
+    };
+    let output = std::process::Command::new(if cfg!(windows) { "python" } else { "python3" })
+        .args(["-I", "-c", include_str!("../../../tools/atlas.py"), &layer])
+        .output();
+    match output {
+        Ok(out) if out.status.success() => {
+            respond(stream, "200 OK", "application/json", &out.stdout)
+        }
+        _ => error(
+            stream,
+            "503 Service Unavailable",
+            "Atlas collector unavailable. Check Python 3.8+ and the local cache directory.",
+        ),
+    }
 }
 
 fn mime(path: &Path) -> &'static str {

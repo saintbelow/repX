@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-theme="auto" data-window-store="repx-atlas-windows">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Malware Atlas · repX</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23050805'/%3E%3Cpath d='M3 3h6v1h1v3H9v1H7v1h1v1h1v1h1v2H8v-1H7v-1H6V9H5v4H3z' fill='%235dfc86'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="atlas.css">
+  <script type="module" src="atlas.js"></script>
+</head>
+<body>
+  <a class="skip" href="#atlas">Skip to Malware Atlas</a>
+  <header class="menubar">
+    <a class="brand" href="../index.html" aria-label="repX home">▌repX</a>
+    <nav aria-label="Workspaces">
+      <a href="../index.html#inspect">INSPECT</a>
+      <a href="../index.html#shell">SHELL</a>
+      <a href="#atlas" aria-current="page">ATLAS</a>
+    </nav>
+    <details class="fx-menu">
+      <summary aria-label="Display effects">FX</summary>
+      <div class="fx-panel">
+        <p class="fx-h">DISPLAY EFFECTS</p>
+        <label><input type="checkbox" data-fx="scan"> SCANLINES</label>
+        <label><input type="checkbox" data-fx="glow"> PHOSPHOR GLOW</label>
+        <label><input type="checkbox" data-fx="refresh"> REFRESH BAND</label>
+        <label><input type="checkbox" data-fx="motion"> MOTION <span class="dim">(map transitions)</span></label>
+        <p class="fx-actions"><button type="button" class="key small" data-fx-all="off">[ ALL OFF ]</button> <button type="button" class="key small ghost" data-fx-all="on">[ ALL ON ]</button></p>
+      </div>
+    </details>
+    <div class="themes" role="group" aria-label="Display phosphor">
+      <span class="themes-label" aria-hidden="true">CRT</span>
+      <button type="button" data-set-theme="green" aria-pressed="false" title="P1 green phosphor">GRN</button>
+      <button type="button" data-set-theme="amber" aria-pressed="false" title="P3 amber phosphor">AMB</button>
+      <button type="button" data-set-theme="cyan" aria-pressed="false" title="repX cyan">CYN</button>
+      <button type="button" data-set-theme="paper" aria-pressed="false" title="Line-printer paper (light)">PPR</button>
+    </div>
+  </header>
+  <main>
+    <section id="atlas" class="win" aria-labelledby="atlas-h">
+      <h1 class="win-title" id="atlas-h">[ MALWARE ATLAS ]</h1>
+      <nav class="tabs layers" aria-label="Observation layers">
+        <button type="button" data-layer="sinkholes" aria-pressed="true">Botnet sinkholes</button>
+        <button type="button" data-layer="controllers" aria-pressed="false">Botnet controllers</button>
+        <button type="button" data-layer="claims" aria-pressed="false">Ransomware claims</button>
+        <button type="button" data-layer="sensor" aria-pressed="false">Live sensor</button>
+      </nav>
+      <p class="win-sub" id="summary">Infected devices observed contacting botnet sinkholes.</p>
+      <div class="atlas-workspace">
+        <div class="map-pane">
+          <div class="result-bar">
+            <p class="result-title"><span class="dim" id="metric-label">Reported IP addresses</span> <b id="metric">—</b></p>
+            <div class="result-actions" aria-label="Projection">
+              <button class="key small" id="globe" aria-pressed="true">[ GLOBE ]</button>
+              <button class="key small ghost" id="flat" aria-pressed="false">[ FLAT ]</button>
+            </div>
+          </div>
+          <div class="atlas-screen"><canvas id="earth" aria-label="Observation map. Use the location list to select a point by keyboard."></canvas></div>
+          <div class="map-tools">
+            <span class="dim" id="legend">Marker size shows count</span>
+            <div><button class="key small ghost" id="out" aria-label="Zoom out">[ − ]</button>
+              <button class="key small ghost" id="reset" aria-label="Reset map view">[ RESET ]</button>
+              <button class="key small ghost" id="in" aria-label="Zoom in">[ + ]</button></div>
+          </div>
+        </div>
+        <section class="pane-box location-pane">
+          <h3>LOCATIONS <span id="country-count" class="dim">—</span></h3>
+          <p class="field"><label for="search">FILTER&gt;</label> <input type="search" id="search" placeholder="country or code" spellcheck="false"></p>
+          <div id="countries" class="fn-list country-list" aria-label="Reported locations"></div>
+          <p id="selection" class="selection dim" aria-live="polite">Select a location.</p>
+        </section>
+      </div>
+    </section>
+    <section id="reports" class="win" aria-labelledby="reports-h">
+      <h2 class="win-title" id="reports-h">[ FEED DETAILS ]</h2>
+      <div class="details-grid">
+        <section class="pane-box label-pane"><h3 id="labels-heading">MALWARE TAGS</h3>
+          <div class="labels" id="labels"></div><p class="small-note dim" id="labels-note"></p></section>
+        <section class="pane-box source"><h3>SOURCE</h3><p id="timing"></p><p class="dim" id="coverage"></p>
+          <a id="source-link" href="https://dashboard.shadowserver.org/">Publisher data ↗</a></section>
+      </div>
+    </section>
+  </main>
+  <footer class="statusbar" aria-label="Status">
+    <span id="state" role="status">Connecting</span><span aria-hidden="true">│</span>
+    <nav id="taskbar" class="taskbar" aria-label="Windows"></nav>
+  </footer>
+</body>
+</html>
