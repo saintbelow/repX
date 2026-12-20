@@ -6,6 +6,7 @@
 
 mod ask_cmd;
 mod design;
+mod gui;
 mod native_cmd;
 mod notes_cmd;
 mod serve;
@@ -63,6 +64,7 @@ fn main() -> ExitCode {
         "ask" => with_file(&args, 1, ask_cmd::run_ask),
         "chat" => with_file(&args, 1, ask_cmd::run_chat),
         "diff" => ask_cmd::run_diff(&args),
+        "gui" => gui::run_gui(&args),
         "tui" => with_file(&args, 1, native_cmd::run_tui),
         "note" | "remember" => notes_cmd::run_note(&args),
         "notes" | "memory" => notes_cmd::run_notes(&args),
@@ -153,6 +155,7 @@ struct Args {
     // `serve` options
     port: Option<u16>,
     site: Option<String>,
+    no_open: bool,
     errors: Vec<String>,
 }
 
@@ -172,6 +175,7 @@ impl Args {
                 "--json" => a.json = true,
                 // repX 0.1 scripts pass these; repX never contacts a model now.
                 "--offline" | "--no-model" => {}
+                "--no-open" => a.no_open = true,
                 "--min" => {
                     a.min = value("--min").and_then(|v| parse_num(&mut a.errors, "--min", &v))
                 }

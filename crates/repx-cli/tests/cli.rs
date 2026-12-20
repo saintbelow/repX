@@ -461,3 +461,87 @@ fn raw_code_needs_an_architecture() {
     );
     std::fs::remove_dir_all(d).unwrap();
 }
+
+#[test]
+fn gui_needs_its_token_and_its_own_origin() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let d = scratch("gui");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_repx"))
+        .args(["gui", &format!("{FIX}mind_x64.o"), "--no-open"])
+        .env("NO_COLOR", "1")
+        .env("REPX_PROJECTS", &d)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let result = std::panic::catch_unwind(|| {
+        let url = line
+            .split_whitespace()
+            .find(|w| w.starts_with("http://"))
+            .expect(&line);
+        let (host, token) = url
+            .strip_prefix("http://")
+            .unwrap()
+            .split_once("/#")
+            .unwrap();
+        assert!(token.len() >= 32, "{token}");
+        let send = |raw: String| -> String {
+            let mut s = std::net::TcpStream::connect(host).unwrap();
+            s.write_all(raw.as_bytes()).unwrap();
+            let mut out = Vec::new();
+            let _ = s.read_to_end(&mut out);
+            String::from_utf8_lossy(&out).into_owned()
+        };
+        let call = |body: &str, extra: &str| {
+            send(format!("POST /api/workbench HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\n\r\n{body}", body.len()))
+        };
+        let auth = format!("X-Repx-Token: {token}\r\n");
+        let page = send(format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n"));
+        assert!(
+            page.contains("200 OK") && page.contains("Open a program") && !page.contains(token)
+        );
+        for asset in ["app.js", "graph.js", "style.css"] {
+            assert!(
+                send(format!("GET /{asset} HTTP/1.1\r\nHost: {host}\r\n\r\n")).contains("200 OK"),
+                "{asset}"
+            );
+        }
+        let info = r#"{"do":"info"}"#;
+        assert!(call(info, "").starts_with("HTTP/1.1 403"), "no token");
+        assert!(
+            call(info, "X-Repx-Token: guess\r\n").starts_with("HTTP/1.1 403"),
+            "wrong token"
+        );
+        assert!(
+            call(info, &format!("{auth}Origin: https://evil.example\r\n"))
+                .starts_with("HTTP/1.1 403"),
+            "other origin"
+        );
+        assert!(call(info, &auth).contains("\"arch\":\"x86-64\""));
+        // A rename is kept on disk, so the next session and the TUI see it.
+        let r = call(r#"{"do":"rename","addr":"0x400000","name":"fnv"}"#, &auth);
+        assert!(r.contains("\"name\":\"fnv\""), "{r}");
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        let bad = "not a program";
+        let o = send(format!("POST /api/open?name=x HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/octet-stream\r\n{auth}Content-Length: {}\r\n\r\n{bad}", bad.len()));
+        assert!(o.contains("no native code"), "{o}");
+        assert!(
+            call(info, &auth).contains("mind_x64.o"),
+            "a failed open keeps the current file"
+        );
+        let x = send(format!(
+            "GET /api/export HTTP/1.1\r\nHost: {host}\r\n{auth}\r\n"
+        ));
+        assert!(x.contains("\u{7f}ELF"), "the exported file is the program");
+    });
+    let _ = child.kill();
+    let _ = child.wait();
+    std::fs::remove_dir_all(d).unwrap();
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}

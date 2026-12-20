@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Everything comes from this origin; nothing is ever sent elsewhere. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <title>repX</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2310151a'/%3E%3Cpath d='M3 3h6v1h1v3H9v1H7v1h1v1h1v1h1v2H8v-1H7v-1H6V9H5v4H3z' fill='%2354d98c'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <span class="brand">repX</span>
+    <span id="file" class="file"></span>
+    <nav id="views" aria-label="Views">
+      <button data-view="split" aria-pressed="true">Code</button>
+      <button data-view="graph" aria-pressed="false">Graph</button>
+      <button data-view="hex" aria-pressed="false">Hex</button>
+    </nav>
+    <form id="goto" role="search"><input id="goto-input" aria-label="Go to a name or address" placeholder="Go to name or address" autocomplete="off" spellcheck="false"><kbd>g</kbd></form>
+    <button id="open">Open…</button>
+    <button id="save" hidden>Save patched copy</button>
+    <input id="picker" type="file" hidden>
+  </header>
+
+  <main id="desk" hidden>
+    <section id="side" aria-label="Contents">
+      <div class="tabs" role="tablist" aria-label="Lists">
+        <button role="tab" data-list="functions" aria-selected="true">Functions</button>
+        <button role="tab" data-list="strings" aria-selected="false">Strings</button>
+        <button role="tab" data-list="imports" aria-selected="false">Imports</button>
+      </div>
+      <div class="filter"><input id="filter" aria-label="Filter the list" placeholder="Filter" autocomplete="off" spellcheck="false"><span id="count"></span></div>
+      <div id="list" class="vlist" tabindex="0" role="listbox" aria-label="List"></div>
+    </section>
+    <div class="grip" data-resize="side" role="separator" aria-orientation="vertical"></div>
+
+    <section id="center" aria-label="Code">
+      <div id="heading"><h1 id="name"></h1><span id="facts"></span></div>
+      <div id="panes">
+        <div id="listing" class="vlist code" tabindex="0" role="listbox" aria-label="Disassembly"></div>
+        <div class="grip" data-resize="listing" role="separator" aria-orientation="vertical"></div>
+        <div id="pseudo" class="vlist code" tabindex="0" role="listbox" aria-label="Pseudo-C"></div>
+        <canvas id="graph" tabindex="0" hidden aria-label="Control-flow graph. The Code view has the same content as text."></canvas>
+        <div id="hex" class="vlist code" tabindex="0" role="listbox" aria-label="Hex" hidden></div>
+      </div>
+    </section>
+    <div class="grip" data-resize="info" role="separator" aria-orientation="vertical"></div>
+
+    <aside id="info" aria-label="Details">
+      <section id="about"></section>
+      <section id="refs"></section>
+      <section id="patches"></section>
+      <section id="ask">
+        <h2>Ask about this program</h2>
+        <div id="talk" aria-live="polite"></div>
+        <form id="question"><input id="q" aria-label="Question" placeholder="who calls malloc?" autocomplete="off"><button>Ask</button></form>
+      </section>
+    </aside>
+  </main>
+
+  <section id="welcome">
+    <h1>Open a program</h1>
+    <p>Drop an executable, library or object file here. It is read on this machine and never uploaded.</p>
+    <p><button id="open-2" class="primary">Choose a file…</button></p>
+    <p id="why" role="alert"></p>
+  </section>
+
+  <footer><span id="status" role="status"></span><span class="keys"><kbd>Enter</kbd> follow <kbd>Esc</kbd> back <kbd>x</kbd> xrefs <kbd>n</kbd> rename <kbd>;</kbd> comment <kbd>/</kbd> filter <kbd>?</kbd> ask</span></footer>
+
+  <dialog id="prompt"><form method="dialog"><label id="prompt-label" for="prompt-input"></label><input id="prompt-input" autocomplete="off" spellcheck="false"><p id="prompt-error" role="alert"></p><div><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Save</button></div></form></dialog>
+</body>
+</html>

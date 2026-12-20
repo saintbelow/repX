@@ -187,3 +187,17 @@ fn diff_finds_only_what_changed() {
     assert_eq!(changed[0].old, Some(f.addr));
     assert!(changed[0].similarity > 0.9);
 }
+
+#[test]
+fn ordinary_constants_are_not_references() {
+    // make_code passes 4096 to mprotect; that is a size, not a pointer.
+    let a = analysis(X64);
+    let code = a.find("make_code").unwrap();
+    assert!(
+        code.refs
+            .iter()
+            .all(|r| a.image.imports.contains_key(&r.to)),
+        "{:?}",
+        code.refs
+    );
+}

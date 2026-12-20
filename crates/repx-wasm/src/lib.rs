@@ -287,6 +287,51 @@ impl WasmModuleHandle {
     }
 }
 
+/// One open program: functions, disassembly, pseudo-C, behaviour, questions and
+/// patches, through the same JSON requests `repx gui` uses.
+///
+/// ```js
+/// const w = new Workbench("a.out", bytes);             // throws if not native code
+/// const info = JSON.parse(w.call('{"do":"info"}'));
+/// const fn = JSON.parse(w.call('{"do":"function","addr":"0x1000"}'));
+/// ```
+#[wasm_bindgen(js_name = Workbench)]
+pub struct WasmWorkbench {
+    inner: repx_assist::Workbench,
+}
+
+#[wasm_bindgen(js_class = Workbench)]
+impl WasmWorkbench {
+    #[wasm_bindgen(constructor)]
+    pub fn new(title: &str, data: &[u8]) -> Result<WasmWorkbench, JsError> {
+        repx_assist::Workbench::open(title, data, None)
+            .map(|inner| WasmWorkbench { inner })
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// One JSON request in, one JSON reply out.
+    pub fn call(&mut self, request: &str) -> String {
+        self.inner.call_text(request)
+    }
+
+    /// Names and comments, to store and [`attach`](Self::attach) later.
+    pub fn project(&self) -> String {
+        self.inner.project.to_json().to_string()
+    }
+
+    /// Restore saved names and comments; anything unreadable is ignored.
+    pub fn attach(&mut self, saved: &str) {
+        if let Some(p) = repx_assist::project::Project::from_json(saved) {
+            self.inner.attach(p);
+        }
+    }
+
+    /// The file with every patch applied.
+    pub fn exported(&self) -> Vec<u8> {
+        self.inner.export().to_vec()
+    }
+}
+
 /// FNV-1a-64 of the file as `0x…` — the key notes are filed under.
 #[wasm_bindgen]
 pub fn content_hash(data: &[u8]) -> String {

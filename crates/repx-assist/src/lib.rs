@@ -10,6 +10,8 @@
 //!   a confidence and the addresses that support it; and matching functions
 //!   between two programs.
 //! - [`ask`]: questions in plain English, run as queries on the analysis.
+//! - [`workbench`]: one open file behind JSON requests, for the graphical
+//!   interface; includes reversible byte patches.
 //! - [`project`]: the names and comments an analyst gives a file.
 //! - [`notes`]: what the analyst chose to write down, searchable by relevance
 //!   and by file.
@@ -22,8 +24,10 @@ pub mod findings;
 pub mod mind;
 pub mod notes;
 pub mod project;
+pub mod workbench;
 
 pub use ask::{Answer, Session};
 pub use findings::{analyze, Finding, Severity};
 pub use mind::{Belief, Mind};
 pub use notes::{Note, Notebook};
+pub use workbench::Workbench;

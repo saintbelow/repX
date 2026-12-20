@@ -416,7 +416,7 @@ impl Consts {
                     *n as u64
                 };
                 value = Some(v);
-                if image.region(v).is_some() && v >= 0x1000 {
+                if image.region(v).is_some() && v >= 0x1_0000 {
                     found = Some((v, RefKind::Address));
                 }
             }
@@ -433,7 +433,7 @@ impl Consts {
                         if let (Operand::Imm(n), true) =
                             (o, i.len >= 5 && matches!(m, "push" | "mov" | "cmp"))
                         {
-                            if image.region(*n as u64).is_some() && *n >= 0x1000 {
+                            if image.region(*n as u64).is_some() && *n >= 0x1_0000 {
                                 found = Some((*n as u64, RefKind::Address));
                             }
                         }

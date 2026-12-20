@@ -12,16 +12,20 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
+pub fn arch_name(a: &str) -> Result<Arch, String> {
+    Ok(match a {
+        "x64" | "x86-64" | "x86_64" | "amd64" => Arch::X86_64,
+        "x86" | "i386" | "ia32" => Arch::X86,
+        "arm64" | "aarch64" => Arch::AArch64,
+        _ => return Err(format!("--arch {a}: expected x64, x86 or arm64")),
+    })
+}
+
 /// Load and analyze, honoring `--slice`, or `--arch`/`--base` for raw code.
 pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
     let image = match args.arch.as_deref() {
         Some(a) => {
-            let arch = match a {
-                "x64" | "x86-64" | "x86_64" | "amd64" => Arch::X86_64,
-                "x86" | "i386" | "ia32" => Arch::X86,
-                "arm64" | "aarch64" => Arch::AArch64,
-                _ => return Err(fail(format!("--arch {a}: expected x64, x86 or arm64"))),
-            };
+            let arch = arch_name(a).map_err(fail)?;
             Image::raw(bytes, arch, args.base.unwrap_or(0) as u64)
         }
         None => {

@@ -354,7 +354,9 @@ impl Image {
         let (end, is64) = (p.endianness, p.word_size == WordSize::Bits64);
         // Section index -> assigned address.
         let mut at = vec![0u64; p.sections.len()];
-        let mut next = 0x1000u64;
+        // Where non-PIE programs usually load: high enough that ordinary
+        // constants like 4096 aren't mistaken for addresses.
+        let mut next = 0x40_0000u64;
         for (i, s) in p
             .sections
             .iter()

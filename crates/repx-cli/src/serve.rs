@@ -74,16 +74,16 @@ pub fn run_serve(args: &Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-struct Request {
-    method: String,
-    path: String,
-    query: String,
+pub struct Request {
+    pub method: String,
+    pub path: String,
+    pub query: String,
     headers: Vec<(String, String)>,
-    body: Vec<u8>,
+    pub body: Vec<u8>,
 }
 
 impl Request {
-    fn header(&self, k: &str) -> Option<&str> {
+    pub fn header(&self, k: &str) -> Option<&str> {
         self.headers
             .iter()
             .find(|(h, _)| h == k)
@@ -91,7 +91,8 @@ impl Request {
     }
 }
 
-fn read_request(stream: &TcpStream) -> std::io::Result<Option<Request>> {
+/// Read one request whose body is at most `max` bytes.
+pub fn read_request(stream: &TcpStream, max: usize) -> std::io::Result<Option<Request>> {
     let mut r = BufReader::new(stream.try_clone()?);
     let mut line = String::new();
     if r.read_line(&mut line)? == 0 {
@@ -120,7 +121,7 @@ fn read_request(stream: &TcpStream) -> std::io::Result<Option<Request>> {
         .find(|(k, _)| k == "content-length")
         .and_then(|(_, v)| v.parse().ok())
         .unwrap_or(0);
-    if len > 4 << 20 {
+    if len > max {
         return Ok(None);
     }
     let mut body = vec![0u8; len];
@@ -134,20 +135,20 @@ fn read_request(stream: &TcpStream) -> std::io::Result<Option<Request>> {
     }))
 }
 
-fn respond(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
+pub fn respond(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
     write!(
         s,
-        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n",
         body.len()
     )?;
     s.write_all(body)
 }
 
-fn json(s: &mut TcpStream, status: &str, j: &Json) -> std::io::Result<()> {
+pub fn json(s: &mut TcpStream, status: &str, j: &Json) -> std::io::Result<()> {
     respond(s, status, "application/json", j.to_string().as_bytes())
 }
 
-fn error(s: &mut TcpStream, status: &str, msg: &str) -> std::io::Result<()> {
+pub fn error(s: &mut TcpStream, status: &str, msg: &str) -> std::io::Result<()> {
     json(
         s,
         status,
@@ -157,9 +158,9 @@ fn error(s: &mut TcpStream, status: &str, msg: &str) -> std::io::Result<()> {
 
 /// Loopback Host (blocks DNS rebinding) and, when present, a same-origin
 /// Origin (blocks other sites from calling the API through the user's browser).
-fn same_origin(st: &Server, req: &Request) -> bool {
+pub fn same_origin(port: u16, req: &Request) -> bool {
     let ok_host =
-        |h: &str| h == format!("127.0.0.1:{}", st.port) || h == format!("localhost:{}", st.port);
+        |h: &str| h == format!("127.0.0.1:{}", port) || h == format!("localhost:{}", port);
     let host_ok = req.header("host").is_some_and(ok_host);
     let origin_ok = req
         .header("origin")
@@ -168,11 +169,11 @@ fn same_origin(st: &Server, req: &Request) -> bool {
 }
 
 fn handle(st: &Server, mut s: TcpStream) -> std::io::Result<()> {
-    let Some(req) = read_request(&s)? else {
+    let Some(req) = read_request(&s, 4 << 20)? else {
         return Ok(());
     };
     if req.path.starts_with("/api/") {
-        if !same_origin(st, &req) {
+        if !same_origin(st.port, &req) {
             return error(&mut s, "403 Forbidden", "cross-origin request refused");
         }
         if req.method == "POST"
@@ -216,7 +217,7 @@ fn handle(st: &Server, mut s: TcpStream) -> std::io::Result<()> {
     static_file(st, &req, &mut s)
 }
 
-fn query_param(q: &str, key: &str) -> Option<String> {
+pub fn query_param(q: &str, key: &str) -> Option<String> {
     q.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=')?;
         (k == key).then(|| percent_decode(&v.replace('+', " ")))
