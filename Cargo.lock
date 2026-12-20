@@ -59,6 +59,7 @@ name = "repx-assist"
 version = "0.2.0"
 dependencies = [
  "repx-core",
+ "repx-debug",
 ]
 
 [[package]]
@@ -68,6 +69,7 @@ dependencies = [
  "repx-asm",
  "repx-assist",
  "repx-core",
+ "repx-debug",
  "trnx-node",
 ]
 
@@ -76,6 +78,13 @@ name = "repx-core"
 version = "0.2.0"
 dependencies = [
  "repx-asm",
+]
+
+[[package]]
+name = "repx-debug"
+version = "0.2.0"
+dependencies = [
+ "repx-core",
 ]
 
 [[package]]

@@ -546,7 +546,7 @@ impl Lifter {
     }
 
     /// The value of an operand used as a `size`-byte source.
-    fn read(&self, o: &Operand, size: u8) -> Expr {
+    pub(crate) fn read(&self, o: &Operand, size: u8) -> Expr {
         match o {
             Operand::Reg(r) => self.reg(*r),
             Operand::Mem(m) => Expr::Load(
@@ -578,7 +578,7 @@ impl Lifter {
         }
     }
 
-    fn width(&self, o: &Operand) -> u8 {
+    pub(crate) fn width(&self, o: &Operand) -> u8 {
         match o {
             Operand::Reg(r) => r.size(),
             Operand::Mem(m) if m.size != 0 => m.size,
@@ -587,7 +587,7 @@ impl Lifter {
         }
     }
 
-    fn write(&self, o: &Operand, e: Expr) -> Option<Kind> {
+    pub(crate) fn write(&self, o: &Operand, e: Expr) -> Option<Kind> {
         Some(match o {
             Operand::Reg(r) => {
                 let l = loc(*r)?;

@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 repx-core = { path = "../repx-core" }
+repx-debug = { path = "../repx-debug" }
 repx-asm = { path = "../repx-asm" }
 trnx-node = { path = "../trnx-node" }
 repx-assist = { path = "../repx-assist" }

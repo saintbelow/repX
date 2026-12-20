@@ -569,6 +569,7 @@ fn help_lists_every_command() {
     let h = stdout(&repx(&["help"]));
     for c in [
         "gui",
+        "debug",
         "tui",
         "explain",
         "ask",
@@ -603,4 +604,45 @@ fn help_lists_every_command() {
         h.lines().skip(8).all(|l| l.chars().count() <= 84),
         "help fits a terminal"
     );
+}
+
+/// Run `repx debug` with commands on stdin.
+fn debug(args: &[&str], script: &str) -> Output {
+    use std::io::Write;
+    let mut c = Command::new(env!("CARGO_BIN_EXE_repx"))
+        .arg("debug")
+        .args(args)
+        .env("NO_COLOR", "1")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("run repx");
+    c.stdin
+        .take()
+        .expect("stdin")
+        .write_all(script.as_bytes())
+        .expect("write");
+    c.wait_with_output().expect("wait")
+}
+
+#[test]
+fn debugging_from_a_script() {
+    let f = "../repx-core/tests/fixtures/mind_x64.o";
+    let s = stdout(&debug(
+        &[f, "--emulate", "tree_sum", "0"],
+        "n\nr\nbk\nl\np\nc\n",
+    ));
+    assert!(s.contains("[emulated] ready to emulate"), "{s}");
+    assert!(s.contains("stepped back") && s.contains("tree_sum("), "{s}");
+    assert!(s.contains("rdi") && s.contains("flags:"), "{s}");
+    assert!(s.contains("returned 0x0"), "{s}");
+    for (args, script) in [
+        (vec![f, "--emulate", "no_such_function"], ""),
+        (vec![f, "--emulate", "tree_sum", "many"], ""),
+        (vec![f, "--connect", "127.0.0.1:1"], ""),
+        (vec![f, "--emulate", "tree_sum", "0"], "dance\n"),
+    ] {
+        assert!(!debug(&args, script).status.success(), "{args:?} {script}");
+    }
 }

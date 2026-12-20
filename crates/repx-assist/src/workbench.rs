@@ -37,8 +37,11 @@ pub struct Workbench {
     pub project: Project,
     profiles: Option<Arc<BTreeMap<u64, Profile>>>,
     patches: Vec<Patch>,
-    /// Functions already decompiled: renames and patches clear it.
     slices: usize,
+    /// Where the file is on disk, if the host read it from there. Only the
+    /// host sets this, so a request can't name a program to run.
+    path: Option<String>,
+    debug: Option<repx_debug::Session>,
 }
 
 type Reply = Result<Json, String>;
@@ -139,6 +142,8 @@ impl Workbench {
             profiles: None,
             patches: vec![],
             slices,
+            path: None,
+            debug: None,
         })
     }
 
@@ -146,6 +151,11 @@ impl Workbench {
     pub fn attach(&mut self, project: Project) {
         project.apply(&mut self.a);
         self.project = project;
+    }
+
+    /// Allow [`launch`](Self::debug) to run the file from this path.
+    pub fn located(&mut self, path: &str) {
+        self.path = Some(path.into());
     }
 
     pub fn hash(&self) -> u64 {
@@ -180,6 +190,7 @@ impl Workbench {
             "patch" => self.patch(r),
             "undo" => self.undo(),
             "patches" => Ok(self.patch_list()),
+            "debug" => self.debug(r),
             "" => Err("the request has no \"do\"".into()),
             other => Err(format!("unknown request {other:?}")),
         };
@@ -266,7 +277,80 @@ impl Workbench {
                 ),
             ),
             ("patches", num(self.patches.len())),
+            ("launchable", Json::Bool(self.launchable())),
         ])
+    }
+
+    /// Whether this computer could run the file itself.
+    fn launchable(&self) -> bool {
+        let native = match self.a.image.program.format {
+            Format::MachO | Format::MachOFat => cfg!(target_os = "macos"),
+            Format::Elf => cfg!(target_os = "linux"),
+            _ => false,
+        };
+        native && self.path.is_some() && self.a.image.entry.is_some()
+    }
+
+    /// Debugging: `act` is `emulate` (with `addr` and `args`), `launch`,
+    /// `connect` (with `to`), `stop`, or anything a session understands.
+    fn debug(&mut self, r: &Json) -> Reply {
+        let args = || -> Result<Vec<u64>, String> {
+            let list = r.get("args").and_then(Json::as_array).unwrap_or(&[]);
+            list.iter()
+                .map(|v| match v {
+                    Json::U64(n) => Ok(*n),
+                    v => v
+                        .as_str()
+                        .and_then(repx_debug::session::parse_number)
+                        .ok_or_else(|| format!("{v} is not a number")),
+                })
+                .collect()
+        };
+        let mut s = match text(r, "act") {
+            "emulate" => {
+                let at = addr(r, "addr")?;
+                if !self.a.image.is_code(at) {
+                    return Err(format!("there is no code at 0x{at:x}"));
+                }
+                repx_debug::Session::emulate(&self.a, at, &args()?)
+            }
+            #[cfg(not(target_family = "wasm"))]
+            "launch" => {
+                if !self.launchable() {
+                    return Err("this file can't be run here; emulate a function, or connect to a debug server".into());
+                }
+                let words: Vec<String> = text(r, "line")
+                    .split_whitespace()
+                    .map(str::to_string)
+                    .collect();
+                self.debug = None; // ends an earlier process first
+                repx_debug::Session::launch(&self.a, self.path.as_deref().unwrap_or(""), &words)?
+            }
+            #[cfg(not(target_family = "wasm"))]
+            "connect" => {
+                self.debug = None;
+                repx_debug::Session::connect(&self.a, text(r, "to").trim())?
+            }
+            "stop" => {
+                self.debug = None;
+                return Ok(obj(vec![("mode", Json::Null)]));
+            }
+            act => {
+                return match &mut self.debug {
+                    Some(s) => s.request(&self.a, r),
+                    None if act == "state" => Ok(obj(vec![("mode", Json::Null)])),
+                    None => Err("nothing is being debugged".into()),
+                }
+            }
+        };
+        for b in r.get("breakpoints").and_then(Json::as_array).unwrap_or(&[]) {
+            if let Some(b) = b.as_str().and_then(repx_debug::session::parse_number) {
+                s.toggle_breakpoint(b)?;
+            }
+        }
+        let state = s.state(&self.a);
+        self.debug = Some(s);
+        Ok(state)
     }
 
     /// `{"do":"list","what":"functions|strings|imports","filter":"…"}`.
@@ -899,6 +983,45 @@ mod tests {
             ask(&mut w, r#"{"do":"undo"}"#);
             assert_eq!(w.export(), bytes, "{arch}: undo restores the file exactly");
             assert!(ask(&mut w, r#"{"do":"undo"}"#).get("error").is_some());
+        }
+    }
+
+    #[test]
+    fn debugging_by_request() {
+        let mut w = Workbench::open("mind", X64, None).unwrap();
+        let at = w.a.find("tree_sum").unwrap().addr;
+        let none = ask(&mut w, r#"{"do":"debug","act":"state"}"#);
+        assert!(matches!(none.get("mode"), Some(Json::Null)));
+        for bad in [
+            r#"{"do":"debug","act":"step"}"#,
+            r#"{"do":"debug","act":"launch"}"#,
+            r#"{"do":"debug","act":"emulate","addr":"0x1"}"#,
+        ] {
+            assert!(ask(&mut w, bad).get("error").is_some(), "{bad}");
+        }
+        let s = ask(
+            &mut w,
+            &format!(r#"{{"do":"debug","act":"emulate","addr":"0x{at:x}","args":["0"]}}"#),
+        );
+        assert_eq!(
+            s.get("pc").and_then(Json::as_str),
+            Some(&*format!("0x{at:x}"))
+        );
+        for act in ["step", "back", "over", "back", "go"] {
+            let r = ask(&mut w, &format!(r#"{{"do":"debug","act":"{act}"}}"#));
+            assert!(r.get("error").is_none(), "{act}: {r}");
+        }
+        let end = ask(&mut w, r#"{"do":"debug","act":"state"}"#);
+        assert_eq!(
+            end.get("reason").and_then(Json::as_str),
+            Some("returned 0x0")
+        );
+        for bad in [
+            r#"{"do":"debug","act":"write","addr":"0x1","bytes":"é"}"#,
+            r#"{"do":"debug","act":"memory"}"#,
+            r#"{"do":"debug","act":"nope"}"#,
+        ] {
+            assert!(ask(&mut w, bad).get("error").is_some(), "{bad}");
         }
     }
 

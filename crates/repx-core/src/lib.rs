@@ -13,6 +13,7 @@
 //! - [`analysis`] — functions, control flow, and cross-references.
 //! - [`lift`]    — machine code as expressions, independent of the CPU.
 //! - [`decompile`] — pseudo-C.
+//! - [`emulate`] — run code without running the program, forwards and back.
 //! - [`json`]    — a tiny dependency-free JSON serializer for `--json` output.
 //! - [`ir`]      — the control-flow graph scaffold (`Cfg`, `to_dot`).
 //!
@@ -25,6 +26,7 @@ pub mod arch;
 pub mod container;
 pub mod decompile;
 pub mod disasm;
+pub mod emulate;
 pub mod entropy;
 pub mod format;
 pub mod graph;

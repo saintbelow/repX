@@ -10,3 +10,4 @@ description = "repX's own analysis intelligence: deterministic, evidence-citing 
 # Zero third-party dependencies, like the rest of the native toolchain.
 [dependencies]
 repx-core = { path = "../repx-core" }
+repx-debug = { path = "../repx-debug" }

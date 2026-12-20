@@ -6,6 +6,7 @@
 
 mod archive_cmd;
 mod ask_cmd;
+mod debug_cmd;
 mod design;
 mod gui;
 mod native_cmd;
@@ -66,6 +67,7 @@ fn main() -> ExitCode {
         "chat" => with_file(&args, 1, ask_cmd::run_chat),
         "members" => with_file(&args, 1, archive_cmd::run_members),
         "extract" => with_file(&args, 1, archive_cmd::run_extract),
+        "debug" => with_file(&args, 1, debug_cmd::run_debug),
         "diff" => ask_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
         "tui" => with_file(&args, 1, native_cmd::run_tui),
@@ -167,6 +169,11 @@ struct Args {
     no_open: bool,
     // `extract` options
     out: Option<String>,
+    // `debug` options
+    emulate: Option<String>,
+    connect: Option<String>,
+    /// Everything after `--`.
+    rest: Vec<String>,
     errors: Vec<String>,
 }
 
@@ -226,6 +233,9 @@ impl Args {
                         })
                 }
                 "--site" => a.site = value("--site"),
+                "--emulate" => a.emulate = value("--emulate"),
+                "--connect" => a.connect = value("--connect"),
+                "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
                 s if s.starts_with("--") => a.errors.push(format!("unknown option {s}")),
@@ -1374,6 +1384,12 @@ ORIENT
   chat <file>             the same, one question after another
   id <file>               compiler, packer, libraries, crypto, embedded files
   info | scan <file>      format, architecture, layout; scan adds entropy
+
+RUN IT
+  debug <file> [-- ARGS]         start it, stopped at its entry point
+  debug <file> --emulate FUNC [NUMBER]...    run one function inside repX; it can
+                                 step backwards, and nothing runs for real
+  debug <file> --connect HOST:PORT           use gdbserver, QEMU or a probe
 
 READ CODE
   funcs <file> [filter]   functions

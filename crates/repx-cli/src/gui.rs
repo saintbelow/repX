@@ -111,7 +111,13 @@ pub fn run_gui(args: &Args) -> ExitCode {
                 Err(e) => return fail(e),
             };
             match design::spin_while("analyzing", || load(base_name(p), &bytes, Some(args))) {
-                Ok(w) => Some(w),
+                Ok(mut w) => {
+                    // A real file, not `archive!member`, can be run to debug it.
+                    if let Ok(full) = std::fs::canonicalize(p) {
+                        w.located(&full.to_string_lossy());
+                    }
+                    Some(w)
+                }
                 Err(e) => return fail(format!("{p}: {e}")),
             }
         }
