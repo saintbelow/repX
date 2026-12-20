@@ -844,8 +844,10 @@ fn jump_table(image: &Image, jump: &Insn, recent: &[Insn], consts: &Consts) -> V
             v as i64
         })
     };
-    if width == 8 {
-        return collect(&|i| entry(i).map(|v| v as u64));
+    // Pointer-sized entries are addresses unless something is added to them.
+    let rebased = load.mnemonic == "add" || window[at + 1..].iter().any(|i| i.mnemonic == "add");
+    if width == image.ptr_size() as u64 && !rebased {
+        return collect(&|i| image.ptr(table.wrapping_add(i * width)));
     }
     // The load is relative: some later `add` applies a base and maybe a scale.
     let mut scale = 0;

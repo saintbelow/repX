@@ -29,6 +29,19 @@ fn main() {
                     .count();
                 opaque += d.lines.iter().filter(|l| l.text.contains("__")).count();
                 noted += !d.notes.is_empty() as usize;
+                let labels: Vec<&str> = d
+                    .lines
+                    .iter()
+                    .filter_map(|l| l.text.strip_suffix(':'))
+                    .collect();
+                if let Some(l) = d
+                    .lines
+                    .iter()
+                    .filter_map(|l| l.text.strip_prefix("goto "))
+                    .find(|g| !labels.contains(&g.trim_end_matches(';')))
+                {
+                    failed.push(format!("{} (goto {l} has no label)", f.name));
+                }
             }
             Err(e) => {
                 let why = e

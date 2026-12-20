@@ -13,6 +13,8 @@ use core::fmt;
 pub enum Format {
     Elf,
     Pe,
+    /// Windows object file or import stub.
+    Coff,
     MachO,
     MachOFat,
     Wasm,
@@ -38,6 +40,7 @@ impl fmt::Display for Format {
         let s = match self {
             Format::Elf => "ELF",
             Format::Pe => "PE/COFF (Windows)",
+            Format::Coff => "COFF object (Windows)",
             Format::MachO => "Mach-O",
             Format::MachOFat => "Mach-O universal (fat)",
             Format::Wasm => "WebAssembly",
@@ -171,6 +174,17 @@ pub fn detect(bytes: &[u8]) -> Detection {
     }
 
     let mut d = Detection::unknown();
+    if let Some(arch) = crate::parse::coff::machine(bytes) {
+        d.format = Format::Coff;
+        d.arch = arch;
+        d.endianness = Endianness::Little;
+        d.word_size = if matches!(arch, Arch::X86 | Arch::Arm) {
+            WordSize::Bits32
+        } else {
+            WordSize::Bits64
+        };
+        return d;
+    }
     d.notes.push("no known container magic matched".into());
     d
 }

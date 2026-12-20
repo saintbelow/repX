@@ -61,6 +61,8 @@ pub fn plain_name(format: Format, name: &str) -> &str {
 }
 
 const EXTERN: &str = "extern";
+const OBJECT_BASE: u64 = 0x40_0000;
+const MAX_RELOCATIONS: usize = 1_000_000;
 
 /// Where an object file's global offset table is pretended to be. Any value
 /// works, because code only uses differences from it.
@@ -86,10 +88,20 @@ impl Image {
             seeds: Vec::new(),
             program,
         };
-        let object = im.program.format == Format::Elf
-            && u16_at(bytes, 0x10, im.program.endianness) == Some(1);
+        let end = im.program.endianness;
+        let macho = im.program.file_base as usize;
+        let object = match im.program.format {
+            Format::Elf => u16_at(bytes, 0x10, end) == Some(1),
+            Format::MachO | Format::MachOFat => u32_at(bytes, macho + 12, end) == Some(1),
+            Format::Coff => true,
+            _ => false,
+        };
         if object {
-            im.link_object();
+            match im.program.format {
+                Format::Elf => im.link_elf(),
+                Format::Coff => im.link_coff(),
+                _ => im.link_macho(),
+            }
         } else {
             im.map();
             im.name();
@@ -348,35 +360,257 @@ impl Image {
         fine.then(|| s.to_string())
     }
 
-    /// Lay out a relocatable ELF object and apply its relocations.
-    fn link_object(&mut self) {
-        let p = self.program.clone();
-        let (end, is64) = (p.endianness, p.word_size == WordSize::Bits64);
-        // Section index -> assigned address.
-        let mut at = vec![0u64; p.sections.len()];
-        // Where non-PIE programs usually load: high enough that ordinary
-        // constants like 4096 aren't mistaken for addresses.
-        let mut next = 0x40_0000u64;
-        for (i, s) in p
-            .sections
+    /// Give every loadable section an address, high enough that ordinary
+    /// constants like 4096 aren't mistaken for pointers. Returns the address
+    /// of each section (0 if not loaded) and the first free one.
+    fn lay_out(
+        &mut self,
+        load: impl Fn(&crate::parse::Section) -> bool,
+        code: impl Fn(&crate::parse::Section) -> bool,
+    ) -> (Vec<u64>, u64) {
+        let sections = self.program.sections.clone();
+        let mut at = vec![0u64; sections.len()];
+        let mut next = OBJECT_BASE;
+        for (i, s) in sections
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.perms.r && s.size > 0)
+            .filter(|(_, s)| load(s) && s.size > 0)
         {
             at[i] = next;
-            let file = if s.kind == "NOBITS" { 0 } else { s.size };
-            self.add(
-                &s.name,
-                (next, s.size),
-                (s.offset, file),
-                s.perms,
-                s.perms.x,
-            );
+            let file = if s.kind == "NOBITS" || s.offset == 0 {
+                0
+            } else {
+                s.size
+            };
+            self.add(&s.name, (next, s.size), (s.offset, file), s.perms, code(s));
             next = next.saturating_add(s.size).saturating_add(0x1f) & !0xf;
         }
+        (at, next)
+    }
+
+    /// Map undefined symbols into the synthetic region.
+    fn add_externs(&mut self, x: Externs) {
+        if !x.at.is_empty() {
+            let size = x.at.len() as u64 * 16;
+            self.regions.push(Region {
+                name: EXTERN.into(),
+                va: x.base,
+                size,
+                off: 0,
+                len: 0,
+                perms: Perms::default(),
+                code: false,
+            });
+            for (n, a) in x.at {
+                let name = self.object_name(&n).to_string();
+                self.imports.insert(a, name);
+            }
+        }
+        self.entry = None;
+    }
+
+    /// 32-bit Windows prefixes C names with an underscore, like Mach-O.
+    fn object_name<'n>(&self, name: &'n str) -> &'n str {
+        match (self.program.format, self.program.arch) {
+            (Format::Coff, Arch::X86) => name.strip_prefix('_').unwrap_or(name),
+            (f, _) => plain_name(f, name),
+        }
+    }
+
+    fn name_object_symbol(&mut self, name: &str, va: u64, function: bool) {
+        if name.is_empty()
+            || name.starts_with('$')
+            || name.starts_with("ltmp")
+            || name.starts_with("l_.")
+        {
+            return; // assembler-local labels
+        }
+        let name = self.object_name(name).to_string();
+        self.names.insert(va, name);
+        if function {
+            self.seeds.push(va);
+        }
+    }
+
+    /// COFF: addends are stored in the code, and calls are relative to the
+    /// end of the field.
+    fn link_coff(&mut self) {
+        use crate::parse::coff;
+        let b = self.data.clone();
+        let Some(l) = coff::layout(&b) else {
+            // An import stub has no code; its symbol is all there is.
+            return;
+        };
+        let (at, next) = self.lay_out(
+            |s| s.perms.r && !s.name.starts_with(".debug"),
+            |s| s.perms.x,
+        );
+        let mut x = Externs::after(next);
+        let mut resolve = |i: usize| -> Option<u64> {
+            let r = coff::record(&b, &l, i)?;
+            match r.section {
+                0 => Some(x.get(&r.name)),
+                n if n > 0 => at
+                    .get(n as usize - 1)
+                    .filter(|&&a| a != 0)
+                    .map(|a| a + r.value as u64),
+                _ => None,
+            }
+        };
+        let mut patches = Vec::new();
+        for (i, &base) in at.iter().enumerate().filter(|(_, a)| **a != 0) {
+            let h = l.sections + i * 40;
+            let word = |o: usize| u32_at(&b, h + o, Endianness::Little).unwrap_or(0) as usize;
+            let (data, table) = (word(20), word(24));
+            let mut count = u16_at(&b, h + 32, Endianness::Little).unwrap_or(0) as usize;
+            let mut first = 0;
+            if count == 0xffff && word(36) & 0x0100_0000 != 0 {
+                // More relocations than fit: the first entry holds the count.
+                count = u32_at(&b, table, Endianness::Little).unwrap_or(0) as usize;
+                first = 1;
+            }
+            for k in first..count.min(MAX_RELOCATIONS) {
+                let r = table + k * 10;
+                let (Some(off), Some(sym), Some(ty)) = (
+                    u32_at(&b, r, Endianness::Little),
+                    u32_at(&b, r + 4, Endianness::Little),
+                    u16_at(&b, r + 8, Endianness::Little),
+                ) else {
+                    break;
+                };
+                let (Some(value), file) = (resolve(sym as usize), data + off as usize) else {
+                    continue;
+                };
+                let old = u32_at(&b, file, Endianness::Little).unwrap_or(0) as i32 as i64;
+                let (fix, addend) = match (l.arch, ty) {
+                    (Arch::X86_64, 4..=9) => (Fix::Pc32, old - (ty as i64)),
+                    (Arch::X86, 0x14) => (Fix::Pc32, old - 4),
+                    (Arch::X86_64, 1) | (Arch::AArch64, 14) => (
+                        Fix::Abs64,
+                        u64_at(&b, file, Endianness::Little).unwrap_or(0) as i64,
+                    ),
+                    (Arch::X86_64, 2 | 3) | (Arch::X86, 6 | 7) | (Arch::AArch64, 1 | 2) => {
+                        (Fix::Abs32, old)
+                    }
+                    (Arch::AArch64, 3) => (Fix::Branch26, 0),
+                    (Arch::AArch64, 4) => (Fix::Page21, 0),
+                    (Arch::AArch64, 6 | 7) => (Fix::Low12, 0),
+                    _ => continue,
+                };
+                patches.push(Patch {
+                    file,
+                    place: base + off as u64,
+                    fix,
+                    value,
+                    addend,
+                });
+            }
+        }
+        let mut named = Vec::new();
+        let mut i = 0;
+        while let Some(r) = (i < l.symbol_count)
+            .then(|| coff::record(&b, &l, i))
+            .flatten()
+        {
+            i += 1 + r.aux;
+            let section = usize::try_from(r.section - 1)
+                .ok()
+                .filter(|&s| at.get(s).is_some_and(|&a| a != 0));
+            if let Some(s) = section
+                .filter(|_| matches!(r.class, 2 | 3) && !(r.class == 3 && r.aux > 0 && !r.function))
+            {
+                let code = self.program.sections[s].perms.x;
+                named.push((
+                    r.name,
+                    at[s] + r.value as u64,
+                    code && (r.function || r.class == 2),
+                ));
+            }
+        }
+        patches.iter().for_each(|p| p.apply(&mut self.data));
+        for (n, va, f) in named {
+            self.name_object_symbol(&n, va, f);
+        }
+        self.add_externs(x);
+    }
+
+    /// Mach-O `.o`: sections already have addresses in one space starting at
+    /// zero, so moving them is a single shift.
+    fn link_macho(&mut self) {
+        let p = self.program.clone();
+        let (b, end, base) = (self.data.clone(), p.endianness, p.file_base as usize);
+        for s in &p.sections {
+            let file = if s.offset == p.file_base { 0 } else { s.size };
+            self.add(
+                &s.name,
+                (s.addr.wrapping_add(OBJECT_BASE), s.size),
+                (s.offset, file),
+                s.perms,
+                s.kind == "code",
+            );
+        }
+        let top = p
+            .sections
+            .iter()
+            .map(|s| s.addr.saturating_add(s.size))
+            .max()
+            .unwrap_or(0);
+        let mut x = Externs::after(OBJECT_BASE.saturating_add(top));
+        let is64 = p.word_size == WordSize::Bits64;
+        let mut patches = Vec::new();
+        for s in crate::parse::macho::object_relocations(&b, base, end) {
+            let file = s.data + s.offset as usize;
+            let place = (s.addr + s.offset as u64).wrapping_add(OBJECT_BASE);
+            let value = match (&s.symbol, s.target) {
+                (Some(n), None) => x.get(n),
+                (_, Some(v)) => v.wrapping_add(OBJECT_BASE),
+                _ => continue,
+            };
+            let old = u32_at(&b, file, end).unwrap_or(0) as i32 as i64;
+            let (fix, addend) = match (p.arch, s.kind) {
+                (_, 0) if s.length == 3 => (Fix::Abs64, u64_at(&b, file, end).unwrap_or(0) as i64),
+                (Arch::X86_64, 1..=4) => (Fix::Pc32, old - 4),
+                (Arch::X86_64, 6..=8) => (Fix::Pc32, old - 4 - [1, 2, 4][s.kind as usize - 6]),
+                (Arch::AArch64, 2) => (Fix::Branch26, s.addend),
+                (Arch::AArch64, 3 | 5) => (Fix::Page21, s.addend),
+                (Arch::AArch64, 4 | 6) => (Fix::Low12, s.addend),
+                _ => continue,
+            };
+            // A pointer to something in this file already holds its address.
+            let addend = if fix == Fix::Abs64 && s.section_relative {
+                addend - s.target.unwrap_or(0) as i64
+            } else {
+                addend
+            };
+            patches.push(Patch {
+                file,
+                place,
+                fix,
+                value,
+                addend,
+            });
+        }
+        patches.iter().for_each(|p| p.apply(&mut self.data));
+        if !is64 {
+            self.program
+                .notes
+                .push("32-bit Mach-O object: references aren't resolved".into());
+        }
+        for s in p.symbols.iter().filter(|s| s.defined) {
+            let va = s.value.wrapping_add(OBJECT_BASE);
+            let code = self.regions.iter().any(|r| r.code && r.contains(va));
+            self.name_object_symbol(&s.name, va, code);
+        }
+        self.add_externs(x);
+    }
+
+    /// Lay out a relocatable ELF object and apply its relocations.
+    fn link_elf(&mut self) {
+        let p = self.program.clone();
+        let (end, is64) = (p.endianness, p.word_size == WordSize::Bits64);
+        let (at, next) = self.lay_out(|s| s.perms.r, |s| s.perms.x);
         let word = if is64 { 8usize } else { 4 };
-        let mut externs: BTreeMap<String, u64> = BTreeMap::new();
-        let extern_base = (next + 0xfff) & !0xfff;
+        let mut externs = Externs::after(next);
         let b = self.data.clone();
         // Read symbol `i` of the symbol table in section `t`: (address, name, function).
         let mut resolve = |t: usize, i: usize| -> Option<u64> {
@@ -413,11 +647,10 @@ impl Image {
             if n == "_GLOBAL_OFFSET_TABLE_" {
                 return Some(GOT);
             }
-            let k = externs.len() as u64;
-            Some(*externs.entry(n).or_insert(extern_base + k * 16))
+            Some(externs.get(&n))
         };
         let symtab = p.sections.iter().position(|s| s.kind == "SYMTAB");
-        let mut patches: Vec<(usize, u64, u32, u64, Option<i64>)> = Vec::new();
+        let mut patches: Vec<Patch> = Vec::new();
         for s in p
             .sections
             .iter()
@@ -469,14 +702,21 @@ impl Image {
                     None
                 };
                 let file = (p.sections[ti].offset as usize).saturating_add(off as usize);
-                if off < p.sections[ti].size {
-                    patches.push((file, at[ti].wrapping_add(off), ty, value, addend));
-                }
+                let Some(fix) = elf_fix(p.arch, ty).filter(|_| off < p.sections[ti].size) else {
+                    continue;
+                };
+                let place = at[ti].wrapping_add(off);
+                let stored = || u32_at(&b, file, end).unwrap_or(0) as i32 as i64;
+                patches.push(Patch {
+                    file,
+                    place,
+                    fix,
+                    value,
+                    addend: addend.unwrap_or_else(stored),
+                });
             }
         }
-        for (file, place, ty, value, addend) in patches {
-            relocate(&mut self.data, p.arch, file, place, ty, value, addend);
-        }
+        patches.iter().for_each(|p| p.apply(&mut self.data));
         // Symbols were parsed without their section, so look them up again.
         let places = symtab
             .map(|t| object_symbols(&b, &p, t, &at, is64))
@@ -496,20 +736,7 @@ impl Image {
                 }
             }
         }
-        if !externs.is_empty() {
-            self.regions.push(Region {
-                name: EXTERN.into(),
-                va: extern_base,
-                size: externs.len() as u64 * 16,
-                off: 0,
-                len: 0,
-                perms: Perms::default(),
-                code: false,
-            });
-            self.imports
-                .extend(externs.into_iter().map(|(n, a)| (a, n)));
-        }
-        self.entry = None;
+        self.add_externs(externs);
     }
 }
 
@@ -542,56 +769,114 @@ fn object_symbols(b: &[u8], p: &Program, t: usize, at: &[u64], is64: bool) -> Ha
     out
 }
 
-/// Apply the relocation kinds compilers emit for code and data references.
-fn relocate(
-    d: &mut [u8],
-    arch: Arch,
+/// Addresses for symbols defined elsewhere, 16 bytes apart.
+struct Externs {
+    base: u64,
+    at: BTreeMap<String, u64>,
+}
+
+impl Externs {
+    fn after(next: u64) -> Externs {
+        Externs {
+            base: next.saturating_add(0xfff) & !0xfff,
+            at: BTreeMap::new(),
+        }
+    }
+
+    fn get(&mut self, name: &str) -> u64 {
+        // `__imp_x` is the pointer to `x`; they are the same import.
+        let name = name.strip_prefix("__imp_").unwrap_or(name);
+        let next = self.base + self.at.len() as u64 * 16;
+        *self.at.entry(name.to_string()).or_insert(next)
+    }
+}
+
+/// What a relocation writes, independent of the object format.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Fix {
+    /// `S + A - P`, 32 bits.
+    Pc32,
+    Abs32,
+    Abs64,
+    /// `S + A - GOT`, 32 bits.
+    GotOffset,
+    /// AArch64 `b`/`bl`.
+    Branch26,
+    /// AArch64 `adrp`.
+    Page21,
+    /// AArch64 `add` or scaled load/store of the low 12 bits.
+    Low12,
+}
+
+struct Patch {
     file: usize,
     place: u64,
-    ty: u32,
+    fix: Fix,
     value: u64,
-    addend: Option<i64>,
-) {
-    let get32 = |d: &[u8]| {
-        d.get(file..file + 4)
-            .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
-    };
-    let Some(old) = get32(d) else { return };
-    let mut put32 = |v: u32| d[file..file + 4].copy_from_slice(&v.to_le_bytes());
-    let s = value.wrapping_add(addend.unwrap_or(old as i32 as i64) as u64);
-    let pc = s.wrapping_sub(place);
-    match (arch, ty) {
+    addend: i64,
+}
+
+/// The ELF relocation types compilers emit for code and data references.
+fn elf_fix(arch: Arch, ty: u32) -> Option<Fix> {
+    Some(match (arch, ty) {
         // R_X86_64_{PC32,PLT32,GOTPCREL,GOTPCRELX,REX_GOTPCRELX}
-        (Arch::X86_64, 2 | 4 | 9 | 41 | 42) => put32(pc as u32),
-        (Arch::X86_64, 10 | 11) => put32(s as u32),
-        (Arch::X86_64, 1) | (Arch::AArch64, 257) => {
-            let v = value.wrapping_add(addend.unwrap_or(0) as u64);
-            if let Some(b) = d.get_mut(file..file + 8) {
-                b.copy_from_slice(&v.to_le_bytes());
-            }
-        }
-        (Arch::X86, 1) => put32(s as u32),
+        (Arch::X86_64, 2 | 4 | 9 | 41 | 42) => Fix::Pc32,
+        (Arch::X86_64, 10 | 11) | (Arch::X86, 1) => Fix::Abs32,
+        (Arch::X86_64, 1) | (Arch::AArch64, 257) => Fix::Abs64,
         // R_386_{PC32,PLT32,GOTPC}, then GOTOFF
-        (Arch::X86, 2 | 4 | 10) => put32(pc as u32),
-        (Arch::X86, 9) => put32(s.wrapping_sub(GOT) as u32),
+        (Arch::X86, 2 | 4 | 10) => Fix::Pc32,
+        (Arch::X86, 9) => Fix::GotOffset,
         // R_AARCH64_{JUMP26,CALL26}
-        (Arch::AArch64, 282 | 283) => put32(old & 0xfc00_0000 | (pc >> 2) as u32 & 0x03ff_ffff),
+        (Arch::AArch64, 282 | 283) => Fix::Branch26,
         // ADR_PREL_PG_HI21 and the GOT form
-        (Arch::AArch64, 275 | 276 | 311) => {
-            let pages = ((s & !0xfff).wrapping_sub(place & !0xfff) as i64 >> 12) as u32;
-            put32(old & 0x9f00_001f | (pages & 3) << 29 | (pages >> 2 & 0x7_ffff) << 5);
-        }
+        (Arch::AArch64, 275 | 276 | 311) => Fix::Page21,
         // ADD_ABS_LO12_NC and the scaled load/store forms
-        (Arch::AArch64, 277 | 278 | 284 | 285 | 286 | 299 | 312) => {
-            let scale = match ty {
-                284 => 1,
-                285 => 2,
-                286 | 312 => 3,
-                299 => 4,
-                _ => 0,
-            };
-            put32(old & !(0xfff << 10) | ((s as u32 & 0xfff) >> scale) << 10);
+        (Arch::AArch64, 277 | 278 | 284 | 285 | 286 | 299 | 312) => Fix::Low12,
+        _ => return None,
+    })
+}
+
+impl Patch {
+    fn apply(&self, d: &mut [u8]) {
+        let s = self.value.wrapping_add(self.addend as u64);
+        let pc = s.wrapping_sub(self.place);
+        if self.fix == Fix::Abs64 {
+            if let Some(b) = self
+                .file
+                .checked_add(8)
+                .and_then(|e| d.get_mut(self.file..e))
+            {
+                b.copy_from_slice(&s.to_le_bytes());
+            }
+            return;
         }
-        _ => {}
+        let Some(b) = self
+            .file
+            .checked_add(4)
+            .and_then(|e| d.get_mut(self.file..e))
+        else {
+            return;
+        };
+        let old = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+        let new = match self.fix {
+            Fix::Pc32 => pc as u32,
+            Fix::Abs32 | Fix::Abs64 => s as u32,
+            Fix::GotOffset => s.wrapping_sub(GOT) as u32,
+            Fix::Branch26 => old & 0xfc00_0000 | (pc >> 2) as u32 & 0x03ff_ffff,
+            Fix::Page21 => {
+                let pages = ((s & !0xfff).wrapping_sub(self.place & !0xfff) as i64 >> 12) as u32;
+                old & 0x9f00_001f | (pages & 3) << 29 | (pages >> 2 & 0x7_ffff) << 5
+            }
+            Fix::Low12 => {
+                // Loads and stores scale the offset by their access size.
+                let scale = match (old >> 24 & 0x3b, old >> 26 & 1, old >> 23 & 1) {
+                    (0x39, 1, 1) => 4,
+                    (0x39, ..) => old >> 30,
+                    _ => 0,
+                };
+                old & !(0xfff << 10) | ((s as u32 & 0xfff) >> scale) << 10
+            }
+        };
+        b.copy_from_slice(&new.to_le_bytes());
     }
 }

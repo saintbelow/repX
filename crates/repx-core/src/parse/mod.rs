@@ -14,6 +14,7 @@ use crate::arch::{Arch, Endianness, WordSize};
 use crate::format::{self, Format};
 use core::fmt;
 
+pub mod coff;
 pub mod elf;
 pub mod macho;
 pub mod pe;
@@ -208,6 +209,7 @@ pub fn parse(bytes: &[u8]) -> Option<Program> {
         Format::MachO => macho::parse_thin(bytes, 0),
         Format::MachOFat => macho::parse_fat_preferred(bytes),
         Format::Pe => pe::parse(bytes, &det),
+        Format::Coff => coff::parse(bytes, &det),
         Format::Wasm => crate::wasm::to_program(bytes),
         _ => None,
     }

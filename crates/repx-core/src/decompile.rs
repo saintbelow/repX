@@ -279,7 +279,7 @@ fn abi(arch: Arch, format: Format) -> Abi {
             stack: false,
             stack_varargs: matches!(format, Format::MachO | Format::MachOFat),
         },
-        Arch::X86_64 if format == Format::Pe => Abi {
+        Arch::X86_64 if matches!(format, Format::Pe | Format::Coff) => Abi {
             args: &[1, 2, 8, 9],
             saved: &[3, 5, 6, 7, 12, 13, 14, 15],
             stack: false,
@@ -2407,6 +2407,9 @@ struct Structure<'w, 'a> {
     header: Vec<bool>,
     /// Copied to wherever it is reached from.
     copy: Vec<bool>,
+    /// Jumped back to without being a loop header, as in a loop with two ways
+    /// in. Needs a label even though only one forward path reaches it.
+    landing: Vec<bool>,
     /// (blocks of a loop, the exit that follows it)
     exits: Vec<(BTreeSet<usize>, usize)>,
 }
@@ -2504,6 +2507,14 @@ impl<'w, 'a> Structure<'w, 'a> {
                 && matches!(s.last().map(|s| &s.kind), Some(Kind::Return(_)))
         };
         let mut copy = vec![false; n];
+        let landing = (0..n)
+            .map(|v| {
+                !header[v]
+                    && preds[v]
+                        .iter()
+                        .any(|&p| pos[p] != usize::MAX && pos[p] >= pos[v])
+            })
+            .collect();
         let mut inside = vec![Vec::new(); n];
         let mut after = vec![Vec::new(); n];
         let mut merge = vec![false; n];
@@ -2544,6 +2555,7 @@ impl<'w, 'a> Structure<'w, 'a> {
             merge,
             header,
             copy,
+            landing,
             exits,
         }
     }
@@ -2555,6 +2567,9 @@ impl<'w, 'a> Structure<'w, 'a> {
     fn tree(&self, n: usize) -> Vec<Ast> {
         let node = &self.w.nodes[n];
         let mut body: Vec<Ast> = Vec::new();
+        if self.landing[n] && !self.merge[n] {
+            body.push(Ast::Label(n));
+        }
         let (last, rest) = match node.stmts.split_last() {
             Some((l, r)) if matches!(l.kind, Kind::Branch(_) | Kind::Switch(_)) => (Some(l), r),
             _ => (None, &node.stmts[..]),

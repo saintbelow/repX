@@ -101,6 +101,28 @@ fn object_files_are_linked_enough_to_read() {
     }
 }
 
+/// Every `goto` must have exactly one place to go.
+fn labels_resolve(text: &str) {
+    for l in text.lines().filter_map(|l| l.trim().strip_prefix("goto ")) {
+        let want = l.replace(';', ":");
+        let n = text.lines().filter(|x| x.trim() == want).count();
+        assert_eq!(n, 1, "{n} labels for `goto {l}` in\n{text}");
+    }
+}
+
+#[test]
+fn a_loop_with_two_entries_keeps_its_label() {
+    // test edi,edi; je A; mov eax,1; jmp B; A: add eax,edi; B: dec edi; jne A; ret
+    let code = [
+        0x85, 0xff, 0x74, 0x07, 0xb8, 1, 0, 0, 0, 0xeb, 0x02, 0x01, 0xf8, 0xff, 0xcf, 0x75, 0xfa,
+        0xc3,
+    ];
+    let a = Analysis::run(Image::raw(&code, Arch::X86_64, 0x40_0000));
+    let text = decompile(&a, &a.functions[&0x40_0000]).text();
+    assert!(text.contains("goto "), "{text}");
+    labels_resolve(&text);
+}
+
 /// xorshift; the point is coverage, not quality.
 fn noise(seed: u64, n: usize) -> Vec<u8> {
     let mut s = seed | 1;
@@ -135,7 +157,7 @@ fn analysis_and_decompiler_survive_random_code() {
         for arch in [Arch::X86, Arch::X86_64, Arch::AArch64] {
             let a = Analysis::run(Image::raw(&noise(seed * 977, 3000), arch, 0x40_0000));
             for f in a.functions.values() {
-                let _ = decompile(&a, f).text();
+                labels_resolve(&decompile(&a, f).text());
             }
         }
     }

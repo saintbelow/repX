@@ -470,6 +470,103 @@ fn parse_symtab(
     }
 }
 
+/// One relocation of a Mach-O object file.
+pub struct Relocation {
+    /// File offset and address of the section it is in.
+    pub data: usize,
+    pub addr: u64,
+    /// Offset within that section.
+    pub offset: u32,
+    pub kind: u8,
+    /// log2 of the field's size.
+    pub length: u8,
+    /// From a preceding `ARM64_RELOC_ADDEND`.
+    pub addend: i64,
+    /// Undefined symbol, or the address of a defined one or of a section.
+    pub symbol: Option<String>,
+    pub target: Option<u64>,
+    pub section_relative: bool,
+}
+
+/// Relocations of the 64-bit object file at `base`, with symbols looked up.
+pub fn object_relocations(b: &[u8], base: usize, end: Endianness) -> Vec<Relocation> {
+    let mut out = Vec::new();
+    let word = |o: usize| u32_at(b, o, end);
+    let mut sections: Vec<(u64, usize, usize, usize)> = Vec::new();
+    let mut symtab = None;
+    let mut at = base + 32;
+    for _ in 0..word(base + 16).unwrap_or(0).min(MAX_LOAD_CMDS) {
+        let (Some(cmd), Some(size)) = (word(at), word(at + 4).filter(|&s| s >= 8)) else {
+            break;
+        };
+        if cmd == LC_SEGMENT_64 {
+            for i in 0..word(at + 64).unwrap_or(0).min(0xffff) as usize {
+                let s = at + 72 + i * 80;
+                let (Some(addr), Some(off), Some(rel), Some(n)) = (
+                    u64_at(b, s + 32, end),
+                    word(s + 48),
+                    word(s + 56),
+                    word(s + 60),
+                ) else {
+                    break;
+                };
+                sections.push((addr, base + off as usize, base + rel as usize, n as usize));
+            }
+        } else if cmd == LC_SYMTAB {
+            symtab = word(at + 8).zip(word(at + 16));
+        }
+        at += size as usize;
+    }
+    let Some((syms, strs)) = symtab else {
+        return out;
+    };
+    for &(addr, data, rel, n) in &sections {
+        let mut addend = 0i64;
+        for k in 0..n.min(MAX_SYMBOLS * 8) {
+            let (Some(offset), Some(info)) = (word(rel + k * 8), word(rel + k * 8 + 4)) else {
+                break;
+            };
+            let (number, kind, external) = (
+                (info & 0xff_ffff) as usize,
+                (info >> 28) as u8,
+                info >> 27 & 1 == 1,
+            );
+            if kind == 10 {
+                // Applies to the next relocation; a signed 24-bit value.
+                addend = ((number as i64) << 40) >> 40;
+                continue;
+            }
+            let (mut symbol, mut target) = (None, None);
+            if external {
+                let s = base + syms as usize + number * 16;
+                let defined = u8_at(b, s + 4).is_some_and(|t| t & 0x0e != 0);
+                if defined {
+                    target = u64_at(b, s + 8, end);
+                } else {
+                    symbol = word(s).and_then(|o| cstr_at(b, base + strs as usize + o as usize));
+                }
+            } else {
+                target = number
+                    .checked_sub(1)
+                    .and_then(|i| sections.get(i))
+                    .map(|s| s.0);
+            }
+            out.push(Relocation {
+                data,
+                addr,
+                offset,
+                kind,
+                length: (info >> 25 & 3) as u8,
+                addend: std::mem::take(&mut addend),
+                symbol,
+                target,
+                section_relative: !external,
+            });
+        }
+    }
+    out
+}
+
 /// VM protection bits -> [`Perms`] (READ=1, WRITE=2, EXECUTE=4).
 fn vm_prot(initprot: u32) -> Perms {
     Perms::rwx(initprot & 1 != 0, initprot & 2 != 0, initprot & 4 != 0)

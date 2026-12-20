@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Check that decompiled code still computes the same thing.
 
-Compiles tools/decompile_check.c for x86-64, x86 and AArch64 at -O0, -O1 and
--O2, decompiles every function with repX, compiles that pseudo-C next to the
+Compiles tools/decompile_check.c for x86-64, x86 and AArch64 as ELF, COFF and
+Mach-O objects at -O0, -O1 and -O2, decompiles every function with repX, compiles that pseudo-C next to the
 original source, and compares results on edge cases and random inputs.
 
     cargo build --release -p repx-cli
@@ -17,7 +17,11 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "decompile_check.c")
 REPX = os.path.join(HERE, "..", "target", "release", "repx")
-TARGETS = {"x64": "x86_64-linux-gnu", "a64": "aarch64-linux-gnu", "x86": "i386-linux-gnu"}
+TARGETS = {
+    "x64": "x86_64-linux-gnu", "a64": "aarch64-linux-gnu", "x86": "i386-linux-gnu",
+    "win-x64": "x86_64-w64-windows-gnu", "win-a64": "aarch64-w64-windows-gnu", "win-x86": "i686-w64-windows-gnu",
+    "mac-x64": "x86_64-apple-macos11", "mac-a64": "arm64-apple-macos11",
+}
 FLAGS = ["-w", "-fwrapv", "-fno-strict-aliasing", "-Wno-int-conversion", "-Wno-incompatible-pointer-types"]
 DRIVER = """
 typedef signed char i8; typedef short i16; typedef unsigned short u16;
@@ -86,7 +90,7 @@ def main():
                     wide = any("64" in t for t in [sig[0], *sig[1]])
                     # On x86, 64-bit values travel in register pairs and
                     # addresses are too short for the host running the check.
-                    if (arch == "x86" and (wide or name == "t_table")) or (a.functions and name not in a.functions):
+                    if (arch.endswith("x86") and (wide or name == "t_table")) or (a.functions and name not in a.functions):
                         continue
                     jobs.append((arch, opt, name, sig, a.clang, tmp))
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
