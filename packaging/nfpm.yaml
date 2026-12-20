@@ -1,0 +1,23 @@
+# Debian, Fedora, Alpine and Arch packages, from the static Linux binary.
+#   ARCH=amd64 VERSION=0.2.0 ROOT=out/linux nfpm package -f packaging/nfpm.yaml -p deb -t out/linux
+name: repx
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: Rishi Saha <saintbelow@users.noreply.github.com>
+description: |
+  Reverse engineering: disassembler, decompiler and a debugger that steps both ways.
+  Reads programs, libraries, drivers and object files for Windows, macOS and Linux.
+homepage: https://github.com/saintbelow/repX
+license: MIT
+section: devel
+contents:
+  - src: ${ROOT}/${ARCH}/repx
+    dst: /usr/bin/repx
+    expand: true
+    file_info: { mode: 0755 }
+  - src: LICENSE
+    dst: /usr/share/doc/repx/copyright
+overrides:
+  # gdbserver is only needed to debug live programs.
+  deb: { suggests: [gdbserver] }
+  rpm: { suggests: [gdb-gdbserver] }

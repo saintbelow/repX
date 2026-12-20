@@ -46,8 +46,14 @@ fn default_sigpipe() {
 fn default_sigpipe() {}
 
 fn main() -> ExitCode {
-    default_sigpipe();
     let raw: Vec<String> = std::env::args().skip(1).collect();
+    // Long-running commands outlive the connections they write to.
+    if !matches!(
+        raw.first().map(String::as_str),
+        Some("gui" | "serve" | "tui")
+    ) {
+        default_sigpipe();
+    }
     // Split flags (--json, --min N, substring filters) from positionals.
     let args = Args::parse(&raw);
     if !args.errors.is_empty() {

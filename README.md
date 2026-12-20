@@ -2,23 +2,32 @@
 
 repX is an open-source reverse-engineering platform. It reads programs,
 libraries, drivers and object files for Windows, macOS and Linux, and gives you
-a disassembler, a decompiler, control-flow graphs, cross-references, patching
-and a reasoning engine that explains what code does and shows its evidence.
+a disassembler, a decompiler, a debugger that steps both ways, control-flow
+graphs, patching, and a reasoning engine that explains what code does and shows
+its evidence.
 
-It runs on your machine, never executes the file it is reading, and never
-uploads anything. The native tools are written in Rust with no third-party
-dependencies.
+It runs on your machine and never uploads anything. Reading a file never runs
+it; only `repx debug` does, and only when you ask. The native tools are written
+in Rust with no third-party dependencies.
 
 ## Install
 
-With npm (macOS, Linux and Windows):
+| With | Command |
+|---|---|
+| npm | `npm install -g @saintbelow/repx` |
+| Homebrew | `brew install saintbelow/tap/repx` |
+| pip, pipx, uv | `pipx install repx-cli` |
+| macOS and Linux | `curl -fsSL https://github.com/saintbelow/repX/releases/latest/download/install.sh \| sh` |
+| Windows | `irm https://github.com/saintbelow/repX/releases/latest/download/install.ps1 \| iex` |
+| Scoop | `scoop install https://github.com/saintbelow/repX/releases/latest/download/repx.json` |
+| Containers | `docker run --rm -v "$PWD:/work:ro" ghcr.io/saintbelow/repx explain ./program` |
+| Nix | `nix run github:saintbelow/repX` |
+| Cargo | `cargo install --git https://github.com/saintbelow/repX repx-cli` |
 
-```bash
-npm install -g @saintbelow/repx
-```
-
-Or download a binary from the
-[releases page](https://github.com/saintbelow/repX/releases), or build it:
+The [releases page](https://github.com/saintbelow/repX/releases) also has plain
+binaries and `.deb`, `.rpm`, `.apk` and Arch packages. Every installer delivers
+the same binaries, checked by SHA-256; [packaging](packaging/README.md) says how
+each is made. To build it yourself:
 
 ```bash
 git clone https://github.com/saintbelow/repX && cd repX
@@ -33,6 +42,7 @@ repx tui /bin/ls             # the same, in a terminal
 repx explain /bin/ls         # what it does, and how repX knows
 repx ask /bin/ls "what does this program do?"
 repx decompile /bin/ls       # the entry function as pseudo-C
+repx debug ./program         # run it, stopped at its entry point
 ```
 
 A file can be inside another file, for any command:
@@ -67,6 +77,9 @@ Native code is decoded for **x86, x86-64 and AArch64**.
 - **Explains.** The reasoning engine combines what a function calls, with which
   arguments, and what its loops and constants look like. Each conclusion lists
   the addresses behind it.
+- **Debugs** a running program, one function emulated inside repX, or whatever
+  gdbserver and QEMU can reach. Copy a paused process into the emulator to run
+  ahead and step backwards; the process itself doesn't move.
 - **Answers questions** such as `who calls malloc?`, `how does main reach
   connect?` or `where is "password" used?`, by running them as queries on the
   code.
@@ -76,6 +89,29 @@ Native code is decoded for **x86, x86-64 and AArch64**.
 - **Patches safely.** Byte edits, removed instructions and flipped jumps can be
   undone, and are only ever written to a new file.
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
+
+### Debugger speed
+
+Medians of five rounds on one Apple silicon Mac, with repX and LLDB both using
+Apple's debugserver on the same program:
+
+| Operation | repX | LLDB |
+|---|---|---|
+| Step one instruction | 8.8 µs | 2,538 µs |
+| Continue to a breakpoint | 1.6 ms | 3.5 ms |
+| Start a program | 65 ms | 88 ms |
+
+repX is faster at stepping because it works most steps out itself, then writes
+the result to the process before it next runs. The CPU takes any step repX can't
+compute exactly. Repeat the measurement with
+[`tools/debug_bench.py`](tools/debug_bench.py). IDA, Ghidra and x64dbg were not
+measured.
+
+### Themes
+
+The GUI, the terminal interface and the website share three themes, Modern, CRT
+and Analog, with thirteen palettes. Choose one in the GUI or with
+`repx theme amber`. [docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
 
 ### About the reasoning engine
 
@@ -93,17 +129,23 @@ probability.
 | AArch64 decoder | LLVM, on 853,000 instructions from real programs | every length agrees |
 | x86-64 decoder | LLVM, on 727,000 instructions from real programs | 99.99% of lengths agree; the rest are stray prefixes in data |
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
+| Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
+| Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
 | Archive readers | Python and LLVM | byte for byte |
 
 Eighteen more functions compile to vector code, which the decompiler shows as
 intrinsics; those can't be compiled back, so they are not counted. Run the checks
-yourself with [`tools/decompile_check.py`](tools/decompile_check.py) and the
-examples in [`crates/repx-core/examples`](crates/repx-core/examples).
+yourself with [`decompile_check.py`](tools/decompile_check.py),
+[`emulate_check.py`](tools/emulate_check.py) and the examples in
+[`repx-core`](crates/repx-core/examples) and
+[`repx-debug`](crates/repx-debug/examples).
 
 ## What it doesn't do
 
-- **Debug.** repX never runs the target, so there are no breakpoints or stepping.
+- **Debug everywhere yet.** Live debugging is tested on macOS and with QEMU.
+  Linux uses gdbserver but hasn't been tested. Windows can emulate and connect,
+  not launch. macOS doesn't allow debugging its own programs.
 - **Decode** AVX-512, SVE, 32-bit ARM, MIPS, RISC-V or PowerPC instructions.
 - **Decompile** Java, Android or .NET bytecode.
 - **Unpack** packed programs. It tells you which packer was used.
@@ -115,6 +157,8 @@ Pseudo-C is for reading, not for recompiling a whole program. The
 
 - [Commands](docs/CLI.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Design system](docs/DESIGN.md)
+- [Packaging](packaging/README.md)
 - [Graph format](docs/GRAPH.md)
 - [WebAssembly and web API](docs/SERVERLESS_API.md)
 - [Malware Atlas](docs/ATLAS.md)

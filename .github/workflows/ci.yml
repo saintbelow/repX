@@ -61,6 +61,33 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang
       - run: cargo build --release -p repx-cli
       - run: python3 tools/decompile_check.py
+      - run: cargo build --release -p repx-core --example emulate_check
+      - run: python3 tools/emulate_check.py
+
+  live-debugging:
+    name: live debugging against the real CPU (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gdbserver
+      - run: cc -O2 -w -o audit tools/audit.c
+      - run: cargo run --release -p repx-debug --example audit -- ./audit 3000
+      - run: cargo run --release -p repx-debug --example audit -- ./audit 3000 5
+
+  nix:
+    name: nix build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix build --print-build-logs && ./result/bin/repx version
 
   scripts:
     name: site, GUI and npm scripts
@@ -69,6 +96,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: for f in site/*.js site/atlas/*.js crates/repx-cli/gui/*.js npm/*.mjs npm/repx/bin/*.js; do node --check "$f"; done
       - run: cd tools && python3 -m unittest test_atlas
+      - run: python3 tools/design.py --check
+      - run: python3 tools/check_docs.py
+      - run: sh -n packaging/install.sh && shellcheck packaging/install.sh
 
   msrv:
     name: msrv (1.80)

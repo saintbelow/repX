@@ -9,7 +9,10 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
 - Disassembler for x86, x86-64 and AArch64: `funcs`, `disasm`, `cfg`, `xrefs`
   and native `callgraph`.
 - Decompiler: `decompile`.
+- Debugger: `debug`, and in both workspaces. It runs programs, emulates single
+  functions, connects to gdbserver and QEMU, and steps backwards in the emulator.
 - Graphical workspace: `gui`. Terminal workspace: `tui`.
+- Three themes with thirteen palettes for every interface: `theme`.
 - Reasoning engine behind `explain`, `ask` and `chat`.
 - `diff`, to compare two builds.
 - Names, comments and reversible byte patches, saved per file.
@@ -18,6 +21,8 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
 - `members` and `extract`, and `outer!inner` paths in every command.
 - `Workbench` in the WebAssembly package.
 - npm packages with prebuilt binaries, and static Linux builds.
+- Homebrew, Scoop, pip, Nix and container packages, `.deb`, `.rpm`, `.apk` and
+  Arch packages, and one-line installers.
 
 ### Removed
 
@@ -28,6 +33,7 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
 
 ### Changed
 
+- The website has a new design and runs the debugger's emulator in the page.
 - `ask` takes the file first: `repx ask FILE "question"`.
 - `remember` and `memory` are now `note` and `notes`. Notes saved by 0.1 are
   still read.

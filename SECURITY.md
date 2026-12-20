@@ -14,8 +14,10 @@ You are responsible for following the laws and licenses that apply to you.
 
 ## Handling malware
 
-- repX reads files. It never runs them, so opening a sample in repX does not
-  start it.
+- Opening a sample in repX doesn't start it. Neither does emulating a function:
+  that runs inside repX, with no access to files or the network.
+- `repx debug FILE`, and **Run the program** in the workspaces, do start it, with
+  your permissions. Use them on malware only inside a disposable virtual machine.
 - Anything else that touches the sample still can. Keep samples in a disposable
   virtual machine with no personal data and no open network.
 - A patched copy written by repX is as dangerous as the original.
@@ -27,7 +29,9 @@ You are responsible for following the laws and licenses that apply to you.
 - **Text from files.** Names and strings are shown as text. They can't add markup
   to a page or control sequences to a terminal.
 - **The local GUI.** It listens on this machine only, needs the random token in
-  the address it prints, and refuses requests from other websites.
+  the address it prints, and refuses requests from other websites. It can run
+  only the file you named when starting it, never one named by the page.
+- **Replies from debug servers.** They are parsed as untrusted text, like files.
 - **Your originals.** repX never writes to the file it has open.
 
 ## Report a vulnerability

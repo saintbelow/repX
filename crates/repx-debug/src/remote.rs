@@ -141,6 +141,24 @@ fn apple_server(arch: Arch) -> Option<String> {
         .find(|p| std::path::Path::new(p).is_file())
 }
 
+/// Make writing to a server that has gone an error, not a signal that ends
+/// repX: the `repx` program restores the default action for broken pipes.
+#[cfg(target_os = "macos")]
+fn no_sigpipe(s: &std::os::unix::net::UnixStream) {
+    use std::os::fd::AsRawFd;
+    extern "C" {
+        fn setsockopt(fd: i32, level: i32, name: i32, value: *const i32, len: u32) -> i32;
+    }
+    const SOL_SOCKET: i32 = 0xffff;
+    const SO_NOSIGPIPE: i32 = 0x1022;
+    let on = 1i32;
+    // SAFETY: the descriptor is open, and `value` points to one i32 of the
+    // length given.
+    unsafe {
+        setsockopt(s.as_raw_fd(), SOL_SOCKET, SO_NOSIGPIPE, &on, 4);
+    }
+}
+
 impl Remote {
     fn new(link: Link, arch: Arch, server: Option<Child>) -> Remote {
         Remote {
@@ -170,6 +188,7 @@ impl Remote {
             let server = apple_server(arch).ok_or("no debugserver found; install Apple's command-line tools with `xcode-select --install`")?;
             let (mine, theirs) =
                 std::os::unix::net::UnixStream::pair().map_err(|e| e.to_string())?;
+            no_sigpipe(&mine);
             let child = Command::new(server)
                 .arg("--fd=0")
                 .arg(path)

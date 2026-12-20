@@ -37,6 +37,18 @@ cargo run --release -p repx-core --example disasm_check -- aarch64 ref.dis
 cargo run --release -p repx-core --example decompile_all -- FILE
 ```
 
+Before changing the emulator or the debugger:
+
+```bash
+cargo build --release -p repx-core --example emulate_check
+python3 tools/emulate_check.py                  # needs clang
+
+cc -O2 -w -o audit tools/audit.c                # compares each step with the CPU
+cargo run --release -p repx-debug --example audit -- ./audit 10000
+```
+
+After editing anything in `design/`, run `python3 tools/design.py`.
+
 ## Add a behaviour to the reasoning engine
 
 1. Write a small function that shows it in

@@ -28,8 +28,49 @@ These keys work in both:
 | `/` | filter the list |
 | `?` | ask a question |
 
-The GUI also has a control-flow graph and patches: edit bytes, remove an
-instruction, or flip a conditional jump. **Save patched copy** writes a new file.
+The GUI also has a control-flow graph, a map of the whole file, and patches: edit
+bytes, remove an instruction, or flip a conditional jump. **Save patched copy**
+writes a new file. `Ctrl K` finds functions, addresses and commands.
+
+`theme` lists the palettes and `theme NAME` chooses one for the GUI, the terminal
+interface and command output. `theme auto` goes back to following your system.
+
+## Debugger
+
+| Command | What it does |
+|---|---|
+| `debug <file> [-- ARGS]` | Starts the program, stopped at its entry point. |
+| `debug <file> --emulate FUNC [NUMBER]...` | Runs one function inside repX. Nothing executes for real. |
+| `debug <file> --connect HOST:PORT` | Uses gdbserver, QEMU or another server that is already running. |
+
+At the prompt, `help` lists every command. Commands can also come from a file:
+`repx debug ./program < script`.
+
+| Action | `repx debug` | GUI | TUI |
+|---|---|---|---|
+| start | | Debug view | `d` |
+| set or clear a breakpoint | `b PLACE` | `F2`, or click the margin | `b` |
+| continue, pause | `c`, `Ctrl C` | `F9`, `p` | `c`, `p` |
+| step into, over, out | `s`, `n`, `o` | `F7`, `F8`, `Ctrl F9` | `s`, `o`, `u` |
+| run to here | `t PLACE` | `F4` | `t` |
+| step back, rewind | `bk`, `rw` | `Shift F7`, `Shift F9` | `B`, `R` |
+| fork, rejoin | `fork`, `join` | buttons | `f` |
+| stop when memory is written | `watch ADDR` | | |
+
+**Going back** works while emulating. To go back in a live program, fork it
+first: repX copies its state into the emulator as it is needed, the process stays
+paused, and rejoining returns to it untouched.
+
+**Library calls** in an emulated function are modelled for common C functions such
+as `strlen` and `malloc`. At any other, repX stops and asks what it should return.
+A forked process runs the real library code instead.
+
+**Steps of a live program** are worked out by repX where the result is certain and
+written back before the program runs again. System calls, vector instructions,
+signed pointers and, on x86, instructions that set flags go to the CPU.
+
+On macOS this needs Apple's command-line tools (`xcode-select --install`). On Linux
+it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program.
 
 ## First look
 
@@ -110,5 +151,6 @@ WebAssembly modules work with `disasm` and `callgraph`.
 |---|---|---|
 | `~/.repx/projects/` | names and comments, one file per program | `REPX_PROJECTS` |
 | `~/.repx/notes.jsonl` | notes | `REPX_NOTES` |
+| `~/.repx/settings.json` | the chosen theme | `REPX_SETTINGS` |
 
-`NO_COLOR` turns off color.
+`NO_COLOR` turns off color. `REPX_THEME` picks a theme for one run.

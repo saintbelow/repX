@@ -11,12 +11,15 @@ Ordered by what helps most. Checked items are in the current code.
 - [x] Decompiler, tested by recompiling its output
 - [x] Reasoning engine, questions and name suggestions
 - [x] Comparing two builds
-- [x] GUI, TUI, and the same workspace in a web page
+- [x] Debugger: live on macOS, remote servers, and emulation with exact undo
+- [x] GUI, TUI, and the same workspace in a web page, with shared themes
 - [x] Names, comments and reversible patches
 - [x] Identification of toolchains, packers, libraries, crypto and embedded files
 
 ## Next
 
+- [ ] Live debugging tested on Linux, and launching programs on Windows
+- [ ] Conditional breakpoints, and stepping each thread separately
 - [ ] Java class files and Android DEX: structure and bytecode
 - [ ] .NET: metadata and IL
 - [ ] PE resources, relocations and delay-loaded imports
@@ -28,8 +31,6 @@ Ordered by what helps most. Checked items are in the current code.
 
 - [ ] 32-bit ARM and Thumb, then RISC-V and MIPS
 - [ ] AVX-512 and SVE
-- [ ] Debugging: breakpoints, stepping and memory, on each system's own API
-- [ ] Emulating a single function
 - [ ] A scripting interface
 - [ ] Sharing a project between people
 
@@ -38,4 +39,4 @@ Ordered by what helps most. Checked items are in the current code.
 - Language models, trained weights or datasets. The engine stays rules you can
   read.
 - Patching without a person choosing each change.
-- Running untrusted files outside a sandbox.
+- Running a file without being asked to.
