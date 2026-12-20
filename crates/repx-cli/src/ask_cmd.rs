@@ -177,16 +177,13 @@ pub fn run_diff(args: &Args) -> ExitCode {
     };
     let mut loaded = Vec::new();
     for p in [old, new] {
-        match std::fs::read(p) {
+        match crate::archive_cmd::read(p) {
             Ok(b) => match native_cmd::open(&b, args) {
                 Ok(a) => loaded.push(a),
                 Err(c) => return c,
             },
             Err(e) => {
-                eprintln!(
-                    "{} cannot read {p}: {e}",
-                    design::paint_err("err", "error:")
-                );
+                eprintln!("{} {e}", design::paint_err("err", "error:"));
                 return ExitCode::FAILURE;
             }
         }

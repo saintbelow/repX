@@ -32,6 +32,9 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
             let ins = crate::inspect_args(bytes, args)?;
             let fmt = ins.triage.detection.format;
             let Some(im) = ins.program.and_then(|p| Image::from_program(bytes, p)) else {
+                if let Some(hint) = crate::archive_cmd::hint(bytes, args) {
+                    return Err(fail(hint));
+                }
                 return Err(fail(format!("{fmt} has no native code to analyze; for raw code pass --arch x64|x86|arm64 [--base ADDR]")));
             };
             im

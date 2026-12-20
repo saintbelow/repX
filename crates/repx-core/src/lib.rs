@@ -8,6 +8,7 @@
 //! - [`read`]    — bounded, endian-aware primitive reads over raw bytes.
 //! - [`parse`]   — structural parsing into one normalized [`parse::Program`].
 //! - [`strings`] — printable-string extraction (ASCII + UTF-16LE).
+//! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar.
 //! - [`image`]   — one virtual address space over any executable format.
 //! - [`analysis`] — functions, control flow, and cross-references.
 //! - [`lift`]    — machine code as expressions, independent of the CPU.
@@ -21,6 +22,7 @@
 
 pub mod analysis;
 pub mod arch;
+pub mod container;
 pub mod decompile;
 pub mod disasm;
 pub mod entropy;

@@ -144,13 +144,14 @@ pub fn detect(bytes: &[u8]) -> Detection {
         let mut d = Detection::unknown();
         d.format = Format::Zip(classify_zip(bytes));
         d.notes
-            .push("ZIP container; members not yet extracted".into());
+            .push("ZIP container; list it with `repx members`".into());
         return d;
     }
     if bytes.starts_with(b"!<arch>\n") {
         let mut d = Detection::unknown();
         d.format = Format::Ar;
-        d.notes.push("archive members not yet enumerated".into());
+        d.notes
+            .push("static library or package; list it with `repx members`".into());
         return d;
     }
     // Java class shares 0xCAFEBABE with Mach-O fat; detect_macho already

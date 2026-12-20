@@ -74,7 +74,7 @@ fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Workbench, Str
 }
 
 fn base_name(path: &str) -> &str {
-    path.rsplit(['/', '\\'])
+    path.rsplit(['/', '\\', '!'])
         .next()
         .filter(|n| !n.is_empty())
         .unwrap_or("program")
@@ -106,9 +106,9 @@ pub fn run_gui(args: &Args) -> ExitCode {
     let bench = match args.at(1) {
         None => None,
         Some(p) => {
-            let bytes = match std::fs::read(p) {
+            let bytes = match crate::archive_cmd::read(p) {
                 Ok(b) => b,
-                Err(e) => return fail(format!("cannot read {p}: {e}")),
+                Err(e) => return fail(e),
             };
             match design::spin_while("analyzing", || load(base_name(p), &bytes, Some(args))) {
                 Ok(w) => Some(w),

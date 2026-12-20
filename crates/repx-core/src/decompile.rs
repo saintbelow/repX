@@ -54,6 +54,8 @@ impl Decompiled {
 /// Functions past this many blocks are listed, not decompiled.
 const MAX_BLOCKS: usize = 4000;
 const MAX_WEIGHT: usize = 40;
+/// Past this many locals, declaring them all buries the code.
+const MAX_DECLARED: usize = 60;
 
 /// Argument counts of common library functions. `-n` means variadic with `n`
 /// fixed arguments, the last of which is the format string.
@@ -394,6 +396,7 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
     w.decide_returns();
     w.dead_code();
     w.rename();
+    w.drop_unset_arguments();
     w.fold();
     w.name_conditions();
     w.fold();
@@ -1953,6 +1956,23 @@ impl<'a> Work<'a> {
         }
     }
 
+    /// Arguments nobody set are guesses about the callee, not values passed.
+    fn drop_unset_arguments(&mut self) {
+        let vars = &self.vars;
+        let unset = |e: &Expr| matches!(strip(e), Loc::Var(v) if vars[*v as usize].undefined && !vars[*v as usize].input);
+        for s in self.nodes.iter_mut().flat_map(|n| &mut n.stmts) {
+            map_kind(&mut s.kind, &mut |e| match e {
+                Expr::Call(t, mut args) => {
+                    while args.last().is_some_and(unset) {
+                        args.pop();
+                    }
+                    Expr::Call(t, args)
+                }
+                e => e,
+            });
+        }
+    }
+
     fn simplify_all(&mut self) {
         let mut nodes = std::mem::take(&mut self.nodes);
         for n in &mut nodes {
@@ -2245,6 +2265,10 @@ impl<'a> Work<'a> {
         for (t, n) in &locals {
             let (t, star) = t.strip_suffix(" *").map_or((t.as_str(), ""), |t| (t, "*"));
             by_type.entry(t).or_default().push(format!("{star}{n}"));
+        }
+        if locals.len() > MAX_DECLARED {
+            p.line(None, 1, format!("// {} local variables", locals.len()));
+            by_type.clear();
         }
         for (t, names) in &by_type {
             for chunk in names.chunks(12) {

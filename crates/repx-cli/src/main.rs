@@ -4,6 +4,7 @@
 //! the pieces that already work: the asm<->rust pipeline, the IR/CFG graph, and
 //! the trnX node registry. Run `repx help` for the command list.
 
+mod archive_cmd;
 mod ask_cmd;
 mod design;
 mod gui;
@@ -63,6 +64,8 @@ fn main() -> ExitCode {
         "explain" => with_file(&args, 1, run_explain),
         "ask" => with_file(&args, 1, ask_cmd::run_ask),
         "chat" => with_file(&args, 1, ask_cmd::run_chat),
+        "members" => with_file(&args, 1, archive_cmd::run_members),
+        "extract" => with_file(&args, 1, archive_cmd::run_extract),
         "diff" => ask_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
         "tui" => with_file(&args, 1, native_cmd::run_tui),
@@ -156,6 +159,8 @@ struct Args {
     port: Option<u16>,
     site: Option<String>,
     no_open: bool,
+    // `extract` options
+    out: Option<String>,
     errors: Vec<String>,
 }
 
@@ -176,6 +181,7 @@ impl Args {
                 // repX 0.1 scripts pass these; repX never contacts a model now.
                 "--offline" | "--no-model" => {}
                 "--no-open" => a.no_open = true,
+                "-o" | "--out" => a.out = value("--out"),
                 "--min" => {
                     a.min = value("--min").and_then(|v| parse_num(&mut a.errors, "--min", &v))
                 }
@@ -254,10 +260,10 @@ fn with_file(args: &Args, path_idx: usize, f: impl FnOnce(&[u8], &Args) -> ExitC
             return ExitCode::FAILURE;
         }
     };
-    match std::fs::read(path) {
+    match archive_cmd::read(path) {
         Ok(b) => f(&b, args),
         Err(e) => {
-            eprintln!("{} cannot read {path}: {e}", design::paint("err", "error:"));
+            eprintln!("{} {e}", design::paint("err", "error:"));
             ExitCode::FAILURE
         }
     }
