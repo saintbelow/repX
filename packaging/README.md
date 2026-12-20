@@ -10,7 +10,7 @@ each manifest carries their SHA-256.
 | GitHub release: binaries, installers, Linux packages, Scoop manifest | `release.yml` | nothing |
 | Container image at `ghcr.io/saintbelow/repx` | `Dockerfile` | nothing |
 | npm: `@saintbelow/repx` | `npm/build.mjs` | secret `NPM_TOKEN` |
-| Homebrew: `saintbelow/tap` | `build.py` | repository `saintbelow/homebrew-tap`, secret `TAP_TOKEN` that can push to it |
+| Homebrew: `saintbelow/tap`, with bottles from the release | `build.py` | repository `saintbelow/homebrew-tap`, secret `TAP_TOKEN` that can push to it |
 | PyPI: `repx-cli` | `build.py` | secret `PYPI_TOKEN` |
 | Chocolatey: `repx` | `build.py` | secret `CHOCOLATEY_KEY`; new packages are reviewed by people |
 

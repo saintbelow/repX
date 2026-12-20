@@ -131,7 +131,7 @@ jobs:
       - name: Attach them
         run: |
           tar -czf repx-manifests.tar.gz -C out aur winget chocolatey repx.rb
-          gh release upload "$TAG" --clobber out/VERSION out/install.sh out/install.ps1 out/repx.json repx-manifests.tar.gz \
+          gh release upload "$TAG" --clobber out/VERSION out/install.sh out/install.ps1 out/repx.json repx-manifests.tar.gz out/bottles/*.tar.gz \
             out/linux/*.deb out/linux/*.rpm out/linux/*.apk out/linux/*.pkg.tar.zst
       - uses: actions/upload-artifact@v4
         with:

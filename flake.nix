@@ -1,5 +1,5 @@
 {
-  description = "Reverse engineering: disassembler, decompiler and a debugger that steps both ways";
+  description = "Reverse engineering with a disassembler, decompiler and two-way debugger";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { self, nixpkgs }:
     let

@@ -10,16 +10,16 @@ the same bytes. Nothing is compiled or downloaded here.
 OUT gets:
     VERSION, install.sh, install.ps1          what the one-line installers fetch
     repx.json                                 Scoop
-    repx.rb                                   Homebrew formula, for the tap
+    repx.rb, bottles/                         Homebrew formula for the tap, and its bottles
     wheels/*.whl                              pip, pipx and uv (as repx-cli)
     linux/                                    .deb, .rpm, .apk and Arch, by nfpm.yaml
     aur/, winget/, chocolatey/                manifests to submit to each
 """
-import base64, hashlib, json, os, re, shutil, sys, tarfile, zipfile
+import base64, gzip, hashlib, io, json, os, re, shutil, sys, tarfile, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = "https://github.com/saintbelow/repX"
-ABOUT = "Reverse engineering: disassembler, decompiler and a debugger that steps both ways"
+ABOUT = "Reverse engineering with a disassembler, decompiler and two-way debugger"
 LONG = ("repX reads programs, libraries, drivers and object files for Windows, macOS and Linux. It has a "
         "disassembler, a decompiler, a debugger and emulator, and a reasoning engine that shows its evidence. "
         "It runs on your machine and uploads nothing.")
@@ -30,6 +30,14 @@ TARGETS = {
     "aarch64-unknown-linux-musl": "manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64",
     "x86_64-unknown-linux-musl": "manylinux_2_17_x86_64.manylinux2014_x86_64.musllinux_1_1_x86_64",
     "x86_64-pc-windows-msvc": "win_amd64",
+}
+
+# Homebrew uses a bottle on any newer macOS than the one it is named for.
+BOTTLES = {
+    "aarch64-apple-darwin": "arm64_big_sur",
+    "x86_64-apple-darwin": "big_sur",
+    "aarch64-unknown-linux-musl": "arm64_linux",
+    "x86_64-unknown-linux-musl": "x86_64_linux",
 }
 
 class Release:
@@ -56,7 +64,22 @@ class Release:
         with tarfile.open(self.path(target)) as t:
             return t.extractfile("repx").read()
 
-def homebrew(r):
+def bottle(r, target, out):
+    """Without a bottle, Homebrew treats a formula as a source build and asks for
+    a compiler, even when there is nothing to compile. Returns the SHA-256."""
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w", format=tarfile.USTAR_FORMAT) as t:
+        i = tarfile.TarInfo(f"repx/{r.v}/bin/repx")
+        data = r.binary(target)
+        i.size, i.mode, i.mtime = len(data), 0o555, 1577836800
+        t.addfile(i, io.BytesIO(data))
+    data = gzip.compress(raw.getvalue(), mtime=0)
+    with open(os.path.join(out, f"repx-{r.v}.{BOTTLES[target]}.bottle.tar.gz"), "wb") as f:
+        f.write(data)
+    return hashlib.sha256(data).hexdigest()
+
+def homebrew(r, bottles):
+    wide = max(len(tag) for tag, _ in bottles) + 1
     def arm_or_intel(arm, intel):
         return (f'    on_arm do\n      url "{r.url(arm)}"\n      sha256 "{r.sha(arm)}"\n    end\n'
                 f'    on_intel do\n      url "{r.url(intel)}"\n      sha256 "{r.sha(intel)}"\n    end\n')
@@ -65,6 +88,10 @@ def homebrew(r):
   homepage "{REPO}"
   version "{r.v}"
   license "MIT"
+
+  bottle do
+    root_url "{REPO}/releases/download/v{r.v}"
+{"".join(f'    sha256 cellar: :any_skip_relocation, {tag + ":":{wide}} "{sha}"' + chr(10) for tag, sha in bottles)}  end
 
   on_macos do
 {arm_or_intel("aarch64-apple-darwin", "x86_64-apple-darwin")}  end
@@ -202,7 +229,8 @@ def main():
     put("VERSION", f"v{r.v}\n")
     for n in ("install.sh", "install.ps1"):
         put(n, open(os.path.join(HERE, n)).read())
-    put("repx.rb", homebrew(r))
+    os.makedirs(os.path.join(out, "bottles"))
+    put("repx.rb", homebrew(r, [(tag, bottle(r, t, os.path.join(out, "bottles"))) for t, tag in BOTTLES.items()]))
     put("repx.json", scoop(r))
     for folder, made in (("winget", winget(r)), ("chocolatey", chocolatey(r)), ("aur", aur(r))):
         for n, text in made.items():
