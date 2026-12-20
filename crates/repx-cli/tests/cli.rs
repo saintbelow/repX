@@ -327,7 +327,7 @@ fn explain_reports_findings_as_text_and_json() {
 
 #[test]
 fn model_commands_are_gone() {
-    for c in ["models", "chat"] {
+    for c in ["models", "pull"] {
         let o = repx(&[c]);
         assert!(!o.status.success());
         assert!(String::from_utf8_lossy(&o.stderr).contains("unknown command"));

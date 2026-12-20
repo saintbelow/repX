@@ -694,7 +694,19 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
     f.noreturn = !returns && f.bad.is_none() && !f.blocks.is_empty();
     // A couple of instructions ending in a jump to an import is a PLT entry,
     // stub, or import thunk.
-    if f.blocks.len() == 1 && f.insn_count() <= 5 {
+    // It must do nothing else: `malloc(n + 16)` as a tail call isn't a stub.
+    let forwards = |i: &Insn| {
+        matches!(i.ops.first(), Some(Operand::Reg(r)) if r.class == RegClass::X && matches!(r.num, 16 | 17))
+            || i.mnemonic.starts_with("endbr")
+            || matches!(&*i.mnemonic, "nop" | "bti")
+            || matches!(i.flow, Flow::Jump)
+    };
+    if f.blocks.len() == 1
+        && f.insn_count() <= 5
+        && decode_range(image, f.blocks[0].start, f.blocks[0].end)
+            .iter()
+            .all(forwards)
+    {
         if let Some(r) = f.refs.iter().find(|r| r.kind == RefKind::TailCall) {
             f.thunk = image.imports.get(&r.to).cloned();
         }

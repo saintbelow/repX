@@ -337,3 +337,20 @@ pub fn run_decompile(bytes: &[u8], args: &Args) -> ExitCode {
     print!("{}", d.text());
     ExitCode::SUCCESS
 }
+
+/// `repx tui <file>`: the full-screen interface.
+pub fn run_tui(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let path = args.at(1).unwrap_or("");
+    let title = std::path::Path::new(path)
+        .file_name()
+        .map_or(path.into(), |n| n.to_string_lossy().into_owned());
+    let project = repx_assist::project::Project::open(repx_core::triage(bytes).content_hash);
+    match crate::tui::run(a, title, project) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => fail(e),
+    }
+}

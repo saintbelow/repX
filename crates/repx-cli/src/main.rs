@@ -4,10 +4,12 @@
 //! the pieces that already work: the asm<->rust pipeline, the IR/CFG graph, and
 //! the trnX node registry. Run `repx help` for the command list.
 
+mod ask_cmd;
 mod design;
 mod native_cmd;
 mod notes_cmd;
 mod serve;
+mod tui;
 
 use repx_core::ir::{Cfg, EdgeKind};
 use repx_core::parse::Program;
@@ -58,6 +60,10 @@ fn main() -> ExitCode {
 
     match cmd {
         "explain" => with_file(&args, 1, run_explain),
+        "ask" => with_file(&args, 1, ask_cmd::run_ask),
+        "chat" => with_file(&args, 1, ask_cmd::run_chat),
+        "diff" => ask_cmd::run_diff(&args),
+        "tui" => with_file(&args, 1, native_cmd::run_tui),
         "note" | "remember" => notes_cmd::run_note(&args),
         "notes" | "memory" => notes_cmd::run_notes(&args),
         "serve" => serve::run_serve(&args),
@@ -523,6 +529,7 @@ fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
         Err(code) => return code,
     };
     let findings = repx_assist::analyze(&ins, &strings::extract(bytes, 5));
+    let beliefs = ask_cmd::program_beliefs(bytes, &ins);
     if args.json {
         use repx_core::Json;
         let out = Json::Object(vec![
@@ -531,6 +538,7 @@ fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
                 "findings".into(),
                 Json::Array(findings.iter().map(|f| f.to_json()).collect()),
             ),
+            ("behaviour".into(), ask_cmd::beliefs_json(&beliefs)),
         ]);
         println!("{}", out.to_string_pretty(2));
         return ExitCode::SUCCESS;
@@ -559,6 +567,7 @@ fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
             println!("         {} {}", design::paint("muted", "·"), e);
         }
     }
+    ask_cmd::print_beliefs(&beliefs);
     ExitCode::SUCCESS
 }
 

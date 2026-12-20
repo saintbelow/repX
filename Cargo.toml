@@ -29,6 +29,10 @@ authors = ["Rishi Saha"]
 repository = "https://github.com/saintbelow/repX"
 rust-version = "1.80"
 
+# Tests analyze whole binaries, repX's own included.
+[profile.dev]
+opt-level = 1
+
 [profile.release]
 opt-level = 3
 lto = true
