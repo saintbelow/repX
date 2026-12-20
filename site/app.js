@@ -19,9 +19,8 @@ import init, {
   version,
   GraphBuilder,
   WasmModule,
-  remx_system,
-  file_prompt,
   content_hash,
+  Workbench,
 } from "./pkg/repx_wasm.js";
 import { $, h, store, fx, FX_KEYS, applyTheme, setFx, graphViews, scrollMode, ensureOpen, showWindow } from "./desktop.js";
 import { mountGraph } from "./graph-view.js";
@@ -100,7 +99,6 @@ async function boot() {
     engineMessage(`engine ready · repx-core ${version()} · webassembly · ${ms} ms`);
     $("ver").textContent = `ENGINE repx-core ${version()} wasm`;
     setState("READY");
-    remxProbe();
     const want = new URLSearchParams(location.search).get("sample");
     if (want === "wasm") loadSampleWasm();
     else if (want != null) loadSample();
@@ -979,9 +977,9 @@ $("folder").addEventListener("change", async () => {
 
 els.sample.addEventListener("click", loadSample);
 $("sample-wasm").addEventListener("click", loadSampleWasm);
-$("ask-remx").addEventListener("click", () => {
+$("ask-repx").addEventListener("click", () => {
   showWindow("shell", "#term-in");
-  runCommand("ask Explain what this binary is and what it does, then propose next steps.");
+  runCommand("ask what does this program do?");
 });
 
 $("sample-graph").addEventListener("click", async () => {
@@ -1299,269 +1297,59 @@ for (const btn of document.querySelectorAll("[data-export]")) {
   });
 }
 
-// ---------- remX (the model) ----------
-// Two ways to run repX's own model engine, same commands either way:
-//  - server: `repx serve` answers on this origin (/api/remx) with a model
-//    from disk — any tier, including 30B — and keeps the memory file;
-//  - browser: a GGUF the user picks runs in a Web Worker in this tab
-//    (wasm, single thread: the nano/small tier), memory in localStorage.
-// Nothing is sent anywhere else: the page's CSP only allows this origin.
+// ---------- questions and notes ----------
+// `ask` runs repX's own reasoning over the decoded code, in this page. Notes
+// go to `repx serve` when it is serving the page, else to this browser.
 
-const remx = {
-  mode: "none", // "server" | "browser" | "none"
-  status: null,
-  worker: null,
-  busy: false,
-  history: [], // [{role, content}] of the current conversation
-  fileKey: null, // which loaded file the conversation is about
-  abort: null,
-  reqId: 0,
-};
+let bench = null; // the native program last asked about
 
-function remxChip() {
-  const chip = $("remx-chip");
-  if (!chip) return;
-  const st = remx.status;
-  let text = "REMX: OFF";
-  if (remx.mode === "server" && st) {
-    text = st.state === "ready" ? `REMX: ${st.model} · ${st.tier}` : st.state === "loading" ? `REMX: LOADING ${st.model}` : "REMX: NO MODEL";
-  } else if (remx.mode === "browser" && st) {
-    text = `REMX: ${st.name} · ${st.info.tier} (tab)`;
-  }
-  chip.textContent = text + (remx.busy ? " · THINKING" : "");
-  chip.dataset.state = remx.busy ? "busy" : remx.mode;
+/** The loaded file as a native program, analyzed once. */
+function workbench() {
+  if (!current) throw new Error("load a file in INSPECT first");
+  if (bench && bench.bytes === current.bytes) return bench.w;
+  bench?.w.free();
+  bench = null;
+  bench = { bytes: current.bytes, w: new Workbench(current.name, current.bytes) };
+  return bench.w;
 }
 
-async function remxProbe() {
+function askProgram(question) {
+  let w;
   try {
-    const r = await fetch("api/remx", { cache: "no-store" });
-    if (r.ok) {
-      remx.status = await r.json();
-      remx.mode = "server";
-      if (remx.status.state === "loading") setTimeout(remxProbe, 2000);
-    }
-  } catch {
-    /* static hosting: no API */
+    w = workbench();
+  } catch (e) {
+    return err(current && current.wasm ? "questions cover native code; for WebAssembly use funcs, disasm and calls" : e.message);
   }
-  remxChip();
+  const a = JSON.parse(w.call(JSON.stringify({ do: "ask", q: question })));
+  if (a.understood) out(`[${a.read_as}]`, "ln-dim");
+  for (const line of a.lines) out(line);
 }
 
-function remxReady() {
-  if (remx.mode === "server") return remx.status && remx.status.state === "ready";
-  return remx.mode === "browser";
-}
-
-function remxHowTo() {
-  if (remx.mode === "server" && remx.status) {
-    return remx.status.state === "loading"
-      ? `remX is still loading ${remx.status.model} — try again in a moment`
-      : `the repx server has no model (${remx.status.reason || "none found"}). Put a GGUF in ~/.repx/models or \`ollama pull\` one, then restart \`repx serve\` — or \`model load\` one into this tab.`;
-  }
-  return "no model yet. Either run `repx serve` (uses models on disk, up to 30B) and reload, or `model load` to pick a small .gguf (e.g. Qwen3-0.6B-Q8_0.gguf) to run in this tab.";
-}
-
-// --- browser mode ---
-
-function remxWorker() {
-  if (!remx.worker) {
-    remx.worker = new Worker(new URL("./remx-worker.js", import.meta.url), { type: "module" });
-  }
-  return remx.worker;
-}
-
-function remxLoadFile(file) {
-  const w = remxWorker();
-  out(`loading ${file.name} (${fmtBytes(file.size)}) into this tab…`, "ln-dim");
-  remx.busy = true;
-  remxChip();
-  const t0 = performance.now();
-  return new Promise((resolve) => {
-    const onMsg = (e) => {
-      const m = e.data;
-      if (m.type !== "loaded" && m.type !== "error") return;
-      w.removeEventListener("message", onMsg);
-      remx.busy = false;
-      if (m.type === "loaded") {
-        remx.mode = "browser";
-        remx.status = { name: m.name, describe: m.describe, info: m.info };
-        remx.history = [];
-        out(`remX ready in ${Math.round(performance.now() - t0)} ms · ${m.describe}`, "ln-hi");
-        if (m.info.params > 4e9) out("this is a large model for a browser tab; expect slow answers — `repx serve` runs it natively", "ln-dim");
-      } else {
-        err(`couldn't load the model: ${m.message}`);
-      }
-      remxChip();
-      resolve();
-    };
-    w.addEventListener("message", onMsg);
-    w.postMessage({ type: "load", file, ctx: 2048 });
-  });
-}
-
-// --- local memory (browser mode; the server keeps its own file) ---
-
-function memLoad() {
+const NOTES = "repx-notes";
+function localNotes() {
   try {
-    return JSON.parse(store.get("repx-remx-memory") || "[]") || [];
+    return JSON.parse(store.get(NOTES) || "[]") || [];
   } catch {
     return [];
   }
 }
 
-function memRecall(query, hash, k = 5) {
-  const words = (t) => (t.toLowerCase().match(/[\p{L}\p{N}_]{2,}/gu) || []);
-  const q = new Set(words(query));
-  return memLoad()
-    .map((n) => ({ n, score: words(`${n.question || ""} ${n.text}`).filter((w) => q.has(w)).length + (hash && n.hash === hash ? 5 : 0) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, k)
-    .map((x) => x.n);
+async function notesApi(init) {
+  const r = await fetch("api/notes", { cache: "no-store", ...init }).catch(() => null);
+  // Static hosting answers with a page or a 404 instead of JSON.
+  return r && r.ok && (r.headers.get("content-type") || "").includes("json") ? r.json() : null;
 }
 
-function memContext(query, hash) {
-  const hits = memRecall(query, hash);
-  if (!hits.length) return "";
-  return "\n\n## Analyst memory\nNotes the analyst saved earlier (human-approved; may be outdated):\n" +
-    hits.map((n) => `- [#${n.id}${n.file ? `, about ${n.file}` : ""}] ${n.question ? `Q: ${n.question} A: ` : ""}${n.text.slice(0, 600)}`).join("\n");
+async function addNote(text) {
+  const note = { text, file: current ? current.name : null, hash: current ? content_hash(current.bytes) : null };
+  const saved = await notesApi({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
+  if (saved) return `note #${saved.id} saved by repx serve`;
+  const all = localNotes();
+  const id = all.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  all.push({ id, ...note });
+  store.set(NOTES, JSON.stringify(all));
+  return `note #${id} saved in this browser`;
 }
-
-async function remxRemember(note) {
-  if (remx.mode === "server") {
-    const r = await fetch("api/remx/remember", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-    return j.id;
-  }
-  const notes = memLoad();
-  const id = notes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
-  notes.push({ id, at: Date.now(), ...note });
-  store.set("repx-remx-memory", JSON.stringify(notes));
-  return id;
-}
-
-// --- asking ---
-
-/** Stream remX's answer into the shell. */
-async function remxAsk(question) {
-  if (remx.busy) return err("remX is busy — `stop` to interrupt");
-  if (!remxReady()) return err(remxHowTo());
-  const compact = remx.mode === "browser";
-  const key = current ? `${current.name}:${current.bytes.length}` : null;
-  if (remx.fileKey !== key) {
-    remx.history = []; // a new file starts a new conversation
-    remx.fileKey = key;
-  }
-  const hash = current ? content_hash(current.bytes) : null;
-  let messages;
-  if (!remx.history.length) {
-    const sys = remx_system(!!current, compact) + (compact ? memContext(question, hash) : "");
-    const user = current ? file_prompt(current.bytes, current.slice ?? -1, current.name, question, compact) : question;
-    remx.history = [{ role: "system", content: sys }, { role: "user", content: user }];
-  } else {
-    remx.history.push({ role: "user", content: question });
-  }
-  const line = h("div", { class: "ln-ai" });
-  const meta = h("div", { class: "ln-dim" }, "remX is reading…");
-  term.append(meta, line);
-  term.scrollTop = term.scrollHeight;
-  remx.busy = true;
-  remxChip();
-  const t0 = performance.now();
-  let answer = "";
-  let firstToken = 0;
-  const onEvent = (ev) => {
-    if (ev.prefill) {
-      meta.textContent = `remX is reading the ${current ? "file's facts" : "question"}… ${ev.prefill[0]}/${ev.prefill[1]} tokens`;
-    } else if (ev.t !== undefined) {
-      if (!firstToken) {
-        firstToken = performance.now();
-        meta.textContent = `remX · ${remx.mode === "server" ? remx.status.model : remx.status.name} · proposals only`;
-      }
-      answer += ev.t;
-      line.textContent = answer.replace(/^<think>[\s\S]*?<\/think>\s*/, "");
-      term.scrollTop = term.scrollHeight;
-    } else if (ev.done !== undefined) {
-      const d = ev.done || {};
-      const secs = (performance.now() - (firstToken || t0)) / 1000;
-      const tps = d.gen_tokens && secs > 0 ? (d.gen_tokens / secs).toFixed(1) : "?";
-      out(`read ${d.prompt_tokens - (d.cached_tokens || 0)} tokens in ${(((firstToken || performance.now()) - t0) / 1000).toFixed(1)}s · wrote ${d.gen_tokens} at ${tps} tok/s${d.stop === "length" ? " · hit the length limit" : d.stop === "cancelled" ? " · stopped" : ""}`, "ln-dim");
-    } else if (ev.error) {
-      err(`remX: ${ev.error}`);
-    }
-  };
-  try {
-    if (remx.mode === "server") {
-      remx.abort = new AbortController();
-      const r = await fetch("api/remx/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: remx.history, max_tokens: 1024, hash }),
-        signal: remx.abort.signal,
-      });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf("\n")) >= 0) {
-          const ln = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (ln) onEvent(JSON.parse(ln));
-        }
-      }
-    } else {
-      const w = remxWorker();
-      const id = ++remx.reqId;
-      await new Promise((resolve, reject) => {
-        const onMsg = (e) => {
-          const m = e.data;
-          if (m.id !== id) return;
-          if (m.type === "error") {
-            w.removeEventListener("message", onMsg);
-            reject(new Error(m.message));
-            return;
-          }
-          onEvent(m.ev);
-          if (m.ev.done !== undefined) {
-            w.removeEventListener("message", onMsg);
-            resolve();
-          }
-        };
-        w.addEventListener("message", onMsg);
-        w.postMessage({ type: "chat", id, messages: remx.history, max: 512, temp: 0.7 });
-      });
-    }
-    remx.history.push({ role: "assistant", content: line.textContent });
-    remx.last = { question, answer: line.textContent, file: current ? current.name : null, hash };
-  } catch (e) {
-    if (e.name === "AbortError") out("stopped", "ln-dim");
-    else err(`remX: ${e.message}`);
-    remx.history.pop(); // drop the unanswered question
-  } finally {
-    remx.busy = false;
-    remx.abort = null;
-    remxChip();
-  }
-}
-
-function remxStop() {
-  if (!remx.busy) return out("nothing running", "ln-dim");
-  if (remx.abort) remx.abort.abort();
-  if (remx.worker) remx.worker.postMessage({ type: "cancel" });
-}
-
-const modelPicker = h("input", { type: "file", accept: ".gguf", class: "visually-hidden", id: "model-file" });
-document.body.append(modelPicker);
-modelPicker.addEventListener("change", async () => {
-  const f = modelPicker.files[0];
-  modelPicker.value = "";
-  if (f) await remxLoadFile(f);
-});
 
 // ---------- shell ----------
 // The CLI, in the page: same engine, commands act on what INSPECT has loaded.
@@ -1858,70 +1646,21 @@ const COMMANDS = {
   },
   ask: {
     usage: "ask <question>",
-    about: "ask remX (uses the loaded file's facts)",
-    run: (args) => (args.length ? remxAsk(args.join(" ")) : err("ask: what? e.g. `ask what does this binary do?`")),
+    about: "ask about the loaded program, e.g. who calls malloc?",
+    run: (args) => (args.length ? askProgram(args.join(" ")) : err("ask what? e.g. `ask does it use the network?`")),
   },
-  newchat: {
-    usage: "newchat",
-    about: "start a new remX conversation",
-    run() {
-      remx.history = [];
-      if (remx.worker) remx.worker.postMessage({ type: "reset" });
-      out("new conversation", "ln-dim");
-    },
+  note: {
+    usage: "note <text>",
+    about: "write down what you learned about the loaded file",
+    run: async (args) => (args.length ? out(await addNote(args.join(" ")), "ln-dim") : err("note <text>")),
   },
-  stop: { usage: "stop", about: "interrupt remX", run: () => remxStop() },
-  model: {
-    usage: "model [load]",
-    about: "remX status, or load a .gguf into this tab",
-    async run(args) {
-      if ((args[0] || "") === "load") {
-        if (remx.busy) return err("remX is busy");
-        modelPicker.click();
-        return;
-      }
-      await remxProbe();
-      if (remx.mode === "server" && remx.status) {
-        const st = remx.status;
-        out(`remX via repx serve · ${st.state}`, "ln-hi");
-        if (st.state === "ready") {
-          out(`  ${st.describe}`);
-          out(`  tier ${st.tier} · ${st.threads} threads · runs natively on this machine`, "ln-dim");
-        } else out(`  ${st.reason || st.model || ""}`, "ln-dim");
-      } else if (remx.mode === "browser") {
-        out(`remX in this tab · ${remx.status.describe}`, "ln-hi");
-        out("  wasm, one thread · `model load` swaps the model", "ln-dim");
-      } else {
-        out("remX is off", "ln-hi");
-        out(`  ${remxHowTo()}`, "ln-dim");
-      }
-    },
-  },
-  remember: {
-    usage: "remember <note>",
-    about: "teach remX (recalled in later answers)",
-    async run(args) {
-      const text = args.join(" ").trim();
-      if (!text && remx.last) {
-        const id = await remxRemember({ question: remx.last.question, text: remx.last.answer, file: remx.last.file, hash: remx.last.hash });
-        return out(`saved the last answer as #${id}`, "ln-dim");
-      }
-      if (!text) return err("remember <note>   (or `remember` alone to keep remX's last answer)");
-      const id = await remxRemember({ text, file: current ? current.name : null, hash: current ? content_hash(current.bytes) : null });
-      out(`remembered #${id}${remx.mode === "server" ? " (in repx serve's memory file)" : " (in this browser)"}`, "ln-dim");
-    },
-  },
-  memory: {
-    usage: "memory",
-    about: "what remX has been taught",
+  notes: {
+    usage: "notes",
+    about: "your notes",
     async run() {
-      let notes;
-      if (remx.mode === "server") {
-        const r = await fetch("api/remx/memory", { cache: "no-store" });
-        notes = (await r.json()).notes;
-      } else notes = memLoad();
-      if (!notes.length) return out("nothing yet — `remember <note>`", "ln-dim");
-      for (const n of notes) out(`#${n.id}${n.file ? ` [${n.file}]` : ""} ${n.question ? `Q: ${n.question} → ` : ""}${n.text.replace(/\s+/g, " ").slice(0, 160)}`);
+      const list = (await notesApi())?.notes ?? localNotes();
+      if (!list.length) return out("no notes yet; `note <text>` adds one", "ln-dim");
+      for (const n of list) out(`#${n.id}${n.file ? ` [${n.file}]` : ""} ${n.text.replace(/\s+/g, " ").slice(0, 160)}`);
     },
   },
   theme: {
@@ -2002,18 +1741,13 @@ termIn.addEventListener("keydown", (e) => {
   } else if (e.key === "l" && e.ctrlKey) {
     e.preventDefault();
     term.replaceChildren();
-  } else if ((e.key === "c" && e.ctrlKey && !termIn.value) || (e.key === "Escape" && remx.busy)) {
-    if (remx.busy) {
-      e.preventDefault();
-      remxStop();
-    }
   }
 });
 
 out("repX shell — the CLI, in your browser. Type `help`.", "ln-hi");
 out("Load a file in INSPECT (or type `sample`), then try: id · info · symbols · strings 8 · hex 0x40", "ln-dim");
 out("WebAssembly (try `sample wasm`): funcs · disasm <name> · calls <name>", "ln-dim");
-out("remX, the model: ask <question> · model · remember <note> — offline, nothing leaves this machine", "ln-dim");
+out("Questions (try `ask what does this program do?`) are answered from the code, in this page", "ln-dim");
 
 // ---------- keyboard ----------
 

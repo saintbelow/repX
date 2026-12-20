@@ -59,7 +59,7 @@
 <span class="b4">LOADING repx-core.wasm ... <b id="boot-wasm">WAIT</b></span>
 <span class="b5">SIGNATURE DB (MASKED) .... OK</span>
 <span class="b5">WASM DECODER ............. MVP · SIMD · THREADS · EH · TAIL CALLS</span>
-<span class="b5">REMX MODEL ENGINE ........ GGUF · Q4_K–Q8_0 · MoE · OFFLINE</span>
+<span class="b5">REASONING ENGINE ......... RULES + EVIDENCE · NO MODEL · OFFLINE</span>
 <span class="b6">NETWORK .................. <b>LOCKED</b> (CSP connect-src 'self')</span></pre>
       <h1 id="title" class="visually-hidden">repX — an open, local-first reverse-engineering toolkit</h1>
 <pre class="banner" aria-hidden="true">██████╗ ███████╗██████╗ ██╗  ██╗
@@ -72,12 +72,13 @@
       <p class="lede">
         Drop in a binary. repX tells you what built it, what's packed or hidden inside,
         which crypto and libraries it carries — and the exact next steps to take. It parses
-        ELF, Mach-O, PE and WebAssembly for real, disassembles WebAssembly instruction by
-        instruction with real call graphs, carves embedded files, and never runs the target.
+        ELF, Mach-O, PE and WebAssembly for real, disassembles and decompiles native code,
+        explains what functions do with the evidence for it, and never runs the target.
         Everything here executes on your machine.
       </p>
       <p class="cta">
         <a class="key" href="#inspect">[ INSPECT A FILE ]</a>
+        <a class="key ghost" href="workspace/index.html">[ OPEN THE WORKSPACE ]</a>
         <a class="key ghost" href="atlas/index.html">[ MALWARE ATLAS ]</a>
         <a class="key ghost" href="https://github.com/saintbelow/repX" rel="noopener">[ VIEW SOURCE ]</a>
       </p>
@@ -143,7 +144,7 @@
               <dl id="facts" class="facts"></dl>
             </section>
             <section class="pane-box" aria-labelledby="find-h">
-              <h3 id="find-h">FINDINGS <span class="dim">rule-based · offline</span> <button id="ask-remx" class="key small ghost" type="button" title="Ask remX, repX's own model, to explain this file (runs on this machine)">[ ASK REMX ]</button></h3>
+              <h3 id="find-h">FINDINGS <span class="dim">rule-based · offline</span> <button id="ask-repx" class="key small ghost" type="button" title="Answered from the decoded code, in this page">[ WHAT DOES IT DO? ]</button></h3>
               <ul id="findings" class="findings"></ul>
             </section>
           </div>
@@ -286,7 +287,7 @@
     <!-- ===== session ===== -->
     <section id="explain" class="win" aria-labelledby="explain-h">
       <h2 class="win-title" id="explain-h">[ 3 · SESSION ]</h2>
-      <p class="win-sub">Real output, recorded on the author's machine. <code>id</code> answers <em>what is this</em>; <code>explain</code> adds offline findings and, optionally, a <b>local</b> model that proposes — never patches.</p>
+      <p class="win-sub">Real output, recorded on the author's machine. <code>id</code> answers <em>what is this</em>; <code>explain</code> says what the code does and why repX thinks so; <code>ask</code> answers questions about it.</p>
 <pre class="term"><span class="t-p">$</span> repx id /opt/homebrew/bin/gh
 id      : /opt/homebrew/bin/gh
 target  : Mach-O · aarch64 · 39950274 bytes
@@ -309,17 +310,36 @@ target  : Mach-O · aarch64 · 39950274 bytes
      even when stripped. Restore them before reading code.</span>
      <span class="t-p">$</span> GoReSym /opt/homebrew/bin/gh
 
-<span class="t-p">$</span> repx explain /usr/bin/curl --model qwen3-coder:30b
-<span class="t-h">assistant:</span> qwen3-coder:30b @ http://127.0.0.1:11434/v1
-           <span class="t-inv">proposals only — check each against the evidence before acting</span>
-## Summary
-This binary is the `curl` command-line tool … linked against
-`libcurl`, which provides its core networking capabilities.
-<span class="t-d">…</span></pre>
+<span class="t-p">$</span> repx explain /usr/bin/nc
+<span class="t-d">… findings …</span>
+<span class="t-h">behaviour: what the code does, strongest evidence first</span>
+<span class="t-b">   90% parses command-line options  in entry @ 0x100000828</span>
+         · 0x1000008ec  calls getopt_long
+<span class="t-b">   80% opens a network connection to another host  in sub_100002c34 @ 0x100002c34</span>
+         · 0x100002cb0  socket(*(u32 *)(v3 + 4), *(u32 *)(v3 + 8), *(u32 *)(v3 + 0xc))
+         · 0x100002dc0  calls connect
+         · 0x100002c68  resolves a host name with getaddrinfo
+<span class="t-b">   75% prints the help text  in sub_100001ca0 @ 0x100001ca0</span>
+         · 0x100001cc4  prints &quot;usage: nc [-46AacCDdEFhklMnOortUuvz] [-K tc] [-b boundif] […&quot;
+<span class="t-b">   70% reports a problem and ends the program  in sub_100003ef0 @ 0x100003ef0</span>
+         · 0x100003ef0  never returns to its caller
+         · 0x100003f0c  calls errx
+<span class="t-b">   70% waits for incoming network connections  in sub_100001e68 @ 0x100001e68</span>
+<span class="t-d">…</span>
+
+<span class="t-p">$</span> repx ask /usr/bin/ssh "who calls connect?"
+[what uses connect?]
+7 place(s) in 6 function(s):
+  sub_100008730 [network_client?]  at 0x100008838
+  sub_100027d54 [network_client?]  at 0x100027e28
+  sub_100031a7c [network_client?]  at 0x100031dd8
+  sub_100031f1c [network_client?]  at 0x100031fa8
+  sub_1000351c0 [network_client?]  at 0x100035320
+  sub_1000666a4 [network_client?]  at 0x1000666f8, 0x1000667a4</pre>
       <ul class="bullets">
-        <li>Rules run offline and cite evidence: W^X memory, packer markers, entry outside code, capability imports, URL/IP/shell strings.</li>
-        <li>The model is any OpenAI-compatible <b>local</b> server. Non-loopback endpoints are refused unless you pass <code>--allow-remote</code>.</li>
-        <li>Strings from the binary are fenced as untrusted data against prompt injection. <code>--prompt</code> shows exactly what would be sent.</li>
+        <li>The engine is repX's own: no language model, no trained weights, no dataset, no network. Rules combine evidence from decoded code.</li>
+        <li>Every claim lists the addresses behind it, so you can check it against the listing. Percentages rank evidence; they are not measured probabilities.</li>
+        <li>A question it doesn't understand gets a list of what you can ask, not a guess.</li>
       </ul>
     </section>
 
@@ -335,19 +355,24 @@ This binary is the `curl` command-line tool … linked against
 <span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">info</span>        ELF / Mach-O (fat) / PE → one model: entry, segments
                           + RWX, sections, symbols, libraries, code signature;
                           WebAssembly imports/exports/functions/memory
-<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">disasm</span>      WebAssembly: every instruction, file offsets, block
-                          depth, resolved call targets, the producers section
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">gui · tui</span>   the workspace, in a window or a terminal: functions,
+                          listing, pseudo-C, graph, hex, xrefs, names, patches
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">disasm</span>      x86, x86-64, AArch64 and WebAssembly, with functions,
+                          jump tables, names and strings resolved
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">decompile</span>   pseudo-C for native code, checked by recompiling it
+                          and comparing results with the original source
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">diff</span>        what changed between two builds, function by function
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">members</span>     files inside .a .lib .apk .jar .zip .gz .tar; every
+                          command opens outer!inner paths
 <span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">callgraph</span>   real call edges from decoded calls (indirect calls
                           counted, never guessed) → text / JSON / DOT / GraphML
-<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">explain</span>     offline rule engine + remX proposals
-<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">remx</span>        repX's own model engine: runs GGUF models (Llama,
-                          Qwen2/3, Qwen3-MoE) from disk — no server, no
-                          network · ask · chat · serve · memory you teach it
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">explain</span>     findings and behaviour, each with its evidence
+<span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">ask · chat</span>  questions in plain English, run as queries on the code
 <span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">hex</span>         xxd-style dump, labeled with the containing section
 <span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">strings</span>     ASCII + UTF-16LE with offsets
 <span class="t-d">-r-xr-xr-x  1 repx</span>  <span class="t-b">asm</span>         FNV-1a kernel in hand-written AArch64 + x86-64 asm,
                           cross-checked against Rust on every test run
-<span class="t-d">-r--r--r--  1 repx</span>  <span class="t-b">repx.wasm</span>   parsers + rules + id + graphs + disassembler + remX (~750 KB)
+<span class="t-d">-r--r--r--  1 repx</span>  <span class="t-b">repx.wasm</span>   the same engine, in your browser
 <span class="t-d">-r--r--r--  1 repx</span>  <span class="t-b">--json</span>      every inspect command; addresses as hex strings
 <span class="t-d">-r--r--r--  1 repx</span>  <span class="t-b">graph-view.js</span> the network renderer on this page — standalone,
                           no deps, embed it in your own tools (docs/GRAPH.md)</pre>
@@ -359,15 +384,15 @@ This binary is the `curl` command-line tool … linked against
       <h2 class="win-title" id="status-h">[ 5 · STATUS ]</h2>
       <p class="win-sub">Honesty over hype: every claim on this page maps to code in the repo. Here's what doesn't exist yet.</p>
       <ul class="svc" aria-label="Component status">
-        <li><span class="st ok">[  OK  ]</span> <b>Format parsing</b> <span class="dim">ELF, Mach-O, PE. Next: relocations, PE exports/resources, chained fixups.</span></li>
+        <li><span class="st ok">[  OK  ]</span> <b>Format parsing</b> <span class="dim">ELF, Mach-O, PE, COFF and WebAssembly; programs, libraries, drivers and object files. Next: PE resources, Java and .NET bytecode.</span></li>
         <li><span class="st ok">[  OK  ]</span> <b>Identification</b> <span class="dim">Toolchains, packers, libraries, crypto, carving. Signature matches are evidence, not attribution.</span></li>
-        <li><span class="st ok">[  OK  ]</span> <b>remX model engine</b> <span class="dim">Runs open-weight GGUF models natively (NEON, threads) and in this tab (wasm SIMD); matches Ollama token-for-token in precise mode. It runs models, it doesn't train them; it grows through the notes you save.</span></li>
-        <li><span class="st ok">[  OK  ]</span> <b>Assistant</b> <span class="dim">Explain + proposals on remX or any local server. Approval workflow and reversible patching: not built.</span></li>
+        <li><span class="st ok">[  OK  ]</span> <b>Native disassembly</b> <span class="dim">x86, x86-64, AArch64, checked against LLVM on 1.6 million real instructions. AVX-512, SVE and other CPUs: not decoded.</span></li>
+        <li><span class="st ok">[  OK  ]</span> <b>Decompiler</b> <span class="dim">Pseudo-C to read, not to ship. Vector code shows as intrinsics; overlapping stack accesses are noted where they occur.</span></li>
+        <li><span class="st ok">[  OK  ]</span> <b>Reasoning engine</b> <span class="dim">What functions do, with evidence. It knows the behaviours written into it and says so when nothing matches.</span></li>
+        <li><span class="st ok">[  OK  ]</span> <b>GUI and TUI</b> <span class="dim">repx gui and repx tui. Names and comments are kept per file; byte patches can be undone and export to a new file.</span></li>
         <li><span class="st ok">[  OK  ]</span> <b>WebAssembly disassembly</b> <span class="dim">Every instruction (MVP, SIMD, threads, EH, tail calls), call graphs. GC-proposal opcodes stop decoding and say so.</span></li>
-        <li><span class="st plan">[ PLAN ]</span> <b>Native disassembly / IR</b> <span class="dim">x86-64 and AArch64 decoders, then the CFG scaffold. v0.3.</span></li>
         <li><span class="st plan">[ SKEL ]</span> <b>trnX network</b> <span class="dim">In-memory registry and scheduling only. No transport, auth, or discovery.</span></li>
-        <li><span class="st part">[ PART ]</span> <b>GUI</b> <span class="dim">This page: windows, graphs, hex, WebAssembly code view, shell. A native desktop app: not built.</span></li>
-        <li><span class="st rnd">[ R&amp;D  ]</span> <b>Dynamic analysis</b> <span class="dim">A real sandbox/emulator is a large, separate effort.</span></li>
+        <li><span class="st rnd">[ R&amp;D  ]</span> <b>Debugger</b> <span class="dim">repX never runs the target. Breakpoints and stepping, as in x64dbg: not built.</span></li>
       </ul>
     </section>
 
@@ -377,13 +402,13 @@ This binary is the `curl` command-line tool … linked against
 <pre class="term"><span class="t-p">$</span> git clone https://github.com/saintbelow/repX &amp;&amp; cd repX
 <span class="t-p">$</span> cargo build --release          <span class="t-d"># std only, builds offline</span>
 <span class="t-p">$</span> ./target/release/repx id      /bin/ls
-<span class="t-p">$</span> ./target/release/repx explain /bin/ls --offline
-<span class="t-p">$</span> ./target/release/repx hex     /bin/ls --at 0x4000 --len 64
-<span class="t-p">$</span> ./target/release/repx disasm  app.wasm --func main
-<span class="t-p">$</span> ./target/release/repx callgraph app.wasm --func main --depth 2 --format dot
-<span class="t-p">$</span> ./target/release/repx models   <span class="t-d"># GGUF models remX can run, by tier</span>
-<span class="t-p">$</span> ./target/release/repx ask "what does this do?" --file /bin/ls
-<span class="t-p">$</span> ./target/release/repx serve    <span class="t-d"># this page + remX on 127.0.0.1:8000</span></pre>
+<span class="t-p">$</span> ./target/release/repx explain /bin/ls
+<span class="t-p">$</span> ./target/release/repx gui       /bin/ls   <span class="t-d"># the workspace</span>
+<span class="t-p">$</span> ./target/release/repx tui       /bin/ls   <span class="t-d"># the same, in a terminal</span>
+<span class="t-p">$</span> ./target/release/repx decompile /bin/ls
+<span class="t-p">$</span> ./target/release/repx ask       /bin/ls "what does this program do?"
+<span class="t-p">$</span> ./target/release/repx disasm    app.wasm --func main
+<span class="t-p">$</span> ./target/release/repx serve     <span class="t-d"># this page on 127.0.0.1:8000</span></pre>
     </section>
 
     <aside class="motd" aria-label="Responsible use">
@@ -397,7 +422,6 @@ This binary is the `curl` command-line tool … linked against
     <span id="ver">engine: loading</span>
     <span>│</span>
     <span>LOCAL-ONLY</span>
-    <span id="remx-chip" class="remx-chip" title="remX, repX's own model — `model` in the shell">REMX: OFF</span>
     <nav id="taskbar" class="taskbar" aria-label="Windows"></nav>
     <span class="sb-keys">keys: 1-6 · o open · <kbd>`</kbd> shell · <kbd>[</kbd><kbd>]</kbd> code back/fwd</span>
   </footer>

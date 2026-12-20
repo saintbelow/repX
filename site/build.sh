@@ -15,11 +15,14 @@ if command -v rustup >/dev/null 2>&1; then
   export PATH
 fi
 
-# WebAssembly SIMD (every current browser has it) lets remX's portable
-# kernels vectorize; it roughly doubles in-page model speed.
-RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+simd128" \
-  wasm-pack build crates/repx-wasm --target web --release \
+wasm-pack build crates/repx-wasm --target web --release \
   --out-dir ../../site/pkg --no-pack
+
+# The workspace is the page `repx gui` serves. Here it finds no local server
+# and runs on the WebAssembly module instead.
+mkdir -p site/workspace/pkg
+cp crates/repx-cli/gui/* site/workspace/
+echo 'export * from "../../pkg/repx_wasm.js"; export { default } from "../../pkg/repx_wasm.js";' > site/workspace/pkg/repx_wasm.js
 
 # The sample buttons load real compiler-produced ELF objects: one for the
 # inspector, and a small set for the graph (main.o resolves helpers from

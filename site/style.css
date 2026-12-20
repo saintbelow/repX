@@ -1697,22 +1697,6 @@ tr.jump {
   overflow-wrap: anywhere;
 }
 
-.remx-chip {
-  padding: 0 6px;
-  color: var(--dim);
-  white-space: nowrap;
-}
-
-.remx-chip[data-state="server"],
-.remx-chip[data-state="browser"] {
-  color: inherit;
-}
-
-.remx-chip[data-state="busy"] {
-  background: var(--fg);
-  color: var(--inv-fg);
-}
-
 #find-h .key {
   margin-left: 6px;
   vertical-align: middle;
