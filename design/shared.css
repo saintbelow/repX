@@ -36,10 +36,10 @@ kbd { font: 10.5px/1.5 var(--mono); color: var(--dim); border: 1px solid var(--l
 
 /* Status lamp. */
 .rx-lamp { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); flex: none; }
-.rx-lamp[data-on="go"] { background: var(--second); } .rx-lamp[data-on="stop"] { background: var(--jump); } .rx-lamp[data-on="end"] { background: var(--ret); }
+.rx-lamp[data-on="go"] { background: var(--str); } .rx-lamp[data-on="stop"] { background: var(--jump); } .rx-lamp[data-on="end"] { background: var(--ret); }
 [data-theme="crt"] .rx-lamp { border-radius: 0; width: 8px; height: 13px; }
 [data-theme="analog"] .rx-lamp { width: 12px; height: 12px; border: 1px solid rgb(0 0 0 / .55); box-shadow: inset 0 -2px 3px rgb(0 0 0 / .35), inset 0 2px 2px rgb(255 255 255 / .45); }
-[data-theme="analog"] .rx-lamp[data-on="go"] { box-shadow: inset 0 2px 2px rgb(255 255 255 / .6), 0 0 9px var(--second); }
+[data-theme="analog"] .rx-lamp[data-on="go"] { box-shadow: inset 0 2px 2px rgb(255 255 255 / .6), 0 0 9px var(--str); }
 [data-theme="analog"] .rx-lamp[data-on="stop"] { box-shadow: inset 0 2px 2px rgb(255 255 255 / .6), 0 0 9px var(--jump); }
 
 /* A reading from 0 to 1 in --v: a bar, a row of cells, or a needle. */

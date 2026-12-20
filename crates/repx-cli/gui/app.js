@@ -5,6 +5,7 @@ import { Graph } from "./graph.js";
 import { Band } from "./map.js";
 import { Debugger, shade } from "./debug.js";
 import { attachPicker, setTheme, startThemes } from "./theme.js";
+import { DEFAULT } from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -571,7 +572,7 @@ addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.re
 try {
   api = await connect();
   const look = await api.settings();
-  startThemes({ theme: look.theme, effects: look.effects, save: (s) => api.keep(s) });
+  startThemes({ theme: look.theme, effects: look.effects, save: (s) => api.keep(s) }, api.server ? null : DEFAULT.site);
   attachPicker($("themes"));
   const i = await api.call({ do: "info" });
   if (!i.error) await quiet(show(i));

@@ -241,6 +241,13 @@ export function mountGraph(canvas, graph, options = {}) {
       faint: get("--faint", DEFAULT_COLORS.faint),
       bg: get("--bg", DEFAULT_COLORS.bg),
     };
+    // Each kind of node has its own hue where the page provides them.
+    const c = state.colors;
+    c.kinds = {
+      binary: get("--accent", c.fg), library: get("--call", c.dim), ident: get("--jump", c.fg), embedded: get("--ret", c.fg),
+      section: get("--str", c.fg), function: get("--call", c.fg), import: get("--kw", c.dim),
+    };
+    c.edges = { resolves: get("--second", c.fg), identifies: get("--jump", c.faint) };
   }
 
   function resize() {
@@ -290,7 +297,7 @@ export function mountGraph(canvas, graph, options = {}) {
       const a = toScreen(e.s);
       const b = toScreen(e.t);
       ctx.beginPath();
-      ctx.strokeStyle = lit ? c.bright : e.kind === "resolves" ? c.fg : e.kind === "links" || e.kind === "calls" ? c.dim : c.faint;
+      ctx.strokeStyle = lit ? c.bright : e.kind === "resolves" ? c.edges?.resolves || c.fg : e.kind === "links" || e.kind === "calls" ? c.dim : c.faint;
       ctx.lineWidth = r * (e.kind === "resolves" ? 1 + Math.min(3, Math.log2(1 + (e.weight || 1)) * 0.5) : 1) * (lit ? 1.4 : 1);
       ctx.setLineDash(e.kind === "identifies" ? [5 * r, 4 * r] : e.kind === "contains" ? [1.5 * r, 3 * r] : []);
       ctx.moveTo(a.x, a.y);
@@ -308,7 +315,7 @@ export function mountGraph(canvas, graph, options = {}) {
       const isSel = n === state.selected;
       const lit = !focus || focus.has(n);
       ctx.globalAlpha = lit ? 1 : 0.18;
-      const col = isSel || n === state.hover ? c.bright : n.kind === "library" || n.kind === "import" ? c.dim : c.fg;
+      const col = isSel || n === state.hover ? c.bright : c.kinds?.[n.kind] || (n.kind === "library" || n.kind === "import" ? c.dim : c.fg);
       glyph(n.kind, p.x, p.y, sz, col, c.bg, r);
       if (state.matches.has(n)) {
         ctx.strokeStyle = c.bright;

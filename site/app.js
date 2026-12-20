@@ -24,6 +24,8 @@ import init, {
 } from "./pkg/repx_wasm.js";
 import { $, h, store, fx, FX_KEYS, applyTheme, setFx, graphViews, scrollMode, ensureOpen, showWindow } from "./desktop.js";
 import { mountGraph } from "./graph-view.js";
+import { startTrace } from "./hero.js";
+import { THEMES } from "./themes.js";
 
 const MAX_BYTES = 256 * 1024 * 1024;
 const MAX_PROJECT_FILES = 2000;
@@ -94,20 +96,21 @@ async function boot() {
     await init();
     ready = true;
     const ms = Math.max(1, Math.round(performance.now() - t0));
-    flag.textContent = "OK";
+    flag.textContent = `repx-core ${version()}, ready in ${ms} ms`;
     flag.className = "ok";
+    startTrace(Workbench).catch(() => { $("trace").hidden = true; });
     engineMessage(`engine ready · repx-core ${version()} · webassembly · ${ms} ms`);
-    $("ver").textContent = `ENGINE repx-core ${version()} wasm`;
-    setState("READY");
+    $("ver").textContent = `repx-core ${version()}, WebAssembly`;
+    setState("Ready");
     const want = new URLSearchParams(location.search).get("sample");
     if (want === "wasm") loadSampleWasm();
     else if (want != null) loadSample();
   } catch (err) {
-    flag.textContent = "FAIL";
+    flag.textContent = "could not start";
     flag.className = "fail";
     engineMessage(`couldn't load the WebAssembly engine (${err.message}). Run site/build.sh and serve site/ over http.`, true);
-    $("ver").textContent = "ENGINE unavailable";
-    setState("ERROR");
+    $("ver").textContent = "engine unavailable";
+    setState("Error");
   }
 }
 
@@ -127,7 +130,7 @@ function analyze(name, buffer, fromProject = false) {
   }
   engineMessage("analyzing…");
   els.drop.dataset.state = "busy";
-  setState("BUSY");
+  setState("Busy");
   // A timeout, not requestAnimationFrame: rAF never fires in background tabs.
   setTimeout(() => {
     try {
@@ -139,10 +142,10 @@ function analyze(name, buffer, fromProject = false) {
       openWasm();
       current.ms = performance.now() - t0;
       render();
-      setState("READY");
+      setState("Ready");
     } catch (err) {
       engineMessage(`analysis failed: ${err.message}`, true);
-      setState("ERROR");
+      setState("Error");
     } finally {
       els.drop.dataset.state = "idle";
     }
@@ -259,7 +262,7 @@ function showFileGraphSelection(n) {
       {},
       h("span", { class: "hit-name" }, `[${n.kind}] ${n.label}`),
       attrs.length ? ` · ${attrs.join(" · ")}` : "",
-      off != null ? [" ", gotoButton(off, Number(n.attrs.size) || 16, "[ SHOW BYTES ]")] : null,
+      off != null ? [" ", gotoButton(off, Number(n.attrs.size) || 16, "Show bytes")] : null,
     ),
   );
 }
@@ -349,7 +352,7 @@ function renderPlaybook() {
 }
 
 function copyButton(text) {
-  const btn = h("button", { type: "button", class: "copy", "aria-label": `copy: ${text}` }, "COPY");
+  const btn = h("button", { type: "button", class: "copy", "aria-label": `copy: ${text}` }, "Copy");
   btn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -357,7 +360,7 @@ function copyButton(text) {
     } catch {
       btn.textContent = "N/A";
     }
-    setTimeout(() => (btn.textContent = "COPY"), 1200);
+    setTimeout(() => (btn.textContent = "Copy"), 1200);
   });
   return btn;
 }
@@ -509,7 +512,7 @@ function renderSymbols() {
   const rows = shown.map((s) => [s.value, s.kind, s.defined ? "def" : h("span", { class: "tag-und" }, "UND"), s.global ? "global" : "local", s.name]);
   const note =
     matches.length > shown.length
-      ? h("p", { class: "table-note" }, `showing ${shown.length} of ${matches.length} — filter to narrow, or [ SAVE JSON ] for all.`)
+      ? h("p", { class: "table-note" }, `showing ${shown.length} of ${matches.length} — filter to narrow, or Save JSON for all.`)
       : q
         ? h("p", { class: "table-note" }, `${matches.length} of ${all.length} match.`)
         : null;
@@ -802,7 +805,7 @@ function renderListing() {
   if (L.truncated) {
     note.replaceChildren(
       `first ${CODE_LINES.toLocaleString()} lines shown. `,
-      h("button", { type: "button", class: "goto", onclick: () => ((code.full = true), renderListing()) }, "[ SHOW ALL ]"),
+      h("button", { type: "button", class: "goto", onclick: () => ((code.full = true), renderListing()) }, "Show all"),
     );
   } else {
     note.textContent = L.lines.length
@@ -868,7 +871,7 @@ function showCallSelection(n) {
       h("span", { class: "hit-name" }, `[${n.kind}] ${n.label}`),
       ` · #${a.index}${a.type ? ` ${a.type}` : ""}${a.size ? ` · ${a.size} B` : ""} · calls ${calls} · called by ${callers} (in view)`,
       a.indirect_calls ? ` · ${a.indirect_calls} indirect` : "",
-      Number(a.index) !== code.fn ? [" ", h("button", { type: "button", class: "goto", "data-fn": a.index }, "[ OPEN ]")] : null,
+      Number(a.index) !== code.fn ? [" ", h("button", { type: "button", class: "goto", "data-fn": a.index }, "Open")] : null,
     ),
   );
 }
@@ -922,11 +925,11 @@ $("fn-copy").addEventListener("click", async () => {
   const btn = $("fn-copy");
   try {
     await navigator.clipboard.writeText(text);
-    btn.textContent = "[ COPIED ]";
+    btn.textContent = "Copied";
   } catch {
-    btn.textContent = "[ N/A ]";
+    btn.textContent = "n/a";
   }
-  setTimeout(() => (btn.textContent = "[ COPY ]"), 1200);
+  setTimeout(() => (btn.textContent = "Copy"), 1200);
 });
 $("cg-depth").addEventListener("change", (e) => {
   code.depth = Number(e.target.value);
@@ -1105,7 +1108,7 @@ const tick0 = () => new Promise((r) => setTimeout(r, 0));
 
 async function buildProject(items) {
   if (!ready) return;
-  setState("BUSY");
+  setState("Busy");
   els.drop.dataset.state = "busy";
   const builder = new GraphBuilder();
   const kept = [];
@@ -1143,7 +1146,7 @@ async function buildProject(items) {
   } catch (err) {
     builder.free();
     engineMessage(`couldn't build the graph: ${err.message}`, true);
-    setState("ERROR");
+    setState("Error");
     els.drop.dataset.state = "idle";
     return;
   }
@@ -1151,7 +1154,7 @@ async function buildProject(items) {
   if (!kept.length) {
     builder.free();
     engineMessage(`no recognized files among ${list.length} — nothing to graph.`, true);
-    setState("READY");
+    setState("Ready");
     return;
   }
   if (project) project.builder.free();
@@ -1160,7 +1163,7 @@ async function buildProject(items) {
   project = { title: sameRoot ? `${root}/ (${kept.length} files)` : `${kept.length} files`, items: kept, skipped, builder, detail: false };
   rebuildProjectGraph();
   showProject();
-  setState("READY");
+  setState("Ready");
 }
 
 function rebuildProjectGraph() {
@@ -1226,7 +1229,7 @@ function showProjectSelection(n) {
   box.replaceChildren(h("div", {},
     h("p", { class: "hit-name" }, `[${n.kind}] ${n.label}`),
     attrs.length ? h("dl", { class: "facts" }, attrs) : null,
-    n.kind === "binary" ? h("p", {}, h("button", { type: "button", class: "key small", onclick: () => openProjectNode(n) }, "[ INSPECT FILE ]")) : null,
+    n.kind === "binary" ? h("p", {}, h("button", { type: "button", class: "key small", onclick: () => openProjectNode(n) }, "Inspect file")) : null,
     Object.entries(groups).map(([key, list]) =>
       h(
         "div",
@@ -1664,14 +1667,12 @@ const COMMANDS = {
     },
   },
   theme: {
-    usage: "theme <grn|amb|cyn|ppr|auto>",
-    about: "switch the CRT",
+    usage: "theme <name|auto>",
+    about: "change the colours, e.g. theme amber; theme alone lists them",
     run(args) {
-      const map = { grn: "green", amb: "amber", cyn: "cyan", ppr: "paper", auto: "auto", green: "green", amber: "amber", cyan: "cyan", paper: "paper" };
-      const t = map[(args[0] || "").toLowerCase()];
-      if (!t) return err("theme: grn | amb | cyn | ppr | auto");
-      applyTheme(t);
-      store.set("repx-theme", t);
+      if (!args[0]) {
+        for (const t of THEMES) out(`${t.label.padEnd(8)} ${t.palettes.map((p) => p.id.split("/")[1]).join(" · ")}`);
+      } else if (!applyTheme(args[0].toLowerCase())) err(`no theme called ${args[0]}; type theme for the list`);
     },
   },
   fx: {

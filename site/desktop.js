@@ -1,4 +1,7 @@
-// Shared terminal display, storage and window controls for repX workspaces.
+// Shared display, storage and window controls for repX's pages.
+
+import { attachPicker, find as findTheme, onTheme, setTheme, startThemes } from "./theme.js";
+import { DEFAULT } from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -38,30 +41,33 @@ const store = {
 };
 
 // ---------- theme ----------
+// Themes, palettes and the picker are shared with the workspace (theme.js is
+// generated from design/). The choice is stored where the workspace page also
+// looks, so both always match.
 
-const themeButtons = [...document.querySelectorAll("[data-set-theme]")];
-const lightQuery = matchMedia("(prefers-color-scheme: light)");
-
+const LOOK = "repx-look";
 /** Graph views redraw with the theme's colors (they read CSS variables). */
 const graphViews = new Set();
-
-function applyTheme(name) {
-  document.documentElement.dataset.theme = name;
-  const effective = name === "auto" ? (lightQuery.matches ? "paper" : "green") : name;
-  for (const b of themeButtons) b.setAttribute("aria-pressed", String(b.dataset.setTheme === effective));
+const look = (() => {
+  try {
+    return JSON.parse(store.get(LOOK)) || {};
+  } catch {
+    return {};
+  }
+})();
+onTheme(() => {
   for (const v of graphViews) v.redraw();
-}
-
-for (const b of themeButtons) {
-  b.addEventListener("click", () => {
-    applyTheme(b.dataset.setTheme);
-    store.set("repx-theme", b.dataset.setTheme);
-  });
-}
-lightQuery.addEventListener("change", () => {
-  if (document.documentElement.dataset.theme === "auto") applyTheme("auto");
 });
-applyTheme(store.get("repx-theme") || "auto");
+startThemes({ theme: look.theme, effects: look.effects, save: (s) => store.set(LOOK, JSON.stringify(s)) }, DEFAULT.site);
+if ($("themes")) attachPicker($("themes"));
+
+/** Choose a palette by full or short name; "auto" goes back to the default. */
+function applyTheme(name) {
+  const id = name === "auto" ? null : findTheme(name);
+  if (!id && name !== "auto") return false;
+  setTheme(id);
+  return true;
+}
 
 // ---------- FX switchboard ----------
 // Each effect is an attribute on <html> (data-scan / data-glow / data-refresh

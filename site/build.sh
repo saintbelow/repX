@@ -30,6 +30,7 @@ echo 'export * from "../../pkg/repx_wasm.js"; export { default } from "../../pkg
 mkdir -p site/sample
 F=crates/repx-core/tests/fixtures
 cp "$F/hello_x64.o" site/sample/hello_x64.o
+cp "$F/mind_x64.o" site/sample/mind_x64.o # the live panel at the top of the page
 cp "$F/sample.wasm" site/sample/sample.wasm
 cp "$F/graph_main_x64.o" site/sample/main.o
 cp "$F/graph_liba_x64.o" site/sample/liba.o
