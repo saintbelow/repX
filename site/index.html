@@ -76,7 +76,7 @@
       </div>
     </section>
     <ul class="facts-row" aria-label="Measured facts">
-      <li><span class="big-number">8.8 µs</span>to step a live process on an Apple silicon Mac. LLDB took 2,538 µs on the same program.</li>
+      <li><span class="big-number">12 µs</span>to step a live process on an Apple silicon Mac. LLDB took 2,879 µs on the same program.</li>
       <li><span class="big-number">1.6 million</span>real instructions compared with LLVM's decoding.</li>
       <li><span class="big-number">145,080</span>emulated calls that returned exactly what the real CPU did.</li>
       <li><span class="big-number">0</span>third-party packages in the native tool. No model, no account, no telemetry.</li>
@@ -382,9 +382,9 @@ target  : Mach-O · aarch64 · 39950274 bytes
       <h3>Debugger speed, next to LLDB</h3>
       <table class="measured">
         <tr><th>Operation</th><th>repX</th><th>LLDB</th></tr>
-        <tr><td>Step one instruction</td><td>8.8 µs</td><td>2,538 µs</td></tr>
-        <tr><td>Continue to a breakpoint</td><td>1.6 ms</td><td>3.5 ms</td></tr>
-        <tr><td>Start a program</td><td>65 ms</td><td>88 ms</td></tr>
+        <tr><td>Step one instruction</td><td>12 µs</td><td>2,879 µs</td></tr>
+        <tr><td>Continue to a breakpoint</td><td>1.8 ms</td><td>4.4 ms</td></tr>
+        <tr><td>Start a program</td><td>63 ms</td><td>90 ms</td></tr>
       </table>
       <p class="table-note">Medians of five rounds on one Apple silicon Mac, both using Apple's debugserver. repX works most steps out itself and leaves the rest to the CPU. Repeat it with <code>tools/debug_bench.py</code>. IDA, Ghidra and x64dbg weren't measured.</p>
     </section>

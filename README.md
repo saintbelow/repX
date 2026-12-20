@@ -97,9 +97,9 @@ Apple's debugserver on the same program:
 
 | Operation | repX | LLDB |
 |---|---|---|
-| Step one instruction | 8.8 µs | 2,538 µs |
-| Continue to a breakpoint | 1.6 ms | 3.5 ms |
-| Start a program | 65 ms | 88 ms |
+| Step one instruction | 12 µs | 2,879 µs |
+| Continue to a breakpoint | 1.8 ms | 4.4 ms |
+| Start a program | 63 ms | 90 ms |
 
 repX is faster at stepping because it works most steps out itself, then writes
 the result to the process before it next runs. The CPU takes any step repX can't
