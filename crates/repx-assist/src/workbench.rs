@@ -182,6 +182,7 @@ impl Workbench {
             "function" => self.function(r),
             "locate" => self.locate(r),
             "hex" => self.hex(r),
+            "map" => Ok(self.map(r)),
             "xrefs" => self.xrefs(r),
             "ask" => Ok(self.ask(r)),
             "behaviour" => Ok(self.behaviour()),
@@ -634,6 +635,60 @@ impl Workbench {
         ]))
     }
 
+    /// The whole file as a strip of `bins` cells, for a navigation band. Each
+    /// cell is a letter: `c` named code, `f` unnamed code, `i` import stubs,
+    /// `x` code in no function, `s` text, `d` data, `z` zeros or not stored.
+    fn map(&self, r: &Json) -> Json {
+        let bins = r
+            .get("bins")
+            .and_then(Json::as_u64)
+            .unwrap_or(1000)
+            .clamp(16, 4096);
+        let im = &self.a.image;
+        let stored = |g: &repx_core::image::Region| (g.len as u64).max(1);
+        let total: u64 = im.regions.iter().map(stored).sum::<u64>().max(1);
+        let step = total.div_ceil(bins).max(1);
+        let (mut cells, mut rows) = (String::new(), Vec::new());
+        for g in &im.regions {
+            let from = cells.len();
+            let data = im.data.get(g.off..g.off + g.len).unwrap_or(&[]);
+            let mut at = 0;
+            while at < stored(g) {
+                let end = (at + step).min(stored(g));
+                let part = data.get(at as usize..end as usize).unwrap_or(&[]);
+                let middle = g.va + (at + end) / 2;
+                cells.push(if part.iter().all(|&b| b == 0) {
+                    'z'
+                } else if g.code {
+                    match self.a.function_at(middle) {
+                        Some(f) if f.thunk.is_some() => 'i',
+                        Some(f) if f.named => 'c',
+                        Some(_) => 'f',
+                        None => 'x',
+                    }
+                } else {
+                    let text = part.iter().filter(|b| (0x20..0x7f).contains(*b)).count();
+                    if text * 10 > part.len() * 7 {
+                        's'
+                    } else {
+                        'd'
+                    }
+                });
+                at = end;
+            }
+            rows.push(obj(vec![
+                ("name", Json::str(g.name.clone())),
+                ("addr", hex(g.va)),
+                ("from", num(from)),
+            ]));
+        }
+        obj(vec![
+            ("cells", Json::str(cells)),
+            ("step", Json::U64(step)),
+            ("regions", Json::Array(rows)),
+        ])
+    }
+
     fn xrefs(&self, r: &Json) -> Reply {
         let at = addr(r, "addr")?;
         let rows = self
@@ -932,6 +987,12 @@ mod tests {
         );
         let q = ask(&mut w, r#"{"do":"ask","q":"who calls malloc?"}"#);
         assert!(q.to_string().contains("new_buffer"), "{q}");
+        let m = ask(&mut w, r#"{"do":"map","bins":64}"#);
+        let cells = m.get("cells").and_then(Json::as_str).unwrap();
+        assert!(
+            cells.contains('c') && cells.contains('s') && cells.len() >= 16,
+            "{m}"
+        );
         assert!(ask(&mut w, r#"{"do":"behaviour"}"#)
             .to_string()
             .contains("\"why\":"));
@@ -1007,11 +1068,14 @@ mod tests {
             s.get("pc").and_then(Json::as_str),
             Some(&*format!("0x{at:x}"))
         );
-        for act in ["step", "back", "over", "back", "go"] {
+        for act in ["step", "back", "over", "back", "go", "seek\",\"count\":\"1"] {
             let r = ask(&mut w, &format!(r#"{{"do":"debug","act":"{act}"}}"#));
             assert!(r.get("error").is_none(), "{act}: {r}");
         }
         let end = ask(&mut w, r#"{"do":"debug","act":"state"}"#);
+        assert_eq!(end.get("count").and_then(Json::as_u64), Some(1));
+        assert!(end.get("furthest").and_then(Json::as_u64) > Some(1));
+        let end = ask(&mut w, r#"{"do":"debug","act":"go"}"#);
         assert_eq!(
             end.get("reason").and_then(Json::as_str),
             Some("returned 0x0")

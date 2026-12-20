@@ -57,6 +57,10 @@ pub struct Session {
     goal: Option<(u64, u64)>,
     before: Vec<(String, u64)>,
     output: String,
+    /// A library function the emulator stopped at.
+    wants: Option<String>,
+    /// The most instructions an emulated run has reached.
+    furthest: u64,
     /// Work out steps of a live process here where the result is certain.
     /// Otherwise the CPU takes every step.
     pub quick: bool,
@@ -134,6 +138,8 @@ impl Session {
             goal: None,
             before: Vec::new(),
             output: String::new(),
+            wants: None,
+            furthest: 0,
             quick: false,
             took: Duration::ZERO,
         }
@@ -316,6 +322,10 @@ impl Session {
             _ => Status::Stopped,
         };
         self.reason = explain(&s);
+        self.wants = match s {
+            Stop::Import(n) => Some(n),
+            _ => None,
+        };
         self.took = t.elapsed();
         if let Some(m) = &mut self.machine {
             let new = std::mem::take(&mut m.output);
@@ -551,6 +561,25 @@ impl Session {
             "this is the start"
         }
         .into();
+        self.took = t.elapsed();
+        Ok(())
+    }
+
+    /// Go to a point in an emulated run, counted in instructions.
+    pub fn seek(&mut self, count: u64) -> Result<(), String> {
+        let t = Instant::now();
+        let furthest = self.furthest;
+        let m = self
+            .machine
+            .as_mut()
+            .ok_or("a live process can't go back; fork it first")?;
+        while m.count > count && m.back() {}
+        // Forwards only over ground already covered, and not past an obstacle.
+        let want = count.min(furthest);
+        while m.count < want && m.step() == Stop::Step {}
+        self.status = Status::Stopped;
+        self.reason = format!("at step {}", m.count);
+        self.goal = None;
         self.took = t.elapsed();
         Ok(())
     }
@@ -913,6 +942,7 @@ impl Session {
     pub fn set_register(&mut self, name: &str, v: u64) -> Result<(), String> {
         let n = names(self.arch).iter().position(|x| x == name);
         if let Some(m) = &mut self.machine {
+            self.furthest = m.count;
             match n {
                 Some(n) => m.set_reg(n, v),
                 None if matches!(name, "pc" | "rip" | "eip") => m.pc = v,
@@ -932,6 +962,7 @@ impl Session {
 
     pub fn write(&mut self, at: u64, b: &[u8]) -> Result<(), String> {
         if let Some(m) = &mut self.machine {
+            self.furthest = m.count;
             return if m.poke(at, b) {
                 Ok(())
             } else {
@@ -994,6 +1025,7 @@ impl Session {
             .map(|b| b.wrapping_add(self.slide))
             .collect();
         self.machine = Some(m);
+        self.furthest = 0;
         self.reason = "forked: the process is paused, and you can step both ways from here".into();
         Ok(())
     }
@@ -1008,6 +1040,7 @@ impl Session {
         self.goal = None;
         self.before = vec![];
         self.status = Status::Stopped;
+        self.took = Duration::ZERO;
         self.reason = "back with the live process, exactly where it was".into();
         Ok(())
     }
@@ -1060,8 +1093,9 @@ impl Session {
             .find(|m| m.ranges.iter().any(|r| v.wrapping_sub(r.0) < r.1))
             .map_or(String::new(), |m| {
                 let name = m.path.rsplit('/').next().unwrap_or("");
-                // Data can sit before the code in memory.
-                if v >= m.base {
+                // Data is placed far from the code, so an offset says little.
+                let code = m.ranges.iter().find(|r| r.0 == m.base);
+                if code.is_some_and(|r| v.wrapping_sub(r.0) < r.1) {
                     format!("{name}+0x{:x}", v - m.base)
                 } else {
                     format!("{name} data")
@@ -1130,8 +1164,13 @@ impl Session {
                 Json::Array(self.breakpoints.iter().map(|b| hex(*b)).collect()),
             ),
         ];
+        if let Some(n) = &self.wants {
+            v.push(("import", Json::str(n.clone())));
+        }
         if let Some(m) = &self.machine {
+            self.furthest = self.furthest.max(m.count);
             v.push(("count", Json::U64(m.count)));
+            v.push(("furthest", Json::U64(self.furthest)));
         }
         // A running process has no registers to show.
         let readable = self.status == Status::Stopped
@@ -1258,6 +1297,7 @@ impl Session {
             "pause" => self.pause()?,
             "back" => self.back()?,
             "rewind" => self.run_back()?,
+            "seek" => self.seek(number("count")?)?,
             "to" => self.run_to(number("addr")?)?,
             "break" => {
                 self.toggle_breakpoint(number("addr")?)?;

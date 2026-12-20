@@ -258,11 +258,18 @@ impl Prompt {
                     .function_at(pc)
                     .ok_or("this code isn't in the open file")?;
                 let d = decompile::decompile(&self.a, f);
-                let here = d
-                    .lines
+                // A statement has the address of the instruction completing it.
+                let end = f
+                    .blocks
                     .iter()
-                    .filter_map(|l| l.addr.filter(|a| *a <= pc))
-                    .max();
+                    .filter_map(|b| self.a.insns(b).last().map(|i| (b.start, i.addr)))
+                    .find(|b| b.0 <= pc && pc <= b.1)
+                    .map_or(pc, |b| b.1);
+                let known = || d.lines.iter().filter_map(|l| l.addr);
+                let here = known()
+                    .filter(|a| (pc..=end).contains(a))
+                    .min()
+                    .or_else(|| known().filter(|a| *a <= pc).max());
                 for l in &d.lines {
                     let mark = if l.addr.is_some() && l.addr == here {
                         "→"

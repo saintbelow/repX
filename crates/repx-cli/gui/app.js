@@ -2,6 +2,9 @@
 // file only shows results. Text from the binary is always set as text, never
 // as markup.
 import { Graph } from "./graph.js";
+import { Band } from "./map.js";
+import { Debugger, shade } from "./debug.js";
+import { attachPicker, setTheme, startThemes } from "./theme.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -11,6 +14,7 @@ const clean = (s) => s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/
 
 const token = location.hash.slice(1);
 class Server {
+  server = true;
   headers = { "X-Repx-Token": token };
   async call(request) {
     const r = await fetch("api/workbench", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(request) });
@@ -21,6 +25,8 @@ class Server {
     return r.json();
   }
   async exported() { return (await fetch("api/export", { headers: this.headers })).blob(); }
+  async settings() { return (await fetch("api/gui", { headers: this.headers })).json(); }
+  keep(settings) { fetch("api/settings", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(settings) }); }
 }
 class InPage {
   constructor(wasm) { this.wasm = wasm; }
@@ -40,6 +46,8 @@ class InPage {
     return this.call({ do: "info" });
   }
   async exported() { return new Blob([this.w.exported()]); }
+  settings() { try { return JSON.parse(localStorage.getItem("repx-look")) || {}; } catch { return {}; } }
+  keep(settings) { try { localStorage.setItem("repx-look", JSON.stringify(settings)); } catch { /* storage is off */ } }
 }
 async function connect() {
   try { if ((await fetch("api/gui", { headers: { "X-Repx-Token": token } })).ok) return new Server(); } catch { /* not served by repx */ }
@@ -57,7 +65,7 @@ class VList {
     root.append(this.inner);
     root.addEventListener("scroll", () => this.paint(), { passive: true });
     new ResizeObserver(() => this.paint()).observe(root);
-    root.addEventListener("click", (e) => { const i = this.at(e); if (i >= 0) pick(i, e.target.closest(".link") ? "link" : "click", e.target.closest(".link")); });
+    root.addEventListener("click", (e) => { const i = this.at(e); if (i >= 0) pick(i, e.target.closest(".link") ? "link" : e.target.closest(".g") ? "gutter" : "click", e.target.closest(".link")); });
     root.addEventListener("dblclick", (e) => { const i = this.at(e); if (i >= 0) pick(i, "follow"); });
     root.addEventListener("keydown", (e) => {
       const page = Math.max(1, Math.floor(root.clientHeight / 20) - 2);
@@ -95,11 +103,11 @@ class VList {
 
 // ---- state ----
 
-let api, info = null, fn = null, sel = null, view = "split", which = "functions", trail = [], hexAt = null;
+let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], hexAt = null;
 const status = (s) => { $("status").textContent = s; };
-async function ask(request) {
+async function ask(request, quietly) {
   const r = await api.call(request);
-  if (r.error) { status(r.error); throw new Error(r.error); }
+  if (r.error) { if (!quietly) status(r.error); throw new Error(r.error); }
   return r;
 }
 const quiet = (p) => p.catch(() => {});
@@ -109,7 +117,7 @@ const big = (a) => BigInt(a);
 
 const list = new VList($("list"), (r) => {
   const label = which === "strings" ? JSON.stringify(r.name) : r.name;
-  const e = el("div", "", el("span", "a", r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", r.refs ? "×" + r.refs : ""));
+  const e = el("div", "", el("i", which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named ? "c" : ""), el("span", "a", r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", r.refs ? "×" + r.refs : ""));
   e.title = clean(r.name);
   return e;
 }, (i, how) => { list.select(i); if (how !== "key") quiet(go(list.rows[i].addr)); });
@@ -129,9 +137,9 @@ const mark = () => { if (which === "functions" && fn) list.select(list.rows.find
 
 const spans = (parts) => parts.map(([t, cls, go]) => { const s = el("span", cls || "", t); if (go) { s.classList.add("link"); s.dataset.go = go; } return s; });
 
-/** The instruction as [text, class, target] pieces. */
+/** The instruction as [text, class, target] pieces, after its address. */
 function pieces(i) {
-  const out = [[i.a.slice(2).padStart(9) + "  ", "a"], [i.m.padEnd(8) + " ", i.f || ""]];
+  const out = [[i.m.padEnd(8) + " ", "m " + (i.f || "next")]];
   const inside = i.t && fn && fn.labels.has(i.t);
   if (i.t && (i.f === "jump" || i.f === "branch") && inside) out.push([i.o.replace(i.t, "loc_" + i.t.slice(2)), "label", i.t]);
   else if (i.f === "call" && i.c) out.push([clean(i.c), "call", i.t]);
@@ -141,8 +149,46 @@ function pieces(i) {
   return out;
 }
 
-const listing = new VList($("listing"), (r) => r.label ? el("div", "label", r.label) : el("div", "", ...spans(pieces(r))),
-  (i, how, link) => { const r = listing.rows[i]; choose(r.a, "listing"); if (how === "link") quiet(go(link.dataset.go)); else if (how === "follow" && r.t) quiet(go(r.t)); });
+/** Draw jumps down the margin: where each starts, runs and lands. Loops, plain
+    jumps and conditions differ in colour. Short jumps sit nearest the code. */
+const LANES = 6;
+function lanes(rows) {
+  const line = new Map(rows.map((r, i) => [r.a, i]));
+  const jumps = rows.flatMap((r, i) => ((r.f === "jump" || r.f === "branch") && line.has(r.t) ? [{ from: i, to: line.get(r.t), kind: line.get(r.t) <= i ? "l" : r.f === "jump" ? "j" : "c" }] : []));
+  // Blocks begin with a label row; land on the instruction after it.
+  const used = Array.from({ length: LANES }, () => []), cell = rows.map(() => Array(LANES + 1).fill(null));
+  const span = (j) => [Math.min(j.from, j.to), Math.max(j.from, j.to)];
+  jumps.sort((a, b) => Math.abs(a.from - a.to) - Math.abs(b.from - b.to));
+  for (const j of jumps) {
+    const [lo, hi] = span(j), lane = used.findIndex((u) => u.every(([l, h]) => hi < l || lo > h));
+    if (lane < 0) continue; // too many at once; the operand still names the target
+    used[lane].push([lo, hi]);
+    const x = LANES - 1 - lane;
+    for (let r = lo; r <= hi; r++) if (!cell[r][x]) cell[r][x] = ["v", j];
+    for (const r of [lo, hi]) {
+      for (let k = x + 1; k < LANES; k++) cell[r][k] = cell[r][k] && cell[r][k][0] === "v" ? ["x", cell[r][k][1]] : cell[r][k] || ["h", j];
+      cell[r][LANES] = [r === j.to ? "to" : "h", j];
+    }
+    cell[lo][x] = ["top", j]; cell[hi][x] = ["end", j];
+  }
+  return cell;
+}
+
+const listing = new VList($("listing"), (r, i) => {
+  const at = listing.sel, drawn = (listing.lanes?.[i] || []).map((c) => el("span", c ? `lane ${c[0]} ${c[1].kind}${c[1].from === at || c[1].to === at ? " lit" : ""}` : "lane"));
+  if (r.label) return el("div", "label", el("span", "g"), " ".repeat(10), ...drawn, " " + r.label);
+  const margin = el("span", "g" + (dbg.stops.has(r.a) ? " on" : ""));
+  margin.title = "Breakpoint (F2)";
+  const e = el("div", r.a === pc ? "pc" : "", margin, el("span", "a", r.a.slice(2).padStart(9) + " "));
+  e.append(...drawn, " ", ...spans(pieces(r)));
+  if (r.a === pc) { const h = dbg.hint(r.o); if (h) e.append(el("span", "hint", clean(h))); }
+  return e;
+}, (i, how, link) => {
+  const r = listing.rows[i];
+  if (how === "gutter") return quiet(dbg.toggle(r.a));
+  choose(r.a, "listing");
+  if (how === "link") quiet(go(link.dataset.go)); else if (how === "follow" && r.t) quiet(go(r.t));
+});
 
 const WORDS = new Set("if else while do return switch case break continue goto void noreturn char i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 v128".split(" "));
 function paintC(line) {
@@ -158,7 +204,7 @@ function paintC(line) {
   }
   return out;
 }
-const pseudo = new VList($("pseudo"), (r) => el("div", r.note ? "note" : "", ...(r.note ? [r.note] : spans(paintC(r)))),
+const pseudo = new VList($("pseudo"), (r, i) => el("div", r.note ? "note" : i === pseudo.at ? "pc" : "", ...(r.note ? [r.note] : spans(paintC(r)))),
   (i, how, link) => {
     const r = pseudo.rows[i];
     pseudo.select(i);
@@ -172,14 +218,13 @@ const graph = new Graph($("graph"), (a, follow) => {
   if (i && i.t) quiet(go(i.t));
 });
 
-const hex = new VList($("hex"), (r) => el("div", "", el("span", "a", r.a.padStart(9) + "  "), el("span", "", r.hex), el("span", "str", "  " + r.text)), (i) => { hex.select(i); sel = "0x" + hex.rows[i].a; details(); });
+const hex = new VList($("hex"), (r) => el("div", "", el("span", "a", r.a.padStart(9) + "  "), ...r.b.map((x, k) => el("span", shade(x), x + (k === 7 ? "  " : " "))), "   ".repeat(16 - r.b.length) + " ", ...r.b.map((x) => { const c = parseInt(x, 16); return el("span", shade(x), c >= 32 && c < 127 ? String.fromCharCode(c) : "."); })), (i) => { hex.select(i); sel = "0x" + hex.rows[i].a; details(); });
 
 async function showHex(addr) {
   const r = await ask({ do: "hex", addr, len: 65536 });
   const base = big(r.addr), rows = [];
   for (let i = 0; i < r.bytes.length; i += 32) {
-    const part = r.bytes.slice(i, i + 32), b = part.match(/../g);
-    rows.push({ a: (base + BigInt(i / 2)).toString(16), hex: b.join(" ").padEnd(47), text: b.map((x) => { const c = parseInt(x, 16); return c >= 32 && c < 127 ? String.fromCharCode(c) : "."; }).join("") });
+    rows.push({ a: (base + BigInt(i / 2)).toString(16), b: r.bytes.slice(i, i + 32).match(/../g) });
   }
   hexAt = addr;
   hex.set(rows);
@@ -187,30 +232,50 @@ async function showHex(addr) {
   if (view === "hex") { $("name").textContent = r.region; $("facts").textContent = `${r.start} to ${r.end}${r.writable ? ", writable" : ""}`; }
 }
 
+/** The pseudo-C line an instruction belongs to. A statement carries the address
+    of the instruction that completes it, so look ahead within the block first. */
+function lineFor(addr) {
+  const block = fn?.blocks.find((b) => b.insns.some((i) => i.a === addr)), at = big(addr), end = block ? big(block.insns.at(-1).a) : at;
+  let next = -1, last = -1;
+  pseudo.rows.forEach((r, k) => {
+    if (!r.a) return;
+    const a = big(r.a);
+    if (a >= at && a <= end && (next < 0 || a < big(pseudo.rows[next].a))) next = k;
+    if (a <= at && (last < 0 || a > big(pseudo.rows[last].a))) last = k;
+  });
+  return next >= 0 ? next : last;
+}
+
 /** Select an address and keep the views in step. */
 function choose(addr, from) {
   sel = addr;
   const i = listing.rows.findIndex((r) => r.a === addr);
   if (from !== "listing" || listing.sel !== i) listing.select(i, from !== "listing"); else listing.select(i, true);
-  let best = -1;
-  pseudo.rows.forEach((r, k) => { if (r.a && big(r.a) <= big(addr) && (best < 0 || big(r.a) > big(pseudo.rows[best].a))) best = k; });
+  const best = lineFor(addr);
   pseudo.twin = best;
   if (from !== "pseudo") { pseudo.sel = -1; if (best >= 0) { const s = pseudo.root, y = best * 20; if (y < s.scrollTop || y + 20 > s.scrollTop + s.clientHeight) s.scrollTop = Math.max(0, y - s.clientHeight / 3); } }
   pseudo.paint();
   if (from !== "graph") graph.reveal(addr); else { graph.sel = addr; graph.draw(); }
-  details();
+  band.mark("here", addr);
+  where(addr);
+  quiet(details());
 }
 
 async function load(addr, at) {
   fn = await ask({ do: "function", addr });
   fn.labels = new Set(fn.blocks.map((b) => b.a));
   const targets = new Set(fn.blocks.flatMap((b) => b.succ.filter(([, k]) => k === "true" || k === "jump").map(([t]) => t)));
+  outside = null;
+  listing.lanes = null;
   listing.set(fn.blocks.flatMap((b) => [...(targets.has(b.a) ? [{ label: "loc_" + b.a.slice(2) + ":", a: null }] : []), ...b.insns]));
+  listing.lanes = lanes(listing.rows);
+  pseudo.at = pc ? lineFor(pc) : -1;
   pseudo.set([...fn.notes.map((n) => ({ note: "// note: " + n, i: 0, t: "" })), ...fn.pseudo]);
-  graph.set(fn.blocks, (b) => [Object.assign([["loc_" + b.a.slice(2) + ":", "label"]], {}), ...b.insns.map((i) => Object.assign(pieces(i), { addr: i.a }))]);
+  graph.set(fn.blocks, (b) => [Object.assign([["loc_" + b.a.slice(2) + ":", "label"]], {}), ...b.insns.map((i) => Object.assign([[i.a.slice(2) + "  ", "a"], ...pieces(i)], { addr: i.a }))]);
   heading();
   about();
   mark();
+  dbg.describe();
   choose(listing.rows.some((r) => r.a === at) ? at : fn.addr, "load");
 }
 function heading() {
@@ -224,7 +289,7 @@ async function go(q) {
   if (fn) trail.push({ f: fn.addr, at: sel, view });
   if (w.kind === "import") { trail.pop(); sel = w.addr; await references(w.addr); return; }
   if (w.kind === "data") { setView("hex"); await showHex(w.addr); sel = w.addr; details(); await references(w.addr); return; }
-  if (view === "hex") setView("split");
+  if (view === "hex") setView("read");
   await load(w.addr, w.addr);
   await references(fn.addr);
   status("");
@@ -238,26 +303,34 @@ async function back() {
 function setView(v) {
   view = v;
   for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.view === v));
-  const split = v === "split";
+  document.body.dataset.view = v;
+  const split = v === "read" || v === "debug";
   $("listing").hidden = $("pseudo").hidden = document.querySelector("[data-resize=listing]").hidden = !split;
   $("graph").hidden = v !== "graph";
   $("hex").hidden = v !== "hex";
   if (v === "graph" && fn) { graph.home(); if (sel) graph.reveal(sel); }
+  $("run").hidden = !dbg.active;
+  $("dock").hidden = !(dbg.active && v === "debug");
+  if (v === "debug") dbg.describe();
   if (v === "hex") quiet(showHex(sel || hexAt || fn?.addr || info.regions[0]?.addr)); else if (fn) heading();
 }
 
 // ---- right: details ----
 
-const button = (label, act) => { const b = el("button", "", label); b.addEventListener("click", act); return b; };
-const jump = (addr, text, cls = "") => { const s = el("button", "link mono " + cls, clean(text)); s.style.cssText = "background:none;border:0;padding:0;text-align:left"; s.addEventListener("click", () => quiet(go(addr))); return s; };
+/** A heading whose name keeps its case: labels may be shown in capitals. */
+const title = (text, name) => el("h2", "rx-label", text, el("span", "exact", clean(name)));
+const button = (label, act) => { const b = el("button", "rx-key", label); b.addEventListener("click", act); return b; };
+const jump = (addr, text, cls = "") => { const s = el("button", "go " + cls, clean(text)); s.addEventListener("click", () => quiet(go(addr))); return s; };
 
 function about() {
   const box = $("about");
-  box.replaceChildren(el("h2", "", "What it does"));
+  box.replaceChildren(el("h2", "rx-label", "What it does"));
   if (!fn.beliefs.length) box.append(el("p", "dim", "Nothing here matches a behaviour repX knows."));
   for (const b of fn.beliefs) {
-    box.append(el("p", "claim", el("span", "meter", Math.round(b.confidence * 100) + "%"), el("b", "", clean(b.claim))));
-    box.append(el("ul", "", ...b.evidence.map((e) => { const a = jump(e.addr, e.addr.slice(2)); a.onclick = null; const li = el("li", "", a, " " + clean(e.text)); return li; })));
+    const gauge = el("span", "rx-gauge");
+    gauge.style.setProperty("--v", b.confidence);
+    box.append(el("p", "claim", gauge, el("b", "", clean(b.claim)), el("span", "", Math.round(b.confidence * 100) + "%")));
+    box.append(el("ul", "evidence", ...b.evidence.map((e) => { return el("li", "", jump(e.addr, e.addr.slice(2)), " " + clean(e.text)); })));
   }
   const acts = el("div", "actions");
   if (fn.suggested) acts.append(button(`Name it ${fn.suggested}`, () => quiet(rename(fn.addr, fn.suggested))));
@@ -270,16 +343,16 @@ async function references(addr) {
   const r = await ask({ do: "xrefs", addr });
   shownRefs = addr;
   const box = $("refs");
-  box.replaceChildren(el("h2", "", `${r.rows.length} reference${r.rows.length === 1 ? "" : "s"} to ${clean(r.name)}`));
+  box.replaceChildren(title(`${r.rows.length} reference${r.rows.length === 1 ? "" : "s"} to `, r.name));
   box.append(el("ul", "", ...r.rows.slice(0, 200).map((x) => el("li", "", jump(x.from, `${x.name}+0x${x.offset.toString(16)}`), el("span", "dim", " " + x.kind)))));
   if (r.rows.length > 200) box.append(el("p", "dim", `${r.rows.length - 200} more not shown`));
 }
 
 async function details() {
-  const box = $("patches"), i = listing.rows.find((r) => r.a === sel);
+  const box = $("patches"), here = sel, i = listing.rows.find((r) => r.a === here);
   const p = await ask({ do: "patches" }).catch(() => null);
-  if (!p) return;
-  box.replaceChildren(el("h2", "", sel ? `At ${sel}` : "Patches"));
+  if (!p || here !== sel) return; // the selection moved on meanwhile
+  box.replaceChildren(title(here ? "At " : "Patches", here || ""));
   if (i && i.m) {
     box.append(el("div", "mono", clean(`${i.m} ${i.o}`)), el("div", "mono dim", i.b.match(/../g).join(" ")));
     const acts = el("div", "actions", button("Comment…", () => promptComment(sel)), button("Edit bytes…", () => promptBytes(sel, i.b)), button("Remove (nop)", () => quiet(patch({ addr: sel, nop: true }))));
@@ -287,7 +360,7 @@ async function details() {
     box.append(acts);
   }
   if (p.rows.length) {
-    box.append(el("h2", "", `${p.rows.length} patch${p.rows.length === 1 ? "" : "es"}`), el("ul", "", ...p.rows.map((x) => el("li", "", jump(x.addr, x.addr.slice(2)), el("span", "mono", ` ${x.old} → ${x.new}`)))), el("div", "actions", button("Undo last", () => quiet(patch(null)))));
+    box.append(el("h2", "rx-label", `${p.rows.length} patch${p.rows.length === 1 ? "" : "es"}`), el("ul", "", ...p.rows.map((x) => el("li", "", jump(x.addr, x.addr.slice(2)), el("span", "mono", ` ${x.old} → ${x.new}`)))), el("div", "actions", button("Undo last", () => quiet(patch(null)))));
     for (const n of p.notes) box.append(el("p", "note", n));
   }
   $("save").hidden = !p.rows.length;
@@ -347,14 +420,88 @@ const promptRename = (a) => prompt(`Name for ${a} (empty restores the original)`
 const promptComment = (a) => prompt(`Comment at ${a}`, listing.rows.find((r) => r.a === a)?.n || "", async (v) => { await ask({ do: "comment", addr: a, text: v }); await load(fn.addr, a); });
 const promptBytes = (a, b) => prompt(`Bytes at ${a}, in hex`, b.match(/../g).join(" "), (v) => patch({ addr: a, bytes: v }));
 
+// ---- the debugger ----
+
+const band = new Band($("map"), $("map-tip"), (a) => quiet(go("0x" + a.addr.toString(16))));
+const dbg = new Debugger({
+  el, jump, clean, VList, prompt, ask,
+  get server() { return !!api?.server; },
+  open: () => ({ info, fn }),
+  /** The program moved, or a breakpoint changed: bring the views along. */
+  async changed(s) {
+    graph.stops = dbg.stops;
+    if (s?.status === "running") pc = null;
+    else if (s?.registers) {
+      pc = s.inside ? s.pc : null;
+      if (s.inside && (outside || !listing.rows.some((r) => r.a === pc))) await load(pc, pc).catch(() => {});
+      if (s.inside) { pseudo.at = lineFor(pc); choose(pc, "debugger"); }
+      else if (s.code) {
+        // Somewhere else in the process, such as a system library.
+        outside = true;
+        listing.lanes = null;
+        pc = s.code[0]?.a;
+        listing.set(s.code.map((c) => { const [m, ...o] = c.t.split(" "); return { a: c.a, m, o: o.join(" ") }; }));
+        pseudo.at = -1;
+        pseudo.set([{ note: "// outside this file; use Out to come back", i: 0, t: "" }]);
+        $("name").textContent = s.frames[0]?.name || s.pc;
+        $("facts").textContent = "outside this file";
+      }
+    } else if (!s) { pc = null; pseudo.at = -1; if (outside && fn) await load(fn.addr, fn.addr).catch(() => {}); }
+    graph.pc = pc;
+    band.mark("pc", s?.inside ? pc : null);
+    listing.paint(); pseudo.paint(); graph.draw();
+  },
+});
+function where(addr) {
+  const r = addr && info.regions.findLast((r) => big(r.addr) <= big(addr) && big(addr) < big(r.addr) + BigInt(r.size));
+  $("where").textContent = r ? `${r.name}  ${addr}` : addr || "";
+}
+
+// ---- finder: functions, addresses and commands in one box ----
+
+const debugging = (act) => () => { setView("debug"); return dbg.act(act); };
+const COMMANDS = [
+  ["View: Read", "1", () => setView("read")], ["View: Graph", "2", () => setView("graph")], ["View: Bytes", "3", () => setView("hex")], ["View: Debug", "4", () => setView("debug")],
+  ["Rename this function", "n", () => promptRename(fn.addr)], ["Comment here", ";", () => promptComment(sel)], ["References to this", "x", () => references(row()?.t || sel || fn.addr)], ["Ask a question", "?", () => { if (view === "debug") setView("read"); $("q").focus(); }],
+  ["Debug: emulate this function", "", () => { setView("debug"); return dbg.start("emulate"); }], ["Debug: toggle breakpoint", "F2", () => dbg.toggle(sel)], ["Debug: run to here", "F4", () => dbg.act("to", { addr: sel })],
+  ["Debug: continue", "F9", debugging("go")], ["Debug: step into", "F7", debugging("step")], ["Debug: step over", "F8", debugging("over")], ["Debug: step out", "Ctrl F9", debugging("out")], ["Debug: step back", "Shift F7", debugging("back")], ["Debug: rewind", "Shift F9", debugging("rewind")], ["Debug: pause", "p", debugging("pause")],
+  ["Choose a theme", "", () => $("themes").click()], ["Follow the system theme", "", () => setTheme(null)], ["Open a file", "", () => $("picker").click()],
+];
+const row = () => listing.rows.find((r) => r.a === sel);
+let found = [], pick = 0, search = 0;
+async function look() {
+  const mine = ++search, q = $("goto-input").value.trim(), low = q.toLowerCase();
+  const commands = COMMANDS.filter(([n]) => !q || n.toLowerCase().includes(low)).map(([n, k, act]) => ({ name: n, side: k, act }));
+  const functions = q && info ? (await ask({ do: "list", what: "functions", filter: q, limit: 40 }, true).catch(() => ({ rows: [] }))).rows.sort((a, b) => (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) || a.name.length - b.name.length).map((f) => ({ name: f.name, side: f.addr, act: () => go(f.addr) })) : [];
+  if (mine !== search) return;
+  const address = /^(0x)?[0-9a-f]{3,16}$/i.test(q) && !functions.some((f) => f.name === q) ? [{ name: `Go to address ${q}`, side: "", act: () => go(q) }] : [];
+  found = [...address, ...functions, ...commands].slice(0, 60);
+  pick = 0;
+  paintFound();
+}
+function paintFound() {
+  $("found").replaceChildren(...found.map((f, i) => { const li = el("li", "", el("span", "", clean(f.name)), el("span", "mono", f.side)); li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === pick)); li.addEventListener("click", () => choice(i)); return li; }));
+  $("found").children[pick]?.scrollIntoView({ block: "nearest" });
+}
+function choice(i) { const f = found[i]; $("finder").close(); if (f) quiet(Promise.resolve(f.act())); }
+function openFinder() { $("goto-input").value = ""; $("finder").showModal(); look(); }
+$("find").addEventListener("click", openFinder);
+$("goto-input").addEventListener("input", look);
+$("goto-input").addEventListener("keydown", (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && found.length) { e.preventDefault(); pick = (pick + d + found.length) % found.length; paintFound(); } });
+$("goto").addEventListener("submit", async (e) => { e.preventDefault(); await look(); choice(pick); });
+
 addEventListener("keydown", (e) => {
-  if (e.target.matches("input") || $("prompt").open || e.metaKey || e.ctrlKey || e.altKey || !info) return;
-  const row = listing.rows.find((r) => r.a === sel);
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!$("finder").open) openFinder(); return; }
+  if (!info || $("prompt").open || $("finder").open) return;
+  const f = { F2: () => dbg.toggle(sel), F4: () => dbg.act("to", { addr: sel }), F7: () => dbg.act(e.shiftKey ? "back" : "step"), F8: () => dbg.act("over"), F9: () => dbg.act(e.shiftKey ? "rewind" : e.ctrlKey ? "out" : "go") }[e.key];
+  if (f && (e.key === "F2" || dbg.active)) { e.preventDefault(); return quiet(Promise.resolve(f())); }
+  if (e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey) return;
   const act = {
-    g: () => $("goto-input").focus(), "/": () => $("filter").focus(), "?": () => $("q").focus(),
+    g: openFinder, "/": () => $("filter").focus(), "?": () => { if (view === "debug") setView("read"); $("q").focus(); },
     Escape: () => quiet(back()), Backspace: () => quiet(back()),
-    x: () => quiet(references(row?.t || sel || fn.addr)), n: () => promptRename(fn.addr), ";": () => sel && promptComment(sel),
-    1: () => setView("split"), 2: () => setView("graph"), 3: () => setView("hex"),
+    x: () => quiet(references(row()?.t || sel || fn.addr)), n: () => promptRename(fn.addr), ";": () => sel && promptComment(sel),
+    p: () => dbg.active && dbg.act("pause"),
+    1: () => setView("read"), 2: () => setView("graph"), 3: () => setView("hex"), 4: () => setView("debug"),
   }[e.key];
   if (act) { e.preventDefault(); act(); }
 });
@@ -366,9 +513,8 @@ for (const b of document.querySelectorAll("[data-list]")) b.addEventListener("cl
   quiet(fill());
 });
 $("filter").addEventListener("input", () => quiet(fill()));
-$("goto").addEventListener("submit", (e) => { e.preventDefault(); const i = $("goto-input"); if (i.value.trim()) go(i.value.trim()).then(() => { i.value = ""; i.blur(); }, () => {}); });
 $("question").addEventListener("submit", (e) => { e.preventDefault(); const i = $("q"); if (i.value.trim()) { quiet(question(i.value.trim())); i.value = ""; } });
-for (const i of document.querySelectorAll("input")) i.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("prompt").open) i.blur(); });
+for (const i of document.querySelectorAll("input")) i.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("prompt").open && !$("finder").open) i.blur(); });
 
 for (const g of document.querySelectorAll(".grip")) g.addEventListener("pointerdown", (e) => {
   g.setPointerCapture(e.pointerId);
@@ -382,14 +528,16 @@ for (const g of document.querySelectorAll(".grip")) g.addEventListener("pointerd
 
 async function show(i) {
   info = i;
-  trail = []; fn = null; sel = null;
+  trail = []; fn = null; sel = null; pc = null;
+  dbg.reset();
   $("welcome").hidden = true;
-  $("desk").hidden = false;
-  $("file").replaceChildren(el("b", "", clean(i.title)), ` ${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`);
+  $("desk").hidden = $("band").hidden = false;
+  $("file").replaceChildren(el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
+  band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
   $("talk").replaceChildren();
   $("filter").value = "";
-  if (view === "hex") setView("split");
+  if (view === "hex") setView("read");
   await fill();
   if (i.start) { await load(i.start, i.start); await references(i.start); }
   const b = await ask({ do: "behaviour" });
@@ -421,6 +569,9 @@ addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.re
 
 try {
   api = await connect();
+  const look = await api.settings();
+  startThemes({ theme: look.theme, effects: look.effects, save: (s) => api.keep(s) });
+  attachPicker($("themes"));
   const i = await api.call({ do: "info" });
   if (!i.error) await quiet(show(i));
 } catch (e) {

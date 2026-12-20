@@ -7,7 +7,7 @@
 //! checks from [`serve`](crate::serve) keep web pages out.
 
 use crate::serve::{error, json, query_param, read_request, respond, same_origin, Request};
-use crate::{design, native_cmd, Args};
+use crate::{design, native_cmd, settings, Args};
 use repx_assist::project::Project;
 use repx_assist::Workbench;
 use repx_core::Json;
@@ -15,7 +15,7 @@ use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 4] = [
+const ASSETS: [(&str, &str, &str); 9] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -27,14 +27,39 @@ const ASSETS: [(&str, &str, &str); 4] = [
         include_str!("../gui/app.js"),
     ),
     (
+        "/debug.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/debug.js"),
+    ),
+    (
         "/graph.js",
         "text/javascript; charset=utf-8",
         include_str!("../gui/graph.js"),
     ),
     (
+        "/map.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/map.js"),
+    ),
+    (
+        "/theme.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/theme.js"),
+    ),
+    (
+        "/themes.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/themes.js"),
+    ),
+    (
         "/style.css",
         "text/css; charset=utf-8",
         include_str!("../gui/style.css"),
+    ),
+    (
+        "/themes.css",
+        "text/css; charset=utf-8",
+        include_str!("../gui/themes.css"),
     ),
 ];
 
@@ -193,11 +218,25 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         ("GET", "/api/gui") => json(
             s,
             "200 OK",
-            &Json::Object(vec![(
-                "version".into(),
-                Json::str(env!("CARGO_PKG_VERSION")),
-            )]),
+            &Json::Object(vec![
+                ("version".into(), Json::str(env!("CARGO_PKG_VERSION"))),
+                (
+                    "theme".into(),
+                    settings::theme().map_or(Json::Null, |p| Json::str(p.id)),
+                ),
+                ("effects".into(), Json::Bool(settings::effects())),
+            ]),
         ),
+        ("POST", "/api/settings") if typed("application/json") => {
+            let Ok(r) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
+                return error(s, "400 Bad Request", "body is not JSON");
+            };
+            let effects = !matches!(r.get("effects"), Some(Json::Bool(false)));
+            match settings::save(r.get("theme").and_then(Json::as_str), effects) {
+                Ok(()) => json(s, "200 OK", &Json::Object(vec![])),
+                Err(e) => error(s, "200 OK", &e),
+            }
+        }
         ("POST", "/api/workbench") if typed("application/json") => {
             let Some(w) = bench.as_mut() else {
                 return error(s, "200 OK", "no file is open");

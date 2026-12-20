@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="modern">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,70 +9,126 @@
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="dark light">
   <title>repX</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2310151a'/%3E%3Cpath d='M3 3h6v1h1v3H9v1H7v1h1v1h1v1h1v2H8v-1H7v-1H6V9H5v4H3z' fill='%2354d98c'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='5' fill='%230e1013'/%3E%3Cpath d='M6 6l16 16' stroke='%237d9dff' stroke-width='4'/%3E%3Cpath d='M22 6L6 22' stroke='%233ddc97' stroke-width='4' stroke-dasharray='8.3 6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
-<body>
-  <header>
-    <span class="brand">repX</span>
-    <span id="file" class="file"></span>
+<body data-view="read">
+  <svg hidden aria-hidden="true">
+    <symbol id="i-go" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></symbol>
+    <symbol id="i-into" viewBox="0 0 16 16"><path d="M7 1h2v6h3l-4 4.5L4 7h3zM3 13h10v2H3z"/></symbol>
+    <symbol id="i-over" viewBox="0 0 16 16"><path d="M2 8.5C2 5 4.5 3 8 3c2.3 0 4 .9 5 2.4L14.5 4v5h-5L11.4 7C10.7 5.7 9.6 5 8 5 5.6 5 4 6.3 4 8.5zM6 12h4v3H6z"/></symbol>
+    <symbol id="i-out" viewBox="0 0 16 16"><path d="M7 11.5V5.5H4L8 1l4 4.5H9v6zM3 13h10v2H3z"/></symbol>
+    <symbol id="i-back" viewBox="0 0 16 16"><path d="M12 2.5v11L3 8z"/></symbol>
+    <symbol id="i-rewind" viewBox="0 0 16 16"><path d="M8.5 3v10L2 8zM15 3v10L8.5 8zM1 3h1.5v10H1z"/></symbol>
+    <symbol id="i-fork" viewBox="0 0 16 16"><path d="M4 1h2v5.2l4.5 3.3V8l4 3.2-4 3.3V12L6 8.7V15H4z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  </svg>
+
+  <header id="bar">
+    <span class="mark" aria-label="repX"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="m1" d="M5 5l18 18"/><path class="m2" d="M23 5l-6.2 6.2M11.2 16.8L5 23"/></svg><b class="rx-bloom">repX</b></span>
+    <div id="file"></div>
     <nav id="views" aria-label="Views">
-      <button data-view="split" aria-pressed="true">Code</button>
-      <button data-view="graph" aria-pressed="false">Graph</button>
-      <button data-view="hex" aria-pressed="false">Hex</button>
+      <button class="rx-key" data-view="read" aria-pressed="true">Read</button><button class="rx-key" data-view="graph" aria-pressed="false">Graph</button><button class="rx-key" data-view="hex" aria-pressed="false">Bytes</button><button class="rx-key" data-view="debug" aria-pressed="false">Debug</button>
     </nav>
-    <form id="goto" role="search"><input id="goto-input" aria-label="Go to a name or address" placeholder="Go to name or address" autocomplete="off" spellcheck="false"><kbd>g</kbd></form>
-    <button id="open">Open…</button>
-    <button id="save" hidden>Save patched copy</button>
+    <button id="find" class="rx-field">Go to, or run a command <kbd>Ctrl K</kbd></button>
+    <button id="themes" class="rx-key" aria-haspopup="dialog">Theme</button>
+    <button id="open" class="rx-key">Open…</button>
+    <button id="save" class="rx-key primary" hidden>Save patched copy</button>
     <input id="picker" type="file" hidden>
   </header>
+  <div id="band" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of the whole file. Arrow keys move through it."></canvas><output id="map-tip" hidden></output></div>
 
   <main id="desk" hidden>
-    <section id="side" aria-label="Contents">
+    <section id="side" class="panel" aria-label="Contents">
       <div class="tabs" role="tablist" aria-label="Lists">
-        <button role="tab" data-list="functions" aria-selected="true">Functions</button>
-        <button role="tab" data-list="strings" aria-selected="false">Strings</button>
-        <button role="tab" data-list="imports" aria-selected="false">Imports</button>
+        <button role="tab" data-list="functions" aria-selected="true">Functions</button><button role="tab" data-list="strings" aria-selected="false">Strings</button><button role="tab" data-list="imports" aria-selected="false">Imports</button>
       </div>
-      <div class="filter"><input id="filter" aria-label="Filter the list" placeholder="Filter" autocomplete="off" spellcheck="false"><span id="count"></span></div>
+      <div class="filter"><input id="filter" class="rx-field" aria-label="Filter the list" placeholder="Filter" autocomplete="off" spellcheck="false"><span id="count"></span></div>
       <div id="list" class="vlist" tabindex="0" role="listbox" aria-label="List"></div>
     </section>
     <div class="grip" data-resize="side" role="separator" aria-orientation="vertical"></div>
 
-    <section id="center" aria-label="Code">
-      <div id="heading"><h1 id="name"></h1><span id="facts"></span></div>
+    <section id="center" class="panel" aria-label="Code">
+      <div id="heading"><h1 id="name" class="rx-bloom"></h1><span id="facts"></span></div>
+      <div id="run" role="toolbar" aria-label="Debugger" hidden>
+        <span class="state"><i class="rx-lamp" id="lamp"></i><b id="mode" class="rx-label"></b><span id="reason" role="status"></span></span>
+        <span class="keys-group">
+          <button class="rx-key" data-act="go" title="Continue (F9)"><svg><use href="#i-go"/></svg>Continue</button>
+          <button class="rx-key" data-act="pause" title="Pause (P)"><svg><use href="#i-pause"/></svg>Pause</button>
+          <button class="rx-key" data-act="step" title="Step into (F7)"><svg><use href="#i-into"/></svg>Into</button>
+          <button class="rx-key" data-act="over" title="Step over (F8)"><svg><use href="#i-over"/></svg>Over</button>
+          <button class="rx-key" data-act="out" title="Run until this function returns (Ctrl F9)"><svg><use href="#i-out"/></svg>Out</button>
+        </span>
+        <span class="keys-group" id="time-keys">
+          <button class="rx-key" data-act="rewind" title="Run backwards (Shift F9)"><svg><use href="#i-rewind"/></svg>Rewind</button>
+          <button class="rx-key" data-act="back" title="Step back (Shift F7)"><svg><use href="#i-back"/></svg>Back</button>
+        </span>
+        <span class="keys-group">
+          <button class="rx-key" data-act="fork" title="Run ahead in the emulator; the process stays where it is"><svg><use href="#i-fork"/></svg>Fork</button>
+          <button class="rx-key" data-act="rejoin" title="Drop the fork and return to the process"><svg><use href="#i-fork"/></svg>Rejoin</button>
+          <button class="rx-key" data-act="stop" title="End the session"><svg><use href="#i-stop"/></svg>End</button>
+        </span>
+        <span id="took" title="How long repX took to carry out the last command"></span>
+        <label id="timeline"><span class="rx-label">Step <b id="step-now">0</b></span><input id="time" type="range" min="0" max="0" value="0" aria-label="Position in the emulated run"><span class="rx-label" id="step-end">0</span></label>
+        <form id="answer" hidden><label for="answer-value" id="answer-label"></label><input id="answer-value" class="rx-field" value="0" size="10" autocomplete="off" spellcheck="false"><button class="rx-key primary">Return it</button></form>
+      </div>
       <div id="panes">
         <div id="listing" class="vlist code" tabindex="0" role="listbox" aria-label="Disassembly"></div>
         <div class="grip" data-resize="listing" role="separator" aria-orientation="vertical"></div>
         <div id="pseudo" class="vlist code" tabindex="0" role="listbox" aria-label="Pseudo-C"></div>
-        <canvas id="graph" tabindex="0" hidden aria-label="Control-flow graph. The Code view has the same content as text."></canvas>
-        <div id="hex" class="vlist code" tabindex="0" role="listbox" aria-label="Hex" hidden></div>
+        <canvas id="graph" tabindex="0" hidden aria-label="Control-flow graph. The Read view has the same content as text."></canvas>
+        <div id="hex" class="vlist code" tabindex="0" role="listbox" aria-label="Bytes" hidden></div>
       </div>
     </section>
+    <div id="dock" class="panel" hidden>
+      <section aria-label="Memory"><form id="dump-go"><h2 class="rx-label">Memory</h2><input id="dump-at" class="rx-field" aria-label="Address or register" placeholder="address or register" autocomplete="off" spellcheck="false"></form><div id="dump" class="vlist code" tabindex="0" role="listbox" aria-label="Memory"></div></section>
+      <section aria-label="Stack"><h2 class="rx-label">Stack</h2><div id="stack" class="vlist code" tabindex="0" role="listbox" aria-label="Stack"></div></section>
+      <section aria-label="Program output"><h2 class="rx-label">Output</h2><pre id="output" tabindex="0"></pre></section>
+    </div>
     <div class="grip" data-resize="info" role="separator" aria-orientation="vertical"></div>
 
-    <aside id="info" aria-label="Details">
-      <section id="about"></section>
-      <section id="refs"></section>
-      <section id="patches"></section>
-      <section id="ask">
-        <h2>Ask about this program</h2>
+    <aside id="info" class="panel" aria-label="Details">
+      <form id="start" class="debug-only">
+        <h2 class="rx-label">Start debugging</h2>
+        <div class="choices" role="radiogroup" aria-label="How">
+          <label><input type="radio" name="how" value="emulate" checked><span><b>Emulate this function</b><small>Runs inside repX. Nothing executes on this computer, and you can step backwards.</small></span></label>
+          <label><input type="radio" name="how" value="launch"><span><b>Run the program</b><small id="launch-note"></small></span></label>
+          <label><input type="radio" name="how" value="connect"><span><b>Connect to a server</b><small>gdbserver, QEMU with -gdb, or a hardware probe.</small></span></label>
+        </div>
+        <label id="start-label" for="start-input"></label>
+        <input id="start-input" class="rx-field" autocomplete="off" spellcheck="false">
+        <button class="rx-key primary" id="start-go">Start</button>
+        <p id="start-error" role="alert"></p>
+      </form>
+      <section id="regs" class="session-only"><h2 class="rx-label">Registers</h2><div id="flags"></div><table><tbody id="reg-rows"></tbody></table></section>
+      <section id="chain" class="session-only"><h2 class="rx-label">Call chain</h2><ol id="frames"></ol></section>
+      <section id="stops" class="debug-only"><h2 class="rx-label">Breakpoints</h2><ul id="stop-rows"></ul></section>
+      <section id="about" class="read-only"></section>
+      <section id="refs" class="read-only"></section>
+      <section id="patches" class="read-only"></section>
+      <section id="ask" class="read-only">
+        <h2 class="rx-label">Ask about this program</h2>
         <div id="talk" aria-live="polite"></div>
-        <form id="question"><input id="q" aria-label="Question" placeholder="who calls malloc?" autocomplete="off"><button>Ask</button></form>
+        <form id="question"><input id="q" class="rx-field" aria-label="Question" placeholder="who calls malloc?" autocomplete="off"><button class="rx-key">Ask</button></form>
       </section>
     </aside>
   </main>
 
   <section id="welcome">
-    <h1>Open a program</h1>
-    <p>Drop an executable, library or object file here. It is read on this machine and never uploaded.</p>
-    <p><button id="open-2" class="primary">Choose a file…</button></p>
+    <svg class="big-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="m1" d="M5 5l18 18"/><path class="m2" d="M23 5l-6.2 6.2M11.2 16.8L5 23"/></svg>
+    <h1 class="rx-bloom">Open a program</h1>
+    <p>Drop an executable, library, driver or object file here. It is read on this machine and never uploaded.</p>
+    <p><button id="open-2" class="rx-key primary">Choose a file…</button></p>
     <p id="why" role="alert"></p>
+    <p class="formats rx-label">ELF · Mach-O · PE · COFF — x86 · x86-64 · AArch64</p>
   </section>
 
-  <footer><span id="status" role="status"></span><span class="keys"><kbd>Enter</kbd> follow <kbd>Esc</kbd> back <kbd>x</kbd> xrefs <kbd>n</kbd> rename <kbd>;</kbd> comment <kbd>/</kbd> filter <kbd>?</kbd> ask</span></footer>
+  <footer id="foot"><span id="status" role="status"></span><span id="where"></span><span class="keys"><kbd>Enter</kbd> follow <kbd>Esc</kbd> back <kbd>x</kbd> xrefs <kbd>n</kbd> rename <kbd>;</kbd> comment <kbd>F2</kbd> breakpoint</span></footer>
 
-  <dialog id="prompt"><form method="dialog"><label id="prompt-label" for="prompt-input"></label><input id="prompt-input" autocomplete="off" spellcheck="false"><p id="prompt-error" role="alert"></p><div><button value="cancel" formnovalidate>Cancel</button><button value="ok" class="primary">Save</button></div></form></dialog>
+  <dialog id="prompt"><form method="dialog"><label id="prompt-label" for="prompt-input"></label><input id="prompt-input" class="rx-field" autocomplete="off" spellcheck="false"><p id="prompt-error" role="alert"></p><div><button class="rx-key" value="cancel" formnovalidate>Cancel</button><button value="ok" class="rx-key primary">Save</button></div></form></dialog>
+  <dialog id="finder" aria-label="Go to, or run a command"><form id="goto"><input id="goto-input" class="rx-field" role="combobox" aria-expanded="true" aria-controls="found" aria-label="Function, address or command" placeholder="Function, address or command" autocomplete="off" spellcheck="false"></form><ul id="found" role="listbox"></ul></dialog>
 </body>
 </html>

@@ -11,7 +11,9 @@ mod design;
 mod gui;
 mod native_cmd;
 mod notes_cmd;
+mod palettes;
 mod serve;
+mod settings;
 mod tui;
 
 use repx_core::ir::{Cfg, EdgeKind};
@@ -73,6 +75,7 @@ fn main() -> ExitCode {
         "tui" => with_file(&args, 1, native_cmd::run_tui),
         "note" | "remember" => notes_cmd::run_note(&args),
         "notes" | "memory" => notes_cmd::run_notes(&args),
+        "theme" => settings::run_theme(&args),
         "serve" => serve::run_serve(&args),
         "id" | "identify" => with_file(&args, 1, run_id),
         "hex" => with_file(&args, 1, run_hex),
@@ -1415,6 +1418,7 @@ KEEP
   note <text> [--file F] | notes [query] [--forget N]
 
 OTHER
+  theme [NAME]                           colours for every interface; lists them
   serve [--port N] [--site DIR]          the website and Malware Atlas, locally
   asm | ir | nodes | banner | version    demos and version
 

@@ -1,4 +1,5 @@
 // Control-flow graph: layered layout, drawn on a canvas with pan and zoom.
+import { onTheme } from "./theme.js";
 
 const CHAR = 7.2, LINE = 16, PAD = 10, GAP_X = 36, GAP_Y = 46;
 
@@ -77,9 +78,9 @@ export class Graph {
     this.c = canvas;
     this.onPick = onPick;
     this.g = { nodes: [], edges: [] };
-    [this.x, this.y, this.z, this.sel] = [0, 0, 1, null];
+    [this.x, this.y, this.z, this.sel, this.pc, this.stops] = [0, 0, 1, null, null, new Set()];
     new ResizeObserver(() => this.draw()).observe(canvas);
-    matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => this.draw());
+    onTheme(() => this.draw());
     let drag = null;
     canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener("pointermove", (e) => {
@@ -164,12 +165,12 @@ export class Graph {
     k.setTransform(dpr, 0, 0, dpr, 0, 0);
     k.clearRect(0, 0, w, h);
     k.setTransform(dpr * this.z, 0, 0, dpr * this.z, dpr * this.x, dpr * this.y);
-    const color = { true: v("str"), false: v("ret"), jump: v("call"), next: v("dim") };
+    const color = { true: v("str"), false: v("ret"), jump: v("call"), next: v("dim") }, loop = v("kw");
     const { nodes, edges } = this.g;
     k.lineWidth = 1.3;
     for (const e of edges) {
       const a = nodes[e.u], b = nodes[e.v], x1 = a.x + a.w * e.slot, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
-      k.strokeStyle = k.fillStyle = color[e.kind] || color.next;
+      k.strokeStyle = k.fillStyle = e.back ? loop : color[e.kind] || color.next;
       k.beginPath();
       k.moveTo(x1, y1);
       if (e.back) {
@@ -183,19 +184,23 @@ export class Graph {
       k.stroke();
       k.beginPath(); k.moveTo(x2 - 4, y2 - 7); k.lineTo(x2 + 4, y2 - 7); k.lineTo(x2, y2); k.fill();
     }
-    const tiny = this.z < 0.35;
+    const tiny = this.z < 0.35, round = parseFloat(v("radius")) || 0;
     k.font = `12px ${v("mono")}`;
     k.textBaseline = "middle";
     for (const n of nodes) {
       const [sx, sy] = [n.x * this.z + this.x, n.y * this.z + this.y];
       if (sx > w || sy > h || sx + n.w * this.z < 0 || sy + n.h * this.z < 0) continue;
       k.fillStyle = v("panel"); k.strokeStyle = v("line");
-      k.beginPath(); k.roundRect(n.x, n.y, n.w, n.h, 5); k.fill(); k.stroke();
+      k.beginPath(); k.roundRect(n.x, n.y, n.w, n.h, round); k.fill(); k.stroke();
+      // The first row names the block.
+      k.fillStyle = v("raise"); k.beginPath(); k.roundRect(n.x + 1, n.y + 1, n.w - 2, PAD + LINE - 2, [round, round, 0, 0]); k.fill();
       if (tiny) continue;
       k.save(); k.beginPath(); k.rect(n.x, n.y, n.w - 4, n.h); k.clip();
       n.rows.forEach((r, i) => {
         const y = n.y + PAD + i * LINE;
         if (r.addr && r.addr === this.sel) { k.fillStyle = v("sel"); k.fillRect(n.x + 1, y, n.w - 2, LINE); }
+        if (r.addr && r.addr === this.pc) { k.fillStyle = v("accent"); k.fillRect(n.x + 1, y, 4, LINE); k.globalAlpha = 0.18; k.fillRect(n.x + 1, y, n.w - 2, LINE); k.globalAlpha = 1; }
+        if (this.stops.has(r.addr)) { k.fillStyle = v("ret"); k.beginPath(); k.arc(n.x + 6, y + LINE / 2, 3.2, 0, 7); k.fill(); }
         let x = n.x + PAD;
         for (const [t, cls] of r) { k.fillStyle = v({ a: "dim", dim: "dim", call: "call", jump: "jump", branch: "jump", return: "ret", stop: "ret", str: "str", note: "note", label: "accent" }[cls] || "text"); k.fillText(t, x, y + LINE / 2); x += t.length * CHAR; }
       });
