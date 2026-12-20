@@ -62,6 +62,10 @@ pub fn plain_name(format: Format, name: &str) -> &str {
 
 const EXTERN: &str = "extern";
 
+/// Where an object file's global offset table is pretended to be. Any value
+/// works, because code only uses differences from it.
+const GOT: u64 = 0xf00;
+
 impl Image {
     /// Map `bytes`. `None` if the format has no native code image.
     pub fn load(bytes: &[u8]) -> Option<Image> {
@@ -404,6 +408,9 @@ impl Image {
             if n.is_empty() {
                 return None;
             }
+            if n == "_GLOBAL_OFFSET_TABLE_" {
+                return Some(GOT);
+            }
             let k = externs.len() as u64;
             Some(*externs.entry(n).or_insert(extern_base + k * 16))
         };
@@ -468,6 +475,10 @@ impl Image {
         for (file, place, ty, value, addend) in patches {
             relocate(&mut self.data, p.arch, file, place, ty, value, addend);
         }
+        // Symbols were parsed without their section, so look them up again.
+        let places = symtab
+            .map(|t| object_symbols(&b, &p, t, &at, is64))
+            .unwrap_or_default();
         for s in p
             .symbols
             .iter()
@@ -476,8 +487,7 @@ impl Image {
             if matches!(s.kind, SymKind::File | SymKind::Section) {
                 continue;
             }
-            // Symbols were parsed without their section; find it by re-reading.
-            if let Some(va) = symtab.and_then(|t| object_symbol(&b, &p, t, &s.name, &at, is64)) {
+            if let Some(&va) = places.get(&s.name) {
                 self.names.insert(va, s.name.clone());
                 if s.kind == SymKind::Function {
                     self.seeds.push(va);
@@ -501,33 +511,33 @@ impl Image {
     }
 }
 
-fn object_symbol(
-    b: &[u8],
-    p: &Program,
-    t: usize,
-    want: &str,
-    at: &[u64],
-    is64: bool,
-) -> Option<u64> {
-    let (tab, end) = (p.sections.get(t)?, p.endianness);
-    let strs = p.sections.iter().find(|s| s.name == ".strtab")?.offset as usize;
+/// Addresses of an object file's defined symbols, by name. Stops at the first
+/// entry outside the file, whatever size the section header claims.
+fn object_symbols(b: &[u8], p: &Program, t: usize, at: &[u64], is64: bool) -> HashMap<String, u64> {
+    let mut out = HashMap::new();
+    let end = p.endianness;
+    let strs = p.sections.iter().find(|s| s.name == ".strtab");
+    let (Some(tab), Some(strs)) = (p.sections.get(t), strs) else {
+        return out;
+    };
     let stride = if is64 { 24 } else { 16 };
-    (0..tab.size as usize / stride).find_map(|i| {
-        let o = tab.offset as usize + i * stride;
-        let name = u32_at(b, o, end)? as usize;
-        let bytes = b.get(strs.checked_add(name)?..)?;
-        if !(bytes.starts_with(want.as_bytes()) && bytes.get(want.len()) == Some(&0)) {
-            return None;
-        }
+    let read = |i: u64| -> Option<(String, usize, u64)> {
+        let o = usize::try_from(tab.offset.checked_add(i.checked_mul(stride)?)?).ok()?;
+        let name = strs.offset.checked_add(u32_at(b, o, end)? as u64)?;
         let (shndx, value) = if is64 {
             (u16_at(b, o + 6, end)?, u64_at(b, o + 8, end)?)
         } else {
             (u16_at(b, o + 14, end)?, u32_at(b, o + 4, end)? as u64)
         };
-        at.get(shndx as usize)
-            .filter(|&&a| a != 0 && shndx != 0)
-            .map(|a| a.wrapping_add(value))
-    })
+        let name = crate::read::cstr_at(b, usize::try_from(name).ok()?).unwrap_or_default();
+        Some((name, shndx as usize, value))
+    };
+    for (name, shndx, value) in (0..tab.size / stride).map_while(read) {
+        if let Some(a) = at.get(shndx).filter(|&&a| a != 0 && shndx != 0) {
+            out.entry(name).or_insert(a.wrapping_add(value));
+        }
+    }
+    out
 }
 
 /// Apply the relocation kinds compilers emit for code and data references.
@@ -559,7 +569,9 @@ fn relocate(
             }
         }
         (Arch::X86, 1) => put32(s as u32),
-        (Arch::X86, 2 | 4) => put32(pc as u32),
+        // R_386_{PC32,PLT32,GOTPC}, then GOTOFF
+        (Arch::X86, 2 | 4 | 10) => put32(pc as u32),
+        (Arch::X86, 9) => put32(s.wrapping_sub(GOT) as u32),
         // R_AARCH64_{JUMP26,CALL26}
         (Arch::AArch64, 282 | 283) => put32(old & 0xfc00_0000 | (pc >> 2) as u32 & 0x03ff_ffff),
         // ADR_PREL_PG_HI21 and the GOT form

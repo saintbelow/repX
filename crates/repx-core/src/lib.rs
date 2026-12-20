@@ -10,6 +10,8 @@
 //! - [`strings`] — printable-string extraction (ASCII + UTF-16LE).
 //! - [`image`]   — one virtual address space over any executable format.
 //! - [`analysis`] — functions, control flow, and cross-references.
+//! - [`lift`]    — machine code as expressions, independent of the CPU.
+//! - [`decompile`] — pseudo-C.
 //! - [`json`]    — a tiny dependency-free JSON serializer for `--json` output.
 //! - [`ir`]      — the control-flow graph scaffold (`Cfg`, `to_dot`).
 //!
@@ -19,6 +21,7 @@
 
 pub mod analysis;
 pub mod arch;
+pub mod decompile;
 pub mod disasm;
 pub mod entropy;
 pub mod format;
@@ -27,6 +30,7 @@ pub mod ident;
 pub mod image;
 pub mod ir;
 pub mod json;
+pub mod lift;
 pub mod parse;
 pub mod read;
 pub mod strings;

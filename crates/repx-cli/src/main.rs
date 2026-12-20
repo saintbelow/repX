@@ -73,6 +73,7 @@ fn main() -> ExitCode {
         }),
         "funcs" => with_file(&args, 1, native_cmd::run_funcs),
         "cfg" => with_file(&args, 1, native_cmd::run_cfg),
+        "decompile" | "dec" => with_file(&args, 1, native_cmd::run_decompile),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "callgraph" => with_file(&args, 1, run_callgraph),
         "banner" => {

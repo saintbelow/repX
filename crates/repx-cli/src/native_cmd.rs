@@ -319,3 +319,21 @@ pub fn run_xrefs(bytes: &[u8], args: &Args) -> ExitCode {
     println!("{} {n}", design::paint("muted", "xrefs   :"));
     ExitCode::SUCCESS
 }
+
+/// `repx decompile <file> [--func F]`: pseudo-C.
+pub fn run_decompile(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let f = match pick(&a, args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
+    let d = repx_core::decompile::decompile(&a, f);
+    for n in &d.notes {
+        println!("{}", design::paint("warn", &format!("// note: {n}")));
+    }
+    print!("{}", d.text());
+    ExitCode::SUCCESS
+}

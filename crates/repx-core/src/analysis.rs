@@ -70,6 +70,8 @@ pub struct Function {
     pub indirect_calls: u32,
     /// Indirect jumps that could not be resolved to a table.
     pub unresolved_jumps: u32,
+    /// Jump tables: the dispatching jump and its targets in table order.
+    pub switches: Vec<(u64, Vec<u64>)>,
     /// Never returns to its caller.
     pub noreturn: bool,
     /// Only forwards to this import.
@@ -346,7 +348,11 @@ fn explore_all(
 /// Constants held in registers along a straight run of code. Enough to pair
 /// `adrp`+`add`/`ldr`, and to find the base of a jump table.
 #[derive(Default, Clone)]
-struct Consts(HashMap<Reg, u64>);
+struct Consts {
+    regs: HashMap<Reg, u64>,
+    /// Return address pushed by `call next`, until the `pop` that reads it.
+    pushed: Option<u64>,
+}
 
 /// The full-width register `r` is part of.
 fn full(r: Reg) -> Reg {
@@ -360,7 +366,7 @@ fn full(r: Reg) -> Reg {
 
 impl Consts {
     fn get(&self, r: Reg) -> Option<u64> {
-        self.0.get(&full(r)).copied()
+        self.regs.get(&full(r)).copied()
     }
 
     fn mem(&self, m: &Mem) -> Option<u64> {
@@ -414,6 +420,13 @@ impl Consts {
                     found = Some((v, RefKind::Address));
                 }
             }
+            [Operand::Reg(_)] if m == "pop" => value = self.pushed.take(),
+            [Operand::Reg(d), Operand::Imm(n)] if matches!(m, "add" | "sub") => {
+                let n = if m == "sub" { n.wrapping_neg() } else { *n };
+                let v = self.get(*d).map(|v| v.wrapping_add(n as u64));
+                value = v.map(|v| if d.size() == 4 { v as u32 as u64 } else { v });
+                found = value.map(|v| (v, RefKind::Address));
+            }
             ops => {
                 for (k, o) in ops.iter().enumerate() {
                     let Operand::Mem(x) = o else {
@@ -438,21 +451,23 @@ impl Consts {
             }
         }
         // Kill what the instruction writes; calls clobber everything volatile.
-        if i.flow == Flow::Call {
-            self.0.retain(|r, _| match r.class {
+        if i.flow == Flow::Call && i.target == Some(i.next()) {
+            self.pushed = i.target;
+        } else if i.flow == Flow::Call {
+            self.regs.retain(|r, _| match r.class {
                 RegClass::X => (19..=28).contains(&r.num),
                 _ => matches!(r.num, 3 | 5 | 12..=15),
             });
         } else if !matches!(m, "cmp" | "test" | "tst" | "cmn" | "push") && !m.starts_with("st") {
             if let Some(Operand::Reg(d)) = i.ops.first() {
                 match value {
-                    Some(v) => self.0.insert(full(*d), v),
-                    None => self.0.remove(&full(*d)),
+                    Some(v) => self.regs.insert(full(*d), v),
+                    None => self.regs.remove(&full(*d)),
                 };
             }
             if m.starts_with("ldp") || m == "xchg" {
                 if let Some(Operand::Reg(d)) = i.ops.get(1) {
-                    self.0.remove(&full(*d));
+                    self.regs.remove(&full(*d));
                 }
             }
         }
@@ -470,6 +485,7 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
         refs: Vec::new(),
         indirect_calls: 0,
         unresolved_jumps: 0,
+        switches: Vec::new(),
         noreturn: false,
         thunk: None,
         bad: None,
@@ -518,6 +534,9 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
                         _ => None,
                     });
                     match to {
+                        // `call next; pop reg`: position-independent x86
+                        // reading its own address, not a call.
+                        Some(t) if t == i.next() => {}
                         Some(t) => {
                             f.refs.push(Xref {
                                 from: va,
@@ -591,7 +610,16 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
                                 }
                                 returns = true;
                             }
-                            succ.extend(targets.into_iter().map(|t| (t, EdgeKind::Jump)));
+                            let mut uniq = HashSet::new();
+                            succ.extend(
+                                targets
+                                    .iter()
+                                    .filter(|t| uniq.insert(**t))
+                                    .map(|t| (*t, EdgeKind::Jump)),
+                            );
+                            if !targets.is_empty() {
+                                f.switches.push((va, targets));
+                            }
                         }
                     }
                 },
@@ -755,8 +783,6 @@ fn jump_table(image: &Image, jump: &Insn, recent: &[Insn], consts: &Consts) -> V
         if out.len() < 2 {
             out.clear();
         }
-        let mut uniq = HashSet::new();
-        out.retain(|t| uniq.insert(*t));
         out
     };
 
@@ -776,7 +802,9 @@ fn jump_table(image: &Image, jump: &Insn, recent: &[Insn], consts: &Consts) -> V
             .find_map(|(k, i)| match i.ops.as_slice() {
                 [Operand::Reg(_), Operand::Mem(m)]
                     if m.index.is_some()
-                        && (i.mnemonic.starts_with("mov") || i.mnemonic.starts_with("ldr")) =>
+                        && (i.mnemonic == "add"
+                            || i.mnemonic.starts_with("mov")
+                            || i.mnemonic.starts_with("ldr")) =>
                 {
                     Some((k, i, *m))
                 }
@@ -810,6 +838,10 @@ fn jump_table(image: &Image, jump: &Insn, recent: &[Insn], consts: &Consts) -> V
     // The load is relative: some later `add` applies a base and maybe a scale.
     let mut scale = 0;
     let mut anchor = None;
+    // `add r, [r + 4*idx + table]` loads and rebases in one step.
+    if let ("add", Some(Operand::Reg(r))) = (&*load.mnemonic, load.ops.first()) {
+        anchor = consts_before(image, &window[..at], *r);
+    }
     for (k, i) in window.iter().enumerate().skip(at + 1) {
         if let ("add", [Operand::Reg(_), rest @ ..]) = (&*i.mnemonic, i.ops.as_slice()) {
             for o in rest {
@@ -827,7 +859,11 @@ fn jump_table(image: &Image, jump: &Insn, recent: &[Insn], consts: &Consts) -> V
         }
     }
     let base = anchor.unwrap_or(table);
-    collect(&|i| entry(i).map(|v| base.wrapping_add((v << scale) as u64)))
+    let narrow = image.ptr_size() == 4;
+    collect(&|i| {
+        let t = base.wrapping_add((entry(i)? << scale) as u64);
+        Some(if narrow { t as u32 as u64 } else { t })
+    })
 }
 
 /// The last constant loaded into `r` within `window`, replayed from scratch.
