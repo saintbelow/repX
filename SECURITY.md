@@ -1,32 +1,37 @@
-# Security & Responsible Use
+# Security and responsible use
 
-repX is dual-use security software. It is built for **authorized** reverse
-engineering and binary analysis, including:
+## Use it on what you may examine
 
-- analyzing software you wrote or own;
-- malware research in a controlled, isolated environment;
-- CTF competitions and security education;
-- interoperability and compatibility work;
-- authorized security audits and pentests.
+repX is dual-use software for authorized work:
 
-**Only analyze binaries you own or have explicit permission to examine.** You are
-responsible for complying with the laws and license agreements that apply to you.
+- software you wrote or own
+- malware research in an isolated environment
+- CTF competitions and teaching
+- interoperability and compatibility work
+- security audits you have permission for
 
-## Safe handling of malware samples
+You are responsible for following the laws and licenses that apply to you.
 
-- Triage in repX today reads bytes only; it does **not** execute the target.
-- When dynamic analysis lands it will be **sandboxed and opt-in**. Until then,
-  never run untrusted samples on a host you care about — use an isolated,
-  disposable VM with no sensitive data and controlled networking.
+## Handling malware
 
-## Reporting a vulnerability in repX
+- repX reads files. It never runs them, so opening a sample in repX does not
+  start it.
+- Anything else that touches the sample still can. Keep samples in a disposable
+  virtual machine with no personal data and no open network.
+- A patched copy written by repX is as dangerous as the original.
 
-Please report security issues privately to the maintainer rather than opening a
-public issue. Include steps to reproduce and the affected version/commit. We aim
-to acknowledge reports promptly and coordinate a fix and disclosure timeline.
+## What repX protects
 
-## Scope of the AI assistant
+- **Hostile files.** Parsers are bounds-checked and tested with damaged and
+  random input. Decompression has a size limit.
+- **Text from files.** Names and strings are shown as text. They can't add markup
+  to a page or control sequences to a terminal.
+- **The local GUI.** It listens on this machine only, needs the random token in
+  the address it prints, and refuses requests from other websites.
+- **Your originals.** repX never writes to the file it has open.
 
-The planned assistant *proposes* changes (annotations, renames, patch
-suggestions). A human reviews and approves before anything is written. repX does
-not perform autonomous or unbounded modification of binaries.
+## Report a vulnerability
+
+Please report security problems privately to the maintainer, not in a public
+issue. Include the version or commit and the steps to reproduce. Reports are
+acknowledged promptly, and fixes and disclosure are coordinated with you.

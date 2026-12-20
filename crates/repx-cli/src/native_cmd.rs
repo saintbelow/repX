@@ -208,6 +208,28 @@ pub fn run_disasm(bytes: &[u8], args: &Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `repx callgraph <file> [--func F] [--depth N]` for native code.
+pub fn run_callgraph(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let root = match &args.func {
+        None => None,
+        Some(_) => match pick(&a, args) {
+            Ok(f) => Some(f.addr),
+            Err(c) => return c,
+        },
+    };
+    let g = repx_core::analysis::call_graph(
+        &a,
+        root,
+        args.depth.unwrap_or(2) as u32,
+        args.len.unwrap_or(400),
+    );
+    crate::print_callgraph(&g, args)
+}
+
 pub fn run_cfg(bytes: &[u8], args: &Args) -> ExitCode {
     let a = match open(bytes, args) {
         Ok(a) => a,

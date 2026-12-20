@@ -1,7 +1,8 @@
 name: Release
 
-# Cross-architecture binaries for the `repx` CLI, built on every `v*` tag and
-# attached to the GitHub Release with SHA-256 checksums.
+# One `v*` tag makes the whole release: GitHub binaries with checksums, then the
+# npm packages built from those same binaries. The tag must match the version
+# in Cargo.toml.
 on:
   push:
     tags: ["v*"]
@@ -9,29 +10,43 @@ on:
 permissions:
   contents: write
 
+env:
+  TAG: ${{ github.ref_name }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The tag matches Cargo.toml and the changelog
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$v" = "$TAG" || { echo "tag $TAG but Cargo.toml says $v"; exit 1; }
+          awk -v v="$v" '$0 ~ "^## " {on = ($2 == v)} on && $0 !~ "^## "' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has nothing for $v"; exit 1; }
+      - run: cargo test
+      - run: gh release create "$TAG" --title "repX $TAG" --notes-file notes.md --verify-tag --latest=false
+
   binaries:
+    needs: create
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
-          - target: aarch64-unknown-linux-gnu
-            os: ubuntu-latest
-          - target: x86_64-apple-darwin
-            os: macos-latest
-          - target: aarch64-apple-darwin
-            os: macos-latest
-          - target: x86_64-pc-windows-msvc
-            os: windows-latest
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-latest }
+          # Static, so they run on any distribution. npm uses these.
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
     steps:
       - uses: actions/checkout@v4
-      # Builds `repx` in release for the target (using `cross` for the
-      # aarch64-linux slice), packages tar.gz/zip, writes a SHA-256, and
-      # uploads everything to the GitHub Release for this tag.
       - uses: taiki-e/upload-rust-binary-action@v1
         with:
           bin: repx
@@ -39,3 +54,47 @@ jobs:
           archive: repx-$tag-$target
           checksum: sha256
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  npm:
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - name: Unpack the release binaries
+        run: |
+          mkdir assets && gh release download "$TAG" --dir assets
+          (cd assets && cat *.sha256 | sha256sum --check)
+          for a in assets/*.tar.gz assets/*.zip; do
+            t=$(basename "$a" | sed -E "s/^repx-$TAG-//; s/\.(tar\.gz|zip)$//")
+            mkdir -p "dist/$t"
+            case $a in *.zip) unzip -q "$a" -d "dist/$t" ;; *) tar -xzf "$a" -C "dist/$t" ;; esac
+          done
+      - run: node npm/build.mjs "${TAG#v}" dist packages --all
+      - name: The package runs
+        run: |
+          # Install tarballs, as users do; npm would only link to folders.
+          mkdir try
+          for d in repx-linux-x64 repx; do npm pack "./packages/$d" --pack-destination try; done
+          cd try && npm init -y > /dev/null
+          npm install --no-save ./*.tgz
+          npx repx version && npx repx funcs /bin/ls --len 1
+      - run: wasm-pack build crates/repx-wasm --target web --release --scope saintbelow --out-dir pkg
+      - name: Publish, platform packages first
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for d in packages/repx-* packages/repx crates/repx-wasm/pkg; do
+            id=$(node -p "const p=require('./$d/package.json'); p.name+'@'+p.version")
+            # Re-running a release skips what is already there.
+            if npm view "$id" version > /dev/null 2>&1; then echo "$id is published"; continue; fi
+            npm publish "./$d" --access public
+          done
+      - run: gh release edit "$TAG" --latest

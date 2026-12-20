@@ -545,3 +545,62 @@ fn gui_needs_its_token_and_its_own_origin() {
         std::panic::resume_unwind(e);
     }
 }
+
+#[test]
+fn native_call_graph_follows_calls() {
+    let f = format!("{FIX}mind_x64.o");
+    let s = stdout(&repx(&["callgraph", &f, "--func", "start", "--depth", "1"]));
+    for line in ["start → call_home", "start → run_it"] {
+        assert!(s.contains(line), "{s}");
+    }
+    assert!(!s.contains("tree_sum"), "unrelated functions stay out: {s}");
+    let j = stdout(&repx(&["callgraph", &f, "--json"]));
+    let g = repx_core::Json::parse(&j).expect("JSON");
+    assert!(
+        g.get("nodes")
+            .and_then(repx_core::Json::as_array)
+            .is_some_and(|n| n.len() > 20),
+        "{j}"
+    );
+}
+
+#[test]
+fn help_lists_every_command() {
+    let h = stdout(&repx(&["help"]));
+    for c in [
+        "gui",
+        "tui",
+        "explain",
+        "ask",
+        "chat",
+        "id",
+        "info",
+        "scan",
+        "funcs",
+        "disasm",
+        "decompile",
+        "cfg",
+        "callgraph",
+        "xrefs",
+        "diff",
+        "sections",
+        "symbols",
+        "strings",
+        "hex",
+        "graph",
+        "members",
+        "extract",
+        "note",
+        "notes",
+        "serve",
+    ] {
+        assert!(
+            h.split(|x: char| !x.is_alphanumeric()).any(|w| w == c),
+            "help is missing {c}"
+        );
+    }
+    assert!(
+        h.lines().skip(8).all(|l| l.chars().count() <= 84),
+        "help fits a terminal"
+    );
+}

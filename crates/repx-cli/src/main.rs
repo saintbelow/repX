@@ -86,7 +86,13 @@ fn main() -> ExitCode {
         "cfg" => with_file(&args, 1, native_cmd::run_cfg),
         "decompile" | "dec" => with_file(&args, 1, native_cmd::run_decompile),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
-        "callgraph" => with_file(&args, 1, run_callgraph),
+        "callgraph" => with_file(&args, 1, |b, a| {
+            if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
+                run_callgraph(b, a)
+            } else {
+                native_cmd::run_callgraph(b, a)
+            }
+        }),
         "banner" => {
             design::spin_for("warming up repX", Duration::from_millis(700));
             design::print_banner();
@@ -1208,6 +1214,10 @@ fn run_callgraph(bytes: &[u8], args: &Args) -> ExitCode {
         args.depth.unwrap_or(2) as u32,
         args.len.unwrap_or(400),
     );
+    print_callgraph(&g, args)
+}
+
+fn print_callgraph(g: &repx_core::graph::Graph, args: &Args) -> ExitCode {
     match args
         .format
         .as_deref()
@@ -1345,48 +1355,52 @@ fn demo_nodes() {
 fn print_help() {
     design::print_banner();
     println!(
-        "repx {VERSION} — open-source reverse-engineering toolkit (foundation)\n\
-         author: Rishi Saha · MIT\n\
-         \n\
-         USAGE:\n\
-         \x20 repx <command> [args] [--json]\n\
-         \n\
-         START HERE:\n\
-         \x20 id    <file>          what built it, packers, libraries, crypto, embedded\n\
-         \x20                       files — plus a step-by-step playbook\n\
-         \x20 disasm <file.wasm>    WebAssembly: module summary + function table;\n\
-         \x20                       `--func N|name` for a listing (offsets, depth, calls)\n\
-         \x20 callgraph <file.wasm> decoded call graph; `--func` + `--depth` for a\n\
-         \x20                       neighborhood; `--format text|json|dot|graphml`\n\
-         \x20 graph <file|dir>...   how a set of files connects: links, cross-file\n\
-         \x20                       symbol resolution, shared toolchains/crypto\n\
-         \x20                       `--format text|json|dot|graphml`, `--detail`\n\
-         \n\
-         INSPECT:\n\
-         \x20 info  <file>          format, arch, layout, hash + structural summary\n\
-         \x20 scan  <file>          full triage: adds entropy + magic-byte dump\n\
-         \x20 sections <file>       list sections (addr, size, perms)\n\
-         \x20 symbols  <file> [sub] list symbols, optional name-substring filter\n\
-         \x20 strings  <file>       printable strings (ASCII+UTF-16), `--min N`\n\
-         \x20 hex   <file>          xxd-style dump: `--at OFF` (hex ok) `--len N`\n\
-         \n\
-         REASON (repX's own engine: no model, no network):\n\
-         \x20 explain <file>        what the evidence in the file says about it\n\
-         \x20 note <text…> [--file F]   write down what you learned\n\
-         \x20 notes [query] [--forget N]  list, search or delete your notes\n\
-         \n\
-         \x20 serve [--port 8000]   web UI on 127.0.0.1\n\
-         \n\
-         DEMOS:\n\
-         \x20 asm                   live asm<->rust hash pipeline & cross-check\n\
-         \x20 ir                    emit a sample control-flow graph as Graphviz DOT\n\
-         \x20 nodes                 demo the trnX node registry & scheduling\n\
-         \x20 banner                print the animated repX banner\n\
-         \n\
-         \x20 --json                machine-readable output (info/scan/sections/symbols/strings)\n\
-         \x20 --slice N             pick slice N of a fat/universal Mach-O (default: host arch)\n\
-         \x20 version | help\n\
-         \n\
-         Analyze only binaries you own or are authorized to examine. See SECURITY.md."
+        "repx {VERSION}: reverse engineering for programs, libraries and object files\n{HELP}"
     );
 }
+
+const HELP: &str = "
+USAGE
+  repx <command> <file> [options]        a file can be inside another:
+                                         app.apk!lib/x86_64/libfoo.so
+
+WORK IN
+  gui [file]              the workspace, in your browser; nothing is uploaded
+  tui <file>              the same in a terminal
+
+ORIENT
+  explain <file>          findings, and what the code does, with evidence
+  ask <file> <question>   e.g. \"who calls malloc?\"
+  chat <file>             the same, one question after another
+  id <file>               compiler, packer, libraries, crypto, embedded files
+  info | scan <file>      format, architecture, layout; scan adds entropy
+
+READ CODE
+  funcs <file> [filter]   functions
+  disasm <file>           a function's instructions        --func NAME|0xADDR
+  decompile <file>        a function as pseudo-C           --func NAME|0xADDR
+  cfg <file>              its control flow                 --format dot|text
+  callgraph <file>        who calls whom                   --func --depth N
+  xrefs <file> <name>     everything that refers to a function, import or address
+  diff <old> <new>        functions that changed between two builds
+     --arch x64|x86|arm64 --base ADDR    treat the file as raw code
+     --slice N                           pick from a universal Mach-O
+
+READ DATA
+  sections | symbols | strings <file>    symbols takes a filter, strings --min N
+  hex <file>                             --at OFFSET --len N
+  graph <file|dir>...                    how files link and resolve each other
+
+ARCHIVES     .a .lib .rlib .zip .apk .jar .gz .tar
+  members <file> [filter]                list
+  extract <file>!<member> [-o OUT]       unpack one; never overwrites
+
+KEEP
+  note <text> [--file F] | notes [query] [--forget N]
+
+OTHER
+  serve [--port N] [--site DIR]          the website and Malware Atlas, locally
+  asm | ir | nodes | banner | version    demos and version
+
+  --json works with most commands; callgraph and graph also take
+  --format json|dot|graphml. Analyze only what you own or may examine.";

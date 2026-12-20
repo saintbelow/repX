@@ -51,6 +51,25 @@ jobs:
       - run: cargo test
       - run: cargo run -p repx-cli -- version
 
+  decompiler:
+    name: decompiler output still computes the same thing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: cargo build --release -p repx-cli
+      - run: python3 tools/decompile_check.py
+
+  scripts:
+    name: site, GUI and npm scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: for f in site/*.js site/atlas/*.js crates/repx-cli/gui/*.js npm/*.mjs npm/repx/bin/*.js; do node --check "$f"; done
+      - run: cd tools && python3 -m unittest test_atlas
+
   msrv:
     name: msrv (1.80)
     runs-on: ubuntu-latest

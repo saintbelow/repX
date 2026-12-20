@@ -1,29 +1,29 @@
-# repX relationship graphs
+# Graph format
 
-`repx graph` turns a set of files — an app bundle, a firmware dump, a plugin
-folder, a pile of `.o` files — into a directed graph of how they connect, built
-only from facts repX extracts statically. This page is the contract for tools
-that consume it.
+`repx graph` shows how a set of files connects: an app bundle, a firmware dump, a
+plugin folder or a pile of object files. `repx callgraph` shows how functions in
+one file call each other. Both use the schema on this page and only facts repX
+extracts from the files.
 
-## What's in the graph
+## Nodes and edges
 
-| node `kind` | id | meaning |
+| Node `kind` | `id` | Meaning |
 |---|---|---|
 | `binary` | `bin:<path>` (`#2`, `#3`… on duplicate names) | an input file |
 | `library` | `lib:<lowercased basename>` | a library an input loads that is **not** among the inputs |
 | `ident` | `id:<category>:<name>` | a toolchain, runtime, packer, installer, library version, or crypto table (shared — every file it identifies points at the same node) |
 | `embedded` | `emb:<binary id>@0x<offset>` | a carved embedded object (max 16 per file) |
 | `section` | `sec:<binary id>:<name>` | a section — only with `--detail` |
-| `function` | `fn:<index>` | a WebAssembly function with a body (`repx callgraph` only) |
-| `import` | `fn:<index>` | a WebAssembly imported function: code outside the module (`repx callgraph` only) |
+| `function` | `fn:<index>` or `fn:0x<address>` | a function with code here: index in WebAssembly, address in native code (`callgraph` only) |
+| `import` | same | a function whose code is elsewhere (`callgraph` only) |
 
-| edge `kind` | from → to | meaning |
+| Edge `kind` | From → to | Meaning |
 |---|---|---|
 | `links` | binary → binary / library | loads it (`DT_NEEDED`, `LC_LOAD_DYLIB`/weak/re-export/lazy/upward, PE import DLL). Matched to an input file by **basename** (case-insensitive), otherwise to a `library` node |
 | `resolves` | binary → binary | the source's undefined symbols are defined by the target. `weight` = distinct symbols; `label` = up to four names, then `+N` |
 | `identifies` | binary → ident | repX identified this in the file; `label` = version if known |
 | `contains` | binary → embedded / section | it's inside the file |
-| `calls` | function → function / import | a decoded direct `call` / `return_call` (`repx callgraph` only) |
+| `calls` | function → function / import | a decoded direct call or tail call (`callgraph` only) |
 
 How `resolves` decides the target:
 
@@ -34,18 +34,21 @@ How `resolves` decides the target:
 - **ELF** binds by name. repX prefers exporters the importer links directly
   (`DT_NEEDED`), like the dynamic linker searching its own dependencies first,
   and falls back to any input that exports the name (relocatable objects).
-- **PE** per-function imports aren't parsed yet, so PE files get `links` edges
-  (DLL level) but no `resolves` edges.
+- **PE** binds by DLL and name. Imports resolve against inputs that export the
+  name, preferring a DLL the importer lists.
 
-**Call graphs** are a separate graph with the same schema: `repx callgraph
-<file.wasm>` (or `WasmModule.callgraphJson` in the browser) emits `function`
-and `import` nodes joined by `calls` edges decoded from the instructions.
-Node `attrs` carry `index`, `type` (signature), `offset`/`size` of the body,
-`exports`, and `indirect_calls` — indirect calls are counted, never drawn,
-because their targets come from a table at run time. `--func`/`--depth` keep
-the neighborhood of one function; above `--len` nodes (default 400) the
-most-connected are kept. Native code has no call edges yet: that needs a
-native disassembler (v0.3), and the graph doesn't guess.
+## Call graphs
+
+`repx callgraph <file>` emits `function` and `import` nodes joined by `calls`
+edges decoded from the instructions. In a page, use `WasmModule.callgraphJson`
+for WebAssembly.
+
+- Native nodes have `address` and `size`. WebAssembly nodes have `index`, `type`,
+  `offset`, `size` and `exports`.
+- `indirect_calls` counts calls through pointers or tables. They are never drawn,
+  because their targets are only known at run time.
+- `--func` and `--depth` keep the neighbourhood of one function. Above `--len`
+  nodes (400 by default) the best connected are kept.
 
 ## JSON schema (`repx_graph: 1`)
 
@@ -78,10 +81,12 @@ native disassembler (v0.3), and the graph doesn't guess.
 - `source`/`target` keys are what d3, Cytoscape.js, and sigma.js expect.
 - Additive changes keep the version; anything breaking bumps `repx_graph`.
 
-## Using it
+## Use it
 
-**CLI** — files and/or directories (walked recursively, symlinks not
-followed, unrecognized files and files over 256 MiB skipped, 4096-file cap):
+### Command line
+
+Give it files or folders. Folders are walked without following symlinks, skipping
+unrecognized files and anything over 256 MiB, up to 4096 files.
 
 ```bash
 repx graph app/ --format json    > graph.json
@@ -90,8 +95,9 @@ repx graph app/ --format graphml > graph.graphml            # Gephi, yEd, Cytosc
 repx graph a.out libfoo.so --detail                         # text summary + sections
 ```
 
-**JavaScript (WASM)** — the `GraphBuilder` class keeps a summary per file, not
-the bytes:
+### JavaScript
+
+`GraphBuilder` keeps a summary of each file, not its bytes.
 
 ```js
 import init, { GraphBuilder } from "./pkg/repx_wasm.js"; // site/build.sh
@@ -105,8 +111,10 @@ g.free();
 A page loading the module needs `script-src 'self' 'wasm-unsafe-eval'` if it
 sets a Content-Security-Policy.
 
-**The interactive view** — `site/graph-view.js` is standalone (no
-dependencies) and renders any `{nodes, edges}` with `id`/`source`/`target`:
+### Interactive view
+
+`site/graph-view.js` has no dependencies and draws any `{nodes, edges}` that use
+`id`, `source` and `target`.
 
 ```js
 import { mountGraph } from "./graph-view.js";
@@ -129,6 +137,8 @@ background to pan, wheel or pinch to zoom, arrow keys / `+` `-` `0` / `Esc` /
 so names from untrusted binaries can't inject markup. `settle(n)` runs `n`
 layout ticks synchronously — for static rendering and tests.
 
-**Other tools** — d3: pass `nodes`/`edges` straight to `forceSimulation` /
+### Other tools
+
+d3: pass `nodes`/`edges` straight to `forceSimulation` /
 `forceLink(edges).id(d => d.id)`. Cytoscape.js:
 `elements: [...nodes.map(n => ({ data: n })), ...edges.map(e => ({ data: e }))]`.

@@ -1,0 +1,114 @@
+# Commands
+
+```text
+repx <command> <file> [options]
+```
+
+Most commands accept `--json`. A file can be inside another, as in
+`libc.a!printf.o` or `outer.tar!inner.apk!lib/x86/libx.so`.
+
+## Workspaces
+
+| Command | What it does |
+|---|---|
+| `gui [file]` | Opens the workspace in your browser. `--port N`, `--no-open`. |
+| `tui <file>` | The same in a terminal. Press `F1` for the keys. |
+
+Both show functions, strings and imports beside a linked listing and pseudo-C.
+These keys work in both:
+
+| Key | Action |
+|---|---|
+| `Enter` | follow a call, jump or reference |
+| `Esc` | go back |
+| `g` | go to a name or address |
+| `x` | show references |
+| `n` | rename; suggests a name from what the function does |
+| `;` | comment |
+| `/` | filter the list |
+| `?` | ask a question |
+
+The GUI also has a control-flow graph and patches: edit bytes, remove an
+instruction, or flip a conditional jump. **Save patched copy** writes a new file.
+
+## First look
+
+| Command | What it does |
+|---|---|
+| `explain <file>` | Findings about the file and behaviour found in its code. |
+| `ask <file> <question>` | One question. Exits with an error if it isn't understood. |
+| `chat <file>` | Several questions; "it" refers to the last function. |
+| `id <file>` | Compiler, packer, libraries, crypto tables, embedded files, next steps. |
+| `info <file>` | Format, architecture, layout, entry point, library list. |
+| `scan <file>` | `info` plus entropy and leading bytes. |
+
+Questions repX understands:
+
+```text
+what does this program do?           where should I start?
+what does NAME do?                   what does it call?
+who calls NAME?                      how does NAME reach NAME?
+does it use the network?             any encryption? does it detect debuggers?
+where is "TEXT" used?                what is at 0xADDRESS?
+which functions are most complex?    which are recursive? never called?
+functions similar to NAME            what would you name things?
+```
+
+Every answer starts with how the question was read.
+
+## Code
+
+| Command | What it does |
+|---|---|
+| `funcs <file> [filter]` | Lists functions with size, blocks, calls and references. |
+| `disasm <file> --func F` | One function's instructions. |
+| `decompile <file> --func F` | One function as pseudo-C. |
+| `cfg <file> --func F` | Its control flow, as DOT or `--format text`. |
+| `callgraph <file>` | Who calls whom. `--func F --depth N` for a neighbourhood. |
+| `xrefs <file> <name>` | Everything that refers to a function, import or `0x` address. |
+| `diff <old> <new>` | Functions that changed, were added or were removed. |
+
+`F` is a name or an address inside the function. Without `--func`, repX uses the
+entry point.
+
+| Option | Use |
+|---|---|
+| `--arch x64\|x86\|arm64` | Treat the file as raw code. |
+| `--base ADDRESS` | Where raw code is loaded. |
+| `--slice N` | Choose from a universal Mach-O. |
+| `--len N` | List more lines. |
+
+WebAssembly modules work with `disasm` and `callgraph`.
+
+## Data
+
+| Command | What it does |
+|---|---|
+| `sections <file>` | Sections with address, size and permissions. |
+| `symbols <file> [filter]` | Symbol table. |
+| `strings <file> --min N` | ASCII and UTF-16 text with offsets. |
+| `hex <file> --at OFFSET --len N` | Hex dump. |
+| `graph <file or folder>...` | How files link and resolve each other. See [GRAPH.md](GRAPH.md). |
+
+## Archives
+
+| Command | What it does |
+|---|---|
+| `members <file> [filter]` | Lists what is inside and what each part is. |
+| `extract <file>!<member> [-o OUT]` | Unpacks one member. Never overwrites a file. |
+
+## Notes
+
+| Command | What it does |
+|---|---|
+| `note <text> [--file F]` | Saves a note. |
+| `notes [query]` | Lists or searches notes. `--forget N` deletes one. |
+
+## Where things are kept
+
+| Path | Contents | Change it with |
+|---|---|---|
+| `~/.repx/projects/` | names and comments, one file per program | `REPX_PROJECTS` |
+| `~/.repx/notes.jsonl` | notes | `REPX_NOTES` |
+
+`NO_COLOR` turns off color.

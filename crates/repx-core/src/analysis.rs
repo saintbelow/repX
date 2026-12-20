@@ -10,6 +10,7 @@
 
 use crate::arch::Arch;
 use crate::disasm::{self, Flow, Insn, Mem, Operand, Reg, RegClass};
+use crate::graph::{Edge, Graph, Node, NodeKind};
 use crate::image::Image;
 use crate::ir::EdgeKind;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -278,6 +279,96 @@ fn clip(s: &str, n: usize) -> String {
     } else {
         s.chars().take(n).chain(['…']).collect()
     }
+}
+
+/// Who calls whom, in the graph schema of `docs/GRAPH.md`. With a `root`, only
+/// functions within `depth` calls of it in either direction; above `max` nodes
+/// the best connected are kept. Calls through pointers are counted on their
+/// function, never drawn.
+pub fn call_graph(a: &Analysis, root: Option<u64>, depth: u32, max: usize) -> Graph {
+    let mut callees: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
+    let mut callers: BTreeMap<u64, BTreeSet<u64>> = BTreeMap::new();
+    for f in a.functions.values() {
+        for r in f
+            .refs
+            .iter()
+            .filter(|r| matches!(r.kind, RefKind::Call | RefKind::TailCall))
+        {
+            callees.entry(f.addr).or_default().insert(r.to);
+            callers.entry(r.to).or_default().insert(f.addr);
+        }
+    }
+    let near = |n: u64| {
+        callees
+            .get(&n)
+            .into_iter()
+            .chain(callers.get(&n))
+            .flatten()
+            .copied()
+    };
+    let mut keep: BTreeSet<u64> = match root {
+        None => a
+            .functions
+            .keys()
+            .copied()
+            .chain(callers.keys().copied())
+            .collect(),
+        Some(r) => {
+            let mut seen = BTreeSet::from([r]);
+            let mut edge = vec![r];
+            for _ in 0..depth {
+                edge = edge
+                    .into_iter()
+                    .flat_map(near)
+                    .filter(|n| seen.insert(*n))
+                    .collect();
+            }
+            seen
+        }
+    };
+    if keep.len() > max {
+        let mut ranked: Vec<u64> = keep.into_iter().collect();
+        ranked.sort_by_key(|n| (std::cmp::Reverse(near(*n).count()), *n));
+        keep = ranked.into_iter().take(max).chain(root).collect();
+    }
+    let id = |n: u64| format!("fn:0x{n:x}");
+    let mut g = Graph::default();
+    for &n in &keep {
+        let f = a.functions.get(&n).filter(|f| f.thunk.is_none());
+        let mut attrs = vec![("address".to_string(), format!("0x{n:x}"))];
+        if let Some(f) = f {
+            attrs.push(("size".into(), f.size().to_string()));
+            if f.indirect_calls > 0 {
+                attrs.push(("indirect_calls".into(), f.indirect_calls.to_string()));
+            }
+        }
+        let kind = if f.is_some() {
+            NodeKind::Function
+        } else {
+            NodeKind::Import
+        };
+        let label = a
+            .name_of(n)
+            .map_or_else(|| format!("sub_{n:x}"), str::to_string);
+        g.nodes.push(Node {
+            id: id(n),
+            kind,
+            label,
+            attrs,
+        });
+    }
+    for (&from, to) in callees.iter().filter(|(n, _)| keep.contains(n)) {
+        for &to in to.iter().filter(|n| keep.contains(n)) {
+            g.edges.push(Edge {
+                source: id(from),
+                target: id(to),
+                kind: crate::graph::EdgeKind::Calls,
+                weight: 1,
+                label: String::new(),
+            });
+        }
+    }
+    g
 }
 
 pub fn decode_range(image: &Image, start: u64, end: u64) -> Vec<Insn> {
