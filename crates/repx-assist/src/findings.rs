@@ -1,9 +1,9 @@
 //! Deterministic, offline findings over an inspection.
 //!
-//! These rules are the assistant's ground truth: cheap, explainable, and
+//! These rules are the engine's ground truth: cheap, explainable, and
 //! testable. Each [`Finding`] names a stable rule `id` and carries concrete
-//! evidence (addresses, section names, matched imports) so a human — or the
-//! model, via the prompt — can check it. Capability findings describe what a
+//! evidence (addresses, section names, matched imports) so a human can check
+//! it. Capability findings describe what a
 //! binary *can* do, not intent: plenty of benign tools open sockets.
 
 use repx_core::parse::Program;
@@ -589,6 +589,9 @@ mod tests {
             sections: vec![],
             symbols: vec![],
             libraries: vec![],
+            file_base: 0,
+            starts: vec![],
+            slots: vec![],
             notes: vec![],
         }
     }

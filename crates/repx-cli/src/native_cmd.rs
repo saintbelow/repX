@@ -1,0 +1,321 @@
+//! `funcs`, `disasm`, `cfg`, `xrefs` for native code.
+
+use crate::{design, Args};
+use repx_core::analysis::{Analysis, Function};
+use repx_core::image::Image;
+use repx_core::ir::EdgeKind;
+use repx_core::{Arch, Json};
+use std::process::ExitCode;
+
+fn fail(msg: impl std::fmt::Display) -> ExitCode {
+    eprintln!("{} {msg}", design::paint_err("err", "error:"));
+    ExitCode::FAILURE
+}
+
+/// Load and analyze, honoring `--slice`, or `--arch`/`--base` for raw code.
+pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
+    let image = match args.arch.as_deref() {
+        Some(a) => {
+            let arch = match a {
+                "x64" | "x86-64" | "x86_64" | "amd64" => Arch::X86_64,
+                "x86" | "i386" | "ia32" => Arch::X86,
+                "arm64" | "aarch64" => Arch::AArch64,
+                _ => return Err(fail(format!("--arch {a}: expected x64, x86 or arm64"))),
+            };
+            Image::raw(bytes, arch, args.base.unwrap_or(0) as u64)
+        }
+        None => {
+            let ins = crate::inspect_args(bytes, args)?;
+            let fmt = ins.triage.detection.format;
+            let Some(im) = ins.program.and_then(|p| Image::from_program(bytes, p)) else {
+                return Err(fail(format!("{fmt} has no native code to analyze; for raw code pass --arch x64|x86|arm64 [--base ADDR]")));
+            };
+            im
+        }
+    };
+    if !repx_core::disasm::supported(image.arch()) {
+        return Err(fail(format!(
+            "no decoder for {} yet (x86, x86-64 and aarch64 today)",
+            image.arch()
+        )));
+    }
+    Ok(design::spin_while("analyzing", || Analysis::run(image)))
+}
+
+fn pick<'a>(a: &'a Analysis, args: &Args) -> Result<&'a Function, ExitCode> {
+    let Some(q) = &args.func else {
+        // No entry point (libraries, object files): `main`, else the first.
+        let f = a
+            .image
+            .entry
+            .and_then(|e| a.functions.get(&e))
+            .or_else(|| a.find("main"));
+        return f
+            .or_else(|| a.functions.values().next())
+            .ok_or_else(|| fail("no functions found"));
+    };
+    a.find(q).ok_or_else(|| {
+        fail(format!(
+            "no function {q:?} ({} known; see `repx funcs`)",
+            a.functions.len()
+        ))
+    })
+}
+
+pub fn run_funcs(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let filter = args.at(2).unwrap_or("");
+    let hits: Vec<&Function> = a
+        .functions
+        .values()
+        .filter(|f| f.name.contains(filter))
+        .collect();
+    if args.json {
+        let rows = hits.iter().map(|f| function_json(&a, f)).collect();
+        println!("{}", Json::Array(rows).to_string_pretty(2));
+        return ExitCode::SUCCESS;
+    }
+    println!(
+        "{}",
+        design::paint(
+            "accent2",
+            &format!(
+                "{:>16} {:>8} {:>6} {:>6} {:>6}  name",
+                "address", "bytes", "blocks", "calls", "xrefs"
+            )
+        )
+    );
+    let limit = args.len.unwrap_or(400);
+    for f in hits.iter().take(limit) {
+        let calls = f
+            .refs
+            .iter()
+            .filter(|r| r.kind <= repx_core::analysis::RefKind::TailCall)
+            .count();
+        println!(
+            "{:>16x} {:>8} {:>6} {:>6} {:>6}  {}",
+            f.addr,
+            f.size(),
+            f.blocks.len(),
+            calls,
+            a.xrefs_to(f.addr).len(),
+            f.name
+        );
+    }
+    let (named, insns) = (
+        hits.iter().filter(|f| f.named).count(),
+        hits.iter().map(|f| f.insn_count()).sum::<usize>(),
+    );
+    let (bad, unresolved) = (
+        hits.iter().filter(|f| f.bad.is_some()).count(),
+        hits.iter().map(|f| f.unresolved_jumps).sum::<u32>(),
+    );
+    println!(
+        "{} {} functions ({named} named), {insns} instructions; {unresolved} unresolved indirect jumps, {bad} incomplete{}",
+        design::paint("muted", "total   :"),
+        hits.len(),
+        if hits.len() > limit { " (raise --len to list all)" } else { "" }
+    );
+    ExitCode::SUCCESS
+}
+
+pub fn function_json(a: &Analysis, f: &Function) -> Json {
+    let hex = |v: u64| Json::str(format!("0x{v:x}"));
+    Json::Object(vec![
+        ("addr".into(), hex(f.addr)),
+        ("name".into(), Json::str(f.name.clone())),
+        ("named".into(), Json::Bool(f.named)),
+        ("size".into(), Json::U64(f.size())),
+        ("blocks".into(), Json::U64(f.blocks.len() as u64)),
+        ("instructions".into(), Json::U64(f.insn_count() as u64)),
+        ("complexity".into(), Json::U64(f.complexity().max(0) as u64)),
+        ("noreturn".into(), Json::Bool(f.noreturn)),
+        ("callers".into(), Json::U64(a.xrefs_to(f.addr).len() as u64)),
+        (
+            "complete".into(),
+            Json::Bool(f.bad.is_none() && f.unresolved_jumps == 0),
+        ),
+    ])
+}
+
+pub fn run_disasm(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let f = match pick(&a, args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
+    println!(
+        "{}",
+        design::paint(
+            "accent",
+            &format!(
+                "{} @ 0x{:x}  ({} bytes, {} blocks)",
+                f.name,
+                f.addr,
+                f.size(),
+                f.blocks.len()
+            )
+        )
+    );
+    let mut left = args.len.unwrap_or(20_000);
+    for b in &f.blocks {
+        println!(
+            "{}",
+            design::paint("accent2", &format!("loc_{:x}:", b.start))
+        );
+        for i in a.insns(b) {
+            if left == 0 {
+                println!(
+                    "  {}",
+                    design::paint("muted", "; … listing cut (raise --len)")
+                );
+                return ExitCode::SUCCESS;
+            }
+            left -= 1;
+            let note = a
+                .comment(f, &i)
+                .map(|c| design::paint("muted", &format!("  ; {c}")))
+                .unwrap_or_default();
+            println!(
+                "  {}  {}{note}",
+                design::paint("muted", &format!("{:x}", i.addr)),
+                i
+            );
+        }
+    }
+    if let Some(bad) = f.bad {
+        println!(
+            "  {}",
+            design::paint(
+                "warn",
+                &format!("; undefined bytes at 0x{bad:x}: listing is incomplete")
+            )
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+pub fn run_cfg(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let f = match pick(&a, args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
+    let mut g = repx_core::ir::Cfg::new(f.name.clone());
+    let ids: std::collections::HashMap<u64, _> = f
+        .blocks
+        .iter()
+        .map(|b| (b.start, g.add_block(b.start)))
+        .collect();
+    for b in &f.blocks {
+        for i in a.insns(b) {
+            g.push_instruction(ids[&b.start], format!("{:x}  {i}", i.addr));
+        }
+        for (t, k) in &b.succ {
+            if let Some(t) = ids.get(t) {
+                g.connect(ids[&b.start], *t, *k);
+            }
+        }
+    }
+    match args.format.as_deref().unwrap_or("dot") {
+        "dot" => print!("{}", g.to_dot()),
+        "text" => {
+            for b in &f.blocks {
+                let out: Vec<String> = b
+                    .succ
+                    .iter()
+                    .map(|(t, k)| {
+                        format!(
+                            "{}:{t:x}",
+                            match k {
+                                EdgeKind::BranchTaken => "true",
+                                EdgeKind::BranchNotTaken => "false",
+                                EdgeKind::Jump => "jump",
+                                _ => "next",
+                            }
+                        )
+                    })
+                    .collect();
+                println!(
+                    "{:x}..{:x}  {} insns  -> {}",
+                    b.start,
+                    b.end,
+                    b.insns,
+                    if out.is_empty() {
+                        "exit".into()
+                    } else {
+                        out.join(" ")
+                    }
+                );
+            }
+        }
+        o => return fail(format!("--format must be dot or text (got {o})")),
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx xrefs <file> <name|0xaddr>`: who refers to it.
+pub fn run_xrefs(bytes: &[u8], args: &Args) -> ExitCode {
+    let Some(q) = args.at(2) else {
+        return fail("usage: repx xrefs <file> <function|import|0xaddress>");
+    };
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let mut targets: Vec<u64> = a
+        .functions
+        .values()
+        .filter(|f| f.name == q)
+        .map(|f| f.addr)
+        .collect();
+    targets.extend(
+        a.image
+            .imports
+            .iter()
+            .filter(|(_, n)| *n == q)
+            .map(|(a, _)| *a),
+    );
+    targets.extend(
+        a.image
+            .names
+            .iter()
+            .filter(|(_, n)| *n == q)
+            .map(|(a, _)| *a),
+    );
+    if targets.is_empty() {
+        targets.extend(
+            q.strip_prefix("0x")
+                .and_then(|h| u64::from_str_radix(h, 16).ok()),
+        );
+    }
+    targets.sort_unstable();
+    targets.dedup();
+    if targets.is_empty() {
+        return fail(format!("nothing named {q:?}"));
+    }
+    let mut n = 0;
+    for t in targets {
+        for x in a.xrefs_to(t) {
+            let f = a.functions.get(&x.func).map_or("?", |f| f.name.as_str());
+            println!(
+                "{:>16x}  {:<9} {f}+0x{:x}",
+                x.from,
+                x.kind.label(),
+                x.from.wrapping_sub(x.func)
+            );
+            n += 1;
+        }
+    }
+    println!("{} {n}", design::paint("muted", "xrefs   :"));
+    ExitCode::SUCCESS
+}

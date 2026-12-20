@@ -773,6 +773,9 @@ mod tests {
             }],
             symbols,
             libraries: libs.iter().map(|s| s.to_string()).collect(),
+            file_base: 0,
+            starts: Vec::new(),
+            slots: Vec::new(),
             notes: vec![],
         }
     }

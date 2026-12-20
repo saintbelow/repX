@@ -5,10 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "repX assistant: rule-based findings, remX in-process models, memory, and a propose-only local-model client"
+description = "repX's own analysis intelligence: deterministic, evidence-citing reasoning and analyst notes"
 
-# Zero third-party dependencies, like the rest of the native toolchain: the
-# HTTP/1.1 client is hand-rolled over std::net and JSON comes from repx-core.
+# Zero third-party dependencies, like the rest of the native toolchain.
 [dependencies]
 repx-core = { path = "../repx-core" }
-remx = { path = "../remx" }

@@ -16,4 +16,3 @@ repx-core = { path = "../repx-core" }
 repx-asm = { path = "../repx-asm" }
 trnx-node = { path = "../trnx-node" }
 repx-assist = { path = "../repx-assist" }
-remx = { path = "../remx" }

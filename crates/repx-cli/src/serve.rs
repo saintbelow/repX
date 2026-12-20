@@ -1,13 +1,11 @@
-//! `repx serve`: the web UI plus remX over a same-origin API, on loopback.
+//! `repx serve`: the web UI and its same-origin API, on loopback.
 //!
 //! Serves the `site/` directory and, beside it:
 //!
-//! - `GET  /api/remx` — engine status (loading / ready / none, model, tier)
-//! - `POST /api/remx/chat` — `{messages:[{role,content}], max_tokens?,
-//!   temperature?, hash?}` → NDJSON stream of `{"prefill":[done,total]}`,
-//!   `{"t":"text"}`, then `{"done":{…stats}}` or `{"error":"…"}`
-//! - `GET  /api/remx/memory?q=…&hash=…` — recalled notes
-//! - `POST /api/remx/remember` — `{text, question?, file?, hash?}`
+//! - `GET  /api/status`: version
+//! - `GET  /api/notes?q=…&hash=…`: the analyst's notes
+//! - `POST /api/notes`: `{text, file?, hash?}`
+//! - `GET  /api/atlas/…`: Malware Atlas feeds
 //!
 //! Hand-rolled HTTP/1.1 (one request per connection), no dependencies.
 //! It binds 127.0.0.1 only, and every API call must carry a loopback `Host`
@@ -15,11 +13,8 @@
 //! POSTs must be `application/json`, which a cross-site form can't send
 //! without a CORS preflight this server never approves.
 
-use crate::{design, remx_cmd, Args};
-use remx::chat::{Message, Role};
-use repx_assist::local::{Event, Local};
-use repx_assist::memory::{Memory, Note};
-use repx_assist::prompt::{self, REMX_SYSTEM};
+use crate::{design, Args};
+use repx_assist::{Note, Notebook};
 use repx_core::Json;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -27,18 +22,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-enum Engine {
-    None(String),
-    Loading(String),
-    Ready(Arc<Local>),
-    Failed(String),
-}
-
 struct Server {
     site: Option<PathBuf>,
     port: u16,
-    engine: Mutex<Engine>,
-    memory: Mutex<Memory>,
+    notes: Mutex<Notebook>,
     atlas_locks: [Mutex<()>; 3],
 }
 
@@ -59,13 +46,11 @@ pub fn run_serve(args: &Args) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let spec = remx_cmd::model_spec(args);
     let state = Arc::new(Server {
         site: site.clone(),
         port,
         atlas_locks: [Mutex::new(()), Mutex::new(()), Mutex::new(())],
-        engine: Mutex::new(Engine::Loading(spec.clone())),
-        memory: Mutex::new(Memory::load(&Memory::default_path())),
+        notes: Mutex::new(Notebook::open_default()),
     });
     println!(
         "{} http://127.0.0.1:{port}/  {}",
@@ -73,44 +58,12 @@ pub fn run_serve(args: &Args) -> ExitCode {
         design::paint(
             "muted",
             &format!(
-                "(site: {}, remX: {spec}; loopback only, Ctrl-C to stop)",
+                "(site: {}; loopback only, Ctrl-C to stop)",
                 site.as_ref()
                     .map_or_else(|| "none — API only".into(), |s| s.display().to_string())
             )
         )
     );
-    // Load the model in the background so the page is up immediately.
-    if args.no_model {
-        *state.engine.lock().unwrap() = Engine::None("started with --no-model".into());
-    } else {
-        let st = state.clone();
-        let threads = args.threads;
-        let ctx = args.ctx;
-        let max = args.max;
-        std::thread::spawn(move || {
-            let a = Args {
-                threads,
-                ctx,
-                max,
-                ..Args::default()
-            };
-            let e = match remx::catalog::resolve(&spec) {
-                Err(e) => Engine::None(e),
-                Ok(_) => match remx_cmd::load(&a, &spec) {
-                    Ok(l) => {
-                        eprintln!(
-                            "{} {}",
-                            design::paint_err("accent", "remX ready:"),
-                            l.rx.describe()
-                        );
-                        Engine::Ready(Arc::new(l))
-                    }
-                    Err(e) => Engine::Failed(e),
-                },
-            };
-            *st.engine.lock().unwrap() = e;
-        });
-    }
     for conn in listener.incoming() {
         let Ok(stream) = conn else { continue };
         let st = state.clone();
@@ -203,7 +156,7 @@ fn error(s: &mut TcpStream, status: &str, msg: &str) -> std::io::Result<()> {
 }
 
 /// Loopback Host (blocks DNS rebinding) and, when present, a same-origin
-/// Origin (blocks other sites driving the model from the user's browser).
+/// Origin (blocks other sites from calling the API through the user's browser).
 fn same_origin(st: &Server, req: &Request) -> bool {
     let ok_host =
         |h: &str| h == format!("127.0.0.1:{}", st.port) || h == format!("localhost:{}", st.port);
@@ -244,10 +197,16 @@ fn handle(st: &Server, mut s: TcpStream) -> std::io::Result<()> {
             ("GET", path) if path.starts_with("/api/atlas/tag/") && path.len() <= 160 => {
                 atlas(st, path, &mut s)
             }
-            ("GET", "/api/remx") => json(&mut s, "200 OK", &status(st)),
-            ("POST", "/api/remx/chat") => chat(st, &req, &mut s),
-            ("GET", "/api/remx/memory") => memory(st, &req, &mut s),
-            ("POST", "/api/remx/remember") => remember(st, &req, &mut s),
+            ("GET", "/api/status") => json(
+                &mut s,
+                "200 OK",
+                &Json::Object(vec![(
+                    "version".into(),
+                    Json::str(env!("CARGO_PKG_VERSION")),
+                )]),
+            ),
+            ("GET", "/api/notes") => list_notes(st, &req, &mut s),
+            ("POST", "/api/notes") => add_note(st, &req, &mut s),
             _ => error(&mut s, "404 Not Found", "no such API"),
         };
     }
@@ -257,168 +216,6 @@ fn handle(st: &Server, mut s: TcpStream) -> std::io::Result<()> {
     static_file(st, &req, &mut s)
 }
 
-fn status(st: &Server) -> Json {
-    let e = st.engine.lock().unwrap();
-    let mut f = vec![
-        ("engine".into(), Json::str("remX")),
-        ("version".into(), Json::str(env!("CARGO_PKG_VERSION"))),
-    ];
-    match &*e {
-        Engine::None(why) => f.extend([
-            ("state".into(), Json::str("none")),
-            ("reason".into(), Json::str(why.clone())),
-        ]),
-        Engine::Loading(spec) => f.extend([
-            ("state".into(), Json::str("loading")),
-            ("model".into(), Json::str(spec.clone())),
-        ]),
-        Engine::Failed(why) => f.extend([
-            ("state".into(), Json::str("error")),
-            ("reason".into(), Json::str(why.clone())),
-        ]),
-        Engine::Ready(l) => {
-            let c = &l.rx.model.cfg;
-            f.extend([
-                ("state".into(), Json::str("ready")),
-                ("model".into(), Json::str(l.label.clone())),
-                ("describe".into(), Json::str(l.rx.describe())),
-                ("tier".into(), Json::str(l.tier.name())),
-                ("params".into(), Json::U64(c.params)),
-                ("active_params".into(), Json::U64(c.active_params)),
-                ("arch".into(), Json::str(c.arch.clone())),
-                ("quant".into(), Json::str(c.quant.clone())),
-                (
-                    "threads".into(),
-                    Json::U64(l.rx.model.pool.threads() as u64),
-                ),
-            ]);
-        }
-    }
-    Json::Object(f)
-}
-
-fn chunk(s: &mut TcpStream, line: &Json) -> std::io::Result<()> {
-    let body = format!("{line}\n");
-    write!(s, "{:x}\r\n{body}\r\n", body.len())?;
-    s.flush()
-}
-
-fn chat(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
-    let local = match &*st.engine.lock().unwrap() {
-        Engine::Ready(l) => l.clone(),
-        Engine::Loading(m) => {
-            return error(
-                s,
-                "503 Service Unavailable",
-                &format!("remX is still loading {m}"),
-            )
-        }
-        Engine::None(w) | Engine::Failed(w) => return error(s, "503 Service Unavailable", w),
-    };
-    let Ok(body) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
-        return error(s, "400 Bad Request", "body is not JSON");
-    };
-    let mut msgs: Vec<Message> = Vec::new();
-    for m in body.get("messages").and_then(Json::as_array).unwrap_or(&[]) {
-        let role = match m.get("role").and_then(Json::as_str) {
-            Some("system") => Role::System,
-            Some("assistant") => Role::Assistant,
-            Some("user") => Role::User,
-            _ => {
-                return error(
-                    s,
-                    "400 Bad Request",
-                    "role must be system, user, or assistant",
-                )
-            }
-        };
-        let content = m
-            .get("content")
-            .and_then(Json::as_str)
-            .unwrap_or("")
-            .to_string();
-        msgs.push(Message::new(role, content));
-    }
-    let Some(last_user) = msgs
-        .iter()
-        .rev()
-        .find(|m| m.role == Role::User)
-        .map(|m| m.content.clone())
-    else {
-        return error(s, "400 Bad Request", "no user message");
-    };
-    // The page may supply the system prompt (a file's rules); otherwise
-    // remX's persona. Either way the analyst's memory is appended here.
-    let hash = body.get("hash").and_then(Json::as_str).map(str::to_string);
-    let mem = st
-        .memory
-        .lock()
-        .unwrap()
-        .context(&last_user, hash.as_deref(), 2500);
-    if msgs.first().is_some_and(|m| m.role == Role::System) {
-        msgs[0].content = prompt::with_memory(&msgs[0].content, &mem);
-    } else {
-        msgs.insert(
-            0,
-            Message::new(Role::System, prompt::with_memory(REMX_SYSTEM, &mem)),
-        );
-    }
-    let mut params = local.params.clone();
-    if let Some(n) = body.get("max_tokens").and_then(Json::as_u64) {
-        params.max_tokens = (n as usize).clamp(1, 8192);
-    }
-    if let Some(t) = body.get("temperature").and_then(|j| match j {
-        Json::F64(f) => Some(*f),
-        Json::U64(u) => Some(*u as f64),
-        _ => None,
-    }) {
-        params.sampler.temperature = t.clamp(0.0, 2.0) as f32;
-    }
-    write!(
-        s,
-        "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n"
-    )?;
-    let mut alive = true;
-    let result = local.stream_with(&msgs, &params, &mut |e| {
-        let line = match e {
-            Event::Prefill { done, total } => Json::Object(vec![(
-                "prefill".into(),
-                Json::Array(vec![Json::U64(done as u64), Json::U64(total as u64)]),
-            )]),
-            Event::Text(t) => Json::Object(vec![("t".into(), Json::str(t))]),
-        };
-        // A closed tab stops generation.
-        alive = chunk(s, &line).is_ok();
-        alive
-    });
-    if alive {
-        let end = match result {
-            Ok((_, stats)) => Json::Object(vec![(
-                "done".into(),
-                Json::Object(vec![
-                    (
-                        "prompt_tokens".into(),
-                        Json::U64(stats.prompt_tokens as u64),
-                    ),
-                    (
-                        "cached_tokens".into(),
-                        Json::U64(stats.cached_tokens as u64),
-                    ),
-                    ("gen_tokens".into(), Json::U64(stats.gen_tokens as u64)),
-                    ("prefill_ms".into(), Json::F64(stats.prefill_ms)),
-                    ("decode_ms".into(), Json::F64(stats.decode_ms)),
-                    ("stop".into(), Json::str(stats.stop)),
-                    ("model".into(), Json::str(local.label.clone())),
-                ]),
-            )]),
-            Err(e) => Json::Object(vec![("error".into(), Json::str(e.to_string()))]),
-        };
-        chunk(s, &end)?;
-        write!(s, "0\r\n\r\n")?;
-    }
-    Ok(())
-}
-
 fn query_param(q: &str, key: &str) -> Option<String> {
     q.split('&').find_map(|kv| {
         let (k, v) = kv.split_once('=')?;
@@ -426,40 +223,27 @@ fn query_param(q: &str, key: &str) -> Option<String> {
     })
 }
 
-fn memory(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
+fn list_notes(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
     let q = query_param(&req.query, "q").unwrap_or_default();
     let hash = query_param(&req.query, "hash");
-    let m = st.memory.lock().unwrap();
-    let notes: Vec<&Note> = if q.is_empty() && hash.is_none() {
-        m.notes.iter().rev().take(50).collect()
+    let book = st.notes.lock().unwrap();
+    let hits: Vec<&Note> = if q.is_empty() && hash.is_none() {
+        book.notes.iter().rev().take(50).collect()
     } else {
-        m.recall(&q, hash.as_deref(), 20)
+        book.recall(&q, hash.as_deref(), 20)
     };
-    let rows = notes
-        .iter()
-        .map(|n| {
-            Json::Object(vec![
-                ("id".into(), Json::U64(n.id)),
-                (
-                    "question".into(),
-                    n.question.clone().map_or(Json::Null, Json::Str),
-                ),
-                ("text".into(), Json::str(n.text.clone())),
-                ("file".into(), n.file.clone().map_or(Json::Null, Json::Str)),
-            ])
-        })
-        .collect();
+    let rows = hits.iter().map(|n| n.to_json()).collect();
     json(
         s,
         "200 OK",
         &Json::Object(vec![
             ("notes".into(), Json::Array(rows)),
-            ("total".into(), Json::U64(m.notes.len() as u64)),
+            ("total".into(), Json::U64(book.notes.len() as u64)),
         ]),
     )
 }
 
-fn remember(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
+fn add_note(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
     let Ok(body) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
         return error(s, "400 Bad Request", "body is not JSON");
     };
@@ -471,11 +255,10 @@ fn remember(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()
         id: 0,
         at: 0,
         text,
-        question: get("question"),
         file: get("file"),
         hash: get("hash"),
     };
-    match st.memory.lock().unwrap().add(note) {
+    match st.notes.lock().unwrap().add(note) {
         Ok(id) => json(
             s,
             "200 OK",

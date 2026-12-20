@@ -5,7 +5,8 @@
 //! the trnX node registry. Run `repx help` for the command list.
 
 mod design;
-mod remx_cmd;
+mod native_cmd;
+mod notes_cmd;
 mod serve;
 
 use repx_core::ir::{Cfg, EdgeKind};
@@ -57,16 +58,22 @@ fn main() -> ExitCode {
 
     match cmd {
         "explain" => with_file(&args, 1, run_explain),
-        "models" => remx_cmd::run_models(&args),
-        "ask" => remx_cmd::run_ask(&args),
-        "chat" => remx_cmd::run_chat(&args),
-        "remember" => remx_cmd::run_remember(&args),
-        "memory" => remx_cmd::run_memory(&args),
+        "note" | "remember" => notes_cmd::run_note(&args),
+        "notes" | "memory" => notes_cmd::run_notes(&args),
         "serve" => serve::run_serve(&args),
         "id" | "identify" => with_file(&args, 1, run_id),
         "hex" => with_file(&args, 1, run_hex),
         "graph" => run_graph(&args),
-        "disasm" => with_file(&args, 1, run_disasm),
+        "disasm" => with_file(&args, 1, |b, a| {
+            if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
+                run_disasm(b, a)
+            } else {
+                native_cmd::run_disasm(b, a)
+            }
+        }),
+        "funcs" => with_file(&args, 1, native_cmd::run_funcs),
+        "cfg" => with_file(&args, 1, native_cmd::run_cfg),
+        "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "callgraph" => with_file(&args, 1, run_callgraph),
         "banner" => {
             design::spin_for("warming up repX", Duration::from_millis(700));
@@ -122,13 +129,6 @@ struct Args {
     min: Option<usize>,
     /// Fat/universal Mach-O slice to parse instead of the host-preferred one.
     slice: Option<usize>,
-    // `explain` options
-    ask: Option<String>,
-    model: Option<String>,
-    endpoint: Option<String>,
-    offline: bool,
-    prompt_only: bool,
-    allow_remote: bool,
     // `hex` options
     at: Option<usize>,
     len: Option<usize>,
@@ -137,23 +137,15 @@ struct Args {
     detail: bool,
     // `disasm` / `callgraph` options
     func: Option<String>,
+    arch: Option<String>,
+    base: Option<usize>,
     depth: Option<usize>,
-    // remX (`ask`, `chat`, `serve`, `explain`) options
+    // `note` / `notes` options
     file: Option<String>,
-    max: Option<usize>,
-    temp: Option<f32>,
-    ctx: Option<usize>,
-    threads: Option<usize>,
-    seed: Option<u64>,
-    precise: bool,
-    save: bool,
-    // `memory` options
     forget: Option<u64>,
-    export: Option<String>,
     // `serve` options
     port: Option<u16>,
     site: Option<String>,
-    no_model: bool,
     errors: Vec<String>,
 }
 
@@ -171,9 +163,8 @@ impl Args {
             };
             match arg.as_str() {
                 "--json" => a.json = true,
-                "--offline" => a.offline = true,
-                "--prompt" => a.prompt_only = true,
-                "--allow-remote" => a.allow_remote = true,
+                // repX 0.1 scripts pass these; repX never contacts a model now.
+                "--offline" | "--no-model" => {}
                 "--min" => {
                     a.min = value("--min").and_then(|v| parse_num(&mut a.errors, "--min", &v))
                 }
@@ -187,26 +178,14 @@ impl Args {
                 "--format" => a.format = value("--format"),
                 "--detail" => a.detail = true,
                 "--func" => a.func = value("--func"),
+                "--arch" => a.arch = value("--arch"),
+                "--base" => {
+                    a.base = value("--base").and_then(|v| parse_num(&mut a.errors, "--base", &v))
+                }
                 "--depth" => {
                     a.depth = value("--depth").and_then(|v| parse_num(&mut a.errors, "--depth", &v))
                 }
-                "--ask" => a.ask = value("--ask"),
                 "--file" => a.file = value("--file"),
-                "--max" => {
-                    a.max = value("--max").and_then(|v| parse_num(&mut a.errors, "--max", &v))
-                }
-                "--ctx" => {
-                    a.ctx = value("--ctx").and_then(|v| parse_num(&mut a.errors, "--ctx", &v))
-                }
-                "--threads" => {
-                    a.threads =
-                        value("--threads").and_then(|v| parse_num(&mut a.errors, "--threads", &v))
-                }
-                "--seed" => {
-                    a.seed = value("--seed")
-                        .and_then(|v| parse_num(&mut a.errors, "--seed", &v))
-                        .map(|n| n as u64)
-                }
                 "--forget" => {
                     a.forget = value("--forget")
                         .and_then(|v| parse_num(&mut a.errors, "--forget", &v))
@@ -223,22 +202,7 @@ impl Args {
                             p
                         })
                 }
-                "--temp" => {
-                    a.temp = value("--temp").and_then(|v| match v.parse::<f32>() {
-                        Ok(t) if (0.0..=2.0).contains(&t) => Some(t),
-                        _ => {
-                            a.errors.push(format!("--temp expects 0..2, got {v:?}"));
-                            None
-                        }
-                    })
-                }
-                "--export" => a.export = value("--export"),
                 "--site" => a.site = value("--site"),
-                "--precise" => a.precise = true,
-                "--save" => a.save = true,
-                "--no-model" => a.no_model = true,
-                "--model" => a.model = value("--model"),
-                "--endpoint" => a.endpoint = value("--endpoint"),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
                 s if s.starts_with("--") => a.errors.push(format!("unknown option {s}")),
@@ -316,10 +280,12 @@ fn inspect_args(bytes: &[u8], args: &Args) -> Result<Inspection, ExitCode> {
 
 fn run_inspect(bytes: &[u8], args: &Args, full: bool) -> ExitCode {
     let path = args.at(1).unwrap_or("<file>");
-    if full && !args.json {
-        design::spin_for(&format!("analyzing {path}"), Duration::from_millis(500));
-    }
-    let ins = match inspect_args(bytes, args) {
+    let work = || inspect_args(bytes, args);
+    let ins = match if full && !args.json {
+        design::spin_while(&format!("analyzing {path}"), work)
+    } else {
+        work()
+    } {
         Ok(i) => i,
         Err(code) => return code,
     };
@@ -548,69 +514,25 @@ fn run_strings(bytes: &[u8], args: &Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `repx explain`: deterministic findings, then (optionally) a local model's
-/// proposals over the same facts.
+/// `repx explain`: what the evidence in the file says about it.
 fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
-    use repx_assist::prompt::Budget;
     let path = args.at(1).unwrap_or("<file>");
     let ins = match inspect_args(bytes, args) {
         Ok(i) => i,
         Err(code) => return code,
     };
-    let found = strings::extract(bytes, 5);
-    let findings = repx_assist::analyze(&ins, &found);
-    let ident = repx_core::ident::identify(bytes, &ins);
-    let prompt = repx_assist::prompt::build_prompt_with(
-        path,
-        &ins,
-        &found,
-        &findings,
-        Some(&ident),
-        args.ask.as_deref(),
-        Budget::default(),
-    );
-
-    if args.prompt_only {
-        println!(
-            "=== system ===\n{}\n\n=== user ===\n{}",
-            prompt.system, prompt.user
-        );
-        eprintln!(
-            "{} {} chars — printed only, nothing was sent",
-            design::paint_err("muted", "prompt  :"),
-            prompt.len()
-        );
-        return ExitCode::SUCCESS;
-    }
-
-    let answer = (!args.offline).then(|| ask_model(args, &prompt));
-    // An explicit question that went unanswered is a failure; plain explain
-    // still succeeded because the findings stand on their own.
-    let code = match &answer {
-        Some(Err(_)) if args.ask.is_some() => ExitCode::FAILURE,
-        _ => ExitCode::SUCCESS,
-    };
-
+    let findings = repx_assist::analyze(&ins, &strings::extract(bytes, 5));
     if args.json {
         use repx_core::Json;
-        let assistant = match &answer {
-            None => Json::Null,
-            Some(Ok((model, text))) => Json::Object(vec![
-                ("model".into(), Json::str(model.clone())),
-                ("text".into(), Json::str(text.clone())),
-            ]),
-            Some(Err(e)) => Json::Object(vec![("error".into(), Json::str(e.to_string()))]),
-        };
         let out = Json::Object(vec![
             ("file".into(), Json::str(path)),
             (
                 "findings".into(),
                 Json::Array(findings.iter().map(|f| f.to_json()).collect()),
             ),
-            ("assistant".into(), assistant),
         ]);
         println!("{}", out.to_string_pretty(2));
-        return code;
+        return ExitCode::SUCCESS;
     }
 
     let d = &ins.triage.detection;
@@ -624,12 +546,7 @@ fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
         arch,
         ins.triage.size
     );
-    println!(
-        "{} {} {}",
-        field("findings:"),
-        findings.len(),
-        design::paint("muted", "(rule-based, offline)")
-    );
+    println!("{} {}", field("findings:"), findings.len());
     for f in &findings {
         let sev = match f.severity {
             repx_assist::Severity::Warning => design::paint("warn", "warn  "),
@@ -641,89 +558,7 @@ fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
             println!("         {} {}", design::paint("muted", "·"), e);
         }
     }
-
-    match answer {
-        None => {}
-        Some(Ok((model, text))) => {
-            println!();
-            println!("{} {}", field("assistant:"), model);
-            println!(
-                "           {}",
-                design::paint(
-                    "warn",
-                    "proposals only — check each against the evidence before acting"
-                )
-            );
-            println!("{}", design::paint("muted", &"─".repeat(64)));
-            println!("{text}");
-        }
-        Some(Err(e)) => {
-            println!();
-            println!(
-                "{} {} {e}",
-                field("assistant:"),
-                design::paint("err", "unavailable —")
-            );
-            println!(
-                "           {}",
-                design::paint(
-                    "muted",
-                    "the findings above stand on their own. For model analysis, start a local\n           \
-                     OpenAI-compatible server (e.g. `ollama serve`) or pass --offline to skip."
-                )
-            );
-        }
-    }
-    code
-}
-
-/// Answer with remX in-process when a local model resolves and no
-/// `--endpoint`/`$REPX_ENDPOINT` was given; otherwise use an
-/// OpenAI-compatible server (flags, then env, then defaults).
-fn ask_model(
-    args: &Args,
-    prompt: &repx_assist::Prompt,
-) -> Result<(String, String), repx_assist::AssistError> {
-    use repx_assist::client::{DEFAULT_ENDPOINT, DEFAULT_TIMEOUT};
-    use repx_assist::{AssistError, Model, OpenAiCompat};
-    let endpoint_given = args.endpoint.is_some() || std::env::var_os("REPX_ENDPOINT").is_some();
-    if !endpoint_given {
-        let spec = remx_cmd::model_spec(args);
-        if remx::catalog::resolve(&spec).is_ok() {
-            let local = remx_cmd::load(args, &spec).map_err(AssistError::Local)?;
-            let label = local.label.clone();
-            let text =
-                design::spin_while(&format!("remX · {label} is reading the facts"), || {
-                    local.complete(prompt)
-                })?;
-            return Ok((local.name(), text));
-        }
-    }
-    let endpoint = args
-        .endpoint
-        .clone()
-        .or_else(|| std::env::var("REPX_ENDPOINT").ok())
-        .unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
-    let (model, auto) = match args
-        .model
-        .clone()
-        .or_else(|| std::env::var("REPX_MODEL").ok())
-    {
-        Some(m) => (m, false),
-        None => {
-            let models =
-                OpenAiCompat::list_models(&endpoint, args.allow_remote, Duration::from_secs(5))?;
-            (models.into_iter().next().ok_or(AssistError::NoModel)?, true)
-        }
-    };
-    let mut client = OpenAiCompat::new(&endpoint, &model, args.allow_remote)?;
-    client.timeout = DEFAULT_TIMEOUT;
-    let text = design::spin_while(&format!("asking {model}"), || client.complete(prompt))?;
-    let mut name = client.name();
-    if auto {
-        name.push_str("  (auto-selected; set --model or REPX_MODEL)");
-    }
-    Ok((name, text))
+    ExitCode::SUCCESS
 }
 
 /// `repx id`: what built this, what's inside, and where to start.
@@ -1488,23 +1323,6 @@ fn demo_nodes() {
 }
 
 fn print_help() {
-    print_help_main();
-    println!(
-        "\nremX — repX's own offline model engine (GGUF; no server, no network)\n\
-         \x20 repx models                     models remX can run (~/.repx/models, Ollama's store) by tier\n\
-         \x20 repx ask <question…>            ask remX; --file F adds the binary's facts\n\
-         \x20 repx chat [--file F]            conversation (/save, /remember, /reset, /exit)\n\
-         \x20 repx remember <note…> [--file F]  teach remX: recalled into later prompts\n\
-         \x20 repx memory [--forget N] [--export F]  list, prune, or export as fine-tuning data\n\
-         \x20 repx serve [--port 8000]        web UI + remX API on 127.0.0.1\n\
-         \x20   --model M     path, name (qwen3-coder:30b), tier (nano|small|base|large) or auto\n\
-         \x20   --max N  --temp T  --ctx N  --threads N  --seed N  --precise (f32 math, slower)\n\
-         \x20   --save        ask: keep the answer in memory (asks first on a terminal)\n\
-         \x20 explain uses remX when a local model exists and no --endpoint is given."
-    );
-}
-
-fn print_help_main() {
     design::print_banner();
     println!(
         "repx {VERSION} — open-source reverse-engineering toolkit (foundation)\n\
@@ -1532,15 +1350,12 @@ fn print_help_main() {
          \x20 strings  <file>       printable strings (ASCII+UTF-16), `--min N`\n\
          \x20 hex   <file>          xxd-style dump: `--at OFF` (hex ok) `--len N`\n\
          \n\
-         ASSIST (findings always offline; model is local-only by default):\n\
-         \x20 explain <file>        rule-based findings + local-model proposals\n\
-         \x20   --ask \"question\"    ask something specific instead of a general explanation\n\
-         \x20   --offline           findings only, never contact a model\n\
-         \x20   --prompt            print the exact prompt that would be sent, send nothing\n\
-         \x20   --model M           model id (env REPX_MODEL; default: first the server lists)\n\
-         \x20   --endpoint URL      OpenAI-compatible server (env REPX_ENDPOINT;\n\
-         \x20                       default http://127.0.0.1:11434/v1, i.e. Ollama)\n\
-         \x20   --allow-remote      permit a non-loopback endpoint (sends analysis off-box)\n\
+         REASON (repX's own engine: no model, no network):\n\
+         \x20 explain <file>        what the evidence in the file says about it\n\
+         \x20 note <text…> [--file F]   write down what you learned\n\
+         \x20 notes [query] [--forget N]  list, search or delete your notes\n\
+         \n\
+         \x20 serve [--port 8000]   web UI on 127.0.0.1\n\
          \n\
          DEMOS:\n\
          \x20 asm                   live asm<->rust hash pipeline & cross-check\n\

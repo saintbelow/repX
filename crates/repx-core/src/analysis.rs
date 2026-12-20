@@ -1,0 +1,842 @@
+//! Functions, control flow, and cross-references for native code.
+//!
+//! Discovery is recursive descent: start from addresses known to be functions
+//! (symbols, unwind tables, `LC_FUNCTION_STARTS`, the entry point), follow
+//! control flow, and treat every direct call target as another function. Data
+//! between functions is therefore never disassembled as code.
+//!
+//! Instructions are not stored. A [`Function`] keeps block boundaries and
+//! decodes on demand, so a binary with millions of instructions stays cheap.
+
+use crate::arch::Arch;
+use crate::disasm::{self, Flow, Insn, Mem, Operand, Reg, RegClass};
+use crate::image::Image;
+use crate::ir::EdgeKind;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+
+#[derive(Clone, Debug)]
+pub struct Block {
+    pub start: u64,
+    /// One past the last byte.
+    pub end: u64,
+    pub insns: u32,
+    pub succ: Vec<(u64, EdgeKind)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, PartialOrd, Ord)]
+pub enum RefKind {
+    Call,
+    /// A jump into another function.
+    TailCall,
+    /// The address is computed or stored.
+    Address,
+    Read,
+    Write,
+}
+
+impl RefKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            RefKind::Call => "call",
+            RefKind::TailCall => "tail call",
+            RefKind::Address => "address",
+            RefKind::Read => "read",
+            RefKind::Write => "write",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Xref {
+    /// Instruction making the reference.
+    pub from: u64,
+    /// Function it is in.
+    pub func: u64,
+    pub to: u64,
+    pub kind: RefKind,
+}
+
+#[derive(Clone, Debug)]
+pub struct Function {
+    pub addr: u64,
+    pub name: String,
+    /// The name came from the file rather than being made up (`sub_…`).
+    pub named: bool,
+    /// Sorted by address; the entry block is the one starting at `addr`.
+    pub blocks: Vec<Block>,
+    /// Outgoing references, in address order.
+    pub refs: Vec<Xref>,
+    /// Calls whose target isn't a constant.
+    pub indirect_calls: u32,
+    /// Indirect jumps that could not be resolved to a table.
+    pub unresolved_jumps: u32,
+    /// Never returns to its caller.
+    pub noreturn: bool,
+    /// Only forwards to this import.
+    pub thunk: Option<String>,
+    /// Decoding hit undefined bytes here, so the listing is incomplete.
+    pub bad: Option<u64>,
+}
+
+impl Function {
+    /// Bytes of code (gaps between blocks excluded).
+    pub fn size(&self) -> u64 {
+        self.blocks.iter().map(|b| b.end - b.start).sum()
+    }
+
+    pub fn insn_count(&self) -> usize {
+        self.blocks.iter().map(|b| b.insns as usize).sum()
+    }
+
+    pub fn edge_count(&self) -> usize {
+        self.blocks.iter().map(|b| b.succ.len()).sum()
+    }
+
+    pub fn complexity(&self) -> i64 {
+        let exits = self.blocks.iter().filter(|b| b.succ.is_empty()).count() as i64;
+        self.edge_count() as i64 - self.blocks.len() as i64 + exits.max(1) + 1
+    }
+
+    pub fn contains(&self, va: u64) -> bool {
+        let i = self.blocks.partition_point(|b| b.start <= va);
+        i > 0 && va < self.blocks[i - 1].end
+    }
+}
+
+pub struct Analysis {
+    pub image: Image,
+    pub functions: BTreeMap<u64, Function>,
+    /// References grouped by what they point at.
+    pub xrefs: HashMap<u64, Vec<Xref>>,
+}
+
+/// Library functions that never return.
+const NORETURN: [&str; 26] = [
+    "exit",
+    "_exit",
+    "_Exit",
+    "quick_exit",
+    "abort",
+    "__stack_chk_fail",
+    "__assert_fail",
+    "__assert_rtn",
+    "err",
+    "errx",
+    "verr",
+    "verrx",
+    "longjmp",
+    "siglongjmp",
+    "pthread_exit",
+    "__cxa_throw",
+    "__cxa_rethrow",
+    "__cxa_bad_cast",
+    "_Unwind_Resume",
+    "__libc_start_main",
+    "ExitProcess",
+    "ExitThread",
+    "TerminateProcess",
+    "RaiseException",
+    "__fortify_fail",
+    "__chk_fail",
+];
+
+const MAX_INSNS: usize = 400_000;
+
+/// One decoded instruction: its length, whether it ends its block, and where
+/// control goes from it.
+type Step = (u8, bool, Vec<(u64, EdgeKind)>);
+
+struct Explored {
+    function: Function,
+    callees: Vec<u64>,
+}
+
+impl Analysis {
+    pub fn run(image: Image) -> Analysis {
+        let mut known: BTreeSet<u64> = image.seeds.iter().copied().collect();
+        let mut functions: BTreeMap<u64, Function> = BTreeMap::new();
+        let mut noreturn: HashSet<u64> = HashSet::new();
+        let mut round: Vec<u64> = known.iter().copied().collect();
+        if disasm::supported(image.arch()) {
+            while !round.is_empty() {
+                let results = explore_all(&image, &round, &known, &noreturn);
+                let mut next = BTreeSet::new();
+                for e in results {
+                    next.extend(e.callees.iter().filter(|a| !known.contains(a)));
+                    functions.insert(e.function.addr, e.function);
+                }
+                known.extend(&next);
+                round = next.into_iter().collect();
+            }
+            // A call to a function that never returns ends its block. Finding
+            // one can make its callers noreturn too, so iterate to a fixpoint.
+            for _ in 0..6 {
+                let fresh: Vec<u64> = functions
+                    .values()
+                    .filter(|f| f.noreturn && !noreturn.contains(&f.addr))
+                    .map(|f| f.addr)
+                    .collect();
+                if fresh.is_empty() {
+                    break;
+                }
+                noreturn.extend(&fresh);
+                let hit: HashSet<u64> = fresh.into_iter().collect();
+                let redo: Vec<u64> = functions
+                    .values()
+                    .filter(|f| {
+                        f.refs
+                            .iter()
+                            .any(|r| r.kind == RefKind::Call && hit.contains(&r.to))
+                    })
+                    .map(|f| f.addr)
+                    .collect();
+                for e in explore_all(&image, &redo, &known, &noreturn) {
+                    functions.insert(e.function.addr, e.function);
+                }
+            }
+        }
+        let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
+        for f in functions.values() {
+            for r in &f.refs {
+                xrefs.entry(r.to).or_default().push(*r);
+            }
+        }
+        Analysis {
+            image,
+            functions,
+            xrefs,
+        }
+    }
+
+    /// The function whose blocks include `va`.
+    pub fn function_at(&self, va: u64) -> Option<&Function> {
+        // Blocks may be out of line, so check a few preceding functions.
+        self.functions
+            .range(..=va)
+            .rev()
+            .take(64)
+            .map(|(_, f)| f)
+            .find(|f| f.contains(va))
+    }
+
+    /// Find a function by name, `0x…` address, or an address inside it.
+    pub fn find(&self, q: &str) -> Option<&Function> {
+        if let Some(f) = self.functions.values().find(|f| f.name == q) {
+            return Some(f);
+        }
+        let hex = q
+            .strip_prefix("0x")
+            .or_else(|| q.strip_prefix("sub_"))
+            .unwrap_or(q);
+        let va = u64::from_str_radix(hex, 16).ok()?;
+        self.functions.get(&va).or_else(|| self.function_at(va))
+    }
+
+    /// What an address is called: function, import, symbol, or `None`.
+    pub fn name_of(&self, va: u64) -> Option<&str> {
+        self.functions
+            .get(&va)
+            .map(|f| f.name.as_str())
+            .or_else(|| self.image.imports.get(&va).map(String::as_str))
+            .or_else(|| self.image.names.get(&va).map(String::as_str))
+    }
+
+    pub fn insns(&self, b: &Block) -> Vec<Insn> {
+        decode_range(&self.image, b.start, b.end)
+    }
+
+    pub fn xrefs_to(&self, va: u64) -> &[Xref] {
+        self.xrefs.get(&va).map_or(&[], Vec::as_slice)
+    }
+
+    /// A short note on what an instruction refers to: a callee's name, a
+    /// string, or a named global.
+    pub fn comment(&self, f: &Function, insn: &Insn) -> Option<String> {
+        let i = f.refs.partition_point(|r| r.from < insn.addr);
+        f.refs[i..]
+            .iter()
+            .take_while(|r| r.from == insn.addr)
+            .find_map(|r| {
+                if let Some(n) = self.name_of(r.to) {
+                    return Some(n.to_string());
+                }
+                if matches!(r.kind, RefKind::Call | RefKind::TailCall) {
+                    return None;
+                }
+                self.image
+                    .string(r.to)
+                    .map(|s| format!("{:?}", clip(&s, 80)))
+            })
+    }
+}
+
+fn clip(s: &str, n: usize) -> String {
+    if s.chars().count() <= n {
+        s.into()
+    } else {
+        s.chars().take(n).chain(['…']).collect()
+    }
+}
+
+pub fn decode_range(image: &Image, start: u64, end: u64) -> Vec<Insn> {
+    let b = image.bytes(start);
+    let mut out = Vec::new();
+    let mut va = start;
+    while va < end {
+        let Some(i) = b
+            .get((va - start) as usize..)
+            .and_then(|b| disasm::decode(image.arch(), b, va))
+        else {
+            break;
+        };
+        va = i.next();
+        out.push(i);
+    }
+    out
+}
+
+/// Explore many functions, spreading the work over the CPUs. Each one only
+/// reads shared state, so the result doesn't depend on scheduling.
+fn explore_all(
+    image: &Image,
+    addrs: &[u64],
+    known: &BTreeSet<u64>,
+    noreturn: &HashSet<u64>,
+) -> Vec<Explored> {
+    let n = if cfg!(target_family = "wasm") {
+        1
+    } else {
+        std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .min(8)
+    };
+    if n == 1 || addrs.len() < 64 {
+        return addrs
+            .iter()
+            .map(|&a| explore(image, a, known, noreturn))
+            .collect();
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let mut out: Vec<Explored> = std::thread::scope(|s| {
+        let workers: Vec<_> = (0..n)
+            .map(|_| {
+                s.spawn(|| {
+                    let mut mine = Vec::new();
+                    loop {
+                        let i = next.fetch_add(16, std::sync::atomic::Ordering::Relaxed);
+                        if i >= addrs.len() {
+                            return mine;
+                        }
+                        for &a in &addrs[i..(i + 16).min(addrs.len())] {
+                            mine.push(explore(image, a, known, noreturn));
+                        }
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().expect("analysis worker panicked"))
+            .collect()
+    });
+    out.sort_by_key(|e| e.function.addr);
+    out
+}
+
+/// Constants held in registers along a straight run of code. Enough to pair
+/// `adrp`+`add`/`ldr`, and to find the base of a jump table.
+#[derive(Default, Clone)]
+struct Consts(HashMap<Reg, u64>);
+
+/// The full-width register `r` is part of.
+fn full(r: Reg) -> Reg {
+    match r.class {
+        RegClass::Gp8 | RegClass::Gp16 | RegClass::Gp32 => Reg::new(RegClass::Gp64, r.num),
+        RegClass::Gp8High => Reg::new(RegClass::Gp64, r.num),
+        RegClass::W => Reg::new(RegClass::X, r.num),
+        _ => r,
+    }
+}
+
+impl Consts {
+    fn get(&self, r: Reg) -> Option<u64> {
+        self.0.get(&full(r)).copied()
+    }
+
+    fn mem(&self, m: &Mem) -> Option<u64> {
+        if m.addr.is_some() {
+            return m.addr;
+        }
+        if m.index.is_some() {
+            return None;
+        }
+        Some(self.get(m.base?)?.wrapping_add(m.disp as u64))
+    }
+
+    /// The address `i` computes or touches, then the effect on registers.
+    fn step(&mut self, image: &Image, i: &Insn) -> Option<(u64, RefKind)> {
+        let m = &*i.mnemonic;
+        let mut found = None;
+        let mut value = None;
+        match i.ops.as_slice() {
+            [Operand::Reg(_), Operand::Addr(a), ..] => {
+                if m == "adrp" || m == "adr" {
+                    value = Some(*a);
+                    if m == "adr" {
+                        found = Some((*a, RefKind::Address));
+                    }
+                } else {
+                    found = Some((*a, RefKind::Read));
+                }
+            }
+            [Operand::Reg(_), Operand::Reg(b), Operand::Imm(n), rest @ ..] if m == "add" => {
+                let n = if matches!(rest, [Operand::Shift("lsl", Some(12))]) {
+                    n << 12
+                } else {
+                    *n
+                };
+                value = self.get(*b).map(|v| v.wrapping_add(n as u64));
+                found = value.map(|v| (v, RefKind::Address));
+            }
+            [Operand::Reg(_), Operand::Mem(x)] if m == "lea" => {
+                value = self.mem(x);
+                found = value.map(|v| (v, RefKind::Address));
+            }
+            [Operand::Reg(_), Operand::Reg(b)] if m == "mov" => value = self.get(*b),
+            [Operand::Reg(d), Operand::Imm(n)] if matches!(m, "mov" | "movabs") => {
+                let v = if d.size() == 4 {
+                    *n as u32 as u64
+                } else {
+                    *n as u64
+                };
+                value = Some(v);
+                if image.region(v).is_some() && v >= 0x1000 {
+                    found = Some((v, RefKind::Address));
+                }
+            }
+            ops => {
+                for (k, o) in ops.iter().enumerate() {
+                    let Operand::Mem(x) = o else {
+                        if let (Operand::Imm(n), true) =
+                            (o, i.len >= 5 && matches!(m, "push" | "mov" | "cmp"))
+                        {
+                            if image.region(*n as u64).is_some() && *n >= 0x1000 {
+                                found = Some((*n as u64, RefKind::Address));
+                            }
+                        }
+                        continue;
+                    };
+                    if x.segment.is_some_and(|s| s.num >= 4) {
+                        continue;
+                    }
+                    if let Some(a) = self.mem(x) {
+                        let write = m.starts_with("st")
+                            || (k == 0 && !matches!(m, "cmp" | "test" | "push" | "call" | "jmp"));
+                        found = Some((a, if write { RefKind::Write } else { RefKind::Read }));
+                    }
+                }
+            }
+        }
+        // Kill what the instruction writes; calls clobber everything volatile.
+        if i.flow == Flow::Call {
+            self.0.retain(|r, _| match r.class {
+                RegClass::X => (19..=28).contains(&r.num),
+                _ => matches!(r.num, 3 | 5 | 12..=15),
+            });
+        } else if !matches!(m, "cmp" | "test" | "tst" | "cmn" | "push") && !m.starts_with("st") {
+            if let Some(Operand::Reg(d)) = i.ops.first() {
+                match value {
+                    Some(v) => self.0.insert(full(*d), v),
+                    None => self.0.remove(&full(*d)),
+                };
+            }
+            if m.starts_with("ldp") || m == "xchg" {
+                if let Some(Operand::Reg(d)) = i.ops.get(1) {
+                    self.0.remove(&full(*d));
+                }
+            }
+        }
+        found.filter(|(a, _)| image.region(*a).is_some())
+    }
+}
+
+fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u64>) -> Explored {
+    let arch = image.arch();
+    let mut f = Function {
+        addr,
+        name: String::new(),
+        named: false,
+        blocks: Vec::new(),
+        refs: Vec::new(),
+        indirect_calls: 0,
+        unresolved_jumps: 0,
+        noreturn: false,
+        thunk: None,
+        bad: None,
+    };
+    let mut callees = Vec::new();
+    let mut seen: BTreeMap<u64, Step> = BTreeMap::new();
+    let mut leaders = BTreeSet::from([addr]);
+    let mut work = VecDeque::from([(addr, Consts::default())]);
+    let mut returns = false;
+    // `jmp` to a known function is a tail call, unless it's a loop to itself.
+    let external = |t: u64| t != addr && (known.contains(&t) || image.imports.contains_key(&t));
+
+    while let Some((start, mut consts)) = work.pop_front() {
+        let bytes = image.bytes(start);
+        let mut va = start;
+        // Recent instructions of this run, for jump-table recovery.
+        let mut recent: Vec<Insn> = Vec::new();
+        loop {
+            if seen.contains_key(&va) {
+                leaders.insert(va);
+                break;
+            }
+            let insn = bytes
+                .get((va - start) as usize..)
+                .and_then(|b| disasm::decode(arch, b, va));
+            let Some(i) = insn.filter(|_| seen.len() < MAX_INSNS) else {
+                f.bad.get_or_insert(va);
+                // Close the run so the block before it still exists.
+                if let Some((_, e)) = seen.range_mut(..va).next_back().filter(|_| va != start) {
+                    e.1 = true;
+                }
+                break;
+            };
+            let data = consts.step(image, &i);
+            let mut succ = Vec::new();
+            let mut ends = true;
+            match i.flow {
+                Flow::Next => ends = false,
+                Flow::Stop => {}
+                Flow::Return => returns = true,
+                Flow::Call => {
+                    ends = false;
+                    let to = i.target.or_else(|| match data {
+                        // `call [rip + slot]` reaches whatever the slot imports.
+                        Some((a, RefKind::Read)) if image.imports.contains_key(&a) => Some(a),
+                        _ => None,
+                    });
+                    match to {
+                        Some(t) => {
+                            f.refs.push(Xref {
+                                from: va,
+                                func: addr,
+                                to: t,
+                                kind: RefKind::Call,
+                            });
+                            if image.is_code(t) && !image.imports.contains_key(&t) {
+                                callees.push(t);
+                            }
+                            let name = image.imports.get(&t).or_else(|| image.names.get(&t));
+                            ends = noreturn.contains(&t)
+                                || name.is_some_and(|n| NORETURN.contains(&n.as_str()));
+                        }
+                        None => f.indirect_calls += 1,
+                    }
+                }
+                Flow::Branch => {
+                    if let Some(t) = i.target {
+                        if external(t) {
+                            f.refs.push(Xref {
+                                from: va,
+                                func: addr,
+                                to: t,
+                                kind: RefKind::TailCall,
+                            });
+                            returns = true;
+                        } else if image.is_code(t) {
+                            succ.push((t, EdgeKind::BranchTaken));
+                        }
+                    }
+                    succ.push((i.next(), EdgeKind::BranchNotTaken));
+                }
+                Flow::Jump => match i.target {
+                    Some(t) if external(t) => {
+                        f.refs.push(Xref {
+                            from: va,
+                            func: addr,
+                            to: t,
+                            kind: RefKind::TailCall,
+                        });
+                        let name = image.imports.get(&t).or_else(|| image.names.get(&t));
+                        returns |= !(noreturn.contains(&t)
+                            || name.is_some_and(|n| NORETURN.contains(&n.as_str())));
+                    }
+                    Some(t) if image.is_code(t) => succ.push((t, EdgeKind::Jump)),
+                    Some(_) => {}
+                    None => {
+                        let slot = match data {
+                            Some((a, RefKind::Read)) => Some(a),
+                            _ => recent.last().and_then(|p| loaded_slot(p, &f.refs)),
+                        }
+                        .filter(|a| image.imports.contains_key(a));
+                        if let Some(a) = slot {
+                            f.refs.push(Xref {
+                                from: va,
+                                func: addr,
+                                to: a,
+                                kind: RefKind::TailCall,
+                            });
+                            returns = true;
+                        } else {
+                            let targets = jump_table(image, &i, &recent, &consts);
+                            if targets.is_empty() {
+                                // With no indexed load feeding it, this is a
+                                // tail call through a pointer, not a switch.
+                                if indexed(&i, &recent) {
+                                    f.unresolved_jumps += 1;
+                                } else {
+                                    f.indirect_calls += 1;
+                                }
+                                returns = true;
+                            }
+                            succ.extend(targets.into_iter().map(|t| (t, EdgeKind::Jump)));
+                        }
+                    }
+                },
+            }
+            if let Some((to, kind)) = data.filter(|_| i.flow == Flow::Next) {
+                // `adrp`+`add` should be one reference, not two.
+                f.refs.push(Xref {
+                    from: va,
+                    func: addr,
+                    to,
+                    kind,
+                });
+            }
+            let next = i.next();
+            for (t, k) in &succ {
+                leaders.insert(*t);
+                if *k != EdgeKind::BranchNotTaken {
+                    work.push_back((*t, consts.clone()));
+                }
+            }
+            seen.insert(va, (i.len, ends, succ));
+            // Falling into another function's entry means the last call there
+            // didn't return; don't swallow the neighbour.
+            let falls = !ends || i.flow == Flow::Branch;
+            if !falls || (next != addr && known.contains(&next) && i.flow != Flow::Branch) {
+                if falls {
+                    if let Some(e) = seen.get_mut(&va) {
+                        e.1 = true;
+                    }
+                }
+                break;
+            }
+            recent.push(i);
+            va = next;
+        }
+    }
+
+    // Cut the instruction stream into blocks.
+    let mut cur: Option<Block> = None;
+    for (&va, (len, ends, succ)) in &seen {
+        if let Some(b) = cur.take() {
+            if b.end != va || leaders.contains(&va) {
+                let mut b = b;
+                if b.end == va {
+                    b.succ.push((va, EdgeKind::Fallthrough));
+                }
+                f.blocks.push(b);
+            } else {
+                cur = Some(b);
+            }
+        }
+        let b = cur.get_or_insert(Block {
+            start: va,
+            end: va,
+            insns: 0,
+            succ: Vec::new(),
+        });
+        b.end = va + *len as u64;
+        b.insns += 1;
+        if *ends {
+            b.succ = succ
+                .iter()
+                .filter(|(t, _)| seen.contains_key(t))
+                .copied()
+                .collect();
+            f.blocks.extend(cur.take());
+        }
+    }
+    f.blocks.extend(cur);
+    f.refs.sort_by_key(|r| (r.from, r.kind));
+    f.refs.dedup();
+    f.noreturn = !returns && f.bad.is_none() && !f.blocks.is_empty();
+    // A couple of instructions ending in a jump to an import is a PLT entry,
+    // stub, or import thunk.
+    if f.blocks.len() == 1 && f.insn_count() <= 5 {
+        if let Some(r) = f.refs.iter().find(|r| r.kind == RefKind::TailCall) {
+            f.thunk = image.imports.get(&r.to).cloned();
+        }
+    }
+    let known_name = image
+        .imports
+        .get(&addr)
+        .or_else(|| image.names.get(&addr))
+        .or(f.thunk.as_ref())
+        .cloned();
+    f.named = known_name.is_some();
+    f.name = known_name.unwrap_or_else(|| format!("sub_{addr:x}"));
+    if f.thunk.is_none() {
+        f.thunk = image.imports.get(&addr).cloned();
+    }
+    Explored {
+        function: f,
+        callees,
+    }
+}
+
+/// The slot the previous instruction loaded (`ldr x16, [x16, #off]; br x16`).
+fn loaded_slot(prev: &Insn, refs: &[Xref]) -> Option<u64> {
+    refs.iter()
+        .rev()
+        .take(4)
+        .find(|r| r.from == prev.addr && r.kind == RefKind::Read)
+        .map(|r| r.to)
+}
+
+/// Whether an indexed memory load could feed this jump.
+fn indexed(jump: &Insn, recent: &[Insn]) -> bool {
+    let table = |i: &Insn| {
+        i.ops
+            .iter()
+            .any(|o| matches!(o, Operand::Mem(m) if m.index.is_some()))
+    };
+    table(jump)
+        || recent
+            .iter()
+            .rev()
+            .take(8)
+            .any(|i| i.flow == Flow::Next && table(i))
+}
+
+/// Resolve `switch` dispatch: find the indexed load that feeds the jump, its
+/// table, and the bound checked before it.
+fn jump_table(image: &Image, jump: &Insn, recent: &[Insn], consts: &Consts) -> Vec<u64> {
+    let window = &recent[recent.len().saturating_sub(24)..];
+    // `cmp idx, N` guards the table: N+1 entries.
+    let bound = window
+        .iter()
+        .rev()
+        .find_map(|i| match (&*i.mnemonic, i.ops.as_slice()) {
+            ("cmp" | "sub" | "subs", [.., Operand::Imm(n)]) if (1..2048).contains(n) => {
+                Some(*n as u64 + 1)
+            }
+            _ => None,
+        });
+    let limit = bound.unwrap_or(512);
+    // Registers are reused (`adrp x17` table, then `adr x17` anchor), so a
+    // base is the value live at instruction `at`, not the last one seen.
+    let base_of = |m: &Mem, at: usize| -> Option<u64> {
+        match m.base {
+            Some(b) => {
+                let v = consts_before(image, &window[..at], b);
+                Some(v.or_else(|| consts.get(b))?.wrapping_add(m.disp as u64))
+            }
+            None => Some(m.addr.unwrap_or(m.disp as u64)),
+        }
+    };
+    let here = image.region(jump.addr);
+    let valid = |t: u64| {
+        here.is_some_and(|r| r.contains(t)) && (image.arch() != Arch::AArch64 || t & 3 == 0)
+    };
+    let collect = |f: &dyn Fn(u64) -> Option<u64>| -> Vec<u64> {
+        let mut out = Vec::new();
+        for i in 0..limit {
+            match f(i).filter(|&t| valid(t)) {
+                Some(t) => out.push(t),
+                // A bad entry inside a known bound means this isn't the table.
+                None if bound.is_some() => return Vec::new(),
+                None => break,
+            }
+        }
+        if out.len() < 2 {
+            out.clear();
+        }
+        let mut uniq = HashSet::new();
+        out.retain(|t| uniq.insert(*t));
+        out
+    };
+
+    // jmp [table + idx*ptr]
+    if let Some(Operand::Mem(m)) = jump.ops.first() {
+        if let (Some(_), Some(t)) = (m.index, base_of(m, window.len())) {
+            let p = image.ptr_size() as u64;
+            return collect(&|i| image.ptr(t.wrapping_add(i * p)));
+        }
+        return Vec::new();
+    }
+    let Some((at, load, m)) =
+        window
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(k, i)| match i.ops.as_slice() {
+                [Operand::Reg(_), Operand::Mem(m)]
+                    if m.index.is_some()
+                        && (i.mnemonic.starts_with("mov") || i.mnemonic.starts_with("ldr")) =>
+                {
+                    Some((k, i, *m))
+                }
+                _ => None,
+            })
+    else {
+        return Vec::new();
+    };
+    let Some(table) = base_of(&m, at) else {
+        return Vec::new();
+    };
+    let width = m.size as u64;
+    let signed = load.mnemonic.contains("rs") || load.mnemonic.contains("sx");
+    let entry = |i: u64| -> Option<i64> {
+        let b = image.bytes(table.wrapping_add(i * width));
+        let v = b
+            .get(..width as usize)?
+            .iter()
+            .rev()
+            .fold(0u64, |a, &c| a << 8 | c as u64);
+        let sh = 64 - 8 * width as u32;
+        Some(if signed {
+            ((v << sh) as i64) >> sh
+        } else {
+            v as i64
+        })
+    };
+    if width == 8 {
+        return collect(&|i| entry(i).map(|v| v as u64));
+    }
+    // The load is relative: some later `add` applies a base and maybe a scale.
+    let mut scale = 0;
+    let mut anchor = None;
+    for (k, i) in window.iter().enumerate().skip(at + 1) {
+        if let ("add", [Operand::Reg(_), rest @ ..]) = (&*i.mnemonic, i.ops.as_slice()) {
+            for o in rest {
+                match o {
+                    Operand::Reg(r) => anchor = anchor.or(consts_before(image, &window[..k], *r)),
+                    Operand::Shift(_, Some(s)) => scale = *s,
+                    _ => {}
+                }
+            }
+            if rest.len() == 1 {
+                if let Some(Operand::Reg(r)) = i.ops.first() {
+                    anchor = anchor.or(consts_before(image, &window[..k], *r));
+                }
+            }
+        }
+    }
+    let base = anchor.unwrap_or(table);
+    collect(&|i| entry(i).map(|v| base.wrapping_add((v << scale) as u64)))
+}
+
+/// The last constant loaded into `r` within `window`, replayed from scratch.
+fn consts_before(image: &Image, window: &[Insn], r: Reg) -> Option<u64> {
+    let mut c = Consts::default();
+    let mut last = None;
+    for i in window {
+        c.step(image, i);
+        last = c.get(r).or(last);
+    }
+    last
+}

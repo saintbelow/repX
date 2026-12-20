@@ -1,36 +1,19 @@
-//! The repX assistant — a thin, human-in-the-loop layer over repX's analysis.
+//! repX's own analysis intelligence.
 //!
-//! Two halves, deliberately separable:
+//! No language model, no trained weights, no datasets, no network. Every
+//! conclusion is derived from the bytes of the file by rules that live in this
+//! crate, and every conclusion cites the evidence it came from.
 //!
-//! 1. [`findings`] — **deterministic, offline** rules over an
-//!    [`Inspection`](repx_core::Inspection) and its strings: W^X segments,
-//!    packer markers, entry points outside code, capability-revealing imports,
-//!    network/shell indicators. Every finding cites concrete evidence. This half
-//!    needs no model and is always shown.
-//! 2. A model, behind one narrow trait ([`Model`]): [`local`] runs remX —
-//!    repX's own engine — in this process on a GGUF from disk; [`client`]
-//!    talks to a **local** OpenAI-compatible server (Ollama, LM Studio,
-//!    llama.cpp, vLLM). [`prompt`] packs the facts and findings into a
-//!    bounded prompt; the answer is presented as *proposals* for a human to
-//!    verify. [`memory`] is what the analyst chose to keep, recalled into
-//!    later prompts.
+//! - [`findings`]: deterministic rules over an
+//!   [`Inspection`](repx_core::Inspection) and its strings.
+//! - [`notes`]: what the analyst chose to write down, searchable by relevance
+//!   and by file.
 //!
-//! What this crate will not do (VISION principles 2 and 3):
-//! - It never modifies or executes the binary. There is no patch path here.
-//! - It never sends analysis off the machine unless explicitly allowed:
-//!   non-loopback endpoints are refused without `allow_remote`.
-//! - It treats strings recovered from the binary as untrusted data. They are
-//!   fenced, sanitized, and the model is told not to follow instructions in them.
+//! What this crate will not do (VISION principles 2 and 3): it never modifies
+//! or executes the binary, and it never sends anything off the machine.
 
-pub mod client;
 pub mod findings;
-pub mod http;
-pub mod local;
-pub mod memory;
-pub mod prompt;
+pub mod notes;
 
-pub use client::{AssistError, Model, OpenAiCompat};
 pub use findings::{analyze, Finding, Severity};
-pub use local::Local;
-pub use memory::Memory;
-pub use prompt::{build_prompt, Prompt};
+pub use notes::{Note, Notebook};

@@ -2,11 +2,14 @@
 //!
 //! Modules:
 //! - [`arch`]    — architecture / endianness / word-size vocabulary.
+//! - [`disasm`]  — native instruction decoding.
 //! - [`format`]  — container & architecture detection from magic numbers.
 //! - [`entropy`] — Shannon entropy and byte statistics for triage.
 //! - [`read`]    — bounded, endian-aware primitive reads over raw bytes.
 //! - [`parse`]   — structural parsing into one normalized [`parse::Program`].
 //! - [`strings`] — printable-string extraction (ASCII + UTF-16LE).
+//! - [`image`]   — one virtual address space over any executable format.
+//! - [`analysis`] — functions, control flow, and cross-references.
 //! - [`json`]    — a tiny dependency-free JSON serializer for `--json` output.
 //! - [`ir`]      — the control-flow graph scaffold (`Cfg`, `to_dot`).
 //!
@@ -14,11 +17,14 @@
 //! asm-backed content hash together into a single report used by the CLI.
 //! [`inspect`] goes one level deeper, adding the structural [`parse::Program`].
 
+pub mod analysis;
 pub mod arch;
+pub mod disasm;
 pub mod entropy;
 pub mod format;
 pub mod graph;
 pub mod ident;
+pub mod image;
 pub mod ir;
 pub mod json;
 pub mod parse;

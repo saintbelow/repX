@@ -1,11 +1,8 @@
-//! remX's memory: how the model grows without anyone pretending to train it.
+//! Analyst notes ("func 280 is the license check"), kept across sessions.
 //!
-//! The analyst saves notes ("func 280 is the license check") and approved
-//! question/answer pairs. They live in one local JSONL file
-//! (`~/.repx/remx/memory.jsonl`, or `$REPX_MEMORY`), are recalled into future
-//! prompts by relevance (BM25 over words) and by file (content hash), and can
-//! be exported as chat-format fine-tuning data when there's enough to train
-//! on. Only the human writes memory; the model never does.
+//! Notes live in one local JSONL file (`~/.repx/notes.jsonl`, or
+//! `$REPX_NOTES`) and are searched by relevance (BM25 over words) and by file
+//! (content hash). Only the human writes them.
 
 use repx_core::Json;
 use std::collections::{HashMap, HashSet};
@@ -17,10 +14,7 @@ pub struct Note {
     pub id: u64,
     /// Unix seconds.
     pub at: u64,
-    /// The note, or the approved answer of a Q&A pair.
     pub text: String,
-    /// For a Q&A pair, the question.
-    pub question: Option<String>,
     /// File the note is about (display name).
     pub file: Option<String>,
     /// Content hash (`0x…`, FNV-1a-64) of that file, to recall it exactly.
@@ -28,20 +22,11 @@ pub struct Note {
 }
 
 impl Note {
-    fn to_json(&self) -> Json {
+    pub fn to_json(&self) -> Json {
         let opt = |v: &Option<String>| v.clone().map_or(Json::Null, Json::Str);
         Json::Object(vec![
             ("id".into(), Json::U64(self.id)),
             ("at".into(), Json::U64(self.at)),
-            (
-                "kind".into(),
-                Json::str(if self.question.is_some() {
-                    "qa"
-                } else {
-                    "note"
-                }),
-            ),
-            ("question".into(), opt(&self.question)),
             ("text".into(), Json::str(self.text.clone())),
             ("file".into(), opt(&self.file)),
             ("hash".into(), opt(&self.hash)),
@@ -50,18 +35,22 @@ impl Note {
 
     fn from_json(j: &Json) -> Option<Note> {
         let s = |k: &str| j.get(k).and_then(Json::as_str).map(str::to_string);
+        let text = s("text")?;
         Some(Note {
             id: j.get("id")?.as_u64()?,
             at: j.get("at").and_then(Json::as_u64).unwrap_or(0),
-            text: s("text")?,
-            question: s("question"),
+            // Files from repX 0.1 could pair a note with a question; keep both.
+            text: match s("question") {
+                Some(q) => format!("{q}: {text}"),
+                None => text,
+            },
             file: s("file"),
             hash: s("hash"),
         })
     }
 }
 
-pub struct Memory {
+pub struct Notebook {
     path: PathBuf,
     pub notes: Vec<Note>,
 }
@@ -73,28 +62,43 @@ fn words(s: &str) -> Vec<String> {
         .collect()
 }
 
-impl Memory {
-    pub fn default_path() -> PathBuf {
-        if let Some(p) = std::env::var_os("REPX_MEMORY") {
-            return PathBuf::from(p);
-        }
-        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
-        home.map_or_else(|| PathBuf::from("remx-memory.jsonl"), PathBuf::from)
+impl Notebook {
+    fn home() -> PathBuf {
+        std::env::var_os("HOME")
+            .or_else(|| std::env::var_os("USERPROFILE"))
+            .map_or_else(|| PathBuf::from("."), PathBuf::from)
             .join(".repx")
-            .join("remx")
-            .join("memory.jsonl")
     }
 
-    /// Load a memory file; a missing file is an empty memory, and lines that
+    pub fn default_path() -> PathBuf {
+        std::env::var_os("REPX_NOTES")
+            .map_or_else(|| Self::home().join("notes.jsonl"), PathBuf::from)
+    }
+
+    /// The analyst's notebook. Until a new file exists, notes saved by repX
+    /// 0.1 are read from their old location; the first write carries them over.
+    pub fn open_default() -> Notebook {
+        let path = Self::default_path();
+        let legacy = Self::home().join("remx").join("memory.jsonl");
+        if std::env::var_os("REPX_NOTES").is_none() && !path.exists() && legacy.exists() {
+            return Notebook {
+                path,
+                notes: Self::load(&legacy).notes,
+            };
+        }
+        Self::load(&path)
+    }
+
+    /// Load a notes file; a missing file is an empty notebook, and lines that
     /// don't parse are skipped (a hand-edited file shouldn't brick recall).
-    pub fn load(path: &Path) -> Memory {
+    pub fn load(path: &Path) -> Notebook {
         let notes = std::fs::read_to_string(path)
             .unwrap_or_default()
             .lines()
             .filter_map(|l| Json::parse(l).ok())
             .filter_map(|j| Note::from_json(&j))
             .collect();
-        Memory {
+        Notebook {
             path: path.to_path_buf(),
             notes,
         }
@@ -115,6 +119,11 @@ impl Memory {
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
         }
+        if !self.path.exists() {
+            self.notes.push(note);
+            self.rewrite()?;
+            return Ok(self.notes.last().map_or(0, |n| n.id));
+        }
         let mut f = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -132,6 +141,12 @@ impl Memory {
         if self.notes.len() == before {
             return Ok(false);
         }
+        self.rewrite()?;
+        Ok(true)
+    }
+
+    /// Write every note to a temporary file, then swap it into place.
+    fn rewrite(&self) -> std::io::Result<()> {
         let tmp = self.path.with_extension("jsonl.tmp");
         let body: String = self
             .notes
@@ -139,8 +154,7 @@ impl Memory {
             .map(|n| format!("{}\n", n.to_json()))
             .collect();
         std::fs::write(&tmp, body)?;
-        std::fs::rename(&tmp, &self.path)?;
-        Ok(true)
+        std::fs::rename(&tmp, &self.path)
     }
 
     /// The `k` most relevant notes: BM25 over words, plus a strong boost for
@@ -149,14 +163,7 @@ impl Memory {
         let docs: Vec<Vec<String>> = self
             .notes
             .iter()
-            .map(|n| {
-                words(&format!(
-                    "{} {} {}",
-                    n.question.as_deref().unwrap_or(""),
-                    n.text,
-                    n.file.as_deref().unwrap_or("")
-                ))
-            })
+            .map(|n| words(&format!("{} {}", n.text, n.file.as_deref().unwrap_or(""))))
             .collect();
         let n = docs.len() as f64;
         let avg = docs.iter().map(Vec::len).sum::<usize>() as f64 / n.max(1.0);
@@ -193,71 +200,6 @@ impl Memory {
         scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.id.cmp(&a.1.id)));
         scored.into_iter().take(k).map(|(_, n)| n).collect()
     }
-
-    /// A prompt section with the recalled notes (empty if none), capped at
-    /// `max_chars`.
-    pub fn context(&self, query: &str, hash: Option<&str>, max_chars: usize) -> String {
-        let hits = self.recall(query, hash, 8);
-        if hits.is_empty() {
-            return String::new();
-        }
-        let mut out = String::from(
-            "## Analyst memory\nNotes the analyst saved earlier (human-approved; may be outdated — prefer fresh evidence when they disagree):\n",
-        );
-        for n in hits {
-            let about = n
-                .file
-                .as_deref()
-                .map(|f| format!(", about {f}"))
-                .unwrap_or_default();
-            let line = match &n.question {
-                Some(q) => format!(
-                    "- [#{}{about}] Q: {} A: {}\n",
-                    n.id,
-                    crate::prompt::sanitize(q, 300),
-                    crate::prompt::sanitize(&n.text, 600)
-                ),
-                None => format!(
-                    "- [#{}{about}] {}\n",
-                    n.id,
-                    crate::prompt::sanitize(&n.text, 600)
-                ),
-            };
-            if out.len() + line.len() > max_chars {
-                break;
-            }
-            out.push_str(&line);
-        }
-        out
-    }
-
-    /// Fine-tuning data: approved Q&A pairs as chat records
-    /// (`{"messages":[system,user,assistant]}`), notes as `{"text":…}`.
-    pub fn export(&self, system: &str) -> String {
-        let msg = |role: &str, c: &str| {
-            Json::Object(vec![
-                ("role".into(), Json::str(role)),
-                ("content".into(), Json::str(c)),
-            ])
-        };
-        self.notes
-            .iter()
-            .map(|n| {
-                let rec = match &n.question {
-                    Some(q) => Json::Object(vec![(
-                        "messages".into(),
-                        Json::Array(vec![
-                            msg("system", system),
-                            msg("user", q),
-                            msg("assistant", &n.text),
-                        ]),
-                    )]),
-                    None => Json::Object(vec![("text".into(), Json::str(n.text.clone()))]),
-                };
-                format!("{rec}\n")
-            })
-            .collect()
-    }
 }
 
 #[cfg(test)]
@@ -270,12 +212,11 @@ mod tests {
         p
     }
 
-    fn note(text: &str, q: Option<&str>, hash: Option<&str>) -> Note {
+    fn note(text: &str, hash: Option<&str>) -> Note {
         Note {
             id: 0,
             at: 1,
             text: text.into(),
-            question: q.map(Into::into),
             file: Some("curl".into()),
             hash: hash.map(Into::into),
         }
@@ -284,46 +225,48 @@ mod tests {
     #[test]
     fn persists_recalls_and_forgets() {
         let p = temp("a");
-        let mut m = Memory::load(&p);
+        let mut m = Notebook::load(&p);
         assert!(m.notes.is_empty());
         m.add(note(
             "func 280 is the license check; it calls func 306",
-            None,
             Some("0xaa"),
         ))
         .unwrap();
-        m.add(note("the TLS stack is BoringSSL", None, Some("0xbb")))
+        m.add(note("the TLS stack is BoringSSL", Some("0xbb")))
             .unwrap();
-        m.add(note(
-            "It walks the import table",
-            Some("what does func 12 do?"),
-            None,
-        ))
-        .unwrap();
+        m.add(note("func 12 walks the import table", None)).unwrap();
         // Reload from disk.
-        let m = Memory::load(&p);
+        let mut m = Notebook::load(&p);
         assert_eq!(m.notes.len(), 3);
-        assert_eq!(
-            m.notes[2].question.as_deref(),
-            Some("what does func 12 do?")
-        );
-        let hits = m.recall("where is the license check", None, 2);
-        assert_eq!(hits[0].id, 1);
+        assert_eq!(m.recall("where is the license check", None, 2)[0].id, 1);
         // Same file outranks word overlap.
         assert_eq!(m.recall("tls", Some("0xaa"), 1)[0].id, 1);
         assert!(m.recall("nothing matches this", None, 3).is_empty());
-        let ctx = m.context("license", None, 2000);
-        assert!(ctx.contains("[#1, about curl] func 280"), "{ctx}");
-        let mut m = m;
         assert!(m.forget(2).unwrap());
         assert!(!m.forget(2).unwrap());
-        assert_eq!(Memory::load(&p).notes.len(), 2);
-        let ex = m.export("SYS");
-        assert!(ex.contains(r#"{"text":"func 280"#), "{ex}");
-        assert!(
-            ex.contains(r#""role":"user","content":"what does func 12 do?""#),
-            "{ex}"
-        );
+        assert_eq!(Notebook::load(&p).notes.len(), 2);
+        std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn old_question_pairs_and_carried_over_notes_survive_the_first_write() {
+        let old = temp("old");
+        std::fs::write(
+            &old,
+            "{\"id\":7,\"question\":\"what is f?\",\"text\":\"a parser\"}\n",
+        )
+        .unwrap();
+        let p = temp("new");
+        let mut m = Notebook {
+            path: p.clone(),
+            notes: Notebook::load(&old).notes,
+        };
+        assert_eq!(m.notes[0].text, "what is f?: a parser");
+        assert_eq!(m.add(note("second", None)).unwrap(), 8);
+        assert_eq!(m.add(note("third", None)).unwrap(), 9);
+        let ids: Vec<u64> = Notebook::load(&p).notes.iter().map(|n| n.id).collect();
+        assert_eq!(ids, [7, 8, 9]);
+        std::fs::remove_file(old).unwrap();
         std::fs::remove_file(p).unwrap();
     }
 
@@ -331,7 +274,7 @@ mod tests {
     fn bad_lines_are_skipped() {
         let p = temp("b");
         std::fs::write(&p, "not json\n{\"id\":4,\"text\":\"ok\"}\n{\"id\":\"x\"}\n").unwrap();
-        let m = Memory::load(&p);
+        let m = Notebook::load(&p);
         assert_eq!(m.notes.len(), 1);
         assert_eq!(m.notes[0].id, 4);
         std::fs::remove_file(p).unwrap();
