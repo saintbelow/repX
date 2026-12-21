@@ -183,6 +183,7 @@ impl Workbench {
             "locate" => self.locate(r),
             "hex" => self.hex(r),
             "map" => Ok(self.map(r)),
+            "peek" => self.peek(r),
             "xrefs" => self.xrefs(r),
             "ask" => Ok(self.ask(r)),
             "behaviour" => Ok(self.behaviour()),
@@ -635,6 +636,46 @@ impl Workbench {
         ]))
     }
 
+    /// What is at an address, short enough for a hover card.
+    fn peek(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        let mut v = vec![("addr", hex(at)), ("name", Json::str(self.name(at)))];
+        if let Some(f) = self.a.functions.get(&at).cloned() {
+            let refs = self.a.xrefs_to(at).len();
+            let belief = self.mind().beliefs(at).into_iter().next();
+            v.push(("kind", Json::str("function")));
+            v.push(("refs", num(refs)));
+            v.push(("size", Json::U64(f.size())));
+            v.push(("belief", belief.map_or(Json::Null, |b| b.to_json())));
+            // Decompiling a huge function would outlast the hover.
+            if f.size() < 8192 {
+                let d = decompile::decompile(&self.a, &f);
+                let line = |l: &decompile::Line| {
+                    Json::Array(vec![num(l.indent as usize), Json::str(l.text.clone())])
+                };
+                v.push((
+                    "lines",
+                    Json::Array(d.lines.iter().take(11).map(line).collect()),
+                ));
+                v.push(("total", num(d.lines.len())));
+            }
+        } else if let Some(n) = self.a.image.imports.get(&at) {
+            v.push(("kind", Json::str("import")));
+            v.push(("text", Json::str(n.clone())));
+        } else if let Some(s) = self.a.image.string(at).filter(|s| s.chars().count() >= 3) {
+            v.push(("kind", Json::str("string")));
+            v.push(("text", Json::str(s.chars().take(300).collect::<String>())));
+        } else if let Some(g) = self.a.image.region(at) {
+            let b = self.a.image.bytes(at);
+            v.push(("kind", Json::str(if g.code { "code" } else { "data" })));
+            v.push(("region", Json::str(g.name.clone())));
+            v.push(("bytes", Json::str(bytes_hex(&b[..b.len().min(48)]))));
+        } else {
+            return Err(format!("nothing is mapped at 0x{at:x}"));
+        }
+        Ok(obj(v))
+    }
+
     /// The whole file as a strip of `bins` cells, for a navigation band. Each
     /// cell is a letter: `c` named code, `f` unnamed code, `i` import stubs,
     /// `x` code in no function, `s` text, `d` data, `z` zeros or not stored.
@@ -987,6 +1028,9 @@ mod tests {
         );
         let q = ask(&mut w, r#"{"do":"ask","q":"who calls malloc?"}"#);
         assert!(q.to_string().contains("new_buffer"), "{q}");
+        let p = ask(&mut w, &format!(r#"{{"do":"peek","addr":"{at}"}}"#));
+        assert!(p.to_string().contains("opens a TCP connection"), "{p}");
+        assert!(p.get("lines").is_some(), "{p}");
         let m = ask(&mut w, r#"{"do":"map","bins":64}"#);
         let cells = m.get("cells").and_then(Json::as_str).unwrap();
         assert!(
@@ -1101,6 +1145,7 @@ mod tests {
             r#"{"do":"function","addr":"0xzz"}"#,
             r#"{"do":"function","addr":18446744073709551615}"#,
             r#"{"do":"hex","addr":"0xffffffffffffffff"}"#,
+            r#"{"do":"peek","addr":"0xffffffffffffffff"}"#,
             r#"{"do":"list","what":"x"}"#,
             r#"{"do":"rename","addr":"0x1000","name":"a b"}"#,
             r#"{"do":"locate","q":""}"#,

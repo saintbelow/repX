@@ -1,6 +1,8 @@
 // The debugger panel: live processes and emulation behind one set of controls.
 // Every command goes to the engine and comes back as a complete state.
 
+import { enter, stagger } from "./liquid.js";
+
 const $ = (id) => document.getElementById(id);
 const hex = (n) => "0x" + BigInt(n).toString(16);
 
@@ -40,7 +42,7 @@ export class Debugger {
     const how = this.how();
     $("start-label").textContent = how === "emulate" ? `Arguments for ${fn?.name || "the function"}` : how === "launch" ? "Command-line arguments" : "Server address";
     $("start-input").placeholder = how === "emulate" ? "numbers, such as 0x10 5" : how === "launch" ? "none" : "127.0.0.1:1234";
-    $("start-go").textContent = how === "emulate" ? `Emulate ${fn?.name || ""}` : how === "launch" ? `Run ${info.title}` : "Connect";
+    $("start-go").lastElementChild.textContent = how === "emulate" ? `Emulate ${fn?.name || ""}` : how === "launch" ? `Run ${info.title}` : "Connect";
     this.breakpoints();
   }
 
@@ -93,7 +95,7 @@ export class Debugger {
   render(s) {
     const { el, clean, jump } = this.ui;
     if (!s.mode) { this.s = null; delete document.body.dataset.session; $("run").hidden = $("dock").hidden = true; this.describe(); this.ui.changed(); return; }
-    const was = this.s;
+    const was = this.s, docked = $("dock").hidden;
     this.s = { ...(s.status === "running" ? was : {}), ...s };
     document.body.dataset.session = s.mode;
     $("run").hidden = false;
@@ -128,6 +130,7 @@ export class Debugger {
       this.dump(this.dumpAt || s.stack[0]?.addr, true);
     }
     $("dock").hidden = !s.registers && !was;
+    if (!was) { enter($("run"), { y: -22 }); if (docked && !$("dock").hidden) enter($("dock"), { y: 90 }); stagger([$("regs"), $("chain"), $("stops")], 70, { x: 40, y: 0 }); }
     this.ui.changed(s);
   }
 

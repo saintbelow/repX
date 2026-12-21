@@ -9,7 +9,7 @@ Either way each palette must pass:
   - at least five clearly different hues among the meaning-bearing colours
   - no two syntax colours close enough to confuse
 """
-import json, math, os, sys
+import json, math, os, re, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 COLORS = "bg panel raise line text dim accent ink second sel hover call jump ret str num kw note".split()
@@ -69,6 +69,36 @@ def problems(name, p):
                 out.append(f"{name}: {a} and {b} look alike ({d:.3f}, needs 0.060)")
     return out
 
+def spring(stiffness, damping, points=28):
+    """The motion of a real spring, as a CSS linear() curve and its length."""
+    w, z = math.sqrt(stiffness), damping / (2 * math.sqrt(stiffness))
+    def at(x):
+        if z >= 1:
+            return 1 - math.exp(-w * x) * (1 + w * x)
+        d = w * math.sqrt(1 - z * z)
+        return 1 - math.exp(-z * w * x) * (math.cos(d * x) + z * w / d * math.sin(d * x))
+    end = -math.log(.004) / (min(z, 1) * w)  # within 0.4% of rest
+    curve = ", ".join(f"{at(end * i / points):.3f}".rstrip("0").rstrip(".") for i in range(points)) + ", 1"
+    return f"linear({curve})", f"{round(end * 1000)}ms"
+
+def icons():
+    d = json.loads(source("icons.json"))
+    d.pop("about")
+    return d
+
+def svg(name, d):
+    stroke, tint = d[name]
+    return (f'<path class="t" d="{tint}"/>' if tint else "") + f'<path d="{stroke}"/>'
+
+def page(path, d):
+    """Fill every <svg class="ic" data-ic="NAME"> in a page, so icons need no script."""
+    text = open(os.path.join(ROOT, path)).read()
+    def fill(m):
+        if m[2] not in d:
+            sys.exit(f"{path}: there is no icon called {m[2]}")
+        return f'{m[1]}{svg(m[2], d)}</svg>'
+    return re.sub(r'(<svg class="ic[^"]*" data-ic="([a-z]+)"[^>]*>).*?</svg>', fill, text)
+
 def css(t):
     lines = [f"/* {NOTICE} */"]
     def colors(p):
@@ -76,12 +106,14 @@ def css(t):
         return f"color-scheme: {'dark' if p['dark'] else 'light'}; {v};"
     def shape(s):
         return " ".join(f"--{k}: {v};" for k, v in s.items())
+    def motion(n):
+        return " ".join(f"--{k}: {c}; --{k}-ms: {ms};" for k, v in t["motion"][n].items() for c, ms in [spring(*v)])
     pick = lambda path: t["themes"][path.split("/")[0]]["palettes"][path.split("/")[1]]
     dark, light = t["default"]["dark"], t["default"]["light"]
-    lines.append(f":root {{ {shape(t['themes'][dark.split('/')[0]]['shape'])} {colors(pick(dark))} }}")
+    lines.append(f":root {{ {shape(t['themes'][dark.split('/')[0]]['shape'])} {motion(dark.split('/')[0])} {colors(pick(dark))} }}")
     lines.append(f"@media (prefers-color-scheme: light) {{ :root {{ {colors(pick(light))} }} }}")
     for n, th in t["themes"].items():
-        lines.append(f'[data-theme="{n}"] {{ {shape(th["shape"])} }}')
+        lines.append(f'[data-theme="{n}"] {{ {shape(th["shape"])} {motion(n)} }}')
         for m, p in th["palettes"].items():
             lines.append(f'[data-palette="{n}/{m}"] {{ {colors(p)} }}')
     return "\n".join(lines) + "\n" + source("shared.css")
@@ -90,8 +122,8 @@ def source(name):
     return open(os.path.join(ROOT, "design", name)).read()
 
 def js(t):
-    themes = [{"id": n, "label": th["label"], "about": th["about"],
-               "palettes": [{"id": f"{n}/{m}", "label": p["label"], "dark": p["dark"], "swatch": [p[c] for c in ("bg", "accent", "second", "call", "jump", "ret", "str", "num", "kw")]} for m, p in th["palettes"].items()]}
+    themes = [{"id": n, "label": th["label"], "about": th["about"], "shape": th["shape"], "motion": t["motion"][n],
+               "palettes": [{"id": f"{n}/{m}", "label": p["label"], "dark": p["dark"], "colors": {c: p[c] for c in COLORS}, "swatch": [p[c] for c in ("bg", "accent", "second", "call", "jump", "ret", "str", "num", "kw")]} for m, p in th["palettes"].items()]}
               for n, th in t["themes"].items()]
     return f"// {NOTICE}\nexport const DEFAULT = {json.dumps(t['default'])};\nexport const THEMES = {json.dumps(themes, indent=1)};\n"
 
@@ -113,7 +145,12 @@ def main():
     for where in ("crates/repx-cli/gui", "site"):
         files[f"{where}/themes.css"] = css(t)
         files[f"{where}/themes.js"] = js(t)
-        files[f"{where}/theme.js"] = f"// {NOTICE.replace('tokens.json', 'theme.js')}\n" + source("theme.js")
+        for name in ("theme.js", "liquid.js", "fluid.js"):
+            files[f"{where}/{name}"] = f"// {NOTICE.replace('tokens.json', name)}\n" + source(name)
+        files[f"{where}/icons.js"] = f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\n"
+    for path in ("crates/repx-cli/gui/index.html", "site/index.html", "site/atlas/index.html", "site/design/index.html"):
+        if os.path.exists(os.path.join(ROOT, path)):
+            files[path] = page(path, icons())
     for path, text in files.items():
         full = os.path.join(ROOT, path)
         old = open(full).read() if os.path.exists(full) else None
@@ -125,7 +162,7 @@ def main():
     if bad:
         sys.exit("\n".join(bad))
     n = sum(len(th["palettes"]) for th in t["themes"].values())
-    print(f"{len(t['themes'])} themes, {n} palettes: contrast, hues and separation all pass")
+    print(f"{len(t['themes'])} themes, {n} palettes: contrast, hues and separation all pass; {len(icons())} icons")
 
 if __name__ == "__main__":
     main()

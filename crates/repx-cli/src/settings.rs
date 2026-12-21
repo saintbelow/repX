@@ -51,13 +51,22 @@ pub fn effects() -> bool {
     )
 }
 
-pub fn save(theme: Option<&str>, effects: bool) -> Result<(), String> {
+/// Whether interfaces should animate; `None` follows the system.
+pub fn motion() -> Option<bool> {
+    match load()?.get("motion") {
+        Some(Json::Bool(b)) => Some(*b),
+        _ => None,
+    }
+}
+
+pub fn save(theme: Option<&str>, effects: bool, motion: Option<bool>) -> Result<(), String> {
     let mut v = vec![];
     if let Some(t) = theme {
         let p = find(t).ok_or_else(|| format!("there is no theme {t:?}"))?;
         v.push(("theme".to_string(), Json::str(p.id)));
     }
     v.push(("effects".to_string(), Json::Bool(effects)));
+    v.extend(motion.map(|m| ("motion".to_string(), Json::Bool(m))));
     let path = path();
     let write = || {
         if let Some(d) = path.parent() {
@@ -72,8 +81,8 @@ pub fn save(theme: Option<&str>, effects: bool) -> Result<(), String> {
 pub fn run_theme(args: &Args) -> ExitCode {
     if let Some(name) = args.at(1) {
         let saved = match (name, find(name)) {
-            ("auto", _) => save(None, effects()),
-            (_, Some(p)) => save(Some(p.id), effects()),
+            ("auto", _) => save(None, effects(), motion()),
+            (_, Some(p)) => save(Some(p.id), effects(), motion()),
             _ => Err(format!("there is no theme {name:?}; run `repx theme`")),
         };
         if let Err(e) = saved {

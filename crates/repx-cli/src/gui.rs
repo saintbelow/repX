@@ -15,7 +15,7 @@ use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 9] = [
+const ASSETS: [(&str, &str, &str); 12] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -40,6 +40,21 @@ const ASSETS: [(&str, &str, &str); 9] = [
         "/map.js",
         "text/javascript; charset=utf-8",
         include_str!("../gui/map.js"),
+    ),
+    (
+        "/liquid.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/liquid.js"),
+    ),
+    (
+        "/fluid.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/fluid.js"),
+    ),
+    (
+        "/icons.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/icons.js"),
     ),
     (
         "/theme.js",
@@ -225,6 +240,10 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                     settings::theme().map_or(Json::Null, |p| Json::str(p.id)),
                 ),
                 ("effects".into(), Json::Bool(settings::effects())),
+                (
+                    "motion".into(),
+                    settings::motion().map_or(Json::Null, Json::Bool),
+                ),
             ]),
         ),
         ("POST", "/api/settings") if typed("application/json") => {
@@ -232,7 +251,11 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
             let effects = !matches!(r.get("effects"), Some(Json::Bool(false)));
-            match settings::save(r.get("theme").and_then(Json::as_str), effects) {
+            let motion = match r.get("motion") {
+                Some(Json::Bool(m)) => Some(*m),
+                _ => None,
+            };
+            match settings::save(r.get("theme").and_then(Json::as_str), effects, motion) {
                 Ok(()) => json(s, "200 OK", &Json::Object(vec![])),
                 Err(e) => error(s, "200 OK", &e),
             }

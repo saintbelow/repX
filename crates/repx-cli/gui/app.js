@@ -4,6 +4,8 @@
 import { Graph } from "./graph.js";
 import { Band } from "./map.js";
 import { Debugger, shade } from "./debug.js";
+import { fluid } from "./fluid.js";
+import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
 import { attachPicker, setTheme, startThemes } from "./theme.js";
 import { DEFAULT } from "./themes.js";
 
@@ -61,9 +63,12 @@ async function connect() {
 
 class VList {
   constructor(root, render, pick) {
-    [this.root, this.render, this.rows, this.sel] = [root, render, [], -1];
+    [this.root, this.render, this.rows, this.sel, this.at_] = [root, render, [], -1, -1];
     this.inner = el("div");
+    this.body = el("div", "rows");
     root.append(this.inner);
+    this.marks = { sel: new Runner(this.inner, "sel"), pc: new Runner(this.inner, "pc") };
+    this.inner.append(this.body);
     root.addEventListener("scroll", () => this.paint(), { passive: true });
     new ResizeObserver(() => this.paint()).observe(root);
     root.addEventListener("click", (e) => { const i = this.at(e); if (i >= 0) pick(i, e.target.closest(".link") ? "link" : e.target.closest(".g") ? "gutter" : "click", e.target.closest(".link")); });
@@ -76,7 +81,7 @@ class VList {
     });
   }
   at(e) { const r = e.target.closest(".row"); return r ? Number(r.dataset.i) : -1; }
-  set(rows) { this.rows = rows; this.sel = -1; this.twin = -1; this.inner.style.height = rows.length * 20 + "px"; this.root.scrollTop = 0; this.paint(); }
+  set(rows) { this.rows = rows; this.sel = -1; this.twin = -1; this.marks.sel.to(null); this.marks.pc.to(null); this.inner.style.height = rows.length * 20 + "px"; this.root.scrollTop = 0; this.paint(); }
   select(i, show = true) {
     this.sel = i;
     if (show && i >= 0) {
@@ -93,13 +98,18 @@ class VList {
       r.classList.add("row");
       if (i === this.sel) { r.classList.add("sel"); r.setAttribute("aria-selected", "true"); }
       if (i === this.twin) r.classList.add("twin");
+      if (i === this.at_) r.classList.add("pc");
       r.setAttribute("role", "option");
       r.dataset.i = i;
       r.style.top = i * 20 + "px";
       out.push(r);
     }
-    this.inner.replaceChildren(...out);
+    this.body.replaceChildren(...out);
+    this.marks.sel.to(this.sel >= 0 && this.sel !== this.at_ ? this.sel * 20 : null);
+    this.marks.pc.to(this.at_ >= 0 ? this.at_ * 20 : null);
   }
+  /** Mark row `i` as where the program is. */
+  here(i) { this.at_ = i; this.paint(); }
 }
 
 // ---- state ----
@@ -108,7 +118,7 @@ let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "
 const status = (s) => { $("status").textContent = s; };
 async function ask(request, quietly) {
   const r = await api.call(request);
-  if (r.error) { if (!quietly) status(r.error); throw new Error(r.error); }
+  if (r.error) { if (!quietly) { status(r.error); toast(r.error, { icon: "warn", kind: "bad" }); } throw new Error(r.error); }
   return r;
 }
 const quiet = (p) => p.catch(() => {});
@@ -118,17 +128,18 @@ const big = (a) => BigInt(a);
 
 const list = new VList($("list"), (r) => {
   const label = which === "strings" ? JSON.stringify(r.name) : r.name;
-  const e = el("div", "", el("i", which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named ? "c" : ""), el("span", "a", r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", r.refs ? "×" + r.refs : ""));
+  const e = el("div", "", icon(which === "strings" ? "string" : which === "imports" || r.thunk ? "import" : "function", which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named ? "c" : "u"), el("span", "a", r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", r.refs ? "×" + r.refs : ""));
   e.title = clean(r.name);
   return e;
 }, (i, how) => { list.select(i); if (how !== "key") quiet(go(list.rows[i].addr)); });
 
-let asked = 0;
+let asked = 0, fresh = false;
 async function fill() {
   const mine = ++asked;
   const r = await ask({ do: "list", what: which, filter: $("filter").value });
   if (mine !== asked) return; // a newer filter won
   list.set(r.rows);
+  if (fresh) { stagger(list.body.children, 14, { x: -18, y: 0 }); fresh = false; }
   $("count").textContent = r.total.toLocaleString();
   mark();
 }
@@ -180,7 +191,7 @@ const listing = new VList($("listing"), (r, i) => {
   if (r.label) return el("div", "label", el("span", "g"), " ".repeat(10), ...drawn, " " + r.label);
   const margin = el("span", "g" + (dbg.stops.has(r.a) ? " on" : ""));
   margin.title = "Breakpoint (F2)";
-  const e = el("div", r.a === pc ? "pc" : "", margin, el("span", "a", r.a.slice(2).padStart(9) + " "));
+  const e = el("div", "", margin, el("span", "a", r.a.slice(2).padStart(9) + " "));
   e.append(...drawn, " ", ...spans(pieces(r)));
   if (r.a === pc) { const h = dbg.hint(r.o); if (h) e.append(el("span", "hint", clean(h))); }
   return e;
@@ -192,7 +203,7 @@ const listing = new VList($("listing"), (r, i) => {
 });
 
 const WORDS = new Set("if else while do return switch case break continue goto void noreturn char i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 v128".split(" "));
-function paintC(line) {
+function paintC(line, names = fn.names) {
   const out = [["  ".repeat(line.i), ""]];
   for (const [t] of line.t.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*|[A-Za-z_][\w:.$]*|\d\w*|\s+|./gu)) {
     const c = t[0];
@@ -200,12 +211,12 @@ function paintC(line) {
     else if (t.startsWith("//")) out.push([clean(t), "dim"]);
     else if (c >= "0" && c <= "9") out.push([t, "num"]);
     else if (WORDS.has(t)) out.push([t, "kw"]);
-    else if (Object.hasOwn(fn.names, t)) out.push([t, "call", fn.names[t]]);
+    else if (Object.hasOwn(names, t)) out.push([t, "call", names[t]]);
     else out.push([clean(t), ""]);
   }
   return out;
 }
-const pseudo = new VList($("pseudo"), (r, i) => el("div", r.note ? "note" : i === pseudo.at ? "pc" : "", ...(r.note ? [r.note] : spans(paintC(r)))),
+const pseudo = new VList($("pseudo"), (r) => el("div", r.note ? "note" : "", ...(r.note ? [r.note] : spans(paintC(r)))),
   (i, how, link) => {
     const r = pseudo.rows[i];
     pseudo.select(i);
@@ -270,8 +281,9 @@ async function load(addr, at) {
   listing.lanes = null;
   listing.set(fn.blocks.flatMap((b) => [...(targets.has(b.a) ? [{ label: "loc_" + b.a.slice(2) + ":", a: null }] : []), ...b.insns]));
   listing.lanes = lanes(listing.rows);
-  pseudo.at = pc ? lineFor(pc) : -1;
+  listing.at_ = listing.rows.findIndex((r) => r.a && r.a === pc);
   pseudo.set([...fn.notes.map((n) => ({ note: "// note: " + n, i: 0, t: "" })), ...fn.pseudo]);
+  pseudo.at_ = listing.at_ >= 0 ? lineFor(pc) : -1;
   graph.set(fn.blocks, (b) => [Object.assign([["loc_" + b.a.slice(2) + ":", "label"]], {}), ...b.insns.map((i) => Object.assign([[i.a.slice(2) + "  ", "a"], ...pieces(i)], { addr: i.a }))]);
   heading();
   about();
@@ -302,8 +314,9 @@ async function back() {
   await load(t.f, t.at);
 }
 function setView(v) {
+  const from = view;
   view = v;
-  for (const b of $("views").children) b.setAttribute("aria-pressed", String(b.dataset.view === v));
+  for (const b of $("views").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
   document.body.dataset.view = v;
   const split = v === "read" || v === "debug";
   $("listing").hidden = $("pseudo").hidden = document.querySelector("[data-resize=listing]").hidden = !split;
@@ -313,29 +326,41 @@ function setView(v) {
   $("run").hidden = !dbg.active;
   $("dock").hidden = !(dbg.active && v === "debug");
   if (v === "debug") dbg.describe();
+  if (v !== from) {
+    // The new view arrives from the side its tab is on.
+    const order = ["read", "graph", "hex", "debug"], x = order.indexOf(v) > order.indexOf(from) ? 44 : -44;
+    for (const id of ["listing", "pseudo", "graph", "hex"]) if (!$(id).hidden && !(from === "debug" && v === "read") && !(from === "read" && v === "debug")) enter($(id), { x, y: 0 });
+    if (v === "debug" || from === "debug") { stagger([...$("info").children].filter((e) => e.offsetHeight), 55, { x: 30, y: 0 }); if (!$("dock").hidden) enter($("dock"), { y: 60 }); }
+  }
   if (v === "hex") quiet(showHex(sel || hexAt || fn?.addr || info.regions[0]?.addr)); else if (fn) heading();
 }
 
 // ---- right: details ----
 
 /** A heading whose name keeps its case: labels may be shown in capitals. */
-const title = (text, name) => el("h2", "rx-label", text, el("span", "exact", clean(name)));
-const button = (label, act) => { const b = el("button", "rx-key", label); b.addEventListener("click", act); return b; };
-const jump = (addr, text, cls = "") => { const s = el("button", "go " + cls, clean(text)); s.addEventListener("click", () => quiet(go(addr))); return s; };
+const title = (pic, text, name) => el("h2", "rx-label", icon(pic), text, el("span", "exact", clean(name)));
+const button = (label, act, pic) => { const b = el("button", "rx-key", pic ? icon(pic) : null, label); b.addEventListener("click", act); return b; };
+const jump = (addr, text, cls = "") => { const s = el("button", "go " + cls, clean(text)); s.dataset.go = addr; s.addEventListener("click", () => quiet(go(addr))); return s; };
+
+/** A picture for a behaviour, from what its claim is about. */
+function topicIcon(b) {
+  const about = `${b.id} ${b.claim}`.toLowerCase();
+  return [["network", /network|connect|host|socket|download|http|tcp/], ["crypto", /crypt|hash|key|xor|checksum|cipher|encod/], ["debug", /debug|trace/], ["process", /process|command|runs |thread|inject|execut/], ["file", /file|director|read|writ/], ["memory", /memor|alloc|buffer|cop(y|ies)/], ["info", /help|version|print/], ["options", /option|argument|sort/], ["warn", /error|problem|abort|ends/]].find(([, r]) => r.test(about))?.[0] || "function";
+}
 
 function about() {
   const box = $("about");
-  box.replaceChildren(el("h2", "rx-label", "What it does"));
+  box.replaceChildren(el("h2", "rx-label", icon("identify"), "What it does"));
   if (!fn.beliefs.length) box.append(el("p", "dim", "Nothing here matches a behaviour repX knows."));
   for (const b of fn.beliefs) {
     const gauge = el("span", "rx-gauge");
     gauge.style.setProperty("--v", b.confidence);
-    box.append(el("p", "claim", gauge, el("b", "", clean(b.claim)), el("span", "", Math.round(b.confidence * 100) + "%")));
+    box.append(el("p", "claim", gauge, icon(topicIcon(b)), el("b", "", clean(b.claim)), el("span", "", Math.round(b.confidence * 100) + "%")));
     box.append(el("ul", "evidence", ...b.evidence.map((e) => { return el("li", "", jump(e.addr, e.addr.slice(2)), " " + clean(e.text)); })));
   }
   const acts = el("div", "actions");
-  if (fn.suggested) acts.append(button(`Name it ${fn.suggested}`, () => quiet(rename(fn.addr, fn.suggested))));
-  acts.append(button("Rename…", () => promptRename(fn.addr)), button("Similar functions", () => quiet(question(`functions similar to ${fn.addr}`))));
+  if (fn.suggested) acts.append(button(`Name it ${fn.suggested}`, () => quiet(rename(fn.addr, fn.suggested)), "check"));
+  acts.append(button("Rename", () => promptRename(fn.addr), "rename"), button("Similar", () => quiet(question(`functions similar to ${fn.addr}`)), "similar"));
   box.append(acts);
 }
 
@@ -344,7 +369,7 @@ async function references(addr) {
   const r = await ask({ do: "xrefs", addr });
   shownRefs = addr;
   const box = $("refs");
-  box.replaceChildren(title(`${r.rows.length} reference${r.rows.length === 1 ? "" : "s"} to `, r.name));
+  box.replaceChildren(title("xref", `${r.rows.length} reference${r.rows.length === 1 ? "" : "s"} to `, r.name));
   box.append(el("ul", "", ...r.rows.slice(0, 200).map((x) => el("li", "", jump(x.from, `${x.name}+0x${x.offset.toString(16)}`), el("span", "dim", " " + x.kind)))));
   if (r.rows.length > 200) box.append(el("p", "dim", `${r.rows.length - 200} more not shown`));
 }
@@ -353,15 +378,15 @@ async function details() {
   const box = $("patches"), here = sel, i = listing.rows.find((r) => r.a === here);
   const p = await ask({ do: "patches" }).catch(() => null);
   if (!p || here !== sel) return; // the selection moved on meanwhile
-  box.replaceChildren(title(here ? "At " : "Patches", here || ""));
+  box.replaceChildren(title("patch", here ? "At " : "Patches", here || ""));
   if (i && i.m) {
     box.append(el("div", "mono", clean(`${i.m} ${i.o}`)), el("div", "mono dim", i.b.match(/../g).join(" ")));
-    const acts = el("div", "actions", button("Comment…", () => promptComment(sel)), button("Edit bytes…", () => promptBytes(sel, i.b)), button("Remove (nop)", () => quiet(patch({ addr: sel, nop: true }))));
-    if (i.f === "branch") acts.append(button("Invert jump", () => quiet(patch({ addr: sel, invert: true }))));
+    const acts = el("div", "actions", button("Comment", () => promptComment(sel), "comment"), button("Edit bytes", () => promptBytes(sel, i.b), "patch"), button("Remove (nop)", () => quiet(patch({ addr: sel, nop: true })), "nop"));
+    if (i.f === "branch") acts.append(button("Invert jump", () => quiet(patch({ addr: sel, invert: true })), "invert"));
     box.append(acts);
   }
   if (p.rows.length) {
-    box.append(el("h2", "rx-label", `${p.rows.length} patch${p.rows.length === 1 ? "" : "es"}`), el("ul", "", ...p.rows.map((x) => el("li", "", jump(x.addr, x.addr.slice(2)), el("span", "mono", ` ${x.old} → ${x.new}`)))), el("div", "actions", button("Undo last", () => quiet(patch(null)))));
+    box.append(el("h2", "rx-label", `${p.rows.length} patch${p.rows.length === 1 ? "" : "es"}`), el("ul", "", ...p.rows.map((x) => el("li", "", jump(x.addr, x.addr.slice(2)), el("span", "mono", ` ${x.old} → ${x.new}`)))), el("div", "actions", button("Undo last", () => quiet(patch(null)), "undo")));
     for (const n of p.notes) box.append(el("p", "note", n));
   }
   $("save").hidden = !p.rows.length;
@@ -372,11 +397,13 @@ async function patch(change) {
   await load(fn.addr, at).catch(() => load(info.start, info.start));
   quiet(fill());
   status(change ? `Patched ${change.addr}. Your original file is unchanged.` : "Undone");
+  if (change) toast(`Patched ${change.addr}. Your original file is unchanged.`, { icon: "patch", kind: "good", action: { name: "Undo", act: () => quiet(patch(null)) } });
 }
 async function rename(addr, name) {
   const r = await ask({ do: "rename", addr, name });
   await Promise.all([fill(), load(fn.addr, sel)]);
   status(`${addr} is now ${r.name}`);
+  toast(`Now called ${clean(r.name)}`, { icon: "rename", kind: "good" });
 }
 
 // ---- questions ----
@@ -404,12 +431,15 @@ async function question(q) {
 
 // ---- prompts and keys ----
 
+/** The selected row on screen, to open things from. */
+const row_ = () => $("listing").querySelector(".row.sel, .row.pc");
+
 function prompt(label, value, act) {
   const d = $("prompt"), input = $("prompt-input");
   $("prompt-label").textContent = label;
   $("prompt-error").textContent = "";
   input.value = value;
-  d.showModal();
+  openDialog(d, document.activeElement !== document.body ? document.activeElement : row_());
   input.select();
   d.querySelector("form").onsubmit = async (e) => {
     if (e.submitter?.value === "cancel") return;
@@ -436,20 +466,21 @@ const dbg = new Debugger({
       const before = pc;
       pc = s.inside ? s.pc : null;
       if (s.inside && (outside || !listing.rows.some((r) => r.a === pc))) await load(pc, pc).catch(() => {});
-      if (s.inside) { pseudo.at = lineFor(pc); if (pc !== before) choose(pc, "debugger"); }
+      if (s.inside) { pseudo.at_ = lineFor(pc); if (pc !== before) choose(pc, "debugger"); }
       else if (s.code) {
         // Somewhere else in the process, such as a system library.
         outside = true;
         listing.lanes = null;
         pc = s.code[0]?.a;
         listing.set(s.code.map((c) => { const [m, ...o] = c.t.split(" "); return { a: c.a, m, o: o.join(" ") }; }));
-        pseudo.at = -1;
+        pseudo.at_ = -1;
         pseudo.set([{ note: "// outside this file; use Out to come back", i: 0, t: "" }]);
         $("name").textContent = s.frames[0]?.name || s.pc;
         $("facts").textContent = "outside this file";
       }
-    } else if (!s) { pc = null; pseudo.at = -1; if (outside && fn) await load(fn.addr, fn.addr).catch(() => {}); }
+    } else if (!s) { pc = null; pseudo.at_ = -1; if (outside && fn) await load(fn.addr, fn.addr).catch(() => {}); }
     graph.pc = pc;
+    listing.at_ = pc ? listing.rows.findIndex((r) => r.a === pc) : -1;
     band.mark("pc", s?.inside ? pc : null);
     listing.paint(); pseudo.paint(); graph.draw();
   },
@@ -463,30 +494,30 @@ function where(addr) {
 
 const debugging = (act) => () => { setView("debug"); return dbg.act(act); };
 const COMMANDS = [
-  ["View: Read", "1", () => setView("read")], ["View: Graph", "2", () => setView("graph")], ["View: Bytes", "3", () => setView("hex")], ["View: Debug", "4", () => setView("debug")],
-  ["Rename this function", "n", () => promptRename(fn.addr)], ["Comment here", ";", () => promptComment(sel)], ["References to this", "x", () => references(row()?.t || sel || fn.addr)], ["Ask a question", "?", () => { if (view === "debug") setView("read"); $("q").focus(); }],
-  ["Debug: emulate this function", "", () => { setView("debug"); return dbg.start("emulate"); }], ["Debug: toggle breakpoint", "F2", () => dbg.toggle(sel)], ["Debug: run to here", "F4", () => dbg.act("to", { addr: sel })],
-  ["Debug: continue", "F9", debugging("go")], ["Debug: step into", "F7", debugging("step")], ["Debug: step over", "F8", debugging("over")], ["Debug: step out", "Ctrl F9", debugging("out")], ["Debug: step back", "Shift F7", debugging("back")], ["Debug: rewind", "Shift F9", debugging("rewind")], ["Debug: pause", "p", debugging("pause")],
-  ["Choose a theme", "", () => $("themes").click()], ["Follow the system theme", "", () => setTheme(null)], ["Open a file", "", () => $("picker").click()],
+  ["View: Read", "1", () => setView("read"), "read"], ["View: Graph", "2", () => setView("graph"), "graph"], ["View: Bytes", "3", () => setView("hex"), "bytes"], ["View: Debug", "4", () => setView("debug"), "debug"],
+  ["Rename this function", "n", () => promptRename(fn.addr), "rename"], ["Comment here", ";", () => promptComment(sel), "comment"], ["References to this", "x", () => references(row()?.t || sel || fn.addr), "xref"], ["Ask a question", "?", () => { if (view === "debug") setView("read"); $("q").focus(); }, "ask"],
+  ["Debug: emulate this function", "", () => { setView("debug"); return dbg.start("emulate"); }, "emulate"], ["Debug: toggle breakpoint", "F2", () => dbg.toggle(sel), "breakpoint"], ["Debug: run to here", "F4", () => dbg.act("to", { addr: sel }), "go"],
+  ["Debug: continue", "F9", debugging("go"), "go"], ["Debug: step into", "F7", debugging("step"), "into"], ["Debug: step over", "F8", debugging("over"), "over"], ["Debug: step out", "Ctrl F9", debugging("out"), "out"], ["Debug: step back", "Shift F7", debugging("back"), "back"], ["Debug: rewind", "Shift F9", debugging("rewind"), "rewind"], ["Debug: pause", "p", debugging("pause"), "pause"],
+  ["Choose a theme", "", () => $("themes").click(), "theme"], ["Follow the system theme", "", () => setTheme(null), "system"], ["Open a file", "", () => $("picker").click(), "open"],
 ];
 const row = () => listing.rows.find((r) => r.a === sel);
 let found = [], pick = 0, search = 0;
 async function look() {
   const mine = ++search, q = $("goto-input").value.trim(), low = q.toLowerCase();
-  const commands = COMMANDS.filter(([n]) => !q || n.toLowerCase().includes(low)).map(([n, k, act]) => ({ name: n, side: k, act }));
-  const functions = q && info ? (await ask({ do: "list", what: "functions", filter: q, limit: 40 }, true).catch(() => ({ rows: [] }))).rows.sort((a, b) => (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) || a.name.length - b.name.length).map((f) => ({ name: f.name, side: f.addr, act: () => go(f.addr) })) : [];
+  const commands = COMMANDS.filter(([n]) => !q || n.toLowerCase().includes(low)).map(([n, k, act, pic]) => ({ name: n, side: k, act, pic }));
+  const functions = q && info ? (await ask({ do: "list", what: "functions", filter: q, limit: 40 }, true).catch(() => ({ rows: [] }))).rows.sort((a, b) => (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) || a.name.length - b.name.length).map((f) => ({ name: f.name, side: f.addr, pic: f.thunk ? "import" : "function", act: () => go(f.addr) })) : [];
   if (mine !== search) return;
-  const address = /^(0x)?[0-9a-f]{3,16}$/i.test(q) && !functions.some((f) => f.name === q) ? [{ name: `Go to address ${q}`, side: "", act: () => go(q) }] : [];
+  const address = /^(0x)?[0-9a-f]{3,16}$/i.test(q) && !functions.some((f) => f.name === q) ? [{ name: `Go to address ${q}`, side: "", pic: "right", act: () => go(q) }] : [];
   found = [...address, ...functions, ...commands].slice(0, 60);
   pick = 0;
   paintFound();
 }
 function paintFound() {
-  $("found").replaceChildren(...found.map((f, i) => { const li = el("li", "", el("span", "", clean(f.name)), el("span", "mono", f.side)); li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === pick)); li.addEventListener("click", () => choice(i)); return li; }));
+  $("found").replaceChildren(...found.map((f, i) => { const li = el("li", "", icon(f.pic || "right"), el("span", "", clean(f.name)), el("span", "mono", f.side)); li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(i === pick)); li.addEventListener("click", () => choice(i)); return li; }));
   $("found").children[pick]?.scrollIntoView({ block: "nearest" });
 }
 function choice(i) { const f = found[i]; $("finder").close(); if (f) quiet(Promise.resolve(f.act())); }
-function openFinder() { $("goto-input").value = ""; $("finder").showModal(); look(); }
+function openFinder() { $("goto-input").value = ""; openDialog($("finder"), $("find").offsetWidth ? $("find") : null); look(); }
 $("find").addEventListener("click", openFinder);
 $("goto-input").addEventListener("input", look);
 $("goto-input").addEventListener("keydown", (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && found.length) { e.preventDefault(); pick = (pick + d + found.length) % found.length; paintFound(); } });
@@ -494,7 +525,7 @@ $("goto").addEventListener("submit", async (e) => { e.preventDefault(); await lo
 
 addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!$("finder").open) openFinder(); return; }
-  if (!info || $("prompt").open || $("finder").open) return;
+  if (!info || $("prompt").open || $("finder").open || document.querySelector(".rx-pop:popover-open:not(.rx-peek)")) return;
   const f = { F2: () => dbg.toggle(sel), F4: () => dbg.act("to", { addr: sel }), F7: () => dbg.act(e.shiftKey ? "back" : "step"), F8: () => dbg.act("over"), F9: () => dbg.act(e.shiftKey ? "rewind" : e.ctrlKey ? "out" : "go") }[e.key];
   if (f && (e.key === "F2" || dbg.active)) { e.preventDefault(); return quiet(Promise.resolve(f())); }
   if (e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -508,9 +539,62 @@ addEventListener("keydown", (e) => {
   if (act) { e.preventDefault(); act(); }
 });
 
-for (const b of $("views").children) b.addEventListener("click", () => setView(b.dataset.view));
+// ---- right-click menus and hover cards ----
+
+const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast("Copied", { icon: "copy", kind: "good", ms: 1600 }), () => {});
+function codeMenu(at) {
+  const r = row();
+  if (!r?.m) return;
+  menu(at, [
+    { icon: "right", name: r.f === "call" ? `Go to ${clean(r.c || r.t || "")}` : "Follow", keys: "Enter", off: !r.t, act: () => quiet(go(r.t)) },
+    { icon: "xref", name: "References", keys: "x", act: () => quiet(references(r.t || sel)) },
+    { icon: "bytes", name: "Show as bytes", act: () => { setView("hex"); } },
+    null,
+    { icon: "breakpoint", name: dbg.stops.has(sel) ? "Remove breakpoint" : "Set breakpoint", keys: "F2", act: () => dbg.toggle(sel) },
+    { icon: "go", name: "Run to here", keys: "F4", off: dbg.s?.status !== "stopped", act: () => dbg.act("to", { addr: sel }) },
+    { icon: "emulate", name: "Emulate this function", off: dbg.active, act: () => { setView("debug"); quiet(Promise.resolve(dbg.start("emulate"))); } },
+    null,
+    { icon: "comment", name: "Comment", keys: ";", act: () => promptComment(sel) },
+    { icon: "patch", name: "Edit bytes", act: () => promptBytes(sel, r.b) },
+    { icon: "invert", name: "Invert jump", off: r.f !== "branch", act: () => quiet(patch({ addr: sel, invert: true })) },
+    { icon: "nop", name: "Remove instruction", act: () => quiet(patch({ addr: sel, nop: true })) },
+    null,
+    { icon: "copy", name: "Copy address", act: () => copy(sel) },
+    { icon: "copy", name: "Copy instruction", act: () => copy(`${r.m} ${r.o}`.trim()) },
+  ], "Instruction");
+}
+const nameMenu = (at, addr, name) => menu(at, [
+  { icon: "right", name: "Open", keys: "Enter", act: () => quiet(go(addr)) },
+  { icon: "xref", name: "References", act: () => quiet(references(addr)) },
+  { icon: "rename", name: "Rename", off: which !== "functions", act: () => prompt(`Name for ${addr} (empty restores the original)`, name, (v) => rename(addr, v)) },
+  { icon: "similar", name: "Similar functions", off: which !== "functions", act: () => { if (view === "debug") setView("read"); quiet(question(`functions similar to ${addr}`)); } },
+  null,
+  { icon: "copy", name: "Copy name", act: () => copy(name) },
+  { icon: "copy", name: "Copy address", act: () => copy(addr) },
+], "Item");
+for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]) v.root.addEventListener("contextmenu", (e) => {
+  const i = v.at(e), r = v.rows[i >= 0 ? i : v.sel];
+  if (!r) return;
+  e.preventDefault();
+  // The menu key has no pointer position; open beside the row instead.
+  const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : v.root.querySelector(".row.sel, .row.pc")?.getBoundingClientRect();
+  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); open_(at); } else { v.select(i >= 0 ? i : v.sel, false); nameMenu(at, r.addr, r.name); }
+});
+peek("[data-go]", async (t) => {
+  const p = await ask({ do: "peek", addr: t.dataset.go }, true), pic = { function: "function", import: "import", string: "string", code: "read", data: "bytes" }[p.kind];
+  const head = el("div", "peek-head rx-rise", icon(pic), el("b", "", clean(p.name)), el("span", "dim", p.kind === "function" ? `${p.size} bytes · ${p.refs} reference${p.refs === 1 ? "" : "s"}` : p.kind === "import" ? "from another library" : p.region || p.kind));
+  const out = el("div", "", head);
+  if (p.belief) out.append(el("p", "peek-belief rx-rise", icon(topicIcon(p.belief)), clean(p.belief.claim)));
+  if (p.lines) { const pre = el("div", "peek-code rx-rise"); for (const [i, l] of p.lines) pre.append(el("div", "", ...spans(paintC({ i, t: l }, {})))); if (p.total > p.lines.length) pre.append(el("div", "dim", `${p.total - p.lines.length} more lines`)); out.append(pre); }
+  if (p.text) out.append(el("div", "rx-rise " + (p.kind === "string" ? "str" : ""), p.kind === "string" ? JSON.stringify(p.text) : clean(p.text)));
+  if (p.bytes) out.append(el("div", "rx-rise", ...p.bytes.match(/../g).map((x) => el("span", shade(x), x + " "))));
+  return out;
+});
+
+for (const b of $("views").querySelectorAll("button")) b.addEventListener("click", () => setView(b.dataset.view));
 for (const b of document.querySelectorAll("[data-list]")) b.addEventListener("click", () => {
   which = b.dataset.list;
+  fresh = true;
   for (const o of document.querySelectorAll("[data-list]")) o.setAttribute("aria-selected", String(o === b));
   quiet(fill());
 });
@@ -533,7 +617,9 @@ async function show(i) {
   trail = []; fn = null; sel = null; pc = null;
   dbg.reset();
   $("welcome").hidden = true;
+  const first = $("desk").hidden;
   $("desk").hidden = $("band").hidden = false;
+  if (first) { enter($("band"), { y: -20 }); stagger([$("side"), $("center"), $("info")], 90, { y: 50, delay: 60 }); }
   $("file").replaceChildren(el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
@@ -572,10 +658,14 @@ addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.re
 try {
   api = await connect();
   const look = await api.settings();
-  startThemes({ theme: look.theme, effects: look.effects, save: (s) => api.keep(s) }, api.server ? null : DEFAULT.site);
-  attachPicker($("themes"));
+  startThemes({ theme: look.theme, effects: look.effects, motion: look.motion, save: (s) => api.keep(s) }, api.server ? null : DEFAULT.site);
+  attachPicker($("themes"), { motionBox: true });
+  for (const box of [$("views"), document.querySelector("#side .tabs")]) flowTabs(box);
+  tips();
+  pointerLight();
   const i = await api.call({ do: "info" });
   if (!i.error) await quiet(show(i));
+  else { fluid($("welcome-fluid")); stagger(document.querySelectorAll("#welcome .card > *"), 70, { y: 26 }); }
 } catch (e) {
   $("why").textContent = "The analysis engine could not start: " + e.message;
 }

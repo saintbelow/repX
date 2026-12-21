@@ -1,6 +1,8 @@
 // The live panel at the top of the page: the same engine as `repx debug`,
 // emulating a real compiled function. Nothing here is recorded.
 
+import { calm, Runner } from "./liquid.js";
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SHOWN = ["rdi", "rax", "rdx", "rcx"];
@@ -18,7 +20,9 @@ export async function startTrace(Workbench) {
     e.append(el("span", "t-a", i.a.slice(2)), el("span", "t-m " + (i.f || "next"), i.m.padEnd(7)), el("span", "t-o", i.o));
     return [i.a, e];
   }));
-  $("trace-code").replaceChildren(...lines.values());
+  const at = [...lines.keys()], run = $("trace-code");
+  run.replaceChildren(...lines.values());
+  const here = new Runner(run, "pc");
 
   let s = ask({ do: "debug", act: "emulate", addr: f.addr, args: [word.addr] }), furthest = 0, timer = null;
   // Run once to learn how long it is, then return to the start.
@@ -30,6 +34,7 @@ export async function startTrace(Workbench) {
 
   function show() {
     for (const [a, e] of lines) e.classList.toggle("pc", a === s.pc && s.count < total);
+    here.to(s.count < total ? 8 + at.indexOf(s.pc) * 22 : null, 22);
     slider.value = s.count;
     $("trace-step").textContent = `${s.count} of ${total}`;
     $("trace-regs").replaceChildren(...SHOWN.map((n) => {
@@ -40,15 +45,15 @@ export async function startTrace(Workbench) {
     $("trace-note").textContent = s.count >= total ? `hash_name("hello") = ${result}` : `hash_name("hello"), emulated in this page`;
   }
   const move = (act, more = {}) => { s = ask({ do: "debug", act, ...more }); furthest = Math.max(furthest, s.count); show(); };
-  const stop = () => { clearInterval(timer); timer = null; $("trace-play").textContent = "Play"; };
-  const play = () => { if (s.count >= total) move("seek", { count: 0 }); $("trace-play").textContent = "Pause"; timer = setInterval(() => (s.count < total ? move("seek", { count: s.count + 1 }) : stop()), 260); };
+  const stop = () => { clearInterval(timer); timer = null; $("trace-play").lastElementChild.textContent = "Play"; };
+  const play = () => { if (s.count >= total) move("seek", { count: 0 }); $("trace-play").lastElementChild.textContent = "Pause"; timer = setInterval(() => (s.count < total ? move("seek", { count: s.count + 1 }) : stop()), 260); };
   slider.addEventListener("input", () => { stop(); move("seek", { count: slider.value }); });
   $("trace-play").addEventListener("click", () => (timer ? stop() : play()));
   $("trace-back").addEventListener("click", () => { stop(); if (s.count) move("seek", { count: s.count - 1 }); });
   $("trace-next").addEventListener("click", () => { stop(); if (s.count < total) move("seek", { count: s.count + 1 }); });
   show();
   for (const id of ["trace-play", "trace-back", "trace-next", "trace-time"]) $(id).disabled = false;
-  if (document.documentElement.dataset.motion !== "off") play();
+  if (!calm()) play();
   // Don't work for nobody: stop when scrolled away.
   new IntersectionObserver(([e]) => { if (!e.isIntersecting) stop(); }).observe($("trace"));
 }

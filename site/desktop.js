@@ -1,6 +1,7 @@
 // Shared display, storage and window controls for repX's pages.
 
 import { attachPicker, find as findTheme, onTheme, setTheme, startThemes } from "./theme.js";
+import { calm, enter, flip, flowTabs, pointerLight, tips } from "./liquid.js";
 import { DEFAULT } from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -114,7 +115,7 @@ for (const b of document.querySelectorAll("[data-fx-all]")) {
 applyFx();
 
 /** Smooth scrolling only while motion is on. */
-const scrollMode = () => (fx.motion ? "smooth" : "auto");
+const scrollMode = () => (calm() ? "auto" : "smooth");
 
 // ---------- windows ----------
 // Progressive enhancement: each <section class="win"> gets a title bar with
@@ -163,7 +164,9 @@ function button(w, act) {
 
 function setMin(w, on, save = true) {
   if (on && w.el.classList.contains("max")) setMax(w, false);
+  const body = w.el.querySelector(":scope > .win-body");
   w.el.classList.toggle("min", on);
+  if (save && !on) enter(body, { y: -14 });
   const b = button(w, "min");
   b.textContent = on ? "▔" : "_";
   b.title = on ? "Restore" : "Minimize";
@@ -180,7 +183,7 @@ function setMax(w, on) {
     w.el.hidden = false;
     w.el.classList.remove("min");
   }
-  w.el.classList.toggle("max", on);
+  flip(w.el, () => w.el.classList.toggle("max", on));
   document.body.classList.toggle("has-max", windows.some((o) => o.el.classList.contains("max")));
   const b = button(w, "max");
   b.textContent = on ? "▣" : "□";
@@ -195,6 +198,7 @@ function setMax(w, on) {
 function setClosed(w, on, save = true) {
   if (on && w.el.classList.contains("max")) setMax(w, false);
   w.el.hidden = on;
+  if (save && !on) enter(w.el, { y: 40 });
   if (!on) relayout();
   if (save) persistWindows();
   renderTaskbar();
@@ -273,6 +277,9 @@ function initWindows() {
 }
 
 initWindows();
+tips();
+pointerLight();
+for (const box of document.querySelectorAll(".tabs, .menubar nav, .fn-show")) flowTabs(box);
 
 
 document.addEventListener("keydown", (e) => {

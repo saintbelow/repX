@@ -24,7 +24,9 @@ import init, {
 } from "./pkg/repx_wasm.js";
 import { $, h, store, fx, FX_KEYS, applyTheme, setFx, graphViews, scrollMode, ensureOpen, showWindow } from "./desktop.js";
 import { mountGraph } from "./graph-view.js";
+import { fluid } from "./fluid.js";
 import { startTrace } from "./hero.js";
+import { enter, rise, stagger, toast } from "./liquid.js";
 import { THEMES } from "./themes.js";
 
 const MAX_BYTES = 256 * 1024 * 1024;
@@ -1770,5 +1772,19 @@ document.addEventListener("keydown", (e) => {
     else codeForward();
   }
 });
+
+// ---------- motion ----------
+
+if ($("hero-fluid")) fluid($("hero-fluid"));
+stagger(document.querySelectorAll(".boot > div:first-child > *"), 85, { y: 30 });
+enter($("trace"), { y: 60, delay: 180 });
+rise(document.querySelectorAll(".facts-row li, .win, .cards li, .ways > div, .svc li, .measured tr, .motd"));
+// The section being read is marked in the header.
+const links = new Map([...document.querySelectorAll('#sections a[href^="#"]')].map((a) => [a.hash.slice(1), a]));
+const reading = new IntersectionObserver((all) => {
+  for (const e of all) if (e.isIntersecting) for (const [id, a] of links) { if (id === e.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
+}, { rootMargin: "-35% 0px -60% 0px" });
+for (const id of links.keys()) reading.observe($(id));
+for (const b of document.querySelectorAll(".copy-way")) b.addEventListener("click", () => navigator.clipboard?.writeText(b.closest("div").querySelector("code").textContent).then(() => toast("Copied. Paste it in a terminal.", { icon: "copy", kind: "good", ms: 2400 }), () => {}));
 
 boot();
