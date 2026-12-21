@@ -101,6 +101,16 @@ impl Thin {
     }
 }
 
+/// `out += k0 * w0 + k1 * w1 + k2 * w2 + k3 * w3`
+fn add_four<const N: usize>(out: &mut [f32], w: &[[f32; N]; 4], k: [f32; 4]) {
+    let n = out.len();
+    let [a, b, c, d] = w;
+    let (a, b, c, d) = (&a[..n], &b[..n], &c[..n], &d[..n]);
+    for i in 0..n {
+        out[i] += k[0] * a[i] + k[1] * b[i] + k[2] * c[i] + k[3] * d[i];
+    }
+}
+
 /// `dot` for any length.
 fn wide_dot(a: &[f32], b: &[f32]) -> f32 {
     let n = a.len() / 16 * 16;
@@ -224,8 +234,9 @@ pub struct Lesson {
     pub weight: f32,
 }
 
-/// A lesson as far as the layers that learn, which never changes.
-struct Read {
+/// A lesson as far as the layers that learn, which never changes. Getting there
+/// is most of the work, so it is done once.
+pub struct Read {
     x: Vec<f32>,
     n: usize,
     /// Places whose next token is to be learned, and that token.
@@ -308,35 +319,37 @@ impl<'b> Trainer<'b> {
     /// From a change to a matrix's output to one of its input, added to `to`.
     fn times_back(&self, m: &Matrix, g: &[f32], to: &mut [f32]) {
         let n = g.len() / m.rows;
-        // Each part of the work takes some of the columns for every row.
+        // Each part of the work takes some of the columns for every row, few
+        // enough that they stay close to the processor.
         const BLOCKS: usize = 8;
+        const WIDE: usize = BLOCKS * BLOCK;
+        const TOGETHER: usize = 4;
         let blocks = m.cols / BLOCK;
         let place = Out::new(to);
         let size = self.b.row(m, 0).len() / blocks;
         self.b.pool.run(blocks.div_ceil(BLOCKS), &|part| {
             let from = part * BLOCKS;
-            let to = (from + BLOCKS).min(blocks);
-            let mut w = vec![0f32; (to - from) * BLOCK];
-            // SAFETY: each part writes to its own columns.
-            let mut outs: Vec<&mut [f32]> = (0..n)
-                .map(|i| unsafe { place.part(i * m.cols + from * BLOCK, w.len()) })
-                .collect();
-            for r in 0..m.rows {
+            let wide = (BLOCKS.min(blocks - from)) * BLOCK;
+            let mut w = [[0f32; WIDE]; TOGETHER];
+            for r in (0..m.rows).step_by(TOGETHER) {
+                let rows = TOGETHER.min(m.rows - r);
                 let mut fresh = true;
-                for (i, out) in outs.iter_mut().enumerate() {
-                    let g = g[i * m.rows + r];
-                    if g == 0.0 {
+                for i in 0..n {
+                    let mut k = [0f32; TOGETHER];
+                    k[..rows].copy_from_slice(&g[i * m.rows + r..][..rows]);
+                    if k == [0.0; TOGETHER] {
                         continue;
                     }
                     if fresh {
-                        kernels::expand(
-                            self.b.is_four(m),
-                            &self.b.row(m, r)[from * size..to * size],
-                            &mut w,
-                        );
+                        for (q, w) in w.iter_mut().enumerate().take(rows) {
+                            let row = &self.b.row(m, r + q)[from * size..][..wide / BLOCK * size];
+                            kernels::expand(self.b.is_four(m), row, &mut w[..wide]);
+                        }
                         fresh = false;
                     }
-                    out.iter_mut().zip(&w).for_each(|(o, w)| *o += g * w);
+                    // SAFETY: each part writes to its own columns.
+                    let out = unsafe { place.part(i * m.cols + from * BLOCK, wide) };
+                    add_four(out, &w, k);
                 }
             }
         });
@@ -682,28 +695,37 @@ impl<'b> Trainer<'b> {
         }
     }
 
+    /// Take lessons through the layers that don't learn. `tell` hears how many
+    /// are done and returns whether to go on.
+    pub fn prepare(
+        &self,
+        lessons: &[Lesson],
+        tell: &mut dyn FnMut(usize) -> bool,
+    ) -> Option<Vec<Read>> {
+        let mut out = vec![];
+        for (i, l) in lessons.iter().enumerate() {
+            out.extend(self.read(l));
+            if !tell(i + 1) {
+                return None;
+            }
+        }
+        Some(out)
+    }
+
     /// Learn from lessons, going over them `rounds` times. `tell` hears how far
     /// it is, from 0 to 1, and how surprised the model still was; it returns
     /// whether to go on.
     pub fn learn(
         &mut self,
-        lessons: &[Lesson],
+        reads: &[Read],
         rounds: usize,
         rate: f32,
         tell: &mut dyn FnMut(f32, f32) -> bool,
     ) -> bool {
-        let mut reads = vec![];
-        for (i, l) in lessons.iter().enumerate() {
-            reads.extend(self.read(l));
-            // Reading the lower layers is most of the work.
-            if !tell(0.5 * (i + 1) as f32 / lessons.len() as f32, 0.0) {
-                return false;
-            }
-        }
-        let all = (reads.len() * rounds).max(1);
+        let all = reads.len() * rounds;
         let mut order: Vec<usize> = (0..reads.len()).collect();
         let mut seed = 77u64;
-        for n in 0..reads.len() * rounds {
+        for n in 0..all {
             let k = n % reads.len();
             if k == 0 {
                 for i in (1..order.len()).rev() {
@@ -719,22 +741,18 @@ impl<'b> Trainer<'b> {
                 &mut change,
                 rate * (1.0 - 0.9 * t) * (n as f32 + 1.0).min(8.0) / 8.0,
             );
-            if !tell(0.5 + 0.5 * (n + 1) as f32 / all as f32, loss) {
+            if !tell((n + 1) as f32 / all as f32, loss) {
                 return false;
             }
         }
-        self.learned.lessons += lessons.len() as u32;
+        self.learned.lessons += reads.len() as u32;
         true
     }
 
     /// How surprised it is by lessons on average, without learning from them.
-    pub fn surprise(&self, lessons: &[Lesson]) -> f32 {
-        let each: Vec<f32> = lessons
-            .iter()
-            .filter_map(|l| self.read(l))
-            .map(|r| self.pass(&r, None))
-            .collect();
-        each.iter().sum::<f32>() / each.len().max(1) as f32
+    pub fn surprise(&self, reads: &[Read]) -> f32 {
+        let sum: f32 = reads.iter().map(|r| self.pass(r, None)).sum();
+        sum / reads.len().max(1) as f32
     }
 
     pub fn done(self) -> Arc<Learned> {
@@ -832,9 +850,12 @@ mod tests {
         let before = says(&b);
         assert_ne!(before, say);
         let mut t = Trainer::new(&b, Learned::new(&b, 2));
-        let first = t.surprise(&[lesson(&all, ask.len())]);
-        assert!(t.learn(&[lesson(&all, ask.len())], 150, 2e-2, &mut |_, _| true));
-        let last = t.surprise(&[lesson(&all, ask.len())]);
+        let reads = t
+            .prepare(&[lesson(&all, ask.len())], &mut |_| true)
+            .unwrap();
+        let first = t.surprise(&reads);
+        assert!(t.learn(&reads, 150, 2e-2, &mut |_, _| true));
+        let last = t.surprise(&reads);
         assert!(last < first / 4.0, "{first} {last}");
         let l = t.done();
         // It survives being saved, and works the same in conversation.
@@ -849,6 +870,8 @@ mod tests {
         }
         // Stopping half-way is fine.
         let mut t = Trainer::new(&b, Learned::new(&b, 1));
-        assert!(!t.learn(&[lesson(&all, 2)], 50, 1e-2, &mut |p, _| p < 0.6));
+        let reads = t.prepare(&[lesson(&all, 2)], &mut |_| true).unwrap();
+        assert!(!t.learn(&reads, 50, 1e-2, &mut |p, _| p < 0.6));
+        assert!(t.prepare(&[lesson(&all, 2)], &mut |_| false).is_none());
     }
 }

@@ -202,12 +202,18 @@ pub fn learn(b: &Brain, tell: &mut dyn FnMut(f32) -> bool) -> Option<Outcome> {
         .learned()
         .map_or_else(|| Learned::new(b, LAYERS), |l| (*l).clone());
     let mut t = Trainer::new(b, start);
-    let sample: Vec<Lesson> = lessons.iter().take(12).cloned().collect();
-    let (before, kept_before) = (t.surprise(&sample), t.surprise(&checks));
-    if !tell(0.05) || !t.learn(&lessons, 3, 4e-4, &mut |p, _| tell(0.05 + 0.85 * p)) {
+    // Reading the lessons takes most of the time, so it counts for most of the
+    // way. What it must not forget is read first.
+    let total = (lessons.len() + checks.len()) as f32;
+    let checks = t.prepare(&checks, &mut |n| tell(0.6 * n as f32 / total))?;
+    let done = checks.len();
+    let reads = t.prepare(&lessons, &mut |n| tell(0.6 * (done + n) as f32 / total))?;
+    let sample = &reads[..reads.len().min(16)];
+    let (before, kept_before) = (t.surprise(sample), t.surprise(&checks));
+    if !t.learn(&reads, 3, 4e-4, &mut |p, _| tell(0.62 + 0.36 * p)) {
         return None;
     }
-    let (after, kept_after) = (t.surprise(&sample), t.surprise(&checks));
+    let (after, kept_after) = (t.surprise(sample), t.surprise(&checks));
     let accepted = after < before && (checks.is_empty() || kept_after <= kept_before * SLACK);
     let learned: Arc<Learned> = t.done();
     if accepted {
