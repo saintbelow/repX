@@ -22,7 +22,13 @@ fn repx_env(args: &[&str], env: &[(&str, &str)]) -> Output {
         .env_remove("REPX_MODEL")
         .env("REPX_MODELS", "/nonexistent/repx-models")
         .env("OLLAMA_MODELS", "/nonexistent/ollama")
-        .env("REPX_MEMORY", "/nonexistent/repx-memory.jsonl");
+        .env("REPX_MEMORY", "/nonexistent/repx-memory.jsonl")
+        // Nor may a test ask Claude on a developer's account.
+        .env("REPX_SETTINGS", "/nonexistent/repx/settings.json")
+        .env("REPX_BRAIN", "/nonexistent/repx/brain.bin")
+        .env("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
+        .env_remove("ANTHROPIC_API_KEY")
+        .env_remove("ANTHROPIC_AUTH_TOKEN");
     for (k, v) in env {
         c.env(k, v);
     }
@@ -647,4 +653,177 @@ fn debugging_from_a_script() {
     ] {
         assert!(!debug(&args, script).status.success(), "{args:?} {script}");
     }
+}
+
+/// Someone who answers like Anthropic does, on this computer. `replies` are
+/// given to questions in turn: a status, and the body. Returns the address, and
+/// every request as it came.
+fn stand_in(
+    replies: Vec<(u16, String)>,
+) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = format!("http://{}", l.local_addr().unwrap());
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let kept = seen.clone();
+    std::thread::spawn(move || {
+        let mut replies = replies.into_iter();
+        for s in l.incoming() {
+            let mut s = s.unwrap();
+            let (mut head, mut r) = (String::new(), BufReader::new(s.try_clone().unwrap()));
+            while r.read_line(&mut head).unwrap() > 2 {}
+            let len = head.lines().find_map(|l| {
+                l.to_lowercase()
+                    .strip_prefix("content-length: ")?
+                    .parse()
+                    .ok()
+            });
+            let mut body = vec![0; len.unwrap_or(0)];
+            r.read_exact(&mut body).unwrap();
+            let asked = head.starts_with("POST");
+            head += &String::from_utf8_lossy(&body);
+            kept.lock().unwrap().push(head);
+            let (status, body) = if asked {
+                replies.next().expect("asked too often")
+            } else {
+                (200, "{}".into())
+            };
+            let _ = write!(
+                s,
+                "HTTP/1.1 {status} X\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    (at, seen)
+}
+
+/// A reply as it comes over the wire.
+fn events(block: &str, stop: &str) -> (u16, String) {
+    let all = [
+        r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":5000}}}"#.to_string(),
+        format!(r#"{{"type":"content_block_start","index":0,"content_block":{block}}}"#),
+        r#"{"type":"content_block_stop","index":0}"#.to_string(),
+        format!(r#"{{"type":"message_delta","delta":{{"stop_reason":"{stop}"}},"usage":{{"output_tokens":100}}}}"#),
+        r#"{"type":"message_stop"}"#.to_string(),
+    ];
+    let each = all.iter().map(|e| format!("event: x\ndata: {e}\n\n"));
+    (200, each.collect())
+}
+
+#[test]
+fn claude_answers_only_when_it_was_switched_on() {
+    const KEY: &str = "sk-ant-test-0123456789";
+    let no = |s: u16, m: &str| {
+        (
+            s,
+            format!(r#"{{"type":"error","error":{{"message":"{m}"}}}}"#),
+        )
+    };
+    let (at, seen) = stand_in(vec![
+        no(529, "Overloaded"),
+        events(
+            r#"{"type":"tool_use","id":"t","name":"overview","input":{}}"#,
+            "tool_use",
+        ),
+        events(
+            r#"{"type":"text","text":"It is a small test."}"#,
+            "end_turn",
+        ),
+        no(401, "invalid x-api-key"),
+    ]);
+    let dir = scratch("claude");
+    let settings = dir.join("settings.json");
+    let run = |args: &[&str], input: &str, at: &str| {
+        use std::io::Write;
+        let mut c = Command::new(env!("CARGO_BIN_EXE_repx"));
+        c.args(args)
+            .env("NO_COLOR", "1")
+            // Nothing called `ant` may be found and sign us in.
+            .env("PATH", "/nonexistent")
+            .env("REPX_SETTINGS", &settings)
+            .env("REPX_BRAIN", dir.join("brain.bin"))
+            .env("HOME", &dir)
+            .env("USERPROFILE", &dir)
+            .env("ANTHROPIC_BASE_URL", at)
+            .env_remove("ANTHROPIC_API_KEY")
+            .env_remove("ANTHROPIC_AUTH_TOKEN")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = c.spawn().unwrap();
+        let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
+        let o = child.wait_with_output().unwrap();
+        let all = stdout(&o) + &String::from_utf8_lossy(&o.stderr);
+        assert!(!all.contains(KEY), "the key was shown: {all}");
+        (o.status.success(), all)
+    };
+    let asked = || seen.lock().unwrap().len();
+
+    // It can't be switched on without a sign-in, and having a key isn't enough.
+    assert!(!run(&["claude", "on"], "", &at).0);
+    let (ok, said) = run(&["claude", "key"], &format!("{KEY}\n"), &at);
+    assert!(ok && said.contains("sent to Anthropic"), "{said}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let m = std::fs::metadata(dir.join("claude.key")).unwrap();
+        assert_eq!(m.permissions().mode() & 0o777, 0o600);
+    }
+    assert_eq!(asked(), 1);
+    run(&["chat", FIXTURE], "what does this do?\n", &at);
+    assert_eq!(asked(), 1, "it was asked while it was off");
+
+    let (ok, said) = run(&["claude", "on"], "", &at);
+    assert!(ok && said.contains("a few cents"), "{said}");
+    let (_, said) = run(&["chat", FIXTURE], "what does this do?\n", &at);
+    assert!(said.contains("It is a small test."), "{said}");
+    assert!(said.contains("Looked the program over"), "{said}");
+    assert!(said.contains("Claude Opus 5.5, about 4 cents"), "{said}");
+    {
+        let seen = seen.lock().unwrap();
+        // Two checks of the key, one try that was refused, and two rounds.
+        assert_eq!(seen.len(), 5);
+        assert!(seen[0].starts_with("GET /v1/models/claude-opus-5-5 "));
+        for r in &seen[2..] {
+            assert!(r.starts_with("POST /v1/messages "), "{r}");
+            let head = r.to_lowercase();
+            for h in [
+                "anthropic-version: 2026-10-21",
+                "content-type: application/json",
+                KEY,
+            ] {
+                assert!(head.contains(h), "{h}");
+            }
+        }
+        assert!(seen[4].contains("tool_result"));
+    }
+
+    // Not in this run, whatever was chosen.
+    let (_, said) = run(&["chat", FIXTURE, "--offline"], "who calls main?\n", &at);
+    assert!(!said.contains("Claude"), "{said}");
+    assert_eq!(asked(), 5);
+    // Nobody there: the local model answers and says so.
+    let (_, said) = run(
+        &["chat", FIXTURE],
+        "what does this do?\n",
+        "http://127.0.0.1:9",
+    );
+    assert!(
+        said.contains("A model on this computer answers instead"),
+        "{said}"
+    );
+    // A sign-in that no longer works is said plainly.
+    let (_, said) = run(&["chat", FIXTURE], "hello\n", &at);
+    assert!(said.contains("didn't accept the sign-in"), "{said}");
+
+    run(&["claude", "off"], "", &at);
+    run(&["claude", "forget"], "", &at);
+    let left: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .flatten()
+        .map(|f| f.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.contains("claude"))
+        .collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
 }

@@ -1,7 +1,9 @@
 # The models
 
-repX has two language models. Both run on your computer, in repX's own code, with no
-account and no server.
+repX answers from a model on your computer, in repX's own code, with no account and
+no server. There are two of them, below. You can also connect Claude, which runs at
+Anthropic instead; it is off until you turn it on, and the section at the end says
+what that changes.
 
 | | Built in | Larger, optional |
 |---|---|---|
@@ -133,6 +135,24 @@ uv run --with numpy --no-project python3 tools/slm/brain.py QWEN brain.bin ADAPT
 cargo run --release -p repx-assist --example exam -- crates/repx-slm/model/repx.slm all
 cargo run --release -p repx-assist --example general
 ```
+
+## Claude, when you turn it on
+
+A model that fits a laptop doesn't match Claude, so repX lets you connect the real
+thing. It is off until you choose it with `repx claude on`, or the switch in the
+chat panel. You sign in with your own Anthropic account — `ant auth login`, their
+own tool, or `repx claude key` to paste a key — and your account pays, usually a few
+cents a question and more for an agent. repX shows the cost beside each answer.
+
+With it on, Claude answers in the chat and runs the agents, with the same tools the
+local model has: it reads the program, follows calls, reads bytes and the
+control-flow graph, searches your documents, suggests names for you to approve, and
+can start agents. Those tools only look; nothing runs or changes the file by itself.
+Your question and what repX looks up to answer it go to Anthropic. When there is no
+connection, the model on your computer answers instead and says so. Claude's answers
+aren't used to train the local model. `repx claude off`, or `--offline` for one run,
+keeps everything on your computer. This is repX's only use of the network; the secure
+connection is made by the system's own `curl`.
 
 ## Licences
 

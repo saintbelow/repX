@@ -25,6 +25,9 @@ fn threads() -> usize {
 /// Load the larger model if it is installed and wanted. It takes a second or
 /// two, so an interface does this in the background.
 pub fn load() -> bool {
+    // One at a time: a second copy would take gigabytes for nothing.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     if brain::shared().is_some() {
         return true;
     }

@@ -2,6 +2,8 @@
 import { attachPopup, calm, enter, icon, move, stagger, toast } from "./liquid.js";
 
 const $ = (id) => document.getElementById(id);
+/** What an answer cost, in words, as the terminal and CLI say it. */
+const price = (d) => { const c = d * 100; return c < 1 ? "under 1¢" : c < 99.5 ? `about ${Math.round(c)}¢` : `about $${d.toFixed(2)}`; };
 const VERB = { overview: "read", start: "guide", identify: "identify", findings: "shield", names: "rename", urls: "string", risky: "warn", imports: "import", sections: "sections", count: "info", find: "search", read: "read", code: "function", callers: "xref", callees: "calls", path: "map", text: "string", similar: "similar", rank: "filter", at: "bytes", emulate: "emulate", know: "guide", look: "guide", library: "guide", dig: "guide", sum: "info", look_for: "search", list_functions: "filter", read_function: "function", find_text: "string", run_function: "emulate", suggest_name: "rename", look_up: "guide", start_agents: "agents", name: "rename", open: "right", view: "right", spawn: "agents", agents: "agents", stop: "stop", wait: "clock" };
 const ROLES = [["lead", "Lead", "agents", "the whole program"], ["network", "Network", "network", "where it connects"], ["crypto", "Crypto", "crypto", "encryption and hashing"], ["files", "Files", "file", "what it reads and writes"], ["naming", "Naming", "rename", "names for functions"], ["strings", "Text", "string", "telling text"], ["packing", "Build", "package", "packer and compiler"], ["threats", "Threats", "shield", "signs of malware"], ["bugs", "Bugs", "warn", "unsafe calls"], ["explain", "Explain", "function", "one function in depth"], ["trace", "Trace", "map", "a path between two"], ["emulate", "Emulate", "emulate", "run one function"], ["research", "Research", "guide", "a subject, in the library"]];
 const NEEDS = { explain: "Which function?", trace: "From where to where?", emulate: "Which function, with what numbers?", research: "Learn about what?" };
@@ -22,6 +24,62 @@ export class Crew {
   }
 
   learning() { this.ui.pane("agents"); $("knowledge").open = true; $("learn-what").focus(); }
+
+  /** Set the chat's "who answers" line and the button that manages Claude.
+   *  `c` is the Claude state the server sent, or absent on the static site. */
+  ai(c) {
+    const b = $("ai-set"), mind = $("mind");
+    if (!this.ui.server || !c) { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = c.on ? `${c.name} ⌄` : "Use Claude ⌄";
+    b.title = c.on ? "Claude is answering, online" : "Answer with Claude, over the internet";
+    if (c.on) mind.textContent = `Answered by ${c.name}, online. What you ask, and what repX looks up to answer it, go to Anthropic. It can be wrong; its steps are kept beside each answer.`;
+    if (!this.aiPop) this.aiPop = attachPopup(b, this.aiForm());
+    b.addEventListener("click", () => this.fillAi(c), { once: false });
+  }
+
+  /** The panel for switching Claude on, signing in, and switching it off. */
+  aiForm() {
+    const { el } = this.ui;
+    this.aiBody = el("div", "ai-body");
+    return el("form", "ai-set", el("h3", "", "Claude, over the internet"), this.aiBody);
+  }
+
+  /** Fill that panel from how things stand right now. */
+  async fillAi(c) {
+    const { el } = this.ui, body = this.aiBody;
+    if (!body) return;
+    c = (await this.ui.claude({ act: "look" })) || c;
+    const say = (t, cls = "dim") => el("p", cls, t);
+    const act = async (a, extra = {}) => {
+      const r = await this.ui.claude({ act: a, ...extra });
+      if (r?.error) toast(r.error, { icon: "warn", kind: "bad" });
+      else { toast(a === "off" ? "Claude is off" : a === "forget" ? "Key removed" : "Claude is on", { icon: "check", kind: "good" }); this.reset(); }
+      if (r) this.fillAi(r);
+    };
+    const kids = [];
+    kids.push(say(c.on
+      ? `On. ${c.name} answers, with ${c.way || "your sign-in"}.`
+      : c.way ? `Off. You're signed in with ${c.way}.` : "Off. Nothing you ask leaves this computer."));
+    kids.push(say("Your questions, and the code, names and text repX looks up to answer them, are sent to Anthropic. Your account pays — usually a few cents a question, more for an agent.", "note"));
+    if (c.on) {
+      const off = el("button", "rx-key", icon("stop"), "Turn off");
+      off.type = "button"; off.addEventListener("click", () => act("off"));
+      kids.push(off);
+    } else {
+      const on = el("button", "rx-key primary", icon("go"), "Turn on");
+      on.type = "button"; on.disabled = !c.way && !c.saved;
+      on.addEventListener("click", () => act("on"));
+      kids.push(on);
+      if (!c.way) kids.push(say("To sign in, run  ant auth login  in a terminal (Anthropic's own tool), or paste a key below.", "note"));
+    }
+    const key = el("input", "rx-field"); key.type = "password"; key.placeholder = "Paste an API key"; key.setAttribute("aria-label", "Anthropic API key");
+    const save = el("button", "rx-key", icon("save"), c.saved ? "Replace key" : "Save key");
+    save.type = "button"; save.addEventListener("click", () => { const k = key.value.trim(); if (k) { key.value = ""; act("key", { key: k }); } });
+    kids.push(el("div", "actions", key, save));
+    if (c.saved) { const f = el("button", "rx-key", icon("close"), "Forget key"); f.type = "button"; f.addEventListener("click", () => act("forget")); kids.push(f); }
+    body.replaceChildren(...kids);
+  }
 
   /** Show what was learned from the web, newest first. */
   async known() {
@@ -53,6 +111,7 @@ export class Crew {
     this.badge(0);
     const { el } = this.ui, about = () => this.ui.model().then((m) => {
       $("mind").textContent = m.model ? `Answered by ${m.model}. It can be wrong; its steps are kept beside each answer.` : "Answered by repX's small built-in model.";
+      this.ai(m.claude);
       $("learn-row").hidden = !m.model;
       if (m.lessons) $("lessons").textContent = m.learning != null ? `learning, ${m.learning}%` : `${m.lessons[0]} new of ${m.lessons[1]}`;
       return m;
@@ -140,12 +199,17 @@ export class Crew {
 
   /** Bring a growing answer up to date. */
   grow(live, r) {
-    const [did, proof, words] = live.children, talk = $("talk"), low = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
-    if (!live.dataset.steps) { proof.hidden = true; live.dataset.steps = 0; did.append(this.ui.el("i", "think")); }
-    for (const s of r.steps.slice(+live.dataset.steps)) { const c = this.chip(s, proof); did.insertBefore(c, did.querySelector(".think")); enter(c, { x: -12, y: 0 }); }
+    const { el, clean } = this.ui, [did, proof, words] = live.children, talk = $("talk"), low = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 60;
+    if (!live.dataset.steps) { proof.hidden = true; live.dataset.steps = 0; did.append(el("span", "musing"), el("i", "think")); }
+    for (const s of r.steps.slice(+live.dataset.steps)) { const c = this.chip(s, proof); did.insertBefore(c, did.querySelector(".musing")); enter(c, { x: -12, y: 0 }); }
     live.dataset.steps = r.steps.length;
-    if (!r.more) did.querySelector(".think")?.remove();
+    // What Claude says it is thinking about, until words arrive.
+    const musing = did.querySelector(".musing");
+    if (musing) musing.textContent = r.more && !(r.parts || []).length && r.thinking ? clean(r.thinking) : "";
+    if (!r.more) { did.querySelector(".think")?.remove(); musing?.remove(); }
     words.replaceChildren(...this.written(r.parts || []));
+    // Who answered, and what it cost, once it is done.
+    if (!r.more && r.by) words.append(el("div", "by", r.by + (r.cost != null ? ` · ${price(r.cost)}` : "")));
     if (low) talk.scrollTop = talk.scrollHeight;
   }
 
@@ -209,9 +273,11 @@ export class Crew {
     f.addEventListener("submit", (e) => { e.preventDefault(); const r = role(), g = goal.value.trim(), verb = { explain: "explain", trace: "trace the path from", emulate: "emulate", research: "learn about" }[r]; pop.hidePopover(); goal.value = ""; this.start(r, g && verb && !g.startsWith(verb) ? `${verb} ${g}` : g); });
   }
 
-  async start(role, goal = "") {
+  async start(role, goal = "", local = false) {
     this.ui.pane("agents");
-    try { this.show(await this.ui.ask({ do: "crew", act: "new", role, goal })); } catch { return; }
+    // `local` keeps an agent on this computer even when Claude is on, so that
+    // opening a file never spends money on its own.
+    try { this.show(await this.ui.ask({ do: "crew", act: "new", role, goal, ...(local ? { local: true } : {}) })); } catch { return; }
     this.work();
   }
   async act(act, id) { this.show(await this.ui.ask({ do: "crew", act, ...(id ? { id } : {}) })); if (act === "resume") this.work(); }

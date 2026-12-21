@@ -31,6 +31,7 @@ class Server {
   async exported() { return (await fetch("api/export", { headers: this.headers })).blob(); }
   async settings() { return (await fetch("api/gui", { headers: this.headers })).json(); }
   keep(settings) { fetch("api/settings", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(settings) }); }
+  async claude(body) { return (await fetch("api/claude", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
 }
 class InPage {
   constructor(wasm) { this.wasm = wasm; }
@@ -425,6 +426,8 @@ const crew = new Crew({
   screen: () => (fn ? { at: fn.addr, view } : {}),
   /** Which model answers, and how its learning goes. */
   model: async () => (api.server ? api.settings() : {}),
+  /** Switch Claude on or off, sign in, or ask how things stand. */
+  claude: (body) => (api.server ? api.claude(body) : Promise.resolve(null)),
   paint: (lines) => lines.flatMap((l) => [...spans(paintC({ i: 0, t: l }, {})), "\n"]),
   /** Names were approved: show them everywhere. */
   changed: () => quiet(Promise.all([fill(), load(fn.addr, sel)])),
@@ -639,7 +642,7 @@ async function show(i) {
   const facts = b.claims.slice(0, 7).map((c) => el("div", "line", "• " + clean(c.belief.claim) + " ", jump(c.addr, c.name || c.addr)));
   crew.message(el("div", "", facts.length ? "From its code, this program:" : "I've read this file. Ask me about it."), ...facts);
   // Reading only, so it is safe to begin at once.
-  if (api.server && $("scout-box").checked) quiet(crew.start("lead").then(() => {}));
+  if (api.server && $("scout-box").checked) quiet(crew.start("lead", "", true).then(() => {}));
   status(`${i.functions.toLocaleString()} functions, ${i.imports} imports`);
 }
 async function open(file) {

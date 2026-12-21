@@ -1,6 +1,6 @@
 //! `chat` and `agent`: repX's own model at a prompt, and agents in a terminal.
 
-use crate::{brain_cmd, design, knowledge_cmd, Args};
+use crate::{brain_cmd, claude_cmd, design, knowledge_cmd, Args};
 use repx_assist::crew::Crew;
 use repx_assist::Workbench;
 use repx_core::Json;
@@ -61,10 +61,19 @@ enum Bench {
 impl Bench {
     fn open(bytes: Option<&[u8]>, args: &Args) -> Result<Bench, ExitCode> {
         knowledge_cmd::remember();
-        if std::io::stdin().is_terminal() && brain_cmd::path().is_file() {
-            eprintln!("{}", design::paint_err("muted", "Waking the larger model…"));
+        claude_cmd::refresh();
+        if claude_cmd::on() {
+            let who = format!(
+                "{} answers; what you ask goes to Anthropic.",
+                repx_assist::claude::NAME
+            );
+            eprintln!("{}", design::paint_err("muted", &who));
+        } else {
+            if std::io::stdin().is_terminal() && brain_cmd::path().is_file() {
+                eprintln!("{}", design::paint_err("muted", "Waking the larger model…"));
+            }
+            brain_cmd::load();
         }
-        brain_cmd::load();
         crate::train_cmd::remember();
         let Some(bytes) = bytes else {
             return Ok(Bench::None(Box::default()));
@@ -129,12 +138,22 @@ fn work(w: &mut Bench, quiet: bool) -> Json {
                     design::paint("ok", &format!("{}:", text(a, "name"))),
                     sentence(list(a, "report"), true)
                 );
+                signed(a);
                 done.insert(id);
             }
         }
         if !matches!(j.get("busy"), Some(Json::Bool(true))) {
             return j;
         }
+    }
+}
+
+/// Who gave an answer that cost something, and how much it cost.
+fn signed(j: &Json) {
+    let by = text(j, "by");
+    if let (false, Some(Json::F64(c))) = (by.is_empty(), j.get("cost")) {
+        let line = format!("{by}, {}", claude_cmd::price(*c));
+        println!("{}", design::paint("muted", &line));
     }
 }
 
@@ -171,6 +190,7 @@ fn follow(w: &mut Bench, mut r: Json) -> Json {
         agents |= matches!(r.get("agents"), Some(Json::Bool(true)));
         if !matches!(r.get("more"), Some(Json::Bool(true))) {
             println!();
+            signed(&r);
             if let Json::Object(v) = &mut r {
                 v.retain(|f| f.0 != "agents");
                 v.push(("agents".into(), Json::Bool(agents)));
@@ -226,11 +246,12 @@ pub fn run_agent(bytes: &[u8], args: &Args) -> ExitCode {
             ("role", r),
             ("goal", &goal),
         ])),
-        None if goal.is_empty() => w.call(&request(&[
+        // Claude needs no telling which kind of agent a goal calls for.
+        None if goal.is_empty() || claude_cmd::on() => w.call(&request(&[
             ("do", "crew"),
             ("act", "new"),
             ("role", "lead"),
-            ("goal", ""),
+            ("goal", &goal),
         ])),
         None => {
             // Let the model decide which kind of agent the goal needs.

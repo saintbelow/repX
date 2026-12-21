@@ -49,8 +49,12 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
 - `ask` takes the file first: `repx ask FILE "question"`.
 - `remember` and `memory` are now `note` and `notes`. Notes saved by 0.1 are
   still read.
-- `--offline` and `--no-model` are accepted and do nothing, because repX is
-  always offline.
+- Claude can be connected for stronger answers and agents (`repx claude`, or the
+  switch in the GUI). It is off by default and uses your own Anthropic account;
+  with it off, or with `--offline`, nothing leaves your computer. This is repX's
+  only use of the network, made by the system's own `curl`.
+- `--no-model` is accepted and does nothing; `--offline` now keeps a single run on
+  this computer when Claude is on.
 
 ## 0.1.0
 

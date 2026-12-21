@@ -32,12 +32,20 @@ You are responsible for following the laws and licenses that apply to you.
   the address it prints, and refuses requests from other websites. It can run
   only the file you named when starting it, never one named by the page.
 - **Replies from debug servers.** They are parsed as untrusted text, like files.
-- **Your questions.** They are answered on your machine and sent nowhere.
+- **Your questions.** By default they are answered on your machine and sent
+  nowhere. The one exception is Claude, and only if you turn it on (`repx claude`,
+  off until you do): then your question, and the code, names and text repX looks
+  up to answer it, go to Anthropic over your own account. `repx claude off`, or
+  `--offline` for one run, keeps everything local.
+- **The connection to Claude.** It is the only network code in repX, and it runs
+  only while Claude is on. The secure link is made by the system's own `curl`; the
+  key or sign-in is passed to it through a pipe and a file only you can read, never
+  on the command line, and the request file is deleted the moment a reply begins.
 - **The built-in model.** Text from files never reaches it, so a file can't give it
   instructions.
-- **The larger model.** It reads code and strings from the file, so a hostile file can
-  try to mislead its answers. It can't do more: its tools only look, and names it
-  suggests wait for you.
+- **The larger model, and Claude.** They read code and strings from the file, so a
+  hostile file can try to mislead their answers. Neither can do more: their tools
+  only look, and names they suggest wait for you.
 - **What it learns.** Lessons hold your questions and pieces of the programs you
   worked on. They are in `~/.repx/lessons.jsonl`, and `repx train forget` deletes
   them. Turn learning off when working on something confidential.

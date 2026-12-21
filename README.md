@@ -85,7 +85,9 @@ Native code is decoded for **x86, x86-64 and AArch64**.
 - **Talks.** Ask who calls `malloc`, how `main` reaches `connect`, how to spot a
   Go binary, or what a black hole is. It chooses what to look at, shows each step,
   and links every place it mentions. An offline library of Wikipedia and Stack
-  Exchange pages answers questions about the world.
+  Exchange pages answers questions about the world. You can connect Claude for
+  far stronger answers (`repx claude`, off by default, your own account); without
+  it everything stays on your computer.
 - **Works by itself.** Agents look into networking, cryptography, unsafe calls and
   more, start other agents, and report with evidence. They only read; names they
   suggest wait for you.

@@ -837,8 +837,12 @@ impl Workbench {
         }
         let id = r.get("id").and_then(Json::as_u64).map(|n| n as usize);
         for id in id.map_or_else(|| self.crew.waiting(), |i| vec![i]) {
-            if let Some(p) = self.crew.settle(id).filter(|_| act == "approve") {
-                if let Some(turns) = self.at_desk(|d, crew| crew.taught(d, p.addr, &p.name)) {
+            if let Some((p, claudes)) = self.crew.settle(id).filter(|_| act == "approve") {
+                // Claude's work isn't used to train another model.
+                let lesson = (!claudes)
+                    .then(|| self.at_desk(|d, crew| crew.taught(d, p.addr, &p.name)))
+                    .flatten();
+                if let Some(turns) = lesson {
                     crate::lessons::keep(turns, 1.0);
                 }
                 self.project.rename(&mut self.a, p.addr, &p.name)?;

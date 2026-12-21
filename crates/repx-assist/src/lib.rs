@@ -13,9 +13,10 @@
 //! - [`ask`]: questions in plain English, run as queries on the analysis.
 //! - [`desk`]: the actions the model can choose, and what it is told of them.
 //! - [`crew`]: the conversation, and agents that work by themselves.
-//! - [`knowledge`]: the written reference, and what was read on the web.
-//! - [`web`]: which pages to ask for, and which sentence answers. It fetches
-//!   nothing itself.
+//! - [`knowledge`]: the written reference, and the person's own documents.
+//! - [`library`]: an encyclopedia and answers about security, read offline.
+//! - [`talker`]: conversation with the larger model on this computer.
+//! - [`claude`]: conversation with Claude, for whoever switches it on.
 //! - [`workbench`]: one open file behind JSON requests, for the graphical
 //!   interface; includes reversible byte patches.
 //! - [`project`]: the names and comments an analyst gives a file.
@@ -23,9 +24,11 @@
 //!   and by file.
 //!
 //! What this crate will not do: it never modifies or executes the binary, and
-//! it never touches the network. Callers fetch the pages it asks for.
+//! it has no network code. [`claude`] writes requests and reads replies, over a
+//! connection that the caller provides once a person switches it on.
 
 pub mod ask;
+pub mod claude;
 pub mod crew;
 pub mod desk;
 pub mod findings;

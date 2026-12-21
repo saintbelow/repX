@@ -989,7 +989,7 @@ impl App {
             return self.show_agents();
         }
         let started = self.with_model(|slm, d, crew| {
-            crew.start(slm, Some(d), "lead", "analyse the whole program", None)
+            crew.begin(slm, Some(d), "lead", "analyse the whole program")
         });
         match started.flatten() {
             Some(_) => {
@@ -1062,6 +1062,13 @@ impl App {
         }
         rows.extend(self.said(&line));
         let more = matches!(r.get("more"), Some(Json::Bool(true)));
+        let by = Self::field(&r, "by").to_string();
+        if let (false, Some(Json::F64(c))) = (more || by.is_empty(), r.get("cost")) {
+            rows.push(Self::note(format!(
+                "{by}, {}",
+                crate::claude_cmd::price(*c)
+            )));
+        }
         let title = q
             .map(str::to_string)
             .or(self.talking.take())
@@ -1094,7 +1101,7 @@ impl App {
     }
 
     fn question(&mut self, q: &str) {
-        if repx_slm::brain::shared().is_some() {
+        if repx_slm::brain::shared().is_some() || crate::claude_cmd::on() {
             self.popup = None;
             return self.talk(Some(q));
         }
@@ -1959,7 +1966,10 @@ pub fn run(
     app.bytes = bytes;
     crate::knowledge_cmd::remember();
     std::thread::spawn(|| {
-        crate::brain_cmd::load();
+        crate::claude_cmd::refresh();
+        if !crate::claude_cmd::on() {
+            crate::brain_cmd::load();
+        }
         crate::train_cmd::remember();
     });
     let _raw = term::Raw::enter()?;

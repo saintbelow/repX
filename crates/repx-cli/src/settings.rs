@@ -9,7 +9,7 @@ use repx_core::Json;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-fn path() -> PathBuf {
+pub(crate) fn path() -> PathBuf {
     std::env::var_os("REPX_SETTINGS").map_or_else(
         || {
             let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
@@ -57,6 +57,9 @@ pub struct Choices {
     pub brain: bool,
     /// Whether it may learn by itself while nobody is using it.
     pub learn: bool,
+    /// Whether Claude answers, over the internet. Only `repx claude` and the
+    /// GUI's switch for it change this.
+    pub claude: bool,
 }
 
 impl Choices {
@@ -73,6 +76,7 @@ impl Choices {
             scout: set("scout").unwrap_or(false),
             brain: set("brain").unwrap_or(true),
             learn: set("learn").unwrap_or(true),
+            claude: set("claude").unwrap_or(false),
         }
     }
 
@@ -89,6 +93,7 @@ impl Choices {
             ("scout", self.scout),
             ("brain", self.brain),
             ("learn", self.learn),
+            ("claude", self.claude),
         ] {
             v.push((k.to_string(), Json::Bool(on)));
         }

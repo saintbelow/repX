@@ -21,7 +21,7 @@ use std::fmt::Write;
 use std::time::{Duration, Instant};
 
 /// A tool: its name, what it does, and its arguments with what they are.
-type Tool = (
+pub(crate) type Tool = (
     &'static str,
     &'static str,
     &'static [(&'static str, &'static str)],
@@ -170,6 +170,12 @@ pub struct Progress {
     pub open: Option<u64>,
     pub proposals: Vec<Proposal>,
     pub agents: Option<String>,
+    /// What it says it is thinking about, before it speaks.
+    pub thinking: String,
+    /// Dollars, where an answer costs any.
+    pub cost: Option<f64>,
+    /// Whoever was asked couldn't be reached, and nothing was said or done.
+    pub lost: bool,
 }
 
 fn clip(t: &str, most: usize) -> String {
@@ -254,6 +260,13 @@ fn place(d: &Desk, name: &str) -> Result<u64, String> {
 
 /// Carry out one call.
 pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
+    use_tool_within(d, name, args, RESULT)
+}
+
+/// The same, returning up to this many characters.
+pub(crate) fn use_tool_within(d: Option<&Desk>, name: &str, args: &Json, most: usize) -> Did {
+    // How much more than usual there is room for.
+    let room = (most / RESULT).max(1);
     let text = |k: &str| args.get(k).and_then(Json::as_str).unwrap_or("").trim();
     let mut did = Did::default();
     let result: Result<String, String> = (|| {
@@ -286,7 +299,7 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
         Ok(match name {
             "overview" => {
                 did.what = "Looked the program over".into();
-                clip(&ask(Query::Overview), 900) + &clues(d)
+                clip(&ask(Query::Overview), 900 * room) + &clues(d, room)
             }
             "identify" => {
                 did.what = "Identified what built it".into();
@@ -361,7 +374,7 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
                         .filter(|f| f.name.to_lowercase().contains(&part));
                     let list: Vec<String> = all
                         .clone()
-                        .take(60)
+                        .take(60 * room)
                         .map(|f| {
                             format!(
                                 "0x{:x}  {}  {} instructions",
@@ -390,6 +403,51 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
                 );
                 if let Some(f) = a.functions.get(&x) {
                     s += &decompile::decompile(a, f).text();
+                }
+                s
+            }
+            "disassemble" => {
+                let x = at("function")?;
+                did.what = format!("Read the instructions of {}", shown(x));
+                let f = a.functions.get(&x).ok_or("There is no code there.")?;
+                let mut s = String::new();
+                for b in &f.blocks {
+                    let _ = writeln!(s, "block 0x{:x}:", b.start);
+                    for i in a.insns(b) {
+                        let note = a
+                            .comment(f, &i)
+                            .map_or(String::new(), |c| format!("  ; {c}"));
+                        let _ = writeln!(s, "  {:x}  {i}{note}", i.addr);
+                    }
+                    if s.len() > most {
+                        break;
+                    }
+                }
+                s
+            }
+            "read_bytes" => {
+                let t = text("address");
+                let x = repx_debug::session::parse_number(t)
+                    .or_else(|| a.find(t).map(|f| f.addr))
+                    .ok_or("The address must be a number such as 0x1000.")?;
+                let n = args.get("count").and_then(Json::as_u64).unwrap_or(256);
+                did.what = format!("Read bytes at 0x{x:x}");
+                let g = a.image.region(x).ok_or("Nothing is mapped there.")?;
+                let mut s = format!("In {}:\n", g.name);
+                let b = a.image.bytes(x);
+                let b = &b[..b.len().min(n.clamp(1, 2048) as usize)];
+                for (i, row) in b.chunks(16).enumerate() {
+                    let hex: Vec<String> = row.iter().map(|b| format!("{b:02x}")).collect();
+                    let seen = |b: &u8| {
+                        if (32..127).contains(b) {
+                            *b as char
+                        } else {
+                            '.'
+                        }
+                    };
+                    let shown: String = row.iter().map(seen).collect();
+                    let at = x + i as u64 * 16;
+                    let _ = writeln!(s, "{at:x}  {:<47}  {shown}", hex.join(" "));
                 }
                 s
             }
@@ -422,8 +480,13 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
                     .copied()
                     .filter(|n| n.to_lowercase().contains(&part))
                     .collect();
-                let show =
-                    |s: &BTreeSet<&str>| s.iter().take(150).copied().collect::<Vec<_>>().join(", ");
+                let show = |s: &BTreeSet<&str>| {
+                    s.iter()
+                        .take(150 * room)
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
                 // A word such as "internet" is in no function's name, which
                 // doesn't mean that the program stays off it.
                 if some.is_empty() && !part.is_empty() {
@@ -484,7 +547,7 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
         })
     })();
     did.text = match result {
-        Ok(t) => clip(t.trim(), RESULT),
+        Ok(t) => clip(t.trim(), most),
         Err(e) => {
             if did.what.is_empty() {
                 did.what = format!("Tried {name}");
@@ -497,7 +560,7 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
 
 /// What tells a person which program this is: its own words, and what it asks of
 /// the system.
-fn clues(d: &Desk) -> String {
+fn clues(d: &Desk, room: usize) -> String {
     let mut text: Vec<(usize, String)> = Vec::new();
     for p in d.mind.profiles.values() {
         for (_, t) in &p.strings {
@@ -523,7 +586,7 @@ fn clues(d: &Desk) -> String {
     text.sort_by_key(|t| t.0);
     let text: Vec<String> = text
         .into_iter()
-        .take(14)
+        .take(14 * room)
         .map(|t| format!("{:?}", t.1))
         .collect();
     let mut calls: Vec<&str> = d
@@ -539,8 +602,8 @@ fn clues(d: &Desk) -> String {
     calls.dedup();
     format!(
         "\nText in it: {}\nLibrary functions it calls: {}",
-        clip(&text.join(", "), 700),
-        clip(&calls.join(", "), 500)
+        clip(&text.join(", "), 700 * room),
+        clip(&calls.join(", "), 500 * room)
     )
 }
 

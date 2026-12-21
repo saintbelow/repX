@@ -6,6 +6,7 @@
 //! time. An agent keeps going on its own, can start others, and ends with a
 //! report. Anything that would change the file's notes waits for approval.
 
+use crate::claude::{self, Claude};
 use crate::desk::{mark, Desk, Mark, Proposal, Seen, Thing};
 use crate::knowledge;
 use crate::library::{self, Page};
@@ -35,6 +36,10 @@ const ROOM_TO_ANSWER: usize = 130;
 /// The website leaves the library out.
 const NO_LIBRARY: &str = "That needs repX's library, which this page leaves out so that it loads quickly. The installed program has it.";
 const LOST: &str = "I didn't follow that. Try asking it another way.";
+
+/// How long to work on an answer at a time: long enough to be worth the trip,
+/// short enough that nobody notices.
+const SLICE: Duration = Duration::from_millis(120);
 
 fn obj(fields: Vec<(&str, Json)>) -> Json {
     let named = fields.into_iter().map(|(k, v)| (k.to_string(), v));
@@ -91,6 +96,17 @@ pub struct Step {
 }
 
 impl Step {
+    /// Something the person should know about how this was answered.
+    fn note(what: String) -> Step {
+        Step {
+            verb: "note".into(),
+            what,
+            result: String::new(),
+            lines: vec![],
+            tool: None,
+        }
+    }
+
     fn to_json(&self) -> Json {
         obj(vec![
             ("verb", Json::str(self.verb.clone())),
@@ -436,6 +452,11 @@ pub struct Agent {
     owed: Vec<usize>,
     /// What it was doing when it was paused, to go back to.
     before: Phase,
+    /// Its conversation with Claude, if that is who does the work.
+    online: Option<Claude>,
+    /// Who did the work, and what it cost in dollars.
+    by: &'static str,
+    cost: f64,
 }
 
 impl Agent {
@@ -489,6 +510,8 @@ impl Agent {
                 Json::Array(self.report.iter().map(Part::to_json).collect()),
             ),
             ("evidence", strings(&self.evidence)),
+            ("by", Json::str(self.by)),
+            ("cost", Json::F64(self.cost)),
         ])
     }
 }
@@ -499,6 +522,8 @@ struct Waiting {
     agent: Option<usize>,
     p: Proposal,
     old: String,
+    /// Claude thought of it, so the local model isn't taught it.
+    claudes: bool,
 }
 
 /// An answer to one request.
@@ -588,6 +613,12 @@ pub struct Crew {
     turn: usize,
     /// The conversation with the larger model, where there is one.
     talker: Talker,
+    /// The conversation with Claude, for those who switched it on.
+    claude: Claude,
+    /// The question Claude is answering, in case it can't be reached.
+    asked: (String, Option<u64>, String),
+    /// Why the model on this computer answers instead, for the present answer.
+    instead: Option<String>,
     /// Whether the program as a whole was the last thing spoken of.
     about_all: bool,
     /// What the open file is called.
@@ -753,6 +784,9 @@ impl Crew {
         let text = |k: &str| r.get(k).and_then(Json::as_str).unwrap_or("");
         let slm = repx_slm::shared().ok_or("this build has no model, so it has no agents")?;
         if text("do") == "chat" {
+            if let Some(j) = self.talk_to_claude(&slm, d, r) {
+                return Ok(j);
+            }
             return Ok(match repx_slm::brain::shared() {
                 Some(b) => self.talk_with(&b, &slm, d, r),
                 None => self.talk(&slm, d, text("text")).to_json(),
@@ -773,8 +807,14 @@ impl Crew {
                 let goal = Some(text("goal"))
                     .filter(|g| !g.trim().is_empty())
                     .unwrap_or(usual.2);
-                self.start(&slm, d, role, goal, None)
-                    .ok_or("there are too many agents already")?;
+                // What starts by itself stays on this computer.
+                let local = r.get("local").and_then(Json::as_bool) == Some(true);
+                let begun = if local {
+                    self.start(&slm, d, role, goal, None)
+                } else {
+                    self.begin(&slm, d, role, goal)
+                };
+                begun.ok_or("there are too many agents already")?;
                 busy = true;
             }
             "stop" => {
@@ -919,6 +959,94 @@ impl Crew {
         t.focus = Some(Mark::Function(x));
     }
 
+    /// One slice of a conversation with Claude. `None` if it isn't switched on,
+    /// or if the model on this computer is in the middle of an answer.
+    fn talk_to_claude(&mut self, slm: &Arc<Slm>, d: Option<&Desk>, r: &Json) -> Option<Json> {
+        let text = |k: &str| r.get(k).and_then(Json::as_str).unwrap_or("");
+        let p = match text("act") {
+            "good" | "bad" => return None,
+            // Reading ahead would cost money before anyone has asked.
+            "warm" => return claude::wire().map(|_| obj(vec![("more", Json::Bool(false))])),
+            "stop" if self.claude.busy() => self.claude.stop(),
+            "more" if self.claude.busy() && claude::wire().is_none() => {
+                switched_off(&mut self.claude)
+            }
+            "more" if self.claude.busy() => self.claude.advance(d, SLICE),
+            "more" | "stop" => return None,
+            _ => {
+                let wire = claude::wire()?;
+                self.instead = None;
+                if let Some(sum) = library::calculate(text("text")) {
+                    let parts = vec![Part::Text(sum)];
+                    return Some(
+                        Reply {
+                            parts,
+                            sure: 1.0,
+                            ..Reply::default()
+                        }
+                        .to_json(),
+                    );
+                }
+                let (at, view) = (place_of(r), text("view"));
+                self.asked = (text("text").into(), at, view.into());
+                let screen = d.zip(at).map(|(d, x)| {
+                    let view = if view.is_empty() { "code" } else { view };
+                    format!("{} at 0x{x:x}, in the {view} view", d.thing(x).name)
+                });
+                self.claude.ask(
+                    wire,
+                    &self.title,
+                    d,
+                    text("text"),
+                    &screen.unwrap_or_default(),
+                );
+                self.claude.advance(d, SLICE)
+            }
+        };
+        if p.lost {
+            return Some(self.answer_here(slm, d, p.text));
+        }
+        for n in &p.proposals {
+            if let Some(d) = d {
+                self.propose(d, n.clone(), None, true);
+            }
+        }
+        if let Some(goal) = &p.agents {
+            let goal = Some(goal.trim()).filter(|g| !g.is_empty());
+            self.begin(slm, d, "lead", goal.unwrap_or(ROLES[0].2));
+        }
+        let mut j = spoken(&p, d).to_json();
+        if let Json::Object(v) = &mut j {
+            v.push(("more".into(), Json::Bool(self.claude.busy())));
+            v.push(("agents".into(), Json::Bool(p.agents.is_some())));
+            v.push(("by".into(), Json::str(claude::NAME)));
+            v.push(("cost".into(), p.cost.map_or(Json::Null, Json::F64)));
+            v.push(("thinking".into(), Json::str(p.thinking)));
+        }
+        Some(j)
+    }
+
+    /// Claude couldn't be reached, so a model on this computer takes the
+    /// question.
+    fn answer_here(&mut self, slm: &Arc<Slm>, d: Option<&Desk>, why: String) -> Json {
+        let why = format!("{why} A model on this computer answers instead.");
+        self.instead = Some(why.clone());
+        let (text, at, view) = std::mem::take(&mut self.asked);
+        if let Some(b) = repx_slm::brain::shared() {
+            return self.answer_with(&b, slm, d, &text, at, &view);
+        }
+        let mut reply = self.talk(slm, d, &text);
+        reply.steps.insert(0, Step::note(why));
+        let mut j = reply.to_json();
+        if let Json::Object(v) = &mut j {
+            // Whoever asked is following an answer as it grows.
+            v.push(("more".into(), Json::Bool(false)));
+            let team = reply.steps.iter().any(|s| s.verb == "spawn");
+            v.push(("agents".into(), Json::Bool(team)));
+        }
+        j
+    }
+
     /// One slice of a conversation with the larger model.
     fn talk_with(
         &mut self,
@@ -927,10 +1055,7 @@ impl Crew {
         d: Option<&Desk>,
         r: &Json,
     ) -> Json {
-        /// Long enough to be worth the trip, short enough that nobody notices.
-        const SLICE: Duration = Duration::from_millis(120);
         let mut stopped = None;
-        let (mut open, mut change) = (None, None);
         match r.get("act").and_then(Json::as_str) {
             Some(act @ ("good" | "bad")) => {
                 let n = r.get("lesson").and_then(Json::as_u64).unwrap_or(u64::MAX) as usize;
@@ -947,6 +1072,7 @@ impl Crew {
             Some("more") => {}
             _ => {
                 let text = r.get("text").and_then(Json::as_str).unwrap_or("");
+                self.instead = None;
                 if let Some(sum) = library::calculate(text) {
                     return Reply {
                         parts: vec![Part::Text(sum)],
@@ -955,36 +1081,57 @@ impl Crew {
                     }
                     .to_json();
                 }
-                let at = r
-                    .get("at")
-                    .and_then(Json::as_str)
-                    .and_then(|a| u64::from_str_radix(a.trim_start_matches("0x"), 16).ok());
                 let view = r.get("view").and_then(Json::as_str).unwrap_or("");
-                let (looks, shown) = self.look_first(slm, d, text, at, view);
-                (open, change) = shown;
-                let text = match (d, at) {
-                    (Some(d), Some(x)) if on_screen(text) => {
-                        let name = d
-                            .mind
-                            .a
-                            .name_of(x)
-                            .map_or(format!("0x{x:x}"), str::to_string);
-                        let view = if view.is_empty() { "code" } else { view };
-                        format!("{text}\n\n(On their screen: {name}, {view} view.)")
-                    }
-                    _ => text.to_string(),
-                };
-                // What it has in front of it already need not be read again.
-                let exact = !looks.is_empty();
-                let mut looks = looks;
-                looks.retain(|(l, a)| !self.talker.has(l, a));
-                self.talker.ask(b, &self.title, d, &text, looks, exact);
+                return self.answer_with(b, slm, d, text, place_of(r), view);
             }
         }
+        self.slice(b, slm, d, stopped, (None, None))
+    }
+
+    /// Put a question to the larger model, and begin on the answer.
+    fn answer_with(
+        &mut self,
+        b: &repx_slm::brain::Brain,
+        slm: &Arc<Slm>,
+        d: Option<&Desk>,
+        text: &str,
+        at: Option<u64>,
+        view: &str,
+    ) -> Json {
+        let (mut looks, shown) = self.look_first(slm, d, text, at, view);
+        let text = match (d, at) {
+            (Some(d), Some(x)) if on_screen(text) => {
+                let name = d
+                    .mind
+                    .a
+                    .name_of(x)
+                    .map_or(format!("0x{x:x}"), str::to_string);
+                let view = if view.is_empty() { "code" } else { view };
+                format!("{text}\n\n(On their screen: {name}, {view} view.)")
+            }
+            _ => text.to_string(),
+        };
+        // What it has in front of it already need not be read again.
+        let exact = !looks.is_empty();
+        looks.retain(|(l, a)| !self.talker.has(l, a));
+        self.talker.ask(b, &self.title, d, &text, looks, exact);
+        self.slice(b, slm, d, None, shown)
+    }
+
+    /// Go on with the larger model's answer for a moment, and tell what there
+    /// is of it.
+    fn slice(
+        &mut self,
+        b: &repx_slm::brain::Brain,
+        slm: &Arc<Slm>,
+        d: Option<&Desk>,
+        stopped: Option<Progress>,
+        (open, change): (Option<u64>, Option<String>),
+    ) -> Json {
         let p = stopped.unwrap_or_else(|| self.talker.advance(b, &self.title, d, SLICE));
         for n in &p.proposals {
             if let Some(d) = d {
-                self.propose(d, n.clone(), None);
+                self.propose(d, n.clone(), None, false);
             }
         }
         if let Some(goal) = &p.agents {
@@ -997,6 +1144,9 @@ impl Crew {
         }
         let more = self.talker.busy();
         let mut reply = spoken(&p, d);
+        if let Some(why) = &self.instead {
+            reply.steps.insert(0, Step::note(why.clone()));
+        }
         reply.open = reply.open.or(open);
         reply.view = change;
         let mut j = reply.to_json();
@@ -1128,7 +1278,7 @@ impl Crew {
                 };
                 seen = d.act(verb, args, words, t.things.len() + 1);
                 if let Some(p) = seen.proposal.take() {
-                    self.propose(d, p.clone(), by);
+                    self.propose(d, p.clone(), by, false);
                     seen.proposal = Some(p);
                     t.named += 1;
                 }
@@ -1141,7 +1291,7 @@ impl Crew {
         seen
     }
 
-    fn propose(&mut self, d: &Desk, p: Proposal, agent: Option<usize>) {
+    fn propose(&mut self, d: &Desk, p: Proposal, agent: Option<usize>, claudes: bool) {
         self.proposals.retain(|w| w.p.addr != p.addr);
         self.next_proposal += 1;
         self.proposals.push(Waiting {
@@ -1149,7 +1299,28 @@ impl Crew {
             agent,
             old: d.thing(p.addr).name,
             p,
+            claudes,
         });
+    }
+
+    /// Start an agent because a person asked for one. Claude does the work if it
+    /// is switched on.
+    pub fn begin(
+        &mut self,
+        slm: &Arc<Slm>,
+        d: Option<&Desk>,
+        role: &str,
+        goal: &str,
+    ) -> Option<usize> {
+        let id = self.start(slm, d, role, goal, None)?;
+        let a = self.agents.iter_mut().find(|a| a.id == id)?;
+        if let Some(wire) = claude::wire() {
+            let mut c = Claude::agent();
+            let task = format!("Your task as the {}: {}", ROLES[a.role].1, a.goal);
+            c.ask(wire, &self.title, d, &task, "");
+            (a.online, a.by) = (Some(c), claude::NAME);
+        }
+        Some(id)
     }
 
     /// Start an agent. `None` if the role is unknown or there are too many.
@@ -1189,6 +1360,9 @@ impl Crew {
             thread,
             owed: vec![],
             before: Phase::Working,
+            online: None,
+            by: "",
+            cost: 0.0,
         });
         // Old finished ones make room for new.
         while self.agents.len() > AGENTS * 2 {
@@ -1213,6 +1387,10 @@ impl Crew {
             .filter(|a| ids.contains(&a.id) && a.active())
         {
             a.phase = Phase::Stopped;
+            // Hangs up, so that nothing more is paid for.
+            if let Some(p) = a.online.take().map(|mut c| c.stop()) {
+                a.cost = p.cost.unwrap_or(0.0);
+            }
             n += 1;
         }
         n
@@ -1257,7 +1435,48 @@ impl Crew {
         self.agents.iter().any(|a| ready(a, &self.agents))
     }
 
+    /// Let Claude go on with an agent's work for a moment.
+    fn step_online(&mut self, d: Option<&Desk>, a: &mut Agent, mut c: Claude) {
+        let p = match claude::wire() {
+            Some(_) => c.advance(d, SLICE),
+            None => switched_off(&mut c),
+        };
+        if p.lost {
+            // The small model takes over, as if it had been asked first.
+            a.steps.push(Step::note(format!(
+                "{} A model on this computer works instead.",
+                p.text
+            )));
+            a.by = "";
+            return;
+        }
+        let done = spoken(&p, d);
+        for s in done.steps.into_iter().skip(a.steps.len()) {
+            a.steps.push(s);
+        }
+        for n in &p.proposals {
+            if let Some(d) = d {
+                self.propose(d, n.clone(), Some(a.id), true);
+            }
+        }
+        if !p.done {
+            a.online = Some(c);
+            return;
+        }
+        a.cost = p.cost.unwrap_or(0.0);
+        a.report = done.parts;
+        let lines = a
+            .steps
+            .iter()
+            .flat_map(|s| s.lines.iter().take(14).cloned());
+        a.evidence = lines.take(80).collect();
+        a.phase = Phase::Done;
+    }
+
     fn step(&mut self, slm: &Arc<Slm>, d: Option<&Desk>, a: &mut Agent) {
+        if let Some(c) = a.online.take() {
+            return self.step_online(d, a, c);
+        }
         if a.phase == Phase::Waiting {
             a.phase = Phase::Working;
             let heard = self.hear_from(a);
@@ -1395,10 +1614,12 @@ impl Crew {
         seen
     }
 
-    /// Take a proposal that was approved, or throw it away.
-    pub fn settle(&mut self, id: usize) -> Option<Proposal> {
+    /// Take a proposal that was approved, or throw it away. Also returns
+    /// whether it was Claude's.
+    pub fn settle(&mut self, id: usize) -> Option<(Proposal, bool)> {
         let i = self.proposals.iter().position(|w| w.id == id)?;
-        Some(self.proposals.remove(i).p)
+        let w = self.proposals.remove(i);
+        Some((w.p, w.claudes))
     }
 
     /// Names waiting for approval: where, the old and new names, and why.
@@ -1682,11 +1903,24 @@ fn asks_a_fact(lower: &str) -> bool {
         "you", "your", "you're", "youre", "i", "i'm", "im", "my", "me", "we", "us", "our", "u",
         "ur",
     ];
-    words.first().map_or(false, |w| asks.contains(w))
+    words.first().is_some_and(|w| asks.contains(w))
         && !words
             .iter()
             .skip(1)
             .any(|w| personal.contains(w) && *w != "me")
+}
+
+/// Leave what Claude was doing, because the person switched it off.
+fn switched_off(c: &mut Claude) -> Progress {
+    let mut p = c.stop();
+    p.text = format!("{}\n\nClaude was switched off.", p.text);
+    p
+}
+
+/// The address in a request of what the person is looking at.
+fn place_of(r: &Json) -> Option<u64> {
+    let at = r.get("at").and_then(Json::as_str)?;
+    u64::from_str_radix(at.trim_start_matches("0x"), 16).ok()
 }
 
 /// What the larger model has said so far, with the places it names made into
@@ -1809,10 +2043,7 @@ mod tests {
         let p = Progress {
             done: true,
             text: text.into(),
-            looks: vec![],
-            open: None,
-            proposals: vec![],
-            agents: None,
+            ..Progress::default()
         };
         let r = spoken(&p, Some(&d));
         let links: Vec<&str> = r

@@ -7,7 +7,7 @@
 //! checks from [`serve`](crate::serve) keep web pages out.
 
 use crate::serve::{error, json, query_param, read_request, respond, same_origin, Request};
-use crate::{design, native_cmd, settings, Args};
+use crate::{claude_cmd, design, native_cmd, settings, Args};
 use repx_assist::project::Project;
 use repx_assist::Workbench;
 use repx_core::Json;
@@ -94,7 +94,7 @@ struct Gui {
 
 /// 128 bits from the operating system, by way of the hasher keys std draws
 /// from it.
-fn token() -> String {
+pub(crate) fn token() -> String {
     use std::hash::{BuildHasher, Hasher};
     let word = || {
         std::collections::hash_map::RandomState::new()
@@ -176,7 +176,11 @@ pub fn run_gui(args: &Args) -> ExitCode {
     let port = listener.local_addr().map_or(want, |a| a.port());
     // Two gigabytes take a moment; the window needn't wait.
     std::thread::spawn(|| {
-        crate::brain_cmd::load();
+        claude_cmd::refresh();
+        // With Claude answering, this one is loaded only when it is needed.
+        if !claude_cmd::on() {
+            crate::brain_cmd::load();
+        }
         crate::train_cmd::remember();
         crate::train_cmd::by_itself();
     });
@@ -234,6 +238,15 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
             "open the address `repx gui` printed, including the part after #",
         );
     }
+    // This may wait for the internet, so it doesn't hold up the open file.
+    if (req.method.as_str(), req.path.as_str()) == ("POST", "/api/claude") {
+        let typed = req.header("content-type");
+        let r = Json::parse(&String::from_utf8_lossy(&req.body)).ok();
+        return match r.filter(|_| typed.is_some_and(|c| c.starts_with("application/json"))) {
+            Some(r) => json(&mut s, "200 OK", &claude_cmd::request(&r)),
+            None => error(&mut s, "400 Bad Request", "body is not JSON"),
+        };
+    }
     api(st, &req, &mut s)
 }
 
@@ -245,7 +258,8 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         ("GET", "/api/gui") => {
             let mut j = settings::Choices::now().to_json();
             if let Json::Object(v) = &mut j {
-                v.retain(|f| f.0 != "theme");
+                v.retain(|f| f.0 != "theme" && f.0 != "claude");
+                v.push(("claude".into(), claude_cmd::state()));
                 v.push(("version".into(), Json::str(env!("CARGO_PKG_VERSION"))));
                 let brain =
                     repx_slm::brain::shared().map_or(Json::Null, |b| Json::str(b.name.clone()));
@@ -266,7 +280,12 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
             let Ok(r) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
-            match settings::Choices::read(&r).save() {
+            // A page that was open for a while must not switch Claude on or off.
+            let chosen = settings::Choices {
+                claude: settings::Choices::now().claude,
+                ..settings::Choices::read(&r)
+            };
+            match chosen.save() {
                 Ok(()) => json(s, "200 OK", &Json::Object(vec![])),
                 Err(e) => error(s, "200 OK", &e),
             }

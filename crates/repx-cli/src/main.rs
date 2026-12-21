@@ -7,6 +7,7 @@
 mod archive_cmd;
 mod ask_cmd;
 mod brain_cmd;
+mod claude_cmd;
 mod crew_cmd;
 mod debug_cmd;
 mod design;
@@ -81,6 +82,7 @@ fn main() -> ExitCode {
         "learn" => crew_cmd::run_learn(&args),
         "knowledge" => knowledge_cmd::run_knowledge(&args),
         "brain" => brain_cmd::run(&args),
+        "claude" => claude_cmd::run(&args),
         "train" => train_cmd::run(&args),
         "agent" | "agents" => with_file(&args, 1, crew_cmd::run_agent),
         "members" => with_file(&args, 1, archive_cmd::run_members),
@@ -214,8 +216,10 @@ impl Args {
             };
             match arg.as_str() {
                 "--json" => a.json = true,
-                // repX 0.1 scripts pass these; repX is always offline now.
-                "--offline" | "--no-model" => {}
+                // Whatever was chosen with `repx claude`, not in this run.
+                "--offline" | "--no-model" => {
+                    claude_cmd::OFFLINE.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
                 "--all" => a.all = true,
                 "--no-open" => a.no_open = true,
                 "-o" | "--out" => a.out = value("--out"),
@@ -1400,16 +1404,18 @@ USAGE
                                          app.apk!lib/x86_64/libfoo.so
 
 WORK IN
-  gui [file]              the workspace, in your browser; nothing is uploaded
+  gui [file]              the workspace, in your browser, on this computer
   tui <file>              the same in a terminal
 
 ORIENT
   explain <file>          findings, and what the code does, with evidence
   ask <file> <question>   e.g. \"who calls malloc?\"
-  chat [file]             talk with repX's own model; it can act and start agents
+  chat [file]             talk with repX about the file; it can start agents
   learn <subject|file>... read up on something, or take in your own documents
   knowledge               the documents it has read       forget NAME | --all
   brain                   the larger model                install FILE | on | off
+  claude                  let Claude answer, online       on | off | key | forget
+                          --offline keeps one run on this computer
   train                   learn from your corrections now  forget
   agent <file> [goal]     work on it unattended, then report    --role ROLE
   id <file>               compiler, packer, libraries, crypto, embedded files
