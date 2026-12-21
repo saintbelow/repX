@@ -70,7 +70,8 @@ written back before the program runs again. System calls, vector instructions,
 signed pointers and, on x86, instructions that set flags go to the CPU.
 
 On macOS this needs Apple's command-line tools (`xcode-select --install`). On Linux
-it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program.
+it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program, and
+`REPX_TRACE=1` prints the conversation with it.
 
 ## First look
 

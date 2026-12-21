@@ -377,7 +377,7 @@ target  : Mach-O · aarch64 · 39950274 bytes
         <li><span class="st ok">Works</span> <b>Disassembly</b> <span class="dim">x86, x86-64 and AArch64, compared with LLVM on 1.6 million real instructions, plus all of WebAssembly. Not decoded: AVX-512, SVE, other CPUs.</span></li>
         <li><span class="st ok">Works</span> <b>Decompiler</b> <span class="dim">C to read, not to ship. It is recompiled and compared with the original's results. Vector code appears as intrinsics.</span></li>
         <li><span class="st ok">Works</span> <b>Emulator</b> <span class="dim">Runs a function inside repX and steps both ways. It stops and says so at anything it can't compute exactly.</span></li>
-        <li><span class="st part">Partly</span> <b>Live debugger</b> <span class="dim">Tested on macOS and against QEMU. It speaks the protocol gdbserver uses, but Linux and Windows haven't been tried.</span></li>
+        <li><span class="st ok">Works</span> <b>Live debugger</b> <span class="dim">Tested on macOS, on x86-64 Linux with gdbserver, and against QEMU. Windows can emulate and connect, but not launch a program yet.</span></li>
         <li><span class="st ok">Works</span> <b>Reasoning engine</b> <span class="dim">What functions do, with evidence. It is rules, not a language model, and knows the behaviours written into it.</span></li>
         <li><span class="st">Not built</span> <b>trnX network</b> <span class="dim">Only an in-memory registry exists. No transport, authentication or discovery.</span></li>
       </ul>

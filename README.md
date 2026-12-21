@@ -143,9 +143,9 @@ yourself with [`decompile_check.py`](tools/decompile_check.py),
 
 ## What it doesn't do
 
-- **Debug everywhere yet.** Live debugging is tested on macOS and with QEMU.
-  Linux uses gdbserver but hasn't been tested. Windows can emulate and connect,
-  not launch. macOS doesn't allow debugging its own programs.
+- **Debug everywhere yet.** Live debugging is tested on macOS, on x86-64 Linux with
+  gdbserver, and with QEMU. Windows can emulate and connect, not launch. macOS
+  doesn't allow debugging its own programs.
 - **Decode** AVX-512, SVE, 32-bit ARM, MIPS, RISC-V or PowerPC instructions.
 - **Decompile** Java, Android or .NET bytecode.
 - **Unpack** packed programs. It tells you which packer was used.
