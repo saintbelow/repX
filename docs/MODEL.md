@@ -6,7 +6,7 @@ account and no server.
 | | Built in | Larger, optional |
 |---|---|---|
 | What it is | repX's own, trained from nothing | [Qwen3 4B](https://huggingface.co/Qwen/Qwen3-4B), fine-tuned for repX |
-| Size | 5.4 million parameters, 5.5 MB | 4 billion parameters, @@SIZE@@ |
+| Size | 5.4 million parameters, 5.5 MB | 4 billion parameters, about 2.7 GB |
 | What it does | picks what to look at, runs agents | reads code, explains, reasons a little, holds a conversation |
 | Facts | can't invent one: repX fills in every name and claim | writes its own words, so it can be wrong |
 | Learns from you | no | yes |
@@ -64,7 +64,7 @@ starts others for what it finds, and sums up their reports. An agent takes at mo
 
 ## The library
 
-Questions about the world are answered from a library inside repX: @@PAGES@@ pages of
+Questions about the world are answered from a library inside repX: 161,000 pages of
 Simple English Wikipedia, and answers from the Reverse Engineering and Information
 Security sites of Stack Exchange. repX finds the page and the sentence, and shows
 where it is from. Nothing is fetched. It can pick the wrong sentence, and the pages
@@ -83,8 +83,8 @@ weights are used.
 
 | Data | Examples | Licence |
 |---|---|---|
-| Sessions with real programs: @@LIBS@@ open-source libraries, with their function names hidden, so that the true name is the answer | @@SESSIONS@@ | made by repX |
-| Questions people answered well on Stack Exchange, from [this collection](https://huggingface.co/datasets/HuggingFaceH4/stack-exchange-preferences) | @@PEOPLE@@ | CC BY-SA 4.0 |
+| Sessions with real programs: 293 open-source libraries, with their function names hidden, so that the true name is the answer | about 5,900 | made by repX |
+| Questions people answered well on Stack Exchange, from [this collection](https://huggingface.co/datasets/HuggingFaceH4/stack-exchange-preferences) | a few thousand | CC BY-SA 4.0 |
 
 `crates/repx-assist/examples/harvest.rs` makes the sessions. It uses repX's tools for
 real, and the base model puts the answers into words. An answer that names something
@@ -92,7 +92,27 @@ the tools didn't return is thrown away.
 
 ## How well they do
 
-@@SCORES@@
+**The built-in model** was examined with 205 requests written by hand, which the
+generator refuses to train on. Half were kept sealed until it was finished:
+
+| Requests understood exactly | Built-in model | repX's older keyword parser |
+|---|---|---|
+| the half used while building it | 98 of 103 (95%) | 26 |
+| the sealed half | 98 of 102 (96%) | 36 |
+
+It takes about 15 ms to decide on an Apple M4 Pro.
+
+**The library**, answering 104 general questions with one quoted sentence or two:
+
+| | Right |
+|---|---|
+| the 64 used while building it | 45 (70%) |
+| the 40 held out | 19 (48%) |
+
+So with the built-in model, expect a wrong or beside-the-point answer to about half of
+all general questions. The source is always linked.
+
+**The larger model** is being trained. Its scores will be here before it is released.
 
 ## Repeat it
 

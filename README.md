@@ -150,7 +150,7 @@ they scored.
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
 | Archive readers | Python and LLVM | byte for byte |
-@@ROWS@@
+| Built-in model | 102 hand-written requests it had never seen | 98 understood exactly |
 
 Eighteen more functions compile to vector code, which the decompiler shows as
 intrinsics; those can't be compiled back, so they are not counted. Run the checks
