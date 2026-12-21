@@ -78,6 +78,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y gdbserver
       - run: cc -O2 -w -o audit tools/audit.c
+      - name: The debug server answers
+        env: { REPX_TRACE: "1" }
+        run: cargo run --release -p repx-debug --example audit -- ./audit 2
       - run: cargo run --release -p repx-debug --example audit -- ./audit 3000
       - run: cargo run --release -p repx-debug --example audit -- ./audit 3000 5
 

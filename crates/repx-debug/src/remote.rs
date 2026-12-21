@@ -91,6 +91,8 @@ pub struct Remote {
     pub output: String,
     pub arch: Arch,
     server: Option<Child>,
+    /// Print the conversation, when `REPX_TRACE` is set.
+    trace: bool,
     /// Packets sent, for measuring.
     pub packets: u64,
 }
@@ -176,6 +178,7 @@ impl Remote {
             output: String::new(),
             arch,
             server,
+            trace: std::env::var_os("REPX_TRACE").is_some(),
             packets: 0,
         }
     }
@@ -283,9 +286,17 @@ impl Remote {
         p.extend(body);
         p.extend(format!("#{sum:02x}").bytes());
         self.packets += 1;
+        self.show('>', body);
         self.link
             .write(&p)
             .map_err(|e| format!("the debug server went away: {e}"))
+    }
+
+    fn show(&self, way: char, body: &[u8]) {
+        if self.trace {
+            let start = &body[..body.len().min(160)];
+            eprintln!("{way} {}", start.escape_ascii());
+        }
     }
 
     /// The next packet's body, or `None` if none arrives in time.
@@ -303,6 +314,7 @@ impl Remote {
                     if self.acks {
                         let _ = self.link.write(b"+");
                     }
+                    self.show('<', &raw);
                     return Ok(Some(expand(&raw)));
                 }
             } else {
