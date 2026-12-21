@@ -7,10 +7,10 @@ const root = document.documentElement;
 const light = matchMedia("(prefers-color-scheme: light)");
 const all = THEMES.flatMap((t) => t.palettes);
 const watchers = new Set();
-let chosen = null, effects = true, motion = null, save = () => {}, fallback = null;
+let shown = false, chosen = null, effects = true, motion = null, save = () => {}, fallback = null;
 
 /** Run `f` now and whenever colours change, for things drawn on a canvas. */
-export const onTheme = (f) => { watchers.add(f); };
+export const onTheme = (f) => { watchers.add(f); if (shown) f(current()); };
 export const current = () => chosen || fallback || (light.matches ? DEFAULT.light : DEFAULT.dark);
 
 function show() {
@@ -23,6 +23,7 @@ function show() {
   for (const b of document.querySelectorAll(".rx-chip")) b.setAttribute("aria-checked", String(b.dataset.id === chosen || (!chosen && b.dataset.id === "auto")));
   for (const b of document.querySelectorAll("[data-effects-box]")) b.checked = effects;
   for (const b of document.querySelectorAll("[data-motion-box]")) b.checked = motion ?? !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  shown = true;
   for (const f of watchers) f(id);
 }
 

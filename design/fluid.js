@@ -26,17 +26,17 @@ void main() {
     // Silk: folds catch the light along their slope.
     vec2 n = vec2(dFdx(h), dFdy(h)) * size.y * .16; float shine = pow(max(0., 1. - abs(dot(n, normalize(vec2(.6, .8))) - .42) * 2.4), 6.);
     float body = smoothstep(.12, .95, h) * .55 + .12;
-    color = vec4(mix(ground, ink, body * edge * mix(.92, .55, light)) + shine * edge * mix(.22, .3, light) * mix(vec3(1), ink, .4), 1.);
+    color = vec4(mix(ground, ink, body * edge * mix(.66, .42, light)) + shine * edge * mix(.13, .24, light) * mix(vec3(1), ink, .4), 1.);
   } else if (mode < 1.5) {
     // Phosphor: the same liquid through a shadow mask.
     float row = mod(gl_FragCoord.y / scale, 4.), dots = mod(gl_FragCoord.x / scale, 3.);
     float glow = pow(h * .75 + g * .25, 2.2);
     float mask = (row < 2.6 ? 1. : .18) * (dots < 2.2 ? 1. : .55);
-    color = vec4(mix(ground, mix(c1, c2, smoothstep(.62, 1., h * g * 1.6)), glow * mask * edge * .62), 1.);
+    color = vec4(mix(ground, mix(c1, c2, smoothstep(.62, 1., h * g * 1.6)), glow * mask * edge * .5), 1.);
   } else {
     // Contours: ink lines of equal height on instrument paper.
     float v = h * 8. + g * 3., f = fwidth(v), line = 1. - smoothstep(f * .7, f * 1.9, abs(fract(v) - .5)), bold = step(3.5, mod(floor(v), 4.));
-    color = vec4(mix(mix(ground, ink, h * .13 * edge), mix(c1, c2, h), line * edge * mix(.3, .75, bold)), 1.);
+    color = vec4(mix(mix(ground, ink, h * .13 * edge), mix(c1, c2, h), line * edge * mix(.22, .5, bold)), 1.);
   }
 }`;
 
@@ -54,19 +54,19 @@ export function fluid(canvas) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
   const at = Object.fromEntries(["size", "mouse", "time", "mode", "light", "scale", "ground", "c1", "c2", "c3", "c4"].map((n) => [n, gl.getUniformLocation(program, n)]));
-  let seen = true, last = 0, clock = 20, frame = 0;
+  let seen = true, last = 0, clock = 20, frame = 0, colours = "";
   const mouse = [3, 3], want = [3, 3];
 
   function draw() {
     // Soft shapes don't need every pixel.
     const scale = Math.min(1, 1100 / Math.max(1, canvas.clientWidth)), w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
-    if (!w || !h) return;
+    if (!w || !h || !colours) return;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h);
     for (const i of [0, 1]) mouse[i] += (want[i] - mouse[i]) * 0.09;
     gl.uniform2f(at.size, w, h); gl.uniform2f(at.mouse, ...mouse); gl.uniform1f(at.time, clock); gl.uniform1f(at.scale, Math.max(0.5, scale));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    canvas.dataset.drawn = "";
+    canvas.dataset.drawn = colours;
   }
   function tick(now) {
     frame = 0;
@@ -75,7 +75,8 @@ export function fluid(canvas) {
     if (!calm()) frame = requestAnimationFrame(tick);
   }
   const wake = () => { if (!frame) frame = requestAnimationFrame(tick); };
-  onTheme(() => {
+  onTheme((id) => {
+    colours = id;
     const c = getComputedStyle(document.documentElement), v = (n) => rgb(c.getPropertyValue(`--${n}`).trim());
     for (const [n, k] of [["ground", "bg"], ["c1", "accent"], ["c2", "second"], ["c3", "kw"], ["c4", "call"]]) gl.uniform3f(at[n], ...v(k));
     gl.uniform1f(at.mode, { modern: 0, crt: 1, analog: 2 }[document.documentElement.dataset.theme] ?? 0);

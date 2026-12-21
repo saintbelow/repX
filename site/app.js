@@ -1785,6 +1785,7 @@ const reading = new IntersectionObserver((all) => {
   for (const e of all) if (e.isIntersecting) for (const [id, a] of links) { if (id === e.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
 }, { rootMargin: "-35% 0px -60% 0px" });
 for (const id of links.keys()) reading.observe($(id));
+if (document.querySelector(".boot")) reading.observe(document.querySelector(".boot"));
 for (const b of document.querySelectorAll(".copy-way")) b.addEventListener("click", () => navigator.clipboard?.writeText(b.closest("div").querySelector("code").textContent).then(() => toast("Copied. Paste it in a terminal.", { icon: "copy", kind: "good", ms: 2400 }), () => {}));
 
 boot();

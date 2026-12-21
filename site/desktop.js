@@ -1,7 +1,7 @@
 // Shared display, storage and window controls for repX's pages.
 
 import { attachPicker, find as findTheme, onTheme, setTheme, startThemes } from "./theme.js";
-import { calm, enter, flip, flowTabs, pointerLight, tips } from "./liquid.js";
+import { calm, enter, flip, flowTabs, icon, pointerLight, tips } from "./liquid.js";
 import { DEFAULT } from "./themes.js";
 
 const $ = (id) => document.getElementById(id);
@@ -168,7 +168,7 @@ function setMin(w, on, save = true) {
   w.el.classList.toggle("min", on);
   if (save && !on) enter(body, { y: -14 });
   const b = button(w, "min");
-  b.textContent = on ? "▔" : "_";
+  b.replaceChildren(icon(on ? "down" : "minus"));
   b.title = on ? "Restore" : "Minimize";
   b.setAttribute("aria-label", `${on ? "Restore" : "Minimize"} ${w.short}`);
   b.setAttribute("aria-expanded", String(!on));
@@ -186,7 +186,7 @@ function setMax(w, on) {
   flip(w.el, () => w.el.classList.toggle("max", on));
   document.body.classList.toggle("has-max", windows.some((o) => o.el.classList.contains("max")));
   const b = button(w, "max");
-  b.textContent = on ? "▣" : "□";
+  b.replaceChildren(icon(on ? "similar" : "maximize"));
   b.title = on ? "Restore size" : "Maximize";
   b.setAttribute("aria-label", `${on ? "Restore size of" : "Maximize"} ${w.short}`);
   b.setAttribute("aria-pressed", String(on));
@@ -254,9 +254,9 @@ function initWindows() {
     const ctl = h(
       "span",
       { class: "win-ctl", role: "group", "aria-label": `${short} window controls` },
-      mk("min", "_", "Minimize", { "aria-expanded": "true", "aria-controls": body.id }),
-      mk("max", "□", "Maximize", { "aria-pressed": "false" }),
-      mk("close", "×", "Close"),
+      mk("min", icon("minus"), "Minimize", { "aria-expanded": "true", "aria-controls": body.id }),
+      mk("max", icon("maximize"), "Maximize", { "aria-pressed": "false" }),
+      mk("close", icon("close"), "Close"),
     );
     el.append(h("div", { class: "win-bar" }, title, ctl), body);
     ctl.addEventListener("click", (e) => {

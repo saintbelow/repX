@@ -110,7 +110,7 @@ measured.
 ### Themes
 
 The GUI, the terminal interface and the website share three themes, Modern, CRT
-and Analog, with thirteen palettes. Choose one in the GUI or with
+and Analog, with eighteen palettes. Choose one in the GUI or with
 `repx theme amber`. [docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
 
 ### About the reasoning engine

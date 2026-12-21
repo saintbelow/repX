@@ -12,7 +12,9 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
 - Debugger: `debug`, and in both workspaces. It runs programs, emulates single
   functions, connects to gdbserver and QEMU, and steps backwards in the emulator.
 - Graphical workspace: `gui`. Terminal workspace: `tui`.
-- Three themes with thirteen palettes for every interface: `theme`.
+- Three themes with eighteen palettes for every interface: `theme`. One icon set,
+  liquid motion, right-click menus, hover previews and notices in the workspace,
+  and a design page on the website.
 - Reasoning engine behind `explain`, `ask` and `chat`.
 - `diff`, to compare two builds.
 - Names, comments and reversible byte patches, saved per file.
