@@ -70,14 +70,15 @@ pub fn run(args: &Args) -> ExitCode {
                 Err(e) => return fail(format!("{from}: {e}")),
             };
             // Look before putting it where every start would read it.
-            let name = match Brain::read(bytes.clone(), 1) {
+            let name = match Brain::read(bytes, 1) {
                 Ok(b) => b.name.clone(),
                 Err(e) => return fail(format!("{from}: {e}")),
             };
             let new = p.with_extension("new");
             let put = || {
                 std::fs::create_dir_all(p.parent().unwrap_or(&p))?;
-                std::fs::write(&new, &bytes)?;
+                // On a Mac this shares the space until one of them changes.
+                std::fs::copy(from, &new)?;
                 std::fs::rename(&new, &p)
             };
             match put() {

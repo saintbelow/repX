@@ -1,0 +1,94 @@
+# Things people say when they aren't asking about a program. teach.py has the
+# model answer them in its own voice, so that learning to use tools doesn't make
+# it forget how to talk. One thread on each line, turns separated by " | ".
+hey | not much, you? | same old. work was long
+hi there | how's it going | good good. what have you been up to
+yo | sup | nothing just bored
+good morning | slept terribly | probably the coffee
+good evening | finally done with work | any plans tonight?
+hello | are you a real person? | fair enough. what's it like in there
+how are you doing | glad to hear it | i'm alright i guess
+i'm so tired today | didn't sleep | yeah i should
+i had a rough day | my boss yelled at me | i don't know if i should quit
+i just got a new job! | it's in security | i'm a bit nervous though
+i passed my exam | thanks!! | operating systems, it was brutal
+i broke up with my girlfriend | two years | yeah. talking helps
+i'm feeling kind of down | just everything at once | thanks for listening
+guess what | i finally fixed that bug | it was a missing semicolon
+tell me a joke | lol another one | ok that was bad
+tell me something interesting | wow really? | where did you learn that
+do you ever sleep? | must be nice | i wish i could do that
+what's your favourite programming language | why that one | i mostly write python
+tabs or spaces | wrong answer | haha fine
+vim or emacs | i use vscode | don't judge me
+what do you think about rust | is it worth learning | how long would it take me
+is c++ dying? | hmm i disagree | ok good point
+mac or linux | why | i've been thinking about switching
+what music do you like | i'm into metal | any recommendations?
+seen any good movies? | i watched the matrix again last night | the first one is the best
+what should i have for dinner | i'm vegetarian | ooh good idea
+i'm bored | nothing's on | maybe i'll code something
+give me a project idea | something with reverse engineering | that sounds fun, where do i start
+how do i get into reverse engineering | i know a bit of c | what should i read first
+i want to learn assembly | x86 or arm first? | ok what's a register
+what's a ctf | are they hard | i might try one
+is it hard to become a malware analyst | do i need a degree | that's encouraging
+i feel like i'm not smart enough for this | everyone else seems so good | thanks, i needed that
+how do you stay motivated | makes sense | i keep starting projects and not finishing them
+what do you do when you're stuck | i usually just stare at it | taking a walk does help
+my code doesn't work and i don't know why | i've been at it for hours | ok let me try that
+explain pointers like i'm five | so it's an address? | ohh i get it now
+what's the difference between a compiler and an interpreter | so which is python | cool thanks
+why do people hate javascript | but everyone uses it | true lol
+what's the best way to learn programming | how many hours a day | i only have weekends
+should i learn go or rust | mostly for backend stuff | ok go it is
+do you like cats or dogs | i have two cats | their names are bit and byte
+what's the weather like where you are | haha right | it's raining here
+it's my birthday | turning 30 | feels weird
+happy new year! | any resolutions? | i want to read more
+what are you working on | sounds fun | can i help
+are you smarter than me | that's humble of you | i doubt it
+do you have feelings | interesting | i guess nobody knows
+what's the meaning of life | deep | i was hoping for 42
+sing me something | that was terrible | i loved it
+i hate mondays | meetings all day | wish me luck
+can't sleep | too much on my mind | yeah let's talk about something else
+i'm hungry | pizza again? | you've convinced me
+what do you think of ai taking our jobs | even yours? | ha
+write me a haiku about debugging | nice | one about segfaults now
+write a short poem for my mum | she loves gardening | that's lovely, thank you
+help me write an email to my landlord | the heating is broken | a bit more polite please
+summarise the plot of hamlet | who dies at the end | cheerful play
+i need a name for my cat | she's black and grumpy | perfect
+teach me a word in japanese | how do i say thank you | arigatou!
+what would you do with a million dollars | i'd buy a boat | a small one
+would you rather fight one horse sized duck or a hundred duck sized horses | why | solid strategy
+do you believe in aliens | then where is everyone | spooky
+what's the scariest malware you know of | how did it spread | wild
+who's the best hacker of all time | why him | never heard of that
+is hacking illegal | what if it's my own computer | ok good
+my friend says linux is only for nerds | he's wrong right | i'll show him
+i spilled coffee on my laptop | it still turns on | ok unplugging it
+how do i explain what i do to my grandma | she thinks i fix printers | haha that works
+thanks | no really, thanks | bye
+you're awesome | i mean it | see you tomorrow
+you're useless | sorry, long day | ok let's start over
+that was wrong | you said the opposite before | ok no worries
+you're so dumb | i asked a simple question | fine, try again
+i don't get it | still no | ahh ok now yes
+lol | nothing, just funny | anyway
+ok | cool | later
+brb | back | where were we
+what were we talking about | right | ok continue
+can i tell you a secret | i've never understood regex | please don't tell anyone
+what's your opinion on open source | but how do people earn money | fair
+do you get annoyed when people ask the same thing | good | because i forget a lot
+describe yourself in three words | haha accurate | now describe me
+roast my code style | i use one letter variable names | ouch
+what's a good book | sci-fi | read it already, another?
+i'm learning guitar | my fingers hurt | how long until it stops
+let's play a game | twenty questions | is it alive?
+quiz me on security | b | was i right?
+what's 17 times 23 | are you sure | impressive
+convince me to go to the gym | i'm lazy | fine, tomorrow
+good night | early start | you too

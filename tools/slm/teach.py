@@ -2,11 +2,13 @@
 """Fine-tune Qwen3 4B for repX, on an Apple silicon Mac.
 
     uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py words QWEN SESSIONS READY
-    uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py learn QWEN READY DATA HOURS ADAPTER
+    uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py chat QWEN READY CHATS
+    uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py learn QWEN READY,CHATS DATA HOURS ADAPTER
 
 `words` takes the sessions that harvest.rs made and has the model put each draft
 into its own words. An answer that names something its tools didn't return is
-thrown away. `learn` trains a small set of extra weights (LoRA) on those sessions
+thrown away. `chat` has it answer small talk in the voice it was given, so that it
+keeps that too. `learn` trains a small set of extra weights (LoRA) on those sessions
 and on questions that people answered on Stack Exchange; brain.py then adds them
 to the model. Only what the assistant says is learned, not what it reads.
 
@@ -44,8 +46,8 @@ def honest(answer, session):
     seen = "\n".join(t for _, t in session)
     return all((a or b).strip("()") in seen for a, b in EXACT.findall(answer))
 
-def write(model, tok, prompts, most=180):
-    """Continue several prompts at once, taking the likeliest word each time."""
+def write(model, tok, prompts, most=180, warmth=0.0):
+    """Continue several prompts at once. Without warmth it takes the likeliest word."""
     from mlx_lm.models.cache import make_prompt_cache
     wide = max(map(len, prompts))
     # Padding goes in front, so that all of them end at the same place.
@@ -58,7 +60,7 @@ def write(model, tok, prompts, most=180):
     # do little harm, and prompts of similar length keep it short.
     logits = model(x, cache=cache)[:, -1]
     for _ in range(most):
-        y = mx.argmax(logits, axis=-1)
+        y = mx.random.categorical(logits / warmth) if warmth else mx.argmax(logits, axis=-1)
         mx.eval(y)
         for i, t in enumerate(y.tolist()):
             if live[i]:
@@ -140,13 +142,45 @@ def words(folder, sessions, ready):
             print(f"{(time.time() - start) / 60:5.1f} min  {at} of {len(drafts)}, kept {kept} of {tried}", flush=True)
     print(f"finished: kept {kept} of {tried}", flush=True)
 
+STIFF = re.compile(r"language model|\bas an AI\b|\bjust an? (tool|AI|program)\b|(can|may) I (assist|help) you|here to (help|assist)|assist you|let me know if|feel free to|<", re.I)
+
+def chat(folder, ready, chats, times=7):
+    """Small talk, answered in the voice of the instructions it will be used with."""
+    model, tok = load(folder)
+    nn.quantize(model, bits=8)
+    here = os.path.dirname(os.path.abspath(__file__))
+    threads = [l.strip().split(" | ") for l in open(os.path.join(here, "smalltalk.txt"), encoding="utf-8") if l.strip() and not l.startswith("#")]
+    systems = sorted({json.loads(l)[0][1] for l in open(ready)}, key=len)
+    rng, out, kept = random.Random(8), open(chats, "w"), 0
+    todo = [(t, rng.choice(systems)) for _ in range(times) for t in threads]
+    mx.random.seed(11)
+    for at in range(0, len(todo), 8):
+        group = [[["system", s]] for _, s in todo[at : at + 8]]
+        for turn in range(3):
+            for l, (t, _) in zip(group, todo[at : at + 8]):
+                l.append(["user", t[turn]])
+            texts = ["".join(x for x, _ in turns(l)) + "<|im_start|>assistant\n" + THINK for l in group]
+            for l, a in zip(group, write(model, tok, [tok.encode(x, add_special_tokens=False) for x in texts], 130, 0.7)):
+                l.append(["assistant", a])
+        for l in group:
+            # Up to the first answer that falls back into the usual phrases.
+            good = 0
+            while 2 + 2 * good < len(l) and l[2 + 2 * good][1] and not STIFF.search(l[2 + 2 * good][1]):
+                good += 1
+            if good:
+                out.write(json.dumps(l[: 1 + 2 * good], ensure_ascii=False) + "\n")
+                kept += 1
+        out.flush()
+        if at // 8 % 10 == 0:
+            print(f"{at} of {len(todo)}, kept {kept}", flush=True)
+    print(f"finished: kept {kept} of {len(todo)}", flush=True)
+
 # ---- learning ----
 
-def exchange(data):
+def exchange(data, system):
     """Questions people answered well, from the sites about this."""
     import pyarrow.parquet as pq
     from markup import text_of
-    system = "You are repX, a reverse-engineering assistant that runs on the user's own computer.\nNo file is open.\n"
     out = []
     for site, least in (("reverseengineering", 2), ("security", 7), ("crypto", 6)):
         for f in glob.glob(os.path.join(data, f"*__{site}.*.parquet")):
@@ -183,11 +217,12 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
     # memory than a laptop has.
     grad_checkpoint(model.layers[0])
     size = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
-    mine = [json.loads(l) for l in open(ready)]
+    mine = [json.loads(l) for f in ready.split(",") for l in open(f)]
     # Talk about the tools, when the answer should be about the program.
     clumsy = re.compile(r"\b(the|analysis|by|provided) tools?\b|tool results?|\bdraft\b|provided (information|results|code|by)|user('s)? (question|asked)", re.I)
     mine = [l for l in mine if not clumsy.search(l[-1][1]) or l[-1][1].startswith("I'm ") or l[-1][1].startswith("repX.")]
-    people = exchange(data)
+    system = next(l[0][1] for l in mine if "No file is open" in l[0][1])
+    people = exchange(data, system)
     random.Random(1).shuffle(mine)
     random.Random(2).shuffle(people)
     all_ = rows(tok, mine) + rows(tok, people)
@@ -280,5 +315,7 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
 if __name__ == "__main__":
     if sys.argv[1] == "words":
         words(*sys.argv[2:5])
+    elif sys.argv[1] == "chat":
+        chat(*sys.argv[2:5])
     else:
         learn(sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]), sys.argv[6])
