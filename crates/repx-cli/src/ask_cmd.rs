@@ -1,4 +1,4 @@
-//! `ask`, `chat`, `diff`, and the behaviour part of `explain`.
+//! `ask`, `diff`, and the behaviour part of `explain`.
 
 use crate::{design, native_cmd, Args};
 use repx_assist::mind::{self, Belief, Mind};
@@ -6,7 +6,6 @@ use repx_assist::{Answer, Session};
 use repx_core::analysis::Analysis;
 use repx_core::image::Image;
 use repx_core::{Inspection, Json};
-use std::io::{BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
 /// A belief about a program, with the function that shows it best.
@@ -129,40 +128,6 @@ pub fn run_ask(bytes: &[u8], args: &Args) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    }
-}
-
-/// `repx chat <file>`: the same questions, remembering what "it" is.
-pub fn run_chat(bytes: &[u8], args: &Args) -> ExitCode {
-    let a = match native_cmd::open(bytes, args) {
-        Ok(a) => a,
-        Err(c) => return c,
-    };
-    let m = Mind::new(&a);
-    let mut s = Session::new(&m);
-    let tty = std::io::stdin().is_terminal();
-    if tty {
-        println!(
-            "{} functions read. Ask about them, or `exit`.",
-            a.functions.len()
-        );
-    }
-    let mut input = std::io::stdin().lock();
-    loop {
-        if tty {
-            print!("{} ", design::paint("accent", "?"));
-            let _ = std::io::stdout().flush();
-        }
-        let mut line = String::new();
-        match input.read_line(&mut line) {
-            Ok(0) | Err(_) => return ExitCode::SUCCESS,
-            Ok(_) => {}
-        }
-        match line.trim() {
-            "" => {}
-            "exit" | "quit" | "q" => return ExitCode::SUCCESS,
-            q => print_answer(&s.ask(q)),
-        }
     }
 }
 

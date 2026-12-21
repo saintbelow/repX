@@ -1,7 +1,7 @@
 //! repX's reasoning engine.
 //!
-//! This is the "AI" in repX, and it is entirely its own: no language model, no
-//! trained weights, no dataset, no network. It works the way an analyst does:
+//! Every fact repX states about a file comes from here. There are no trained
+//! weights and no network in it. It works the way an analyst does:
 //!
 //! 1. **Observe.** [`Profile`] records what a function's decoded code does:
 //!    which APIs it calls and with what constant arguments, which strings and
@@ -102,6 +102,23 @@ pub enum Topic {
 }
 
 impl Topic {
+    pub const ALL: [Topic; 14] = [
+        Topic::Network,
+        Topic::Files,
+        Topic::Processes,
+        Topic::Memory,
+        Topic::Crypto,
+        Topic::AntiDebug,
+        Topic::Loading,
+        Topic::Injection,
+        Topic::Persistence,
+        Topic::Input,
+        Topic::Output,
+        Topic::Errors,
+        Topic::Threads,
+        Topic::Structure,
+    ];
+
     pub fn label(self) -> &'static str {
         match self {
             Topic::Network => "network",

@@ -15,7 +15,7 @@ use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 12] = [
+const ASSETS: [(&str, &str, &str); 13] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -40,6 +40,11 @@ const ASSETS: [(&str, &str, &str); 12] = [
         "/map.js",
         "text/javascript; charset=utf-8",
         include_str!("../gui/map.js"),
+    ),
+    (
+        "/crew.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/crew.js"),
     ),
     (
         "/liquid.js",
@@ -99,7 +104,7 @@ fn token() -> String {
     format!("{:016x}{:016x}", word(), word())
 }
 
-fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Workbench, String> {
+pub(crate) fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Workbench, String> {
     let mut w = match args.and_then(|a| a.arch.as_deref().map(|n| (a, n))) {
         Some((a, n)) => Workbench::open_raw(
             title,
@@ -110,6 +115,7 @@ fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Workbench, Str
         None => Workbench::open(title, bytes, args.and_then(|a| a.slice))?,
     };
     w.attach(Project::open(w.hash()));
+    crate::knowledge_cmd::remember();
     Ok(w)
 }
 
@@ -168,6 +174,12 @@ pub fn run_gui(args: &Args) -> ExitCode {
         Err(e) => return fail(format!("127.0.0.1:{want}: {e}")),
     };
     let port = listener.local_addr().map_or(want, |a| a.port());
+    // Two gigabytes take a moment; the window needn't wait.
+    std::thread::spawn(|| {
+        crate::brain_cmd::load();
+        crate::train_cmd::remember();
+        crate::train_cmd::by_itself();
+    });
     let st = Arc::new(Gui {
         port,
         token: token(),
@@ -230,32 +242,31 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
     let mut bench = st.bench.lock().unwrap_or_else(|e| e.into_inner());
     let typed = |t: &str| req.header("content-type").is_some_and(|c| c.starts_with(t));
     match (req.method.as_str(), req.path.as_str()) {
-        ("GET", "/api/gui") => json(
-            s,
-            "200 OK",
-            &Json::Object(vec![
-                ("version".into(), Json::str(env!("CARGO_PKG_VERSION"))),
-                (
-                    "theme".into(),
-                    settings::theme().map_or(Json::Null, |p| Json::str(p.id)),
-                ),
-                ("effects".into(), Json::Bool(settings::effects())),
-                (
-                    "motion".into(),
-                    settings::motion().map_or(Json::Null, Json::Bool),
-                ),
-            ]),
-        ),
+        ("GET", "/api/gui") => {
+            let mut j = settings::Choices::now().to_json();
+            if let Json::Object(v) = &mut j {
+                v.retain(|f| f.0 != "theme");
+                v.push(("version".into(), Json::str(env!("CARGO_PKG_VERSION"))));
+                let brain =
+                    repx_slm::brain::shared().map_or(Json::Null, |b| Json::str(b.name.clone()));
+                v.push(("model".into(), brain));
+                let learning = crate::train_cmd::progress().map_or(Json::Null, Json::U64);
+                v.push(("learning".into(), learning));
+                let (new, all) = repx_assist::lessons::count();
+                v.push((
+                    "lessons".into(),
+                    Json::Array(vec![Json::U64(new as u64), Json::U64(all as u64)]),
+                ));
+                let theme = settings::theme().map_or(Json::Null, |p| Json::str(p.id));
+                v.push(("theme".into(), theme));
+            }
+            json(s, "200 OK", &j)
+        }
         ("POST", "/api/settings") if typed("application/json") => {
             let Ok(r) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
-            let effects = !matches!(r.get("effects"), Some(Json::Bool(false)));
-            let motion = match r.get("motion") {
-                Some(Json::Bool(m)) => Some(*m),
-                _ => None,
-            };
-            match settings::save(r.get("theme").and_then(Json::as_str), effects, motion) {
+            match settings::Choices::read(&r).save() {
                 Ok(()) => json(s, "200 OK", &Json::Object(vec![])),
                 Err(e) => error(s, "200 OK", &e),
             }
@@ -271,7 +282,7 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
             let edits = matches!(
                 r.get("do").and_then(Json::as_str),
                 Some("rename" | "comment")
-            );
+            ) || matches!(r.get("act").and_then(Json::as_str), Some("approve"));
             if edits && reply.get("error").is_none() {
                 if let Err(e) = w.project.save() {
                     reply = Json::Object(vec![(
@@ -280,6 +291,12 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                     )]);
                 }
             }
+            if r.get("act").and_then(Json::as_str) == Some("forget") {
+                crate::knowledge_cmd::forget(r.get("name").and_then(Json::as_str));
+            }
+            crate::knowledge_cmd::keep();
+            crate::train_cmd::touched();
+            crate::train_cmd::keep();
             json(s, "200 OK", &reply)
         }
         ("POST", "/api/open") if typed("application/octet-stream") => {

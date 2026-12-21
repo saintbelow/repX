@@ -4,11 +4,12 @@ repX is an open-source reverse-engineering platform. It reads programs,
 libraries, drivers and object files for Windows, macOS and Linux, and gives you
 a disassembler, a decompiler, a debugger that steps both ways, control-flow
 graphs, patching, and a reasoning engine that explains what code does and shows
-its evidence.
+its evidence. You can talk to it, and it can put agents to work, with a small
+language model that is repX's own and runs inside it.
 
-It runs on your machine and never uploads anything. Reading a file never runs
-it; only `repx debug` does, and only when you ask. The native tools are written
-in Rust with no third-party dependencies.
+Your files never leave your machine. Reading a file never runs it; only
+`repx debug` does, and only when you ask. The native tools are written in Rust
+with no third-party dependencies.
 
 ## Install
 
@@ -40,7 +41,8 @@ cargo build --release        # ./target/release/repx
 repx gui /bin/ls             # the workspace, in your browser
 repx tui /bin/ls             # the same, in a terminal
 repx explain /bin/ls         # what it does, and how repX knows
-repx ask /bin/ls "what does this program do?"
+repx chat /bin/ls            # talk about it, or about anything else
+repx agent /bin/ls           # let a team of agents analyse it and report
 repx decompile /bin/ls       # the entry function as pseudo-C
 repx debug ./program         # run it, stopped at its entry point
 ```
@@ -80,9 +82,15 @@ Native code is decoded for **x86, x86-64 and AArch64**.
 - **Debugs** a running program, one function emulated inside repX, or whatever
   gdbserver and QEMU can reach. Copy a paused process into the emulator to run
   ahead and step backwards; the process itself doesn't move.
-- **Answers questions** such as `who calls malloc?`, `how does main reach
-  connect?` or `where is "password" used?`, by running them as queries on the
-  code.
+- **Talks.** Ask who calls `malloc`, how `main` reaches `connect`, how to spot a
+  Go binary, or what a black hole is. It chooses what to look at, shows each step,
+  and links every place it mentions.
+- **Works by itself.** Agents look into networking, cryptography, unsafe calls and
+  more, start other agents, and report with evidence. They only read; names they
+  suggest wait for you.
+- **Learns.** What it doesn't know it looks up on Wikipedia and Stack Overflow,
+  shows the source, and remembers. Only the words of your question are sent, and
+  `repx web off` stops that.
 - **Compares builds** with `repx diff`, function by function.
 - **Keeps your work.** Names and comments are saved per file and shared by the
   GUI, the TUI and the command line.
@@ -113,14 +121,20 @@ The GUI, the terminal interface and the website share three themes, Modern, CRT
 and Analog, with eighteen palettes. Choose one in the GUI or with
 `repx theme amber`. [docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
 
-### About the reasoning engine
+### About its intelligence
 
-It is repX's own. There is no language model, no trained weights, no dataset and
-no network access: the rules are in
-[`mind.rs`](crates/repx-assist/src/mind.rs), where you can read and change them.
-That also sets its limits. It recognizes the behaviours written into it, says so
-when nothing matches, and its percentages rank evidence rather than measure
-probability.
+It has two parts, both repX's own.
+
+**The reasoning engine** supplies every fact about a file. It is rules you can read
+and change in [`mind.rs`](crates/repx-assist/src/mind.rs). It recognizes the
+behaviours written into it, says so when nothing matches, and its percentages rank
+evidence rather than measure probability.
+
+**The model** decides what to look at and how to say it. It was trained from nothing
+on examples repX writes itself, with no outside text, code or weights. It can't
+invent a function or an address, because it can only point at what the engine found.
+It is small, so it makes mistakes a large assistant wouldn't.
+[docs/MODEL.md](docs/MODEL.md) says how it works, what it sends and how it scored.
 
 ## How it is checked
 
@@ -133,6 +147,7 @@ probability.
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
 | Archive readers | Python and LLVM | byte for byte |
+@@ROWS@@
 
 Eighteen more functions compile to vector code, which the decompiler shows as
 intrinsics; those can't be compiled back, so they are not counted. Run the checks
@@ -149,6 +164,8 @@ yourself with [`decompile_check.py`](tools/decompile_check.py),
 - **Decode** AVX-512, SVE, 32-bit ARM, MIPS, RISC-V or PowerPC instructions.
 - **Decompile** Java, Android or .NET bytecode.
 - **Unpack** packed programs. It tells you which packer was used.
+- **Think like a large assistant.** It can't write code or hold a long argument, and
+  it quotes web pages without judging whether they are right.
 
 Pseudo-C is for reading, not for recompiling a whole program. The
 [roadmap](docs/ROADMAP.md) has the order of work.
@@ -156,6 +173,7 @@ Pseudo-C is for reading, not for recompiling a whole program. The
 ## Documentation
 
 - [Commands](docs/CLI.md)
+- [The model](docs/MODEL.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design system](docs/DESIGN.md)
 - [Packaging](packaging/README.md)

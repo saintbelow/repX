@@ -26,9 +26,11 @@ These keys work in both:
 | `n` | rename; suggests a name from what the function does |
 | `;` | comment |
 | `/` | filter the list |
-| `?` | ask a question |
+| `?` | chat |
+| `A` | agents, in the terminal |
 
-The GUI also has a control-flow graph, a map of the whole file, and patches: edit
+In the GUI, the **Chat** and **Agents** tabs are on the right. The GUI also has a
+control-flow graph, a map of the whole file, and patches: edit
 bytes, remove an instruction, or flip a conditional jump. **Save patched copy**
 writes a new file. `Ctrl K` finds functions, addresses and commands.
 
@@ -78,13 +80,12 @@ it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program, and
 | Command | What it does |
 |---|---|
 | `explain <file>` | Findings about the file and behaviour found in its code. |
-| `ask <file> <question>` | One question. Exits with an error if it isn't understood. |
-| `chat <file>` | Several questions; "it" refers to the last function. |
+| `ask <file> <question>` | One question, from a fixed set. Exits with an error if it isn't understood, so it suits scripts. |
 | `id <file>` | Compiler, packer, libraries, crypto tables, embedded files, next steps. |
 | `info <file>` | Format, architecture, layout, entry point, library list. |
 | `scan <file>` | `info` plus entropy and leading bytes. |
 
-Questions repX understands:
+Questions `ask` understands:
 
 ```text
 what does this program do?           where should I start?
@@ -97,6 +98,25 @@ functions similar to NAME            what would you name things?
 ```
 
 Every answer starts with how the question was read.
+
+## Conversation and agents
+
+| Command | What it does |
+|---|---|
+| `chat [file]` | A conversation that can act. Works without a file too. |
+| `agent <file> [goal]` | Works on the file unattended, then reports. Without a goal, a lead analyses everything with a team. `--role ROLE` names the kind of agent. |
+| `learn <subject>` | Reads up on a subject on the web and remembers it. |
+| `knowledge` | Lists what was learned. `forget NAME` or `forget --all` removes it. |
+| `web [on\|off]` | Whether to look things up. `--offline` turns it off for one run. |
+
+In `chat`, "it", "the second one" and "tell me more" refer to what was just said. Say
+`approve` or `reject` to settle names an agent suggested, and `exit` to leave.
+
+Roles: `lead`, `network`, `crypto`, `files`, `naming`, `strings`, `packing`,
+`threats`, `bugs`, `explain`, `trace`, `emulate`, `research`.
+
+Agents only read. They can't run the program, change it or rename anything.
+[MODEL.md](MODEL.md) says what looking things up sends.
 
 ## Code
 
@@ -152,6 +172,7 @@ WebAssembly modules work with `disasm` and `callgraph`.
 |---|---|---|
 | `~/.repx/projects/` | names and comments, one file per program | `REPX_PROJECTS` |
 | `~/.repx/notes.jsonl` | notes | `REPX_NOTES` |
-| `~/.repx/settings.json` | the chosen theme | `REPX_SETTINGS` |
+| `~/.repx/knowledge.jsonl` | pages read on the web | `REPX_KNOWLEDGE` |
+| `~/.repx/settings.json` | the theme and other choices | `REPX_SETTINGS` |
 
 `NO_COLOR` turns off color. `REPX_THEME` picks a theme for one run.

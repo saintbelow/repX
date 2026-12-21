@@ -1,6 +1,7 @@
 //! Questions in plain English, answered from the program itself.
 //!
-//! There is no language model here. A question is matched against a small
+//! This is the exact, scriptable way to ask; [`crew`](crate::crew) holds the
+//! conversation with repX's model. A question is matched against a small
 //! grammar of things an analyst asks, the names in it are resolved against the
 //! binary's own functions, imports, strings and addresses, and the result is a
 //! [`Query`] that runs on the analysis. The answer always says how the question

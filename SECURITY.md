@@ -32,6 +32,11 @@ You are responsible for following the laws and licenses that apply to you.
   the address it prints, and refuses requests from other websites. It can run
   only the file you named when starting it, never one named by the page.
 - **Replies from debug servers.** They are parsed as untrusted text, like files.
+- **Your questions.** Looking something up sends the words of a question to
+  Wikipedia or Stack Exchange, and nothing from the file. If even that could tip off
+  someone, run `repx web off` first, or work without a network.
+- **The model.** Text from files and web pages never reaches it, so neither can give
+  it instructions. Its actions only read, and names it suggests wait for you.
 - **Your originals.** repX never writes to the file it has open.
 
 ## Report a vulnerability

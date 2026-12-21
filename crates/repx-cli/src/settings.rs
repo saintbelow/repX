@@ -43,46 +43,84 @@ pub fn palette() -> &'static Palette {
     theme().or_else(|| find(DEFAULT)).unwrap_or(&PALETTES[0])
 }
 
-/// Whether scanlines, bloom and other decoration are wanted.
-pub fn effects() -> bool {
-    !matches!(
-        load().as_ref().and_then(|j| j.get("effects")),
-        Some(Json::Bool(false))
-    )
+/// Every choice, as it is saved.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Choices {
+    pub theme: Option<&'static str>,
+    /// Scanlines, bloom and other decoration.
+    pub effects: bool,
+    /// Whether interfaces animate; `None` follows the system.
+    pub motion: Option<bool>,
+    /// Whether agents begin when a file is opened in the GUI.
+    pub scout: bool,
+    /// Whether to use the larger model where it is installed.
+    pub brain: bool,
+    /// Whether it may learn by itself while nobody is using it.
+    pub learn: bool,
 }
 
-/// Whether interfaces should animate; `None` follows the system.
-pub fn motion() -> Option<bool> {
-    match load()?.get("motion") {
-        Some(Json::Bool(b)) => Some(*b),
-        _ => None,
-    }
-}
-
-pub fn save(theme: Option<&str>, effects: bool, motion: Option<bool>) -> Result<(), String> {
-    let mut v = vec![];
-    if let Some(t) = theme {
-        let p = find(t).ok_or_else(|| format!("there is no theme {t:?}"))?;
-        v.push(("theme".to_string(), Json::str(p.id)));
-    }
-    v.push(("effects".to_string(), Json::Bool(effects)));
-    v.extend(motion.map(|m| ("motion".to_string(), Json::Bool(m))));
-    let path = path();
-    let write = || {
-        if let Some(d) = path.parent() {
-            std::fs::create_dir_all(d)?;
+impl Choices {
+    pub fn read(j: &Json) -> Choices {
+        let set = |k: &str| j.get(k).and_then(Json::as_bool);
+        Choices {
+            theme: j
+                .get("theme")
+                .and_then(Json::as_str)
+                .and_then(find)
+                .map(|p| p.id),
+            effects: set("effects").unwrap_or(true),
+            motion: set("motion"),
+            scout: set("scout").unwrap_or(false),
+            brain: set("brain").unwrap_or(true),
+            learn: set("learn").unwrap_or(true),
         }
-        std::fs::write(&path, Json::Object(v).to_string_pretty(2))
-    };
-    write().map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    pub fn now() -> Choices {
+        Choices::read(&load().unwrap_or(Json::Null))
+    }
+
+    pub fn to_json(self) -> Json {
+        let mut v = vec![];
+        v.extend(self.theme.map(|t| ("theme".to_string(), Json::str(t))));
+        v.extend(self.motion.map(|m| ("motion".to_string(), Json::Bool(m))));
+        for (k, on) in [
+            ("effects", self.effects),
+            ("scout", self.scout),
+            ("brain", self.brain),
+            ("learn", self.learn),
+        ] {
+            v.push((k.to_string(), Json::Bool(on)));
+        }
+        Json::Object(v)
+    }
+
+    pub fn save(self) -> Result<(), String> {
+        let path = path();
+        let write = || {
+            if let Some(d) = path.parent() {
+                std::fs::create_dir_all(d)?;
+            }
+            std::fs::write(&path, self.to_json().to_string_pretty(2))
+        };
+        write().map_err(|e| format!("{}: {e}", path.display()))
+    }
 }
 
 /// `repx theme [NAME]`.
 pub fn run_theme(args: &Args) -> ExitCode {
     if let Some(name) = args.at(1) {
         let saved = match (name, find(name)) {
-            ("auto", _) => save(None, effects(), motion()),
-            (_, Some(p)) => save(Some(p.id), effects(), motion()),
+            ("auto", _) => Choices {
+                theme: None,
+                ..Choices::now()
+            }
+            .save(),
+            (_, Some(p)) => Choices {
+                theme: Some(p.id),
+                ..Choices::now()
+            }
+            .save(),
             _ => Err(format!("there is no theme {name:?}; run `repx theme`")),
         };
         if let Err(e) = saved {

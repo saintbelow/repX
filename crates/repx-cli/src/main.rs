@@ -6,14 +6,18 @@
 
 mod archive_cmd;
 mod ask_cmd;
+mod brain_cmd;
+mod crew_cmd;
 mod debug_cmd;
 mod design;
 mod gui;
+mod knowledge_cmd;
 mod native_cmd;
 mod notes_cmd;
 mod palettes;
 mod serve;
 mod settings;
+mod train_cmd;
 mod tui;
 
 use repx_core::ir::{Cfg, EdgeKind};
@@ -72,7 +76,13 @@ fn main() -> ExitCode {
     match cmd {
         "explain" => with_file(&args, 1, run_explain),
         "ask" => with_file(&args, 1, ask_cmd::run_ask),
-        "chat" => with_file(&args, 1, ask_cmd::run_chat),
+        "chat" if args.at(1).is_none() => crew_cmd::run_chat(None, &args),
+        "chat" => with_file(&args, 1, |b, a| crew_cmd::run_chat(Some(b), a)),
+        "learn" => crew_cmd::run_learn(&args),
+        "knowledge" => knowledge_cmd::run_knowledge(&args),
+        "brain" => brain_cmd::run(&args),
+        "train" => train_cmd::run(&args),
+        "agent" | "agents" => with_file(&args, 1, crew_cmd::run_agent),
         "members" => with_file(&args, 1, archive_cmd::run_members),
         "extract" => with_file(&args, 1, archive_cmd::run_extract),
         "debug" => with_file(&args, 1, debug_cmd::run_debug),
@@ -155,6 +165,8 @@ fn main() -> ExitCode {
 struct Args {
     positional: Vec<String>,
     json: bool,
+    /// `knowledge forget --all`
+    all: bool,
     min: Option<usize>,
     /// Fat/universal Mach-O slice to parse instead of the host-preferred one.
     slice: Option<usize>,
@@ -181,6 +193,8 @@ struct Args {
     // `debug` options
     emulate: Option<String>,
     connect: Option<String>,
+    // `agent` options
+    role: Option<String>,
     /// Everything after `--`.
     rest: Vec<String>,
     errors: Vec<String>,
@@ -200,8 +214,9 @@ impl Args {
             };
             match arg.as_str() {
                 "--json" => a.json = true,
-                // repX 0.1 scripts pass these; repX never contacts a model now.
+                // repX 0.1 scripts pass these; repX is always offline now.
                 "--offline" | "--no-model" => {}
+                "--all" => a.all = true,
                 "--no-open" => a.no_open = true,
                 "-o" | "--out" => a.out = value("--out"),
                 "--min" => {
@@ -244,6 +259,7 @@ impl Args {
                 "--site" => a.site = value("--site"),
                 "--emulate" => a.emulate = value("--emulate"),
                 "--connect" => a.connect = value("--connect"),
+                "--role" => a.role = value("--role"),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1390,7 +1406,12 @@ WORK IN
 ORIENT
   explain <file>          findings, and what the code does, with evidence
   ask <file> <question>   e.g. \"who calls malloc?\"
-  chat <file>             the same, one question after another
+  chat [file]             talk with repX's own model; it can act and start agents
+  learn <subject|file>... read up on something, or take in your own documents
+  knowledge               the documents it has read       forget NAME | --all
+  brain                   the larger model                install FILE | on | off
+  train                   learn from your corrections now  forget
+  agent <file> [goal]     work on it unattended, then report    --role ROLE
   id <file>               compiler, packer, libraries, crypto, embedded files
   info | scan <file>      format, architecture, layout; scan adds entropy
 

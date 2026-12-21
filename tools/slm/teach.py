@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Fine-tune Qwen3 4B for repX, on an Apple silicon Mac.
+
+    uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py words QWEN SESSIONS READY
+    uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py learn QWEN READY DATA HOURS ADAPTER
+
+`words` takes the sessions that harvest.rs made and has the model put each draft
+into its own words. An answer that names something its tools didn't return is
+thrown away. `learn` trains a small set of extra weights (LoRA) on those sessions
+and on questions that people answered on Stack Exchange; brain.py then adds them
+to the model. Only what the assistant says is learned, not what it reads.
+
+Both can be stopped and started again.
+"""
+import glob, json, math, os, random, re, sys, time
+
+import mlx.core as mx
+import mlx.nn as nn
+import mlx.optimizers as optim
+import numpy as np
+from mlx.utils import tree_flatten, tree_unflatten
+from mlx_lm import load
+
+THINK = "<think>\n\n</think>\n\n"
+WIDTHS = (384, 640, 1024, 1600)
+EXACT = re.compile(r"`([^`]+)`|\b(0x[0-9a-f]+|[A-Za-z]+_[A-Za-z0-9_]+|sub_[0-9a-f]+)\b")
+
+def turns(session):
+    """A session as repX writes it down: (text, whether the model wrote it)."""
+    out = []
+    for who, text in session:
+        if who == "assistant":
+            out += [("<|im_start|>assistant\n" + THINK, False), (text + "<|im_end|>", True), ("\n", False)]
+        elif who == "tool":
+            out.append((f"<|im_start|>user\n<tool_response>\n{text}\n</tool_response><|im_end|>\n", False))
+        else:
+            out.append((f"<|im_start|>{who}\n{text}<|im_end|>\n", False))
+    return out
+
+# ---- putting drafts into words ----
+
+def honest(answer, session):
+    """Whether everything it names was in front of it."""
+    seen = "\n".join(t for _, t in session)
+    return all((a or b).strip("()") in seen for a, b in EXACT.findall(answer))
+
+def write(model, tok, prompts, most=180):
+    """Continue several prompts at once, taking the likeliest word each time."""
+    from mlx_lm.models.cache import make_prompt_cache
+    wide = max(map(len, prompts))
+    # Padding goes in front, so that all of them end at the same place.
+    x = mx.array([[tok.eos_token_id] * (wide - len(p)) + p for p in prompts])
+    pad = mx.array([wide - len(p) for p in prompts])
+    cache = make_prompt_cache(model)
+    end = {tok.eos_token_id, tok.convert_tokens_to_ids("<|im_end|>")}
+    outs, live = [[] for _ in prompts], [True] * len(prompts)
+    # Without a mask the padding would be read as text; repeated end marks
+    # do little harm, and prompts of similar length keep it short.
+    logits = model(x, cache=cache)[:, -1]
+    for _ in range(most):
+        y = mx.argmax(logits, axis=-1)
+        mx.eval(y)
+        for i, t in enumerate(y.tolist()):
+            if live[i]:
+                if t in end:
+                    live[i] = False
+                else:
+                    outs[i].append(t)
+        if not any(live):
+            break
+        logits = model(y[:, None], cache=cache)[:, -1]
+    return [tok.decode(o).strip() if not l else "" for o, l in zip(outs, live)]
+
+def named(session):
+    """The function, its true name and its code, if this session is about naming."""
+    for i, (who, text) in enumerate(session):
+        if who == "assistant" and '"suggest_name"' in text:
+            a = json.loads(text.split("\n")[1])["arguments"]
+            return a["function"], a["name"], session[i - 1][1]
+    return None
+
+def asked(l):
+    """What to ask the model for, to finish this session."""
+    n = named(l)
+    if n:
+        told = [["system", "You explain decompiled code briefly and exactly."],
+                ["user", f"{n[2]}\n\nIn the original source this function is called `{n[1]}`. In one or two short sentences, say what the code does, so that the name makes sense. "
+                         "Say only what the code shows. Don't begin with the function's name, and don't mention that you were told it."]]
+    else:
+        k = max(i for i, t in enumerate(l) if t[0] == "draft")
+        told = [t for t in l[:k] if t[0] != "draft"] + [["system",
+                "Now answer the user in one to five short sentences, or a short list. Use only what the tool results show. Put exact names in backticks. "
+                "Don't mention the tools, and don't offer more help. These facts matter most:\n" + l[k][1]]]
+    return "".join(t for t, _ in turns(told)) + "<|im_start|>assistant\n" + THINK
+
+def finished(l, a):
+    """The session with the model's words in it, or None if they won't do."""
+    if not 25 < len(a) < 1500 or "<tool" in a or not honest(a, l):
+        return None
+    n = named(l)
+    if not n:
+        k = max(i for i, t in enumerate(l) if t[0] == "draft")
+        return [["assistant", t] if w == "draft" else [w, t] for w, t in l[:k]] + [["assistant", a]]
+    why = re.sub(r"\s+", " ", a.replace("`", "")).strip()
+    short = why if len(why) < 170 else why[:170].rsplit(" ", 1)[0]
+    call = '<tool_call>\n{"name": "suggest_name", "arguments": ' + json.dumps({"function": n[0], "name": n[1], "reason": short}, ensure_ascii=False) + "}\n</tool_call>"
+    return [[w, call if '"suggest_name"' in t and w == "assistant" else t] for w, t in l[:-1]] + [["assistant", f"I've suggested `{n[1]}` for `{n[0]}`. {a}"]]
+
+def words(folder, sessions, ready):
+    model, tok = load(folder)
+    nn.quantize(model, bits=8)
+    lines = [json.loads(l) for l in open(sessions)]
+    done = sum(1 for _ in open(ready)) if os.path.exists(ready) else 0
+    random.Random(4).shuffle(lines)
+    # Sessions without a draft are finished as they are.
+    plain = [l for l in lines if all(w != "draft" for w, _ in l) and not named(l)]
+    drafts = [l for l in lines if any(w == "draft" for w, _ in l) or named(l)]
+    drafts.sort(key=lambda l: sum(len(t) for _, t in l))
+    out = open(ready, "a")
+    if done == 0:
+        for l in plain:
+            out.write(json.dumps(l, ensure_ascii=False) + "\n")
+        out.flush()
+        os.makedirs(ready + ".at", exist_ok=True)
+    at = max([int(f) for f in os.listdir(ready + ".at")] or [0])
+    start, kept, tried = time.time(), 0, 0
+    while at < len(drafts):
+        batch = drafts[at : at + 8]
+        prompts = [tok.encode(asked(l), add_special_tokens=False)[-3000:] for l in batch]
+        for l, a in zip(batch, write(model, tok, prompts)):
+            tried += 1
+            l = finished(l, a)
+            if l:
+                out.write(json.dumps(l, ensure_ascii=False) + "\n")
+                kept += 1
+        out.flush()
+        at += len(batch)
+        open(os.path.join(ready + ".at", str(at)), "w").close()
+        if at // 8 % 10 == 0:
+            print(f"{(time.time() - start) / 60:5.1f} min  {at} of {len(drafts)}, kept {kept} of {tried}", flush=True)
+    print(f"finished: kept {kept} of {tried}", flush=True)
+
+# ---- learning ----
+
+def exchange(data):
+    """Questions people answered well, from the sites about this."""
+    import pyarrow.parquet as pq
+    from corpus import text_of
+    system = "You are repX, a reverse-engineering assistant that runs on the user's own computer.\nNo file is open.\n"
+    out = []
+    for site, least in (("reverseengineering", 3), ("security", 12), ("crypto", 9)):
+        for f in glob.glob(os.path.join(data, f"*__{site}.*.parquet")):
+            for r in pq.read_table(f).to_pylist():
+                a = max(r["answers"], key=lambda a: (a["pm_score"], a["selected"]))
+                q, t = text_of(r["question"]), text_of(a["text"])
+                fine = a["pm_score"] >= least and 40 < len(q) < 1400 and 160 < len(t) < 1900
+                # Answers that lean on a link, a picture or another comment say little here.
+                if fine and t.count("http") < 2 and not re.search(r"@\w|above answer|other answer|this answer|EDIT|screenshot|in the comments", t):
+                    out.append([["system", system], ["user", q], ["assistant", t]])
+    return out
+
+def rows(tok, sessions):
+    out = []
+    for l in sessions:
+        ids, mine = [], []
+        for text, own in turns(l):
+            e = tok.encode(text, add_special_tokens=False)
+            ids += e
+            mine += [own] * len(e)
+        if len(ids) <= WIDTHS[-1] and any(mine):
+            out.append((ids, mine))
+    return out
+
+def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
+    from mlx_lm.tuner.utils import linear_to_lora_layers
+    model, tok = load(folder)
+    model.freeze()
+    params = {"rank": rank, "scale": scale, "dropout": 0.0}
+    linear_to_lora_layers(model, len(model.layers), params)
+    model.train()
+    size = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
+    mine = [json.loads(l) for l in open(ready)]
+    people = exchange(data)
+    random.Random(1).shuffle(mine)
+    random.Random(2).shuffle(people)
+    all_ = rows(tok, mine) + rows(tok, people)
+    random.Random(3).shuffle(all_)
+    back, all_ = all_[:120], all_[120:]
+    print(f"{size / 1e6:.1f}M weights to learn; {len(mine):,} sessions and {len(people):,} answers by people; {sum(len(r[0]) for r in all_) / 1e6:.2f}M tokens", flush=True)
+    os.makedirs(adapter, exist_ok=True)
+    json.dump({"fine_tune_type": "lora", "num_layers": len(model.layers), "lora_parameters": params}, open(os.path.join(adapter, "adapter_config.json"), "w"))
+
+    def batch(part):
+        w = next(w for w in WIDTHS if max(len(r[0]) for r in part) <= w)
+        x, m = np.zeros((len(part), w), np.int32), np.zeros((len(part), w), np.float32)
+        for i, (ids, own) in enumerate(part):
+            x[i, : len(ids)], m[i, : len(ids)] = ids, own
+        return mx.array(x), mx.array(m)
+
+    def loss(model, x, m):
+        ce = nn.losses.cross_entropy(model(x[:, :-1]).astype(mx.float32), x[:, 1:])
+        return (ce * m[:, 1:]).sum() / mx.maximum(m[:, 1:].sum(), 1)
+
+    def batches():
+        rng = random.Random(7)
+        while True:
+            groups, low = [], 0
+            for w in WIDTHS:
+                g = [r for r in all_ if low < len(r[0]) <= w]
+                n = max(1, 2400 // w)
+                rng.shuffle(g)
+                groups += [g[i : i + n] for i in range(0, len(g) - n + 1, n)]
+                low = w
+            rng.shuffle(groups)
+            yield from groups
+
+    opt = optim.AdamW(learning_rate=1e-4, weight_decay=0.01)
+    done, step, path = 0.0, 0, os.path.join(adapter, "state.npz")
+    if os.path.exists(path):
+        kept = dict(mx.load(path))
+        done, step = kept.pop("done").item(), int(kept.pop("step").item())
+        model.load_weights([(k[2:], v) for k, v in kept.items() if k.startswith("m.")], strict=False)
+        opt.init(model.trainable_parameters())
+        opt.state = tree_unflatten([(k[2:], v) for k, v in kept.items() if k.startswith("o.")])
+        print(f"going on from {done:.2f} hours, step {step}", flush=True)
+    grads = nn.value_and_grad(model, loss)
+
+    def save():
+        flat = dict(tree_flatten(model.trainable_parameters()))
+        mx.save_safetensors(os.path.join(adapter, "adapters.safetensors"), flat)
+        mx.savez(path + ".new.npz", **{"m." + k: v for k, v in flat.items()}, **{"o." + k: v for k, v in tree_flatten(opt.state)}, done=mx.array(done), step=mx.array(step))
+        os.replace(path + ".new.npz", path)
+
+    def check():
+        model.eval()
+        v = float(np.mean([loss(model, *batch([r])).item() for r in back]))
+        model.train()
+        return v
+    mx.set_wired_limit(mx.metal.device_info()["max_recommended_working_set_size"])
+    print(f"before: {check():.4f} on sessions kept back", flush=True)
+    start, before, saved, losses, tokens, todo, best = time.time(), done, time.time(), [], 0, batches(), 9.0
+    held = None
+    while done < hours:
+        t = done / hours
+        opt.learning_rate = 1.2e-4 * min(1, (step + 1) / 60) * (0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * t)))
+        # Two small batches for each change, for steadier learning.
+        for k in range(2):
+            x, m = batch(next(todo))
+            l, g = grads(model, x, m)
+            held = g if k == 0 else nn.utils.tree_map(lambda a, b: (a + b) / 2, held, g) if hasattr(nn.utils, "tree_map") else __import__("mlx.utils", fromlist=["tree_map"]).tree_map(lambda a, b: (a + b) / 2, held, g)
+            mx.eval(l, held)
+            losses.append(l.item())
+            tokens += int(x.size)
+        g, _ = optim.clip_grad_norm(held, 1.0)
+        opt.update(model, g)
+        mx.eval(model.trainable_parameters(), opt.state)
+        step += 1
+        done = before + (time.time() - start) / 3600
+        if step % 20 == 0:
+            print(f"{done:6.2f} h  step {step}  {tokens / (time.time() - start):.0f} tokens a second  loss {np.mean(losses[-80:]):.4f}  {mx.get_peak_memory() / 1e9:.1f} GB", flush=True)
+        if time.time() - saved > 900:
+            save()
+            saved = time.time()
+            now = check()
+            print(f"{done:6.2f} h  saved; {now:.4f} on sessions kept back", flush=True)
+    save()
+    print(f"finished: {check():.4f} on sessions kept back", flush=True)
+
+if __name__ == "__main__":
+    if sys.argv[1] == "words":
+        words(*sys.argv[2:5])
+    else:
+        learn(sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]), sys.argv[6])

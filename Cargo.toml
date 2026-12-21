@@ -5,6 +5,7 @@ members = [
     "crates/repx-core",
     "crates/trnx-node",
     "crates/repx-debug",
+    "crates/repx-slm",
     "crates/repx-assist",
     "crates/repx-cli",
     "crates/repx-wasm",
@@ -19,6 +20,7 @@ default-members = [
     "crates/repx-core",
     "crates/trnx-node",
     "crates/repx-debug",
+    "crates/repx-slm",
     "crates/repx-assist",
     "crates/repx-cli",
 ]

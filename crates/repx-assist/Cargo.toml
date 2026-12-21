@@ -11,3 +11,8 @@ description = "repX's own analysis intelligence: deterministic, evidence-citing 
 [dependencies]
 repx-core = { path = "../repx-core" }
 repx-debug = { path = "../repx-debug" }
+repx-slm = { path = "../repx-slm", default-features = false }
+
+[dev-dependencies]
+# Conversations and agents are tested with the model that ships.
+repx-slm = { path = "../repx-slm" }

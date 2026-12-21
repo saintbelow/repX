@@ -287,6 +287,16 @@ impl WasmModuleHandle {
     }
 }
 
+/// Give the page repX's model, which conversations and agents need. Returns
+/// whether it was one.
+#[wasm_bindgen]
+pub fn provide_model(bytes: &[u8]) -> bool {
+    let model = repx_slm::Slm::read(bytes);
+    let ok = model.is_some();
+    model.into_iter().for_each(repx_slm::provide);
+    ok
+}
+
 /// One open program: functions, disassembly, pseudo-C, behaviour, questions and
 /// patches, through the same JSON requests `repx gui` uses.
 ///

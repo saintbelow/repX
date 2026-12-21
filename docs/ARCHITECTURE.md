@@ -7,7 +7,8 @@
 | `repx-asm` | Hash kernel in AArch64 and x86-64 assembly, with a Rust reference |
 | `repx-core` | Formats, decoding, analysis, decompiler, identification, graphs |
 | `repx-debug` | Debugging sessions: remote protocol client and emulation |
-| `repx-assist` | Findings, reasoning, questions, notes, projects, the workbench |
+| `repx-slm` | repX's language model: the weights, and the code that runs them |
+| `repx-assist` | Findings, reasoning, conversation, agents, notes, projects, the workbench |
 | `repx-cli` | The `repx` command, GUI server and terminal interface |
 | `repx-wasm` | The same engine for browsers |
 | `trnx-node` | In-memory node registry; a prototype, not used by the tools |
@@ -84,6 +85,31 @@ differs from `mprotect(p, n, 3)`.
 `ask` parses a question into a `Query`, resolves the names in it against the
 file, and runs it. A question it can't parse gets a list of what can be asked.
 
+## Conversation and agents
+
+`crew` holds one conversation and any number of agents. Both are the same loop:
+
+```text
+request ─ mark ─▶ model ─ action ─▶ desk ─ result as marks ─▶ model ─ ... ─▶ words
+                                                                            │
+                                      names, addresses and claims filled in ┘
+```
+
+- **`mark`** replaces names, addresses, numbers and known subjects in what a person
+  typed with marks. Typed text can't pass for a mark.
+- **The model** (`repx-slm`) writes an action or a sentence. While it writes, only
+  valid actions and marks it has already seen are open to it.
+- **`desk`** carries the action out with the reasoning engine and describes the
+  result in marks. The model never reads a name or a string from the file.
+
+Nothing in `repx-assist` touches the network. When an answer needs pages, the
+request comes back with `wants`, a list of addresses. The caller fetches them (`curl`
+in the native tool, the browser on the web), hands them over and asks again. `web`
+decides which pages to ask for and which sentence answers; `knowledge` keeps what
+was read. Agents take one step per request, so an interface stays responsive.
+
+[MODEL.md](MODEL.md) covers the model itself.
+
 ## Interfaces
 
 `Workbench` is one open file that answers JSON requests. `repx gui` puts it behind
@@ -103,5 +129,6 @@ Colours and shared components come from `design/`; see [DESIGN.md](DESIGN.md).
 - **Headers can lie.** Reads return `Option`; sizes are checked before use.
 - **Say what is missing.** Undecodable bytes, unresolved jumps and overlapping
   stack accesses are reported where they occur.
-- **Stay local.** No analysis leaves the machine. Only the Malware Atlas fetches
-  anything, and only while it is open.
+- **Stay local.** No analysis leaves the machine. Two things use the network: the
+  Malware Atlas while it is open, and looking up a question, which sends only its
+  words to the two services in `web::allowed`.

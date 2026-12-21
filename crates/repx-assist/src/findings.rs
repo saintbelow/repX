@@ -114,7 +114,7 @@ pub fn analyze(ins: &Inspection, strings: &[FoundString]) -> Vec<Finding> {
             Finding::new(
                 Severity::Notice,
                 "high-entropy",
-                "File entropy is near random: likely packed, compressed, or encrypted",
+                "File entropy is near random: packed, compressed, encrypted or other dense data",
             )
             .with([format!("{:.3} bits/byte over {} bytes", t.entropy, t.size)]),
         );

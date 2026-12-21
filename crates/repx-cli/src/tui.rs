@@ -4,8 +4,10 @@
 //! [`Key`] and draws into a [`Screen`] of styled cells, which is how the tests
 //! drive it. [`term`] is the small platform layer: raw mode, size, and input.
 
+use repx_assist::crew::{plain, Crew, Part, Phase, Reply};
+use repx_assist::desk::{Desk, Facts};
 use repx_assist::project::Project;
-use repx_assist::{Mind, Session};
+use repx_assist::{knowledge, Mind, Session};
 use repx_core::analysis::{Analysis, RefKind};
 use repx_core::decompile;
 use repx_core::disasm::{Flow, Operand};
@@ -14,7 +16,7 @@ use repx_debug::session::parse_number;
 use repx_debug::Status;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use crate::palettes::Palette;
 use crate::{design, settings};
@@ -312,6 +314,12 @@ pub struct App {
     /// The debugger's last full report.
     state: Json,
     stops: BTreeSet<u64>,
+    /// The file itself, which agents search for what built it.
+    pub bytes: Vec<u8>,
+    crew: Crew,
+    facts: Option<Arc<Facts>>,
+    /// Whether an agent still has something to do.
+    agents_busy: bool,
     pub done: bool,
 }
 
@@ -397,12 +405,16 @@ impl App {
             history: vec![],
             prompt: None,
             popup: None,
-            message: "? ask · / filter · : go to · x xrefs · n rename · ; comment · d debug · v view · F1 keys".into(),
+            message: "? ask · A agents · / filter · : go to · x xrefs · n rename · ; comment · d debug · v view · F1 keys".into(),
             size,
             path: None,
             debug: None,
             state: Json::Null,
             stops: BTreeSet::new(),
+            bytes: vec![],
+            crew: Crew::default(),
+            facts: None,
+            agents_busy: false,
             done: false,
         };
         app.fill_list();
@@ -842,7 +854,181 @@ impl App {
         }
     }
 
+    /// Do something with repX's model, what is known about the file, and the
+    /// agents. `None` if this build has no model.
+    fn with_model<T>(
+        &mut self,
+        f: impl FnOnce(&Arc<repx_slm::Slm>, &Desk, &mut Crew) -> T,
+    ) -> Option<T> {
+        let slm = repx_slm::shared()?;
+        let mind = Mind::new(&self.a);
+        let bytes = &self.bytes;
+        let facts = self
+            .facts
+            .get_or_insert_with(|| Arc::new(Facts::learn(bytes, &mind)));
+        let desk = Desk { mind: &mind, facts };
+        Some(f(&slm, &desk, &mut self.crew))
+    }
+
+    /// Words as rows no wider than the screen, each leading to the first place
+    /// it mentions.
+    fn said(&self, parts: &[Part]) -> Vec<Row> {
+        let wide = self.size.0.saturating_sub(12).clamp(20, 90);
+        let (mut rows, mut row, mut used) = (Vec::new(), Row::default(), 0);
+        for p in parts {
+            let (style, to) = match p {
+                Part::Place(a, _) => (Style::Accent, Some(*a)),
+                Part::Agent(..) => (Style::Accent, None),
+                Part::Text(_) => (Style::Text, None),
+            };
+            for word in p.text().split_inclusive(' ') {
+                let n = word.chars().count();
+                if used + n > wide && used > 0 {
+                    rows.push(std::mem::take(&mut row));
+                    used = 0;
+                }
+                used += n;
+                row.spans.push((style, word.to_string()));
+                row.target = row.target.or(to);
+            }
+        }
+        rows.push(row);
+        rows
+    }
+
+    /// A line of evidence, which leads to the address in it.
+    fn evidence(&self, line: &str) -> Row {
+        let place = line.split_whitespace().find_map(|w| {
+            let hex = w.trim_matches(|c: char| !c.is_ascii_hexdigit() && c != 'x');
+            u64::from_str_radix(hex.strip_prefix("0x")?, 16).ok()
+        });
+        let target = place.filter(|a| self.a.image.region(*a).is_some());
+        Row {
+            addr: target,
+            target,
+            spans: vec![(Style::Dim, format!("  {line}"))],
+        }
+    }
+
+    fn note(text: String) -> Row {
+        Row {
+            spans: vec![(Style::Dim, text)],
+            ..Row::default()
+        }
+    }
+
+    fn answered(&mut self, q: &str, r: &Reply) {
+        let mut rows = self.said(&r.parts);
+        for k in r.topics.iter().take(2) {
+            for (head, body) in knowledge::entry(*k).into_iter().flat_map(|e| &e.parts) {
+                rows.extend(self.said(&[Part::Text(format!("{head}. {body}"))]));
+            }
+        }
+        rows.extend(r.code.iter().map(|l| Row {
+            spans: vec![(Style::Text, format!("  {l}"))],
+            ..Row::default()
+        }));
+        for s in &r.steps {
+            let end = if s.result.is_empty() { "" } else { ": " };
+            rows.push(Self::note(format!("· {}{end}{}", s.what, s.result)));
+            if r.code.is_empty() {
+                rows.extend(s.lines.iter().take(40).map(|l| self.evidence(l)));
+            }
+        }
+        self.pop(q.to_string(), rows);
+    }
+
+    fn pop(&mut self, title: String, rows: Vec<Row>) {
+        let sel = rows.iter().position(|r| r.target.is_some()).unwrap_or(0);
+        self.popup = Some(Popup {
+            title,
+            rows,
+            sel,
+            top: 0,
+        });
+    }
+
+    /// Every agent, what it reported, and the names waiting for approval.
+    fn show_agents(&mut self) {
+        let mut rows = Vec::new();
+        for a in &self.crew.agents {
+            let left = if a.parent.is_some() { "  " } else { "" };
+            rows.push(Row {
+                spans: vec![
+                    (Style::Accent, format!("{left}{}", a.name())),
+                    (
+                        Style::Dim,
+                        format!("  {}, {} steps", a.phase.label(), a.steps.len()),
+                    ),
+                ],
+                ..Row::default()
+            });
+            if !a.report.is_empty() {
+                rows.extend(self.said(&a.report));
+            }
+        }
+        for (addr, old, name, why) in self.crew.suggestions() {
+            rows.push(Row {
+                addr: Some(addr),
+                target: Some(addr),
+                spans: vec![
+                    (Style::Text, format!("{old} → {name}")),
+                    (Style::Dim, format!("  {why}; go there and press n")),
+                ],
+            });
+        }
+        self.pop("agents".into(), rows);
+    }
+
+    /// `A`: see the agents, or start one that analyses everything.
+    fn agents_key(&mut self) {
+        if !self.crew.agents.is_empty() {
+            return self.show_agents();
+        }
+        let started = self.with_model(|slm, d, crew| {
+            crew.start(slm, Some(d), "lead", "analyse the whole program", None)
+        });
+        match started.flatten() {
+            Some(_) => {
+                self.agents_busy = true;
+                self.message = "agents are working; you can carry on, and press A to look".into();
+            }
+            None => self.message = "this build has no model, so it has no agents".into(),
+        }
+    }
+
+    /// Let one agent take one step.
+    fn agents_step(&mut self) {
+        let step = self.with_model(|slm, d, crew| {
+            let before: usize = crew.agents.iter().map(|a| a.steps.len()).sum();
+            let busy = crew.tick(slm, Some(d));
+            let after: usize = crew.agents.iter().map(|a| a.steps.len()).sum();
+            let last = crew.agents.iter().filter(|a| a.phase == Phase::Working);
+            let last = last
+                .max_by_key(|a| a.steps.len())
+                .and_then(|a| Some(format!("{}: {}", a.name(), a.steps.last()?.what)));
+            (busy, last.filter(|_| after > before))
+        });
+        let (busy, what) = step.unwrap_or((false, None));
+        self.agents_busy = busy;
+        if let Some(what) = what {
+            self.message = what;
+        }
+        if !busy {
+            let lead = self.crew.agents.iter().rev().find(|a| a.parent.is_none());
+            let says = lead.map_or(String::new(), |a| plain(&a.report));
+            self.message = format!("agents have finished; press A.  {says}");
+        }
+    }
+
     fn question(&mut self, q: &str) {
+        if let Some(r) = self.with_model(|slm, d, crew| crew.talk(slm, Some(d), q)) {
+            self.agents_busy |= self.crew.agents.iter().any(|a| a.phase == Phase::Working);
+            if let Some(at) = r.open.filter(|_| r.code.is_empty()) {
+                self.go(at);
+            }
+            return self.answered(q, &r);
+        }
         let (answer, names) = {
             let m = Mind::new(&self.a);
             let mut s = Session::new(&m);
@@ -919,7 +1105,11 @@ impl App {
                     None => self.message = format!("no function or address {t:?}"),
                 }
             }
-            Ask::Rename(addr) => match self.project.rename(&mut self.a, addr, &text) {
+            Ask::Rename(addr) => match self
+                .project
+                .rename(&mut self.a, addr, &text)
+                .inspect(|_| self.facts = None)
+            {
                 Ok(()) => {
                     self.fill_list();
                     let at = self.here();
@@ -997,10 +1187,17 @@ impl App {
             .is_some_and(|s| s.status == Status::Running)
     }
 
-    /// Look at a running program again.
+    /// Whether anything goes on without a key being pressed.
+    pub fn busy(&self) -> bool {
+        self.agents_busy || self.running()
+    }
+
+    /// Look at a running program again, and let the agents get on.
     pub fn tick(&mut self) {
         if self.running() {
             self.command("poll", vec![]);
+        } else if self.agents_busy {
+            self.agents_step();
         }
     }
 
@@ -1224,6 +1421,7 @@ impl App {
             Key::Char('/') => self.prompt = Some((Ask::Filter, self.filter.clone())),
             Key::Char(':' | 'g') => self.prompt = Some((Ask::Goto, String::new())),
             Key::Char('?') => self.prompt = Some((Ask::Question, String::new())),
+            Key::Char('A') => self.agents_key(),
             Key::Char('x') => {
                 let target = if self.focus == Focus::List {
                     self.here()
@@ -1333,7 +1531,8 @@ impl App {
             "x   cross-references     h   hex at the cursor",
             "v   listing + C / listing / C",
             "n   rename (suggests a name from what the function does)",
-            ";   comment              ?   ask a question about the program",
+            ";   comment              ?   ask, or say what to do",
+            "A   agents: analyse everything, then see what they found",
             "q   quit                 the mouse works too",
             "",
             "d   debug: numbers emulate this function, run [ARGS], or HOST:PORT",
@@ -1673,11 +1872,14 @@ pub fn run(
     title: String,
     project: Project,
     path: Option<String>,
+    bytes: Vec<u8>,
 ) -> std::io::Result<()> {
     use std::io::{Read, Write};
     let size = term::size().ok_or_else(|| std::io::Error::other("the terminal interface needs a terminal; use `repx disasm` or `repx decompile` in scripts"))?;
     let mut app = App::new(a, title, project, size);
     app.path = path;
+    app.bytes = bytes;
+    crate::knowledge_cmd::remember();
     let _raw = term::Raw::enter()?;
     let mut out = std::io::stdout();
     let mut shown: Option<Screen> = None;
@@ -1692,7 +1894,7 @@ pub fn run(
         shown = Some(next);
         // Wake now and then to notice a resize.
         // A running program is polled, which itself waits a moment.
-        if !term::wait(if app.running() { 0 } else { 250 }) {
+        if !term::wait(if app.busy() { 0 } else { 250 }) {
             app.tick();
             if pending == [0x1b] {
                 pending.clear();
@@ -2063,11 +2265,33 @@ mod tests {
         a.key(Key::Enter);
         let t = a.draw().text();
         assert!(
-            t.contains("what uses malloc?") && t.contains("new_buffer"),
+            t.contains("who calls malloc?") && t.contains("new_buffer"),
             "{t}"
         );
         a.key(Key::Enter);
         assert!(a.draw().row(0).ends_with("new_buffer"));
+    }
+
+    #[test]
+    fn agents_work_while_the_screen_stays_usable() {
+        let mut a = app(150, 44);
+        a.key(Key::Char('A'));
+        for i in 0..1200 {
+            if !a.busy() {
+                break;
+            }
+            a.tick();
+            // Moving about in the middle of it is fine.
+            a.key(if i % 2 == 0 { Key::Down } else { Key::Up });
+            a.draw();
+        }
+        assert!(!a.busy());
+        assert!(a.message.contains("agents have finished"), "{}", a.message);
+        a.key(Key::Char('A'));
+        let t = a.draw().text();
+        assert!(t.contains("Lead 1") && t.contains("done"), "{t}");
+        a.key(Key::Enter);
+        assert!(a.popup.is_none(), "a report leads to a place");
     }
 
     #[test]

@@ -78,7 +78,11 @@
     </div>
     <div class="grip" data-resize="info" role="separator" aria-orientation="vertical"></div>
 
-    <aside id="info" class="panel" aria-label="Details">
+    <aside id="info" class="panel" aria-label="Details, chat and agents">
+      <div class="tabs" id="info-tabs" role="tablist" aria-label="Panels">
+        <button role="tab" data-pane="details" aria-selected="true" aria-controls="pane-details"><svg class="ic" data-ic="info" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.5M12 7.6h.01"/></svg>Details</button><button role="tab" data-pane="chat" aria-selected="false" aria-controls="pane-chat"><svg class="ic" data-ic="ask" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3.5c5 0 9 3.4 9 7.7s-4 7.8-9 7.8c-1.2 0-2.4-.2-3.5-.6L4 20.5l1.2-4C3.8 15.1 3 13.2 3 11.2c0-4.3 4-7.7 9-7.7z"/><path d="M12 3.5c5 0 9 3.4 9 7.7s-4 7.8-9 7.8c-1.2 0-2.4-.2-3.5-.6L4 20.5l1.2-4C3.8 15.1 3 13.2 3 11.2c0-4.3 4-7.7 9-7.7zM9.7 9.3a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1.8-1.1 1.5M12 15.6h.01"/></svg>Chat</button><button role="tab" data-pane="agents" aria-selected="false" aria-controls="pane-agents"><svg class="ic" data-ic="agents" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.3 9.1 6.8 14.7M13.7 9.1l3.5 5.6M8 17h8"/></svg>Agents<span id="busy" hidden></span></button>
+      </div>
+      <div class="pane" id="pane-details" role="tabpanel">
       <form id="start" class="debug-only">
         <h2 class="rx-label"><svg class="ic" data-ic="debug" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M7 10h10v5a5 5 0 0 1-10 0z"/><path d="M8 8.5a4 4 0 0 1 8 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M3 13.5h4M17 13.5h4M4 7l3 3M20 7l-3 3M4.5 20l3-2.5M19.5 20l-3-2.5"/></svg>Start debugging</h2>
         <div class="choices" role="radiogroup" aria-label="How">
@@ -97,11 +101,25 @@
       <section id="about" class="read-only"></section>
       <section id="refs" class="read-only"></section>
       <section id="patches" class="read-only"></section>
-      <section id="ask" class="read-only">
-        <h2 class="rx-label"><svg class="ic" data-ic="ask" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3.5c5 0 9 3.4 9 7.7s-4 7.8-9 7.8c-1.2 0-2.4-.2-3.5-.6L4 20.5l1.2-4C3.8 15.1 3 13.2 3 11.2c0-4.3 4-7.7 9-7.7z"/><path d="M12 3.5c5 0 9 3.4 9 7.7s-4 7.8-9 7.8c-1.2 0-2.4-.2-3.5-.6L4 20.5l1.2-4C3.8 15.1 3 13.2 3 11.2c0-4.3 4-7.7 9-7.7zM9.7 9.3a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.1.8-1.1 1.5M12 15.6h.01"/></svg>Ask about this program</h2>
+      </div>
+      <div class="pane" id="pane-chat" role="tabpanel" hidden>
+        <p id="mind" class="dim"></p>
         <div id="talk" aria-live="polite"></div>
-        <form id="question"><input id="q" class="rx-field" aria-label="Question" placeholder="who calls malloc?" autocomplete="off"><button class="rx-key" title="Ask"><svg class="ic" data-ic="right" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></form>
-      </section>
+        <div id="hints" aria-label="Suggestions"></div>
+        <form id="question"><input id="q" class="rx-field" aria-label="Ask or tell repX something" placeholder="Ask, or say what to do" autocomplete="off"><button class="rx-key primary" id="send" title="Send"><svg class="ic" data-ic="right" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></form>
+      </div>
+      <div class="pane" id="pane-agents" role="tabpanel" hidden>
+        <div id="crew-bar"><button class="rx-key primary" id="crew-lead"><svg class="ic" data-ic="agents" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.3 9.1 6.8 14.7M13.7 9.1l3.5 5.6M8 17h8"/></svg>Analyse everything</button><button class="rx-key" id="crew-new" aria-haspopup="dialog"><svg class="ic" data-ic="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New agent</button><button class="rx-key" id="crew-stop" title="Stop every agent" hidden><svg class="ic" data-ic="stop" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M6 6h12v12H6z"/><path d="M6 6h12v12H6z"/></svg></button></div>
+        <section id="proposals" hidden></section>
+        <div id="crew"></div>
+        <details id="knowledge"><summary><svg class="ic" data-ic="guide" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 6.5c2-1.5 5-2 8.5-2v14c-3.5 0-6.5.5-8.5 2z"/><path d="M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2v-14c-3.5 0-6.5.5-8.5 2zM12 6.5v14"/></svg>Knowledge<span id="known"></span></summary>
+          <form id="learn"><input id="learn-what" class="rx-field" aria-label="A subject to learn about" placeholder="Learn about…" autocomplete="off"><button class="rx-key" title="Read up on it"><svg class="ic" data-ic="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form>
+          <ul id="learned"></ul>
+          <div class="actions"><button class="rx-key" id="add-doc"><svg class="ic" data-ic="open" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M3 11h18v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Add a document</button><button class="rx-key" id="forget-all" hidden>Forget all</button></div><input type="file" id="doc" multiple hidden>
+        </details>
+        <label class="switch" id="learn-row" title="It learns from names you give, answers you rate and your documents, when repX has been idle for ten minutes. Nothing leaves this computer." hidden><input type="checkbox" id="learn-box"> <span>Learn from me while idle</span><span id="lessons"></span></label>
+        <label class="switch"><input type="checkbox" id="scout-box"> Start analysing when I open a file</label>
+      </div>
     </aside>
   </main>
 

@@ -12,9 +12,10 @@ Contributions are welcome. repX is MIT-licensed.
    bounds-checked and every size in a header is a claim. Nothing may panic, hang
    or allocate without limit.
 4. **No new dependencies** in the native crates. Only `repx-wasm` has any.
-5. **No models and no datasets.** The reasoning engine is rules that cite
+5. **Facts come from the analysis.** The reasoning engine is rules that cite
    evidence. Add a rule, with a function that should match it and a look-alike
-   that shouldn't.
+   that shouldn't. The language model only chooses and phrases, and is trained on
+   nothing but examples repX writes itself.
 6. **Authorized use only.** Don't add features whose only purpose is abuse.
 
 ## Build and test
@@ -48,6 +49,18 @@ cargo run --release -p repx-debug --example audit -- ./audit 10000
 ```
 
 After editing anything in `design/`, run `python3 tools/design.py`.
+
+## Teach the model something
+
+1. Add phrases, or a new kind of request, to `tools/slm/generate.py`. A new action
+   also needs a line in `spec.py` and code in `crew.rs` or `desk.rs`.
+2. Add questions to `tools/slm/exam.txt` in your own words. The generator refuses to
+   train on them. Look only at the odd half while you work.
+3. Train with `tools/slm/train.py`, which needs an Apple silicon Mac, and report the
+   scores in [docs/MODEL.md](docs/MODEL.md).
+
+To add to what repX knows, write an entry in `knowledge/languages.txt` or
+`knowledge/topics.txt`. That needs no training.
 
 ## Add a behaviour to the reasoning engine
 

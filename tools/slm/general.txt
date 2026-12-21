@@ -1,0 +1,108 @@
+# Questions that have nothing to do with a program, and words one of which a
+# right answer must contain. They test the library and the choice of a sentence:
+# `cargo run --release -p repx-assist --example general`.
+what is the capital of france | Paris
+who invented the c programming language | Dennis Ritchie
+how does photosynthesis work | light energy; sunlight; chemical energy
+what's log4shell | Log4j
+when did world war ii end | 1945
+who is dennis ritchie | computer scientist
+what is a black hole | gravity
+how tall is mount everest | 8,84
+who wrote pride and prejudice | Austen
+what is the speed of light | 299
+who painted the mona lisa | Leonardo
+when was the eiffel tower built | 1889; 1887
+what is the largest planet in the solar system | Jupiter
+who discovered penicillin | Fleming
+what does dna stand for | eoxyribo
+what is the tallest mountain in the world | Everest
+who was the first person on the moon | Armstrong
+where is machu picchu | Peru
+what is quantum computing | quantum
+how many bones are in the human body | 206
+when was python released | 1991
+who founded microsoft | Gates
+what is the chemical symbol for gold | Au
+what is the currency of japan | yen
+who is ada lovelace | mathematician
+what is a neural network | neurons; nodes; connected
+how old is the universe | 13.
+what is the longest river in the world | Nile; Amazon
+who created linux | Torvalds
+what is stuxnet | worm
+what happened at chernobyl | reactor; nuclear
+what is the boiling point of water | 100; 212
+who was alan turing | mathematician; computer scientist
+what is inflation in economics | price
+how do vaccines work | immun
+what is machine learning | data; learn
+who wrote the odyssey | Homer
+when did the titanic sink | 1912
+what is the population of iceland | 3
+what is the capital of australia | Canberra
+who invented the telephone | Bell
+what is blockchain | block; ledger
+what is the great wall of china | wall; fortif
+how far is the moon from earth | 384; 238; 356,400
+what language is spoken in brazil | Portuguese
+what is the difference between tcp and udp | connection; datagram
+who is the author of the art of computer programming | Knuth
+what is wannacry | ransomware
+when was the first iphone released | 2007
+what is a haiku | poe
+what is mitre att&ck | adversar; tactic; attacker
+who invented the world wide web | Berners-Lee
+what is entropy in thermodynamics | disorder; random; heat; thermodynamic state
+what is the smallest country in the world | Vatican
+how many planets are in the solar system | eight; 8
+what is rsa encryption | public-key; public key
+who was marie curie | physicist; chemist
+what is a volcano | magma; lava
+what causes tides | Moon; gravit
+what is git | version control
+how do i reverse a string in python | [::-1]; reversed
+how to center a div in css | margin; flex; center
+how do i unpack upx manually | OEP; popad; jump; dump; upx
+why does my c program segfault | memory; pointer; null
+# ---- held out: written after the choosing of sentences was finished ----
+what is the capital of canada | Ottawa
+who wrote the origin of species | Darwin
+when did the berlin wall fall | 1989
+what is the largest ocean | Pacific
+who composed the four seasons | Vivaldi
+what is a tardigrade | animal; micro
+how deep is the mariana trench | 10,9; 11 km; 10.9; 36,0
+who discovered gravity | Newton
+what is the chemical symbol for silver | Ag
+what is the currency of india | rupee
+who founded apple | Jobs; Wozniak
+when was facebook founded | 2004
+what is heartbleed | OpenSSL
+who is grace hopper | computer scientist; Navy
+what is spectre vulnerability | speculative; processor; CPU
+what is a supernova | explosion; star
+who painted the starry night | Gogh
+what is the capital of japan | Tokyo
+when was the magna carta signed | 1215
+what is kubernetes | container
+who created javascript | Eich
+when was java released | 1995; 1996
+what is the population of norway | 5
+how tall is the burj khalifa | 828; 829
+what is a buffer overflow | memory; buffer
+who invented the light bulb | Edison; Swan
+what is the longest bone in the human body | femur; Femur
+what is dark matter | matter; gravit
+who was cleopatra | Egypt
+what does html stand for | HyperText; Hypertext
+what is an eclipse | shadow; astronomical
+who won the first world cup | Uruguay
+where is mount kilimanjaro | Tanzania
+what is ransomware | malware; ransom
+what is the hottest planet | Venus
+who directed jurassic park | Spielberg
+how do i read a file line by line in python | with open; for line; readline
+how to undo the last commit in git | reset; revert
+what is the difference between a virus and a worm | replicat; spread; malware; infect
+what is a hash function | fixed-size; map

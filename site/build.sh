@@ -22,6 +22,7 @@ wasm-pack build crates/repx-wasm --target web --release \
 # and runs on the WebAssembly module instead.
 mkdir -p site/workspace/pkg
 cp crates/repx-cli/gui/* site/workspace/
+cp crates/repx-slm/model/repx.slm site/workspace/model.slm # fetched when chat is first used
 echo 'export * from "../../pkg/repx_wasm.js"; export { default } from "../../pkg/repx_wasm.js";' > site/workspace/pkg/repx_wasm.js
 
 # The sample buttons load real compiler-produced ELF objects: one for the

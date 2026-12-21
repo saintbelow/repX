@@ -10,11 +10,13 @@ executable, and see what it does and why repX thinks so.
    says so; when it can't follow something, it says where.
 2. **Evidence for every conclusion.** An answer without an address to check is
    not an answer.
-3. **Our own engine.** The analysis and the reasoning are written here, in code
-   you can read, with no models and no datasets.
+3. **Our own engine.** The analysis and the reasoning are written here, in code you
+   can read. The language model is trained here from nothing, on examples repX
+   writes itself, and it never supplies a fact.
 4. **You decide.** repX suggests names and shows behaviour. A person chooses each
    rename and each patch, and every patch can be undone.
-5. **Local first.** Files stay on your machine.
+5. **Local first.** Files stay on your machine. Looking something up sends only the
+   words of a question, shows its source, and can be turned off.
 6. **Authorized use.** repX is for work you have permission to do.
 7. **Open source.** MIT-licensed.
 

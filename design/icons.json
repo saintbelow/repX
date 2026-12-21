@@ -1,5 +1,7 @@
 {
   "about": "24x24, drawn as strokes. The second path is the tinted shape behind them. Used by name; see docs/DESIGN.md.",
+  "agents": ["M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM5.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM18.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10.3 9.1 6.8 14.7M13.7 9.1l3.5 5.6M8 17h8", "M12 3.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+  "plus": ["M12 5v14M5 12h14", ""],
   "read": ["M4 6h5M4 12h5M4 18h3M12 3v18M15 6h5M15 12h3M15 18h5", "M14 3h6a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-6z"],
   "graph": ["M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2", "M9 3h6v5H9z"],
   "bytes": ["M5 4h4v6H5zM17 4v6M15.4 5.2 17 4M7 14v6M5.4 15.2 7 14M15 14h4v6h-4z", "M5 4h4v6H5zM15 14h4v6h-4z"],

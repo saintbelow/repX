@@ -1,0 +1,209 @@
+# Hand-written questions about crates/repx-core/tests/fixtures/mind_x64.o, with the
+# first thing repX should do. None of these may appear in training. Odd lines
+# are for development; even lines are the sealed half, reported as a total only.
+# expected | question          ("say" = answer without looking anything up)
+overview | so what am i looking at here
+overview | give me the short version of this program
+overview | tl;dr on this binary?
+overview | whats this thing for
+start | i'm lost, where would you begin
+start | which bits are worth my time first
+identify | what was this written in
+identify | which compiler built it?
+identify | is it packed with anything
+identify | can you tell what libraries got baked in
+findings | anything here that should worry me?
+findings | any red flags in this file
+find network | does it talk to the internet at all
+find network | show me whatever does networking
+find network | is there any code that phones home?
+find network | where are the sockets used
+find crypto | any encryption going on in there
+find crypto | which function does the hashing
+find crypto | does this thing scramble data somehow
+find files | does it touch the disk
+find files | what reads or writes files
+find processes | does it launch other programs
+find processes | can it spawn a shell
+find debug | is it trying to notice a debugger
+find debug | anti debugging tricks in here?
+find memory | who allocates memory
+find memory | does it ever make memory executable
+find loading | does it load plugins or libraries on the fly
+find injection | does it mess with other processes
+find persistence | would it survive a reboot
+find input | how does it take its options
+find output | what prints stuff to the screen
+find errors | how does it handle failures
+find threads | is any of this multithreaded
+read call_home | what's call_home up to
+read call_home | break down call_home for me
+read hash_name | explain hash_name like i'm new to this
+read tree_sum | any idea what tree_sum is doing?
+read serve | tell me about serve
+read sort_ints | walk me through sort_ints
+read 0x4000b0 | what lives at the function 0x4000b0
+code call_home | show me the c for call_home
+code matmul | decompile matmul please
+code hash_name | i wanna see hash_name's source
+code checksum | can i get pseudocode of checksum
+callers call_home | who uses call_home
+callers malloc | what is calling malloc
+callers socket | where does socket get called from
+callers tree_sum | how is tree_sum reached, who invokes it
+callees start | what does start call
+callees serve | list everything serve depends on
+callees run_it | which functions does run_it use
+path start call_home | can start get to call_home
+path start malloc | is there a route from start to malloc
+path start system | how would execution go from start to system
+text usage | where is "usage" referenced
+text fatal | find the code that uses the string "fatal"
+similar hash_name | anything that looks like hash_name
+similar sort_ints | got any lookalikes of sort_ints?
+rank largest | what's the biggest function
+rank largest | show me the longest functions
+rank complex | which one is the most complicated
+rank complex | where's the gnarliest logic
+rank called | what gets called the most
+rank uncalled | is there dead code
+rank uncalled | any functions nobody calls
+rank recursive | does anything call itself
+rank dispatchers | are there any big switch statements
+count functions | how many functions has it got
+count imports | number of imports?
+count strings | how many strings are used
+names | what would you call the unnamed ones
+names | suggest better names please
+urls | any urls or ip addresses baked in
+urls | list interesting strings
+risky | does it use any unsafe functions
+risky | look for memory safety bugs
+risky | spot any vulnerabilities?
+imports | which library functions does it import
+imports | list the imports
+sections | what sections does the file have
+sections | show me how it's laid out
+at 0x400432 | what is at 0x400432
+at 0x400190 | whats sitting at 0x400190
+emulate tree_sum | run tree_sum with 0
+emulate hash_name | emulate hash_name on 0x44c
+emulate unmask_bytes | try running unmask_bytes with 1 and 2
+know go | how do i recognise a go binary
+know rust | what do rust programs look like when compiled
+know haskell | why is haskell so painful to reverse
+know aes | what's aes
+know upx | tell me about upx
+know virtual table | what is a vtable
+know calling convention | which registers hold arguments
+know delphi | how can i tell if something was made in delphi
+know lua | reversing lua bytecode, any tips?
+know c# | how do you reverse c#
+know solidity | how do smart contracts look in bytecode
+know aslr | explain aslr to me
+know rop | what's return oriented programming
+look | what do you call it when a program rewrites its own import addresses
+look | how do i get past a check that notices i'm single stepping
+look | the file looks like random noise, what does that mean
+look | why would a function start by loading a secret value and compare it at the end
+name call_home | give call_home a better name
+name 0x400040 | rename 0x400040 to something sensible
+open serve | take me to serve
+open hash_name | jump to hash_name
+view graph | switch to the graph
+view debug | open the debugger view
+view hex | show the raw bytes view
+spawn network | make an agent that looks into the networking
+spawn crypto | have someone hunt for crypto in the background
+spawn naming | get an agent to name everything
+spawn bugs | send an agent after vulnerabilities
+spawn threats | start a bot that checks if this is malware
+spawn lead | set up a team to analyse the whole thing
+spawn lead | do a full analysis on your own
+spawn strings | create an agent to go through the strings
+spawn packing | put an agent on figuring out if it's packed
+spawn explain call_home | have an agent explain call_home properly
+spawn files | i want an agent watching what it does with files
+agents | what are the agents doing
+agents | how's my team getting on
+stop | stop all agents
+stop | cancel that agent
+say | hi
+say | hello there
+say | thanks, that helped
+say | who are you
+say | are you chatgpt
+say | what can you do
+say | do you send my files anywhere
+say | what's the weather like today
+say | write me a poem about the sea
+say | good night
+library | who won the world cup
+say | are you sure about that?
+findings | is this malware
+find network | does it conect to a sever
+find crypto | encrpytion?
+callers call_home | whos calling call_home
+read serve | serve?
+overview | summarize
+identify | language?
+rank largest | biggest funcs
+code start | pseudocode start
+find network | network stuff
+urls | urls
+names | names?
+find files | FILES
+agents | agent status
+know objective-c | objc msgsend how do i follow it
+know swift | swift binaries
+know python | someone gave me a pyinstaller exe, now what
+know webassembly | what is wasm
+know packer | what's a packer
+know anti-debugging | how do programs detect debuggers
+know process injection | how does process hollowing work
+know malware triage | how should i triage a suspicious file
+know kotlin | kotlin native how to spot
+know hash function | how do i tell md5 from sha256
+know string decryption | how do i deal with encrypted strings
+library | what's the tallest building in dubai
+library | who directed jaws
+library | when did the roman empire fall
+library | how do airplanes stay in the air
+library | capital of peru?
+library | is a tomato a fruit
+library | what does nasa stand for
+library | who was napoleon
+library | how old is the earth
+library | explain gravity to me
+library | what year did the berlin wall come down
+library | whats the biggest animal ever
+library | how do i sort a dictionary by value in python
+library | how to exit vim
+library | difference between ram and rom
+library | who came up with bitcoin
+library | search the internet for the history of unix
+library | google heartbleed for me
+library | look up what a transistor is
+library | tell me about the ottoman empire
+library | why is the sky blue
+library | who runs openai
+library | how many people live in tokyo
+library | what is the meaning of the word ephemeral
+library | when was java created
+library | what's kubernetes
+library | how does a refrigerator work
+library | who wrote hamlet
+library | what is a mutex deadlock example in c
+library | where are the pyramids
+spawn research | go learn about steganography
+spawn research | research everything about the enigma machine
+spawn research | teach yourself about elliptic curves
+spawn research | read up on the zeus botnet and report back
+spawn research | expand your knowledge on satellites
+spawn research | i want you to study the history of cryptography
+say | order me a pizza
+say | what's the weather like
+overview | what does it actually do
+identify | what compiler made this
+library | what is a compiler used for in general, who made the first one
+library | is python faster than c

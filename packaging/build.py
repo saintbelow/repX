@@ -22,7 +22,8 @@ REPO = "https://github.com/saintbelow/repX"
 ABOUT = "Reverse engineering with a disassembler, decompiler and two-way debugger"
 LONG = ("repX reads programs, libraries, drivers and object files for Windows, macOS and Linux. It has a "
         "disassembler, a decompiler, a debugger and emulator, and a reasoning engine that shows its evidence. "
-        "It runs on your machine and uploads nothing.")
+        "You can talk to it, and it can put agents to work, with a small language model of its own. "
+        "Your files never leave your machine.")
 TARGETS = {
     "aarch64-apple-darwin": "macosx_11_0_arm64",
     "x86_64-apple-darwin": "macosx_10_12_x86_64",

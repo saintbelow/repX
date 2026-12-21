@@ -18,6 +18,8 @@ repx-debug = { path = "../repx-debug" }
 repx-asm = { path = "../repx-asm" }
 trnx-node = { path = "../trnx-node" }
 repx-assist = { path = "../repx-assist" }
+# With its model built in.
+repx-slm = { path = "../repx-slm" }
 
 # `cargo binstall --git https://github.com/saintbelow/repX repx-cli`
 [package.metadata.binstall]
