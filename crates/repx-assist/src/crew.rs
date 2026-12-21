@@ -9,7 +9,7 @@
 use crate::desk::{mark, Desk, Mark, Proposal, Seen, Thing};
 use crate::knowledge;
 use crate::library::{self, Page};
-use crate::talker::{Progress, Talker};
+use crate::talker::{shape, use_tool, Look, Progress, Talker};
 use repx_core::Json;
 use repx_slm::{Mind, Move, Slm};
 use std::collections::{BTreeMap, BTreeSet};
@@ -86,6 +86,8 @@ pub struct Step {
     pub what: String,
     pub result: String,
     pub lines: Vec<String>,
+    /// The larger model's tool that does the same, and its arguments.
+    tool: Option<(String, Json)>,
 }
 
 impl Step {
@@ -528,6 +530,7 @@ impl Reply {
             what: seen.what.clone().unwrap_or(what),
             verb,
             lines: seen.lines.clone(),
+            tool: None,
         });
     }
 
@@ -585,6 +588,8 @@ pub struct Crew {
     turn: usize,
     /// The conversation with the larger model, where there is one.
     talker: Talker,
+    /// Whether the program as a whole was the last thing spoken of.
+    about_all: bool,
     /// What the open file is called.
     title: String,
 }
@@ -621,6 +626,7 @@ impl Crew {
                 what: "Worked it out".into(),
                 result: String::new(),
                 lines: vec![],
+                tool: None,
             };
             return Reply {
                 parts: vec![Part::Text(sum)],
@@ -700,8 +706,12 @@ impl Crew {
                     t.tried.insert(format!("{verb} {}", words.join(" ")));
                     let args = t.args(&words);
                     let what = describe(&verb, &args, &words, d);
+                    let tool = as_tool(&verb, &args, &words, &text, d);
                     let seen = self.carry_out(slm, d, &mut t, &verb, &words, &args, &text, None);
                     reply.took(verb, what, &seen);
+                    if let Some(s) = reply.steps.last_mut() {
+                        s.tool = tool;
+                    }
                     t.saw(&seen);
                 }
             }
@@ -785,6 +795,130 @@ impl Crew {
         Ok(j)
     }
 
+    /// Look at whatever a request needs before the larger model says a word.
+    ///
+    /// The small model is poor company but quick, and nearly always right about
+    /// what to look at. So it chooses, repX looks, and the larger one speaks
+    /// with the results in front of it. Returns them, and a place or a view that
+    /// should be shown.
+    #[allow(clippy::type_complexity)]
+    fn look_first(
+        &mut self,
+        slm: &Arc<Slm>,
+        d: Option<&Desk>,
+        text: &str,
+        at: Option<u64>,
+        view: &str,
+    ) -> (Vec<(Look, Json)>, (Option<u64>, Option<String>)) {
+        let lower = text.to_lowercase();
+        let word = |w: &str| lower.split(|c: char| !c.is_alphanumeric()).any(|x| x == w);
+        let mut out = Vec::new();
+        let field = |k: &str, v: &str| Json::Object(vec![(k.to_string(), Json::str(v))]);
+        // "Explain the graph" and "what is this" are about the screen.
+        if let (Some(d), Some(x)) = (d, at.filter(|_| on_screen(text))) {
+            let name = d.thing(x).name;
+            let args = field("function", &name);
+            let mut did = use_tool(Some(d), "read_function", &args);
+            if view == "graph" || word("graph") {
+                did.text += &shape(d, x);
+            }
+            self.focus(slm, Some(d), x);
+            out.push((
+                Look {
+                    tool: "read_function".into(),
+                    what: did.what,
+                    result: did.text,
+                },
+                args,
+            ));
+            return (out, (None, None));
+        }
+        if let (Some(x), true) = (at, word("it") || word("this") || word("here")) {
+            // What is on screen is meant, unless something was just named.
+            if self.talk.as_ref().map_or(true, |t| t.focus.is_none()) {
+                self.focus(slm, d, x);
+            }
+        }
+        let quick = self.talk(slm, d, text);
+        for s in quick.steps.iter().take(3) {
+            let Some((mut tool, mut args)) = s.tool.clone() else {
+                continue;
+            };
+            // After talk of the whole program, "it" is the program.
+            let named = args
+                .get("function")
+                .and_then(Json::as_str)
+                .map_or(true, |f| lower.contains(&f.to_lowercase()));
+            let whole = tool == "read_function" && !named && self.about_all;
+            if whole {
+                (tool, args) = ("overview".into(), Json::Object(vec![]));
+            }
+            // Looking up only what was asked as a question about the world.
+            if tool == "look_up" && !asks_a_fact(&lower) {
+                continue;
+            }
+            // Its own result is short; the tools say more, and show the code.
+            let own = s.lines.join("\n");
+            let same = matches!(
+                s.verb.as_str(),
+                "names"
+                    | "urls"
+                    | "risky"
+                    | "count"
+                    | "similar"
+                    | "sections"
+                    | "agents"
+                    | "stop"
+                    | "spawn"
+                    | "name"
+                    | "open"
+                    | "view"
+            );
+            let result = if same {
+                own
+            } else {
+                use_tool(d, &tool, &args).text
+            };
+            let result = if result.trim().is_empty() {
+                format!(
+                    "{}{}",
+                    s.what,
+                    if s.result.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", s.result)
+                    }
+                )
+            } else {
+                result
+            };
+            self.about_all = matches!(tool.as_str(), "overview" | "identify");
+            let what = if whole {
+                "Looked the program over".into()
+            } else {
+                s.what.clone()
+            };
+            out.push((Look { tool, what, result }, args));
+        }
+        (
+            out,
+            (
+                quick
+                    .open
+                    .filter(|_| quick.steps.iter().any(|s| s.verb == "open")),
+                quick.view,
+            ),
+        )
+    }
+
+    /// Make the small model's "it" mean this function.
+    fn focus(&mut self, slm: &Arc<Slm>, d: Option<&Desk>, x: u64) {
+        let t = self
+            .talk
+            .get_or_insert_with(|| Thread::new(slm.clone(), &opening("<chat>", d)));
+        t.focus = Some(Mark::Function(x));
+    }
+
     /// One slice of a conversation with the larger model.
     fn talk_with(
         &mut self,
@@ -796,6 +930,7 @@ impl Crew {
         /// Long enough to be worth the trip, short enough that nobody notices.
         const SLICE: Duration = Duration::from_millis(120);
         let mut stopped = None;
+        let (mut open, mut change) = (None, None);
         match r.get("act").and_then(Json::as_str) {
             Some(act @ ("good" | "bad")) => {
                 let n = r.get("lesson").and_then(Json::as_u64).unwrap_or(u64::MAX) as usize;
@@ -820,7 +955,30 @@ impl Crew {
                     }
                     .to_json();
                 }
-                self.talker.ask(b, &self.title, d, text);
+                let at = r
+                    .get("at")
+                    .and_then(Json::as_str)
+                    .and_then(|a| u64::from_str_radix(a.trim_start_matches("0x"), 16).ok());
+                let view = r.get("view").and_then(Json::as_str).unwrap_or("");
+                let (looks, shown) = self.look_first(slm, d, text, at, view);
+                (open, change) = shown;
+                let text = match (d, at) {
+                    (Some(d), Some(x)) if on_screen(text) => {
+                        let name = d
+                            .mind
+                            .a
+                            .name_of(x)
+                            .map_or(format!("0x{x:x}"), str::to_string);
+                        let view = if view.is_empty() { "code" } else { view };
+                        format!("{text}\n\n(On their screen: {name}, {view} view.)")
+                    }
+                    _ => text.to_string(),
+                };
+                // What it has in front of it already need not be read again.
+                let exact = !looks.is_empty();
+                let mut looks = looks;
+                looks.retain(|(l, a)| !self.talker.has(l, a));
+                self.talker.ask(b, &self.title, d, &text, looks, exact);
             }
         }
         let p = stopped.unwrap_or_else(|| self.talker.advance(b, &self.title, d, SLICE));
@@ -838,7 +996,10 @@ impl Crew {
             self.start(slm, d, "lead", goal, None);
         }
         let more = self.talker.busy();
-        let mut j = spoken(&p, d).to_json();
+        let mut reply = spoken(&p, d);
+        reply.open = reply.open.or(open);
+        reply.view = change;
+        let mut j = reply.to_json();
         if let Json::Object(v) = &mut j {
             if p.done {
                 // Nobody has said yet whether it was right, so it counts little.
@@ -1198,6 +1359,7 @@ impl Crew {
             what,
             result,
             lines: seen.lines.clone(),
+            tool: None,
         });
         a.thread.saw(seen);
     }
@@ -1392,6 +1554,141 @@ fn read_on(t: &mut Thread, k: usize) -> Seen {
     seen
 }
 
+/// The larger model's tool for an action of the small one.
+fn as_tool(
+    verb: &str,
+    args: &[Mark],
+    words: &[String],
+    asked: &str,
+    d: Option<&Desk>,
+) -> Option<(String, Json)> {
+    let name = |m: Option<&Mark>| match m {
+        Some(Mark::Function(x) | Mark::Address(x)) => {
+            d.map_or(format!("0x{x:x}"), |d| d.thing(*x).name)
+        }
+        Some(Mark::Import(_, n)) => n.clone(),
+        Some(Mark::Text(t)) => t.clone(),
+        _ => String::new(),
+    };
+    let (x, y) = (name(args.first()), name(args.get(1)));
+    let kind = words
+        .first()
+        .and_then(|w| w.split_once(':'))
+        .map_or("", |w| w.1);
+    let with = |fields: &[(&str, &str)]| {
+        Json::Object(
+            fields
+                .iter()
+                .map(|(k, v)| (k.to_string(), Json::str(*v)))
+                .collect(),
+        )
+    };
+    let (tool, args) = match verb {
+        "overview" | "start" | "names" => ("overview", with(&[])),
+        "identify" | "findings" | "sections" => ("identify", with(&[])),
+        "find" => ("look_for", with(&[("behaviour", kind)])),
+        "risky" => ("look_for", with(&[("behaviour", "memory")])),
+        "read" | "code" | "at" => ("read_function", with(&[("function", &x)])),
+        "callers" => ("callers", with(&[("function", &x)])),
+        "callees" => ("callees", with(&[("function", &x)])),
+        "path" => ("path", with(&[("from", &x), ("to", &y)])),
+        "text" => ("find_text", with(&[("text", &x)])),
+        "urls" => ("find_text", with(&[("text", "http")])),
+        "imports" => ("imports", with(&[])),
+        "rank" => ("list_functions", with(&[("order", kind)])),
+        "count" | "similar" => ("list_functions", with(&[])),
+        "emulate" => {
+            let numbers = args.iter().skip(1).filter_map(|m| {
+                if let Mark::Number(n) = m {
+                    Some(Json::U64(*n))
+                } else {
+                    None
+                }
+            });
+            let fields = vec![
+                ("function".to_string(), Json::str(x)),
+                ("numbers".to_string(), Json::Array(numbers.collect())),
+            ];
+            ("run_function", Json::Object(fields))
+        }
+        "name" => ("suggest_name", with(&[("function", &x)])),
+        "open" | "view" => ("open", with(&[("function", &x)])),
+        "know" | "look" | "library" | "dig" => ("look_up", with(&[("question", asked)])),
+        "spawn" | "agents" | "stop" => ("start_agents", with(&[("goal", asked)])),
+        _ => return None,
+    };
+    Some((tool.to_string(), args))
+}
+
+/// Whether a request is about what they have in front of them.
+fn on_screen(text: &str) -> bool {
+    let l = text.to_lowercase();
+    let points = [
+        "the graph",
+        "this graph",
+        "this function",
+        "this code",
+        "on screen",
+        "the screen",
+        "my screen",
+        "looking at",
+        "what is this",
+        "what's this",
+        "whats this",
+        "explain this",
+        "the listing",
+        "what am i",
+    ];
+    // "What is this program" is about all of it.
+    let whole = [
+        "this program",
+        "this file",
+        "this binary",
+        "this app",
+        "this thing",
+    ];
+    points.iter().any(|p| l.contains(p)) && !whole.iter().any(|w| l.contains(w))
+}
+
+/// Whether this asks for a fact about the world, and not about them or us.
+fn asks_a_fact(lower: &str) -> bool {
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric() && c != '\'')
+        .filter(|w| !w.is_empty())
+        .collect();
+    let asks = [
+        "who",
+        "who's",
+        "what",
+        "what's",
+        "whats",
+        "when",
+        "where",
+        "how",
+        "why",
+        "which",
+        "define",
+        "explain",
+        "is",
+        "are",
+        "does",
+        "did",
+        "was",
+        "were",
+        "tell",
+        "difference",
+    ];
+    let personal = [
+        "you", "your", "you're", "youre", "i", "i'm", "im", "my", "me", "we", "us", "our", "u",
+        "ur",
+    ];
+    words.first().map_or(false, |w| asks.contains(w))
+        && !words
+            .iter()
+            .skip(1)
+            .any(|w| personal.contains(w) && *w != "me")
+}
+
 /// What the larger model has said so far, with the places it names made into
 /// links.
 fn spoken(p: &Progress, d: Option<&Desk>) -> Reply {
@@ -1406,6 +1703,7 @@ fn spoken(p: &Progress, d: Option<&Desk>) -> Reply {
             what: l.what.clone(),
             result: String::new(),
             lines: l.result.lines().map(str::to_string).collect(),
+            tool: None,
         });
     }
     let name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '$' | '@');

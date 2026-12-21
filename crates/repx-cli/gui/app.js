@@ -421,6 +421,8 @@ const crew = new Crew({
   el, clean, jump, pane, setView: (v) => setView(v), go: (a) => quiet(go(a)),
   get server() { return !!api?.server; },
   ask: async (r, q) => { await needModel(); return ask(r, q); },
+  /** What the person is looking at, so that "this" and "the graph" mean something. */
+  screen: () => (fn ? { at: fn.addr, view } : {}),
   /** Which model answers, and how its learning goes. */
   model: async () => (api.server ? api.settings() : {}),
   paint: (lines) => lines.flatMap((l) => [...spans(paintC({ i: 0, t: l }, {})), "\n"]),

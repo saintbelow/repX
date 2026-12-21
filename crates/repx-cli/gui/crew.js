@@ -88,7 +88,7 @@ export class Crew {
     this.busy(true);
     let live = null, agents = false, r;
     try {
-      r = await this.ui.ask({ do: "chat", text }, true);
+      r = await this.ui.ask({ do: "chat", text, ...this.ui.screen() }, true);
       // The larger model takes seconds, so its answer grows on the page.
       while (r.more !== undefined) {
         live ||= this.message(el("div", "did"), el("pre", "proof"), el("div", "words"));

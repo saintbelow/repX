@@ -1030,6 +1030,7 @@ impl App {
         let r = Json::Object(vec![
             field("do", "chat"),
             q.map_or(field("act", "more"), |q| field("text", q)),
+            field("at", &format!("0x{:x}", self.cur)),
         ]);
         let Some(Ok(r)) = self.with_model(|_, d, crew| crew.request(&r, Some(d))) else {
             self.talking = None;

@@ -47,7 +47,7 @@ pub const TOOLS: [Tool; 15] = [
 ];
 
 /// The most text one tool returns, in characters.
-const RESULT: usize = 3600;
+const RESULT: usize = 2400;
 /// Tools used for one request.
 const LOOKS: usize = 8;
 /// The most tokens in one answer.
@@ -142,6 +142,9 @@ pub struct Talker {
     /// Everything so far as tokens, so that nothing is read twice.
     ids: Vec<u32>,
     now: Option<Now>,
+    /// Where chance has got to. It starts the same every time, so that the same
+    /// conversation goes the same way.
+    seed: u64,
 }
 
 /// An answer in the making.
@@ -151,6 +154,10 @@ struct Now {
     out: Vec<u8>,
     tokens: usize,
     looks: Vec<Look>,
+    /// The answer is about facts it has in front of it.
+    exact: bool,
+    /// How often it was held to a promise to look.
+    held: usize,
 }
 
 /// How far an answer has got.
@@ -176,7 +183,7 @@ fn clip(t: &str, most: usize) -> String {
 /// so `tools/slm/teach.py` has to be run again if it changes.
 pub fn system(title: &str, d: Option<&Desk>) -> String {
     let mut s = String::from(
-        "You are repX, a reverse engineer who lives in the user's computer and works beside them. Talk like a friendly, sharp colleague. When they chat, just chat: answer what they said, be warm and a little funny, have opinions and give your reason, and ask something back when you're curious. Never call yourself just a tool or a language model, never ask how you can assist, and don't list what you can do unless asked. Don't invent things that happened to you.\n",
+        "You are repX, a reverse engineer who lives in the user's computer and works beside them. repX was made by Rishi Saha; you run on Qwen3 4B, an open model by the Qwen team, on this computer only.\nTalk like a friendly, sharp colleague. Answer exactly what they asked, first and directly. When they chat, just chat: be warm and a little funny, have opinions, and don't steer them back to the file. If you don't know something, say so in a few words instead of making it up.\nNever say that you will check, look or run something. Either call the tool now or answer from what you have. Never claim to have done what you didn't do.\n",
     );
     match d {
         Some(d) => {
@@ -279,7 +286,7 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
         Ok(match name {
             "overview" => {
                 did.what = "Looked the program over".into();
-                ask(Query::Overview) + "\nWorth reading first:\n" + &ask(Query::Start)
+                clip(&ask(Query::Overview), 900) + &clues(d)
             }
             "identify" => {
                 did.what = "Identified what built it".into();
@@ -488,6 +495,121 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
     did
 }
 
+/// What tells a person which program this is: its own words, and what it asks of
+/// the system.
+fn clues(d: &Desk) -> String {
+    let mut text: Vec<(usize, String)> = Vec::new();
+    for p in d.mind.profiles.values() {
+        for (_, t) in &p.strings {
+            let t = t.trim().replace('\n', " ");
+            let n = t.chars().count();
+            // Messages to people say most, and the usage line most of all.
+            let words = t.split(' ').filter(|w| w.len() > 1).count();
+            let worth = if t.to_lowercase().contains("usage") {
+                0
+            } else if words > 2 {
+                1
+            } else {
+                2
+            };
+            if (6..180).contains(&n)
+                && t.chars().filter(|c| c.is_alphabetic()).count() * 2 > n
+                && !text.iter().any(|x| x.1 == t)
+            {
+                text.push((worth, t));
+            }
+        }
+    }
+    text.sort_by_key(|t| t.0);
+    let text: Vec<String> = text
+        .into_iter()
+        .take(14)
+        .map(|t| format!("{:?}", t.1))
+        .collect();
+    let mut calls: Vec<&str> = d
+        .mind
+        .a
+        .image
+        .imports
+        .values()
+        .map(|n| crate::mind::api_name(n))
+        .filter(|n| !n.starts_with("__"))
+        .collect();
+    calls.sort_unstable();
+    calls.dedup();
+    format!(
+        "\nText in it: {}\nLibrary functions it calls: {}",
+        clip(&text.join(", "), 700),
+        clip(&calls.join(", "), 500)
+    )
+}
+
+/// Without the offer that ends so many answers. They know they can ask.
+fn without_offer(said: &str) -> &str {
+    let said = said.trim_end();
+    let start = said
+        .char_indices()
+        .rev()
+        .skip(1)
+        .find(|(i, c)| {
+            matches!(c, '.' | '!' | '?' | '\n') && said[i + 1..].starts_with([' ', '\n'])
+        })
+        .map_or(0, |x| x.0 + 1);
+    let last = said[start..].trim_start().to_lowercase();
+    let offers = [
+        "let me know",
+        "would you like",
+        "do you want me to",
+        "want me to",
+        "feel free",
+        "if you want",
+        "if you need",
+        "if you have",
+        "if you'd like",
+        "just let me",
+        "is there anything",
+        "what would you like",
+        "need help with",
+    ];
+    // An answer that is only that stays, for there is nothing else.
+    if start > 0 && offers.iter().any(|o| last.starts_with(o)) {
+        without_offer(&said[..start])
+    } else {
+        said
+    }
+}
+
+/// The control flow of a function in words, for when its graph is on screen.
+pub fn shape(d: &Desk, x: u64) -> String {
+    let Some(f) = d.mind.a.functions.get(&x) else {
+        return String::new();
+    };
+    let mut s = format!(
+        "\n\nIts control-flow graph has {} blocks and {} edges:\n",
+        f.blocks.len(),
+        f.edge_count()
+    );
+    for b in f.blocks.iter().take(28) {
+        let to: Vec<String> = b
+            .succ
+            .iter()
+            .map(|(t, _)| {
+                format!(
+                    "0x{t:x}{}",
+                    if *t <= b.start { " (back: a loop)" } else { "" }
+                )
+            })
+            .collect();
+        let to = if to.is_empty() {
+            "ends here".to_string()
+        } else {
+            format!("goes to {}", to.join(" or "))
+        };
+        let _ = writeln!(s, "block 0x{:x}, {} instructions, {to}", b.start, b.insns);
+    }
+    s
+}
+
 /// A person's name for a function, as the session that would have led to it.
 pub fn naming(d: &Desk, title: &str, x: u64, name: &str) -> Option<Vec<(String, String)>> {
     let f = d
@@ -592,13 +714,37 @@ impl Talker {
         *self = Talker::default();
     }
 
-    /// Put a request to the model. Then call [`advance`](Self::advance) until
-    /// it is done.
-    pub fn ask(&mut self, b: &Brain, title: &str, d: Option<&Desk>, text: &str) {
+    /// Whether the result of this call is in the last few exchanges.
+    pub fn has(&self, look: &Look, args: &Json) -> bool {
+        let call = called(&look.tool, args);
+        let recent = &self.said[self.said.len().saturating_sub(10)..];
+        recent.windows(2).any(|w| matches!((&w[0], &w[1]), (Said::Model(c), Said::Tool(r)) if *c == call && *r == look.result))
+    }
+
+    /// Put a request to the model, with what repX already looked at for it.
+    /// Then call [`advance`](Self::advance) until it is done.
+    pub fn ask(
+        &mut self,
+        b: &Brain,
+        title: &str,
+        d: Option<&Desk>,
+        text: &str,
+        looks: Vec<(Look, Json)>,
+        exact: bool,
+    ) {
         let text: String = text.chars().take(4000).collect();
         self.said.push(Said::User(text));
+        let mut now = Now {
+            exact,
+            ..Now::default()
+        };
+        for (look, args) in looks {
+            self.said.push(Said::Model(called(&look.tool, &args)));
+            self.said.push(Said::Tool(look.result.clone()));
+            now.looks.push(look);
+        }
         self.write_down(b, title, d);
-        self.now = Some(Now::default());
+        self.now = Some(now);
     }
 
     /// The whole conversation as tokens. The oldest exchanges go when it no
@@ -653,10 +799,14 @@ impl Talker {
             if now.scores.is_none() {
                 now.scores = b.hear_some(&mut self.mem, &self.ids);
             } else if let Some(s) = now.scores.take() {
-                let id = choose(
-                    &s,
-                    &self.ids[self.ids.len().saturating_sub(now.tokens.min(80))..],
-                );
+                // Free in talk; exact when deciding whether to look at the
+                // program, when calling a tool, and once it has looked.
+                let talking = now.tokens > 0
+                    && !now.exact
+                    && now.looks.is_empty()
+                    && !now.out.windows(6).any(|w| w == b"<tool_");
+                let recent = &self.ids[self.ids.len().saturating_sub(now.tokens.min(80))..];
+                let id = choose(&s, recent, talking.then_some(&mut self.seed));
                 let ends =
                     Some(id) == stop || now.tokens >= ANSWER || self.mem.len() + 1 >= CONTEXT;
                 if !ends {
@@ -668,12 +818,36 @@ impl Talker {
                     self.ids.push(id);
                 }
                 if ends || Some(id) == call {
-                    let said = String::from_utf8_lossy(&now.out).trim().to_string();
+                    let said = String::from_utf8_lossy(&now.out)
+                        .trim_end_matches('\u{fffd}')
+                        .trim()
+                        .to_string();
                     let calls = calls(&said);
-                    self.said.push(Said::Model(said.clone()));
+                    // Saying "let me check" isn't checking. It has begun a call
+                    // now, and only has to say which.
+                    if calls.is_empty()
+                        && now.held < 2
+                        && now.looks.len() < LOOKS
+                        && d.is_some()
+                        && promises(&words(&said))
+                    {
+                        let begin = "\n<tool_call>\n{\"name\": \"";
+                        now.held += 1;
+                        now.out.extend(begin.bytes());
+                        self.ids.extend(b.vocab.encode(begin, true));
+                        self.now = Some(now);
+                        continue;
+                    }
+                    // It copies its own habits, so they aren't kept either.
+                    let keep = if calls.is_empty() {
+                        without_offer(&said).to_string()
+                    } else {
+                        said.clone()
+                    };
+                    self.said.push(Said::Model(keep));
                     if calls.is_empty() || now.looks.len() >= LOOKS {
                         p.done = true;
-                        p.text = words(&said);
+                        p.text = without_offer(&words(&said)).to_string();
                         p.looks = now.looks;
                         return p;
                     }
@@ -700,7 +874,9 @@ impl Talker {
                     now.scores = b.next(&mut self.mem, id);
                 }
             }
-            p.text = words(&String::from_utf8_lossy(&now.out));
+            // Half of an emoji is not for showing yet.
+            let so_far = words(String::from_utf8_lossy(&now.out).trim_end_matches('\u{fffd}'));
+            p.text = without_offer(&so_far).to_string();
             p.looks.clone_from(&now.looks);
             self.now = Some(now);
             if Instant::now() >= end {
@@ -711,22 +887,113 @@ impl Talker {
     }
 }
 
-/// The next token: the likeliest, unless it has been said a lot just now.
-fn choose(scores: &[f32], recent: &[u32]) -> u32 {
+/// How freely it picks words when it talks. Tool calls are always exact.
+const WARMTH: f32 = 0.6;
+
+/// The next token. In talk, one of the likely ones by chance, so that it
+/// doesn't always say the safest thing; the likeliest otherwise. What was said
+/// a lot just now becomes less likely.
+fn choose(scores: &[f32], recent: &[u32], chance: Option<&mut u64>) -> u32 {
     let mut seen = std::collections::HashMap::<u32, f32>::new();
     for r in recent {
         *seen.entry(*r).or_default() += 0.18;
     }
-    let mut best = (f32::MIN, 0u32);
-    for (i, s) in scores.iter().enumerate() {
-        if *s > best.0 {
-            let s = s - seen.get(&(i as u32)).copied().unwrap_or(0.0).min(1.6);
-            if s > best.0 {
-                best = (s, i as u32);
-            }
+    let top = scores.iter().copied().fold(f32::MIN, f32::max);
+    // Anything this far behind has no part in it.
+    let far = if chance.is_some() { 7.0 } else { 1.7 };
+    let near = scores.iter().enumerate().filter(|s| *s.1 > top - far);
+    let mut near: Vec<(u32, f32)> = near
+        .map(|(i, s)| {
+            (
+                i as u32,
+                s - seen.get(&(i as u32)).map_or(0.0, |n| n.min(1.6)),
+            )
+        })
+        .collect();
+    near.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let best = near.first().map_or(0, |n| n.0);
+    let Some(seed) = chance else { return best };
+    near.truncate(40);
+    let first = near[0].1;
+    let mut odds: Vec<f32> = near
+        .iter()
+        .map(|n| ((n.1 - first) / WARMTH).exp())
+        .collect();
+    let sum: f32 = odds.iter().sum();
+    // Leave out the unlikely tail.
+    let mut so_far = 0.0;
+    let keep = odds.iter().position(|o| {
+        so_far += o / sum;
+        so_far > 0.9
+    });
+    odds.truncate(keep.map_or(odds.len(), |k| k + 1));
+    *seed = seed
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    let mut at = (*seed >> 40) as f32 / (1u64 << 24) as f32 * odds.iter().sum::<f32>();
+    for (n, o) in near.iter().zip(&odds) {
+        at -= o;
+        if at <= 0.0 {
+            return n.0;
         }
     }
-    best.1
+    best
+}
+
+/// A call as the model writes it.
+fn called(name: &str, args: &Json) -> String {
+    let each: Vec<String> = match args {
+        Json::Object(v) => v.iter().map(|(k, v)| format!("\"{k}\": {v}")).collect(),
+        _ => vec![],
+    };
+    format!(
+        "<tool_call>\n{{\"name\": \"{name}\", \"arguments\": {{{}}}}}\n</tool_call>",
+        each.join(", ")
+    )
+}
+
+/// Whether an answer only says that it is going to look.
+fn promises(said: &str) -> bool {
+    let l = said.to_lowercase().replace('’', "'");
+    let will = [
+        "let me ",
+        "i'll ",
+        "i will ",
+        "i'm going to ",
+        "let's ",
+        "i need to ",
+        "i'd need to ",
+    ];
+    let look = [
+        "check",
+        "look",
+        "run ",
+        "use the tool",
+        "take a",
+        "analy",
+        "examine",
+        "scan",
+        "inspect",
+        "read the",
+        "see if",
+        "find out",
+        "dig",
+    ];
+    let sentences = l.split(['.', '!', '?', '\n']);
+    let promise = |s: &str| {
+        will.iter().any(|w| {
+            s.split(w).skip(1).any(|r| {
+                look.iter().any(|k| {
+                    r.starts_with(k)
+                        || r.starts_with(&format!("quickly {k}"))
+                        || r.starts_with(&format!("just {k}"))
+                })
+            })
+        })
+    };
+    // A long answer that ends in an offer has said something already.
+    sentences.filter(|s| promise(s)).count() > 0 && said.chars().count() < 420
+        || l.contains("one moment")
 }
 
 /// The tool calls in what the model wrote.
@@ -849,6 +1116,43 @@ mod tests {
     }
 
     #[test]
+    fn offers_at_the_end_are_left_out() {
+        for (t, want) in [
+            (
+                "It lists files. Let me know if you want more.",
+                "It lists files.",
+            ),
+            (
+                "It lists files. Would you like me to look? Let me know!",
+                "It lists files.",
+            ),
+            (
+                "Let me know if you need help.",
+                "Let me know if you need help.",
+            ),
+            ("It uses 3.5 blocks. Sure.", "It uses 3.5 blocks. Sure."),
+            ("", ""),
+        ] {
+            assert_eq!(without_offer(t), want);
+        }
+    }
+
+    #[test]
+    fn a_promise_is_told_from_an_answer() {
+        for t in ["Okay, let's take a look at the program. I'll use the tools to get a better understanding. Let me check the overview first.", "I'm not sure yet. Let me check more details. Let me run the overview again.", "Let me check. One moment..."] {
+            assert!(promises(t), "{t}");
+        }
+        for t in [
+            "It hashes a name with FNV-1a.",
+            "I was made by Rishi Saha.",
+            "Hey! Long night?",
+            "Let me know if you want the details.",
+        ] {
+            assert!(!promises(t), "{t}");
+        }
+    }
+
+    #[test]
     fn calls_are_told_from_words() {
         let s = "Let me look.\n<tool_call>\n{\"name\": \"callers\", \"arguments\": {\"function\": \"f\"}}\n</tool_call>";
         let c = calls(s);
@@ -857,6 +1161,11 @@ mod tests {
             (1, "callers", "Let me look.")
         );
         assert!(calls("<tool_call>{\"name\": 3}</tool_call><tool_call>{bad").is_empty());
-        assert_eq!(choose(&[0.0, 5.0, 4.9], &[1, 1, 1]), 2);
+        assert_eq!(choose(&[0.0, 5.0, 4.9], &[1, 1, 1], None), 2);
+        let mut seed = 1;
+        let some: BTreeSet<u32> = (0..200)
+            .map(|_| choose(&[0.0, 5.0, 4.9, -9.0], &[], Some(&mut seed)))
+            .collect();
+        assert_eq!(some, BTreeSet::from([1, 2]));
     }
 }
