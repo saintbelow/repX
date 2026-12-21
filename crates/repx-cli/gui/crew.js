@@ -59,6 +59,7 @@ export class Crew {
     }).catch(() => ({}));
     clearInterval(this.watch);
     await about();
+    this.warm();
     this.watch = setInterval(about, 5000);
     $("hints").replaceChildren(...["What does this do?", "Is it packed?", "What is ASLR?", "Analyse everything"].map((t) => { const b = el("button", "rx-key", t); b.type = "button"; b.addEventListener("click", () => this.say(t)); return b; }));
   }
@@ -102,6 +103,15 @@ export class Crew {
     wait.remove();
     if (!live) agents = this.answered(r); else if (r.lesson !== undefined) this.rating(live, r.lesson);
     if (agents || (r.steps || []).some((s) => ["spawn", "stop", "name", "suggest_name"].includes(s.verb))) { await this.refresh(); this.work(); }
+  }
+
+  /** Have the larger model read its instructions before anyone asks. */
+  async warm() {
+    const turn = (this.warming = {});
+    try {
+      while (this.warming === turn && !(await this.ui.model()).model) await new Promise((r) => setTimeout(r, 1500));
+      while (this.warming === turn && !this.waiting && (await this.ui.ask({ do: "chat", act: "warm" }, true)).more);
+    } catch { /* no larger model, or the file was closed */ }
   }
 
   /** Right or wrong: what a person says here is what it learns from. */

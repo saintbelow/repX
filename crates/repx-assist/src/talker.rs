@@ -154,6 +154,7 @@ struct Now {
 }
 
 /// How far an answer has got.
+#[derive(Default)]
 pub struct Progress {
     pub done: bool,
     /// The words so far, without tool calls.
@@ -564,9 +565,26 @@ impl Talker {
         self.now.is_some()
     }
 
-    /// Give up on the answer being written.
-    pub fn stop(&mut self) {
-        self.now = None;
+    /// Leave the answer being written as it is. Returns what there is of it.
+    pub fn stop(&mut self) -> Progress {
+        let mut p = Progress::default();
+        if let Some(now) = self.now.take() {
+            let said = String::from_utf8_lossy(&now.out).trim().to_string();
+            p.text = words(&said);
+            p.looks = now.looks;
+            self.said.push(Said::Model(p.text.clone()));
+        }
+        p
+    }
+
+    /// Read the instructions before anyone asks, a little at a time, so that
+    /// the first answer comes sooner. Returns whether there is more to read.
+    pub fn warm(&mut self, b: &Brain, title: &str, d: Option<&Desk>) -> bool {
+        if self.now.is_some() || !self.said.is_empty() {
+            return false;
+        }
+        let (ids, _) = written(b, &system(title, d), &[]);
+        self.mem.len() < ids.len() && b.hear_some(&mut self.mem, &ids).is_none()
     }
 
     /// Forget the conversation.
@@ -628,14 +646,7 @@ impl Talker {
         budget: Duration,
     ) -> Progress {
         let end = Instant::now() + budget;
-        let mut p = Progress {
-            done: false,
-            text: String::new(),
-            looks: vec![],
-            open: None,
-            proposals: vec![],
-            agents: None,
-        };
+        let mut p = Progress::default();
         while let Some(mut now) = self.now.take() {
             let (stop, call) = (b.vocab.mark("<|im_end|>"), b.vocab.mark("</tool_call>"));
             // Read what is new, then write until there is a call or an end.

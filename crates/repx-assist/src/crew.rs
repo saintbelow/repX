@@ -795,6 +795,7 @@ impl Crew {
     ) -> Json {
         /// Long enough to be worth the trip, short enough that nobody notices.
         const SLICE: Duration = Duration::from_millis(120);
+        let mut stopped = None;
         match r.get("act").and_then(Json::as_str) {
             Some(act @ ("good" | "bad")) => {
                 let n = r.get("lesson").and_then(Json::as_u64).unwrap_or(u64::MAX) as usize;
@@ -803,7 +804,11 @@ impl Crew {
                     Json::Bool(crate::lessons::rate(n, act == "good")),
                 )]);
             }
-            Some("stop") => self.talker.stop(),
+            Some("warm") => {
+                let more = self.talker.warm(b, &self.title, d);
+                return obj(vec![("more", Json::Bool(more))]);
+            }
+            Some("stop") => stopped = Some(self.talker.stop()),
             Some("more") => {}
             _ => {
                 let text = r.get("text").and_then(Json::as_str).unwrap_or("");
@@ -818,7 +823,7 @@ impl Crew {
                 self.talker.ask(b, &self.title, d, text);
             }
         }
-        let p = self.talker.advance(b, &self.title, d, SLICE);
+        let p = stopped.unwrap_or_else(|| self.talker.advance(b, &self.title, d, SLICE));
         for n in &p.proposals {
             if let Some(d) = d {
                 self.propose(d, n.clone(), None);
