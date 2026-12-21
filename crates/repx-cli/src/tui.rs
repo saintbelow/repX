@@ -320,6 +320,8 @@ pub struct App {
     facts: Option<Arc<Facts>>,
     /// Whether an agent still has something to do.
     agents_busy: bool,
+    /// The question the larger model is answering.
+    talking: Option<String>,
     pub done: bool,
 }
 
@@ -415,6 +417,7 @@ impl App {
             crew: Crew::default(),
             facts: None,
             agents_busy: false,
+            talking: None,
             done: false,
         };
         app.fill_list();
@@ -1021,7 +1024,79 @@ impl App {
         }
     }
 
+    /// One slice of an answer of the larger model, shown as it grows.
+    fn talk(&mut self, q: Option<&str>) {
+        let field = |k: &str, v: &str| (k.to_string(), Json::str(v));
+        let r = Json::Object(vec![
+            field("do", "chat"),
+            q.map_or(field("act", "more"), |q| field("text", q)),
+        ]);
+        let Some(Ok(r)) = self.with_model(|_, d, crew| crew.request(&r, Some(d))) else {
+            self.talking = None;
+            return;
+        };
+        let list = |k: &str| r.get(k).and_then(Json::as_array).unwrap_or(&[]).to_vec();
+        let mut rows = vec![];
+        for s in list("steps") {
+            rows.push(Self::note(format!("· {}", Self::field(&s, "what"))));
+        }
+        let parts = list("parts");
+        // Each line of the answer is wrapped by itself.
+        let mut line = vec![];
+        for p in &parts {
+            let t = Self::field(p, "t");
+            let at = p.get("a").and_then(Json::as_str);
+            if let Some(a) =
+                at.and_then(|a| u64::from_str_radix(a.trim_start_matches("0x"), 16).ok())
+            {
+                line.push(Part::Place(a, t.to_string()));
+                continue;
+            }
+            for (i, piece) in t.split('\n').enumerate() {
+                if i > 0 {
+                    rows.extend(self.said(&std::mem::take(&mut line)));
+                }
+                line.push(Part::Text(piece.replace("**", "").replace('`', "")));
+            }
+        }
+        rows.extend(self.said(&line));
+        let more = matches!(r.get("more"), Some(Json::Bool(true)));
+        let title = q
+            .map(str::to_string)
+            .or(self.talking.take())
+            .unwrap_or_default();
+        self.agents_busy |= matches!(r.get("agents"), Some(Json::Bool(true)));
+        // Closing the window stops the answer.
+        if q.is_none() && self.popup.is_none() {
+            let stop = Json::Object(vec![field("do", "chat"), field("act", "stop")]);
+            self.with_model(|_, d, crew| crew.request(&stop, Some(d)));
+            return;
+        }
+        let sel = self.popup.as_ref().map_or(0, |p| p.sel);
+        self.pop(title.clone(), rows);
+        if let Some(p) = self
+            .popup
+            .as_mut()
+            .filter(|p| q.is_none() && sel < p.rows.len())
+        {
+            p.sel = sel;
+        }
+        self.message = if more {
+            "writing…  Esc stops".into()
+        } else {
+            String::new()
+        };
+        self.talking = more.then_some(title);
+        if !more {
+            crate::train_cmd::keep();
+        }
+    }
+
     fn question(&mut self, q: &str) {
+        if repx_slm::brain::shared().is_some() {
+            self.popup = None;
+            return self.talk(Some(q));
+        }
         if let Some(r) = self.with_model(|slm, d, crew| crew.talk(slm, Some(d), q)) {
             self.agents_busy |= self.crew.agents.iter().any(|a| a.phase == Phase::Working);
             if let Some(at) = r.open.filter(|_| r.code.is_empty()) {
@@ -1189,13 +1264,15 @@ impl App {
 
     /// Whether anything goes on without a key being pressed.
     pub fn busy(&self) -> bool {
-        self.agents_busy || self.running()
+        self.agents_busy || self.running() || self.talking.is_some()
     }
 
     /// Look at a running program again, and let the agents get on.
     pub fn tick(&mut self) {
         if self.running() {
             self.command("poll", vec![]);
+        } else if self.talking.is_some() {
+            self.talk(None);
         } else if self.agents_busy {
             self.agents_step();
         }
@@ -1880,6 +1957,10 @@ pub fn run(
     app.path = path;
     app.bytes = bytes;
     crate::knowledge_cmd::remember();
+    std::thread::spawn(|| {
+        crate::brain_cmd::load();
+        crate::train_cmd::remember();
+    });
     let _raw = term::Raw::enter()?;
     let mut out = std::io::stdout();
     let mut shown: Option<Screen> = None;
