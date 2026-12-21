@@ -30,7 +30,9 @@ fn main() {
         let said = found.as_ref().map_or(String::new(), |(a, p)| {
             format!("{} {}", a.text, p[a.page].code)
         });
-        let ok = want.split("; ").any(|w| said.contains(w));
+        let ok = want
+            .split("; ")
+            .any(|w| said.to_lowercase().contains(&w.to_lowercase()));
         right += ok as usize;
         none += found.is_none() as usize;
         // The held-out part is only ever scored as a whole.

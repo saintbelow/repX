@@ -100,7 +100,7 @@ pub(crate) fn exp(x: f32) -> f32 {
     let whole = x.floor();
     let f = x - whole;
     let p = 1.0
-        + f * (0.693_147_2
+        + f * (std::f32::consts::LN_2
             + f * (0.240_226_5 + f * (0.055_504_1 + f * (0.009_618_1 + f * 0.001_333_4))));
     f32::from_bits(((whole as i32 + 127) << 23) as u32) * p
 }
@@ -199,7 +199,7 @@ impl Brain {
             };
             let len = rows.checked_mul(row).ok_or(bad(name))?;
             let at = base.checked_add(at).ok_or(bad(name))?;
-            if at.checked_add(len).is_none_or(|end| end > file.len()) {
+            if at.checked_add(len).map_or(true, |end| end > file.len()) {
                 return Err(bad("cut short"));
             }
             Ok((kind, rows, cols, at, len))

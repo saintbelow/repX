@@ -14,7 +14,7 @@ Contributions are welcome. repX is MIT-licensed.
 4. **No new dependencies** in the native crates. Only `repx-wasm` has any.
 5. **Facts come from the analysis.** The reasoning engine is rules that cite
    evidence. Add a rule, with a function that should match it and a look-alike
-   that shouldn't. The language model only chooses and phrases, and is trained on
+   that shouldn't. The built-in model only chooses and phrases, and is trained on
    nothing but examples repX writes itself.
 6. **Authorized use only.** Don't add features whose only purpose is abuse.
 

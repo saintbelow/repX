@@ -611,10 +611,26 @@ impl Pack {
     /// The pages that share the most telling words with a text.
     fn search(&self, text: &str, most: usize) -> Vec<usize> {
         let mut score: BTreeMap<usize, (f32, usize)> = BTreeMap::new();
-        for w in wanted::<Vec<String>>(text) {
-            for (n, s) in self.about(&w) {
+        let words = wanted::<Vec<String>>(text);
+        for w in &words {
+            for (n, s) in self.about(w) {
                 let e = score.entry(n).or_default();
                 *e = (e.0 + s, e.1 + 1);
+            }
+        }
+        // "The longest river" is indexed as a pair, under each way to say it.
+        for two in words.windows(2) {
+            let like = |w: &String| -> Vec<String> {
+                let same = SAME.iter().find(|g| g.contains(&w.as_str()));
+                same.map_or(vec![w.clone()], |g| {
+                    g.iter().map(|x| x.to_string()).collect()
+                })
+            };
+            for a in like(&two[0]) {
+                for (n, s) in self.about(&format!("{a}_{}", two[1])) {
+                    let e = score.entry(n).or_default();
+                    *e = (e.0 + s * 2.0, e.1 + 1);
+                }
             }
         }
         let mut v: Vec<(usize, f32)> = score
@@ -772,7 +788,8 @@ pub fn sentences(text: &str) -> Vec<&str> {
                         .contains(&word);
                     let ends = next.is_none()
                         || next == Some(' ')
-                            && after.is_none_or(|a| a.is_uppercase() || a.is_numeric() || a == '"');
+                            && after
+                                .map_or(true, |a| a.is_uppercase() || a.is_numeric() || a == '"');
                     if ends && !(c == '.' && short && next.is_some()) {
                         out.push(line[start..i + c.len_utf8()].trim());
                         start = i + c.len_utf8();
@@ -800,9 +817,12 @@ pub struct Answer {
     pub good: Vec<usize>,
 }
 
+/// Scores a sentence.
+type Judge = Box<dyn Fn(&str) -> f32>;
+
 /// How well a sentence gives the kind of thing a question asks for, such as a
 /// name or a date. `None` if it asks for no such thing.
-fn fact(q: &str) -> Option<Box<dyn Fn(&str) -> f32>> {
+fn fact(q: &str) -> Option<Judge> {
     let l = format!(" {} ", q.to_lowercase().trim_end_matches('?'));
     let has = |list: &[&str]| list.iter().any(|w| l.contains(w));
     let yes = |b: bool, good: f32| if b { good } else { -0.4 };
@@ -854,9 +874,9 @@ fn fact(q: &str) -> Option<Box<dyn Fn(&str) -> f32>> {
             });
             // "Ada Example created it" as well as "created by Ada Example".
             let maker = maker
-                || w.windows(3).any(|w| {
-                    big(w[0]) && big(w[1]) && alike(&stem(w[2].trim_matches(',')), "creat")
-                });
+                || w.windows(2)
+                    .skip(1)
+                    .any(|w| big(w[0]) && alike(&stem(w[1].trim_matches(',')), "creat"));
             let named = w.windows(3).any(|w| !big(w[0]) && big(w[1]) && big(w[2]))
                 || w.len() > 2 && big(w[0]) && big(w[1]);
             if maker {
@@ -951,8 +971,7 @@ fn fact(q: &str) -> Option<Box<dyn Fn(&str) -> f32>> {
         " number of ",
     ];
     has(&amounts).then(|| {
-        Box::new(move |s: &str| yes(s.bytes().filter(u8::is_ascii_digit).count() > 2, 0.9))
-            as Box<dyn Fn(&str) -> f32>
+        Box::new(move |s: &str| yes(s.bytes().filter(u8::is_ascii_digit).count() > 2, 0.9)) as Judge
     })
 }
 
@@ -1187,7 +1206,7 @@ pub fn answer(q: &str, pages: &[Page]) -> Option<Answer> {
             let sure = covered / total
                 * if kind < 0.0 { 0.6 } else { 1.0 }
                 * if listing || hedged > 0.0 { 0.6 } else { 1.0 };
-            if best.as_ref().is_none_or(|b| score > b.0 + 1e-4) {
+            if best.as_ref().map_or(true, |b| score > b.0 + 1e-4) {
                 best = Some((score, i, sure));
             }
         }
@@ -1223,7 +1242,10 @@ pub fn answer(q: &str, pages: &[Page]) -> Option<Answer> {
         let one_of = p.names[0].contains(" (")
             && !p.names[0].contains("comput")
             && !p.names[0].contains("programming");
-        let place = if same { 2.4 } else { 0.0 } - if one_of { 0.6 } else { 0.0 }
+        // Asked about a language, the page about the language.
+        let language = q.contains(LANGUAGE) && p.names[0].ends_with(LANGUAGE);
+        let place = if language { 3.0 } else { 0.0 } + if same { 2.4 } else { 0.0 }
+            - if one_of { 0.6 } else { 0.0 }
             + if listing { -4.0 } else { 0.0 }
             + if near { 0.5 } else { 0.0 }
             + named * 1.5

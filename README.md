@@ -4,8 +4,8 @@ repX is an open-source reverse-engineering platform. It reads programs,
 libraries, drivers and object files for Windows, macOS and Linux, and gives you
 a disassembler, a decompiler, a debugger that steps both ways, control-flow
 graphs, patching, and a reasoning engine that explains what code does and shows
-its evidence. You can talk to it, and it can put agents to work, with a small
-language model that is repX's own and runs inside it.
+its evidence. You can talk to it, it can put agents to work, and it learns from your
+corrections, all with language models that run inside it.
 
 Your files never leave your machine. Reading a file never runs it; only
 `repx debug` does, and only when you ask. The native tools are written in Rust
@@ -84,13 +84,14 @@ Native code is decoded for **x86, x86-64 and AArch64**.
   ahead and step backwards; the process itself doesn't move.
 - **Talks.** Ask who calls `malloc`, how `main` reaches `connect`, how to spot a
   Go binary, or what a black hole is. It chooses what to look at, shows each step,
-  and links every place it mentions.
+  and links every place it mentions. An offline library of Wikipedia and Stack
+  Exchange pages answers questions about the world.
 - **Works by itself.** Agents look into networking, cryptography, unsafe calls and
   more, start other agents, and report with evidence. They only read; names they
   suggest wait for you.
-- **Learns.** What it doesn't know it looks up on Wikipedia and Stack Overflow,
-  shows the source, and remembers. Only the words of your question are sent, and
-  `repx web off` stops that.
+- **Learns.** With the larger model installed, it fine-tunes itself on names you
+  give, answers you rate and documents you add, while your computer is idle.
+  Nothing leaves it, and `repx train forget` undoes it.
 - **Compares builds** with `repx diff`, function by function.
 - **Keeps your work.** Names and comments are saved per file and shared by the
   GUI, the TUI and the command line.
@@ -123,18 +124,20 @@ and Analog, with eighteen palettes. Choose one in the GUI or with
 
 ### About its intelligence
 
-It has two parts, both repX's own.
+It has two parts.
 
 **The reasoning engine** supplies every fact about a file. It is rules you can read
 and change in [`mind.rs`](crates/repx-assist/src/mind.rs). It recognizes the
 behaviours written into it, says so when nothing matches, and its percentages rank
 evidence rather than measure probability.
 
-**The model** decides what to look at and how to say it. It was trained from nothing
-on examples repX writes itself, with no outside text, code or weights. It can't
-invent a function or an address, because it can only point at what the engine found.
-It is small, so it makes mistakes a large assistant wouldn't.
-[docs/MODEL.md](docs/MODEL.md) says how it works, what it sends and how it scored.
+**The models** decide what to look at and how to say it. A small one is built in,
+trained from nothing on examples repX writes itself; it can't invent a function or an
+address, because it can only point at what the engine found. A larger one, Qwen3 4B
+fine-tuned on real reverse-engineering sessions, is a separate install. It reads code
+and explains it in its own words, and can be wrong.
+[docs/MODEL.md](docs/MODEL.md) says how they work, what they were made from and how
+they scored.
 
 ## How it is checked
 
@@ -164,8 +167,8 @@ yourself with [`decompile_check.py`](tools/decompile_check.py),
 - **Decode** AVX-512, SVE, 32-bit ARM, MIPS, RISC-V or PowerPC instructions.
 - **Decompile** Java, Android or .NET bytecode.
 - **Unpack** packed programs. It tells you which packer was used.
-- **Think like a large assistant.** It can't write code or hold a long argument, and
-  it quotes web pages without judging whether they are right.
+- **Think like a large assistant.** Even its larger model is about a hundredth of
+  their size.
 
 Pseudo-C is for reading, not for recompiling a whole program. The
 [roadmap](docs/ROADMAP.md) has the order of work.
@@ -173,7 +176,7 @@ Pseudo-C is for reading, not for recompiling a whole program. The
 ## Documentation
 
 - [Commands](docs/CLI.md)
-- [The model](docs/MODEL.md)
+- [The models](docs/MODEL.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Design system](docs/DESIGN.md)
 - [Packaging](packaging/README.md)

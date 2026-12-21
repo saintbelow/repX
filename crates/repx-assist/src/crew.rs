@@ -32,6 +32,8 @@ const MESSAGE: usize = 120;
 const SURE: f32 = 0.45;
 /// Tokens to keep free for a request and its answer.
 const ROOM_TO_ANSWER: usize = 130;
+/// The website leaves the library out.
+const NO_LIBRARY: &str = "That needs repX's library, which this page leaves out so that it loads quickly. The installed program has it.";
 const LOST: &str = "I didn't follow that. Try asking it another way.";
 
 fn obj(fields: Vec<(&str, Json)>) -> Json {
@@ -589,7 +591,7 @@ pub struct Crew {
 
 /// How a line of thought begins: who is thinking, and what kind of file it is.
 fn opening(mode: &str, d: Option<&Desk>) -> String {
-    let named = d.is_none_or(|d| {
+    let named = d.map_or(true, |d| {
         let all = d.mind.a.functions.values();
         let named = all.clone().filter(|f| f.named).count();
         named * 2 > all.count()
@@ -671,7 +673,7 @@ impl Crew {
                             verb,
                             "know" | "look" | "library" | "dig" | "agents" | "stop"
                         )
-                        || verb == "spawn" && args.first().is_none_or(|a| a == "role:research"))
+                        || verb == "spawn" && args.first().map_or(true, |a| a == "role:research"))
                     && (has_focus || !args.iter().any(|a| a == "it"))
                     && !tried.contains(&format!("{verb} {}", args.join(" ")))
             };
@@ -705,6 +707,14 @@ impl Crew {
             }
         }
         self.talk = Some(t);
+        if !library::open()
+            && reply
+                .steps
+                .iter()
+                .any(|s| s.verb == "library" && s.result == "nothing")
+        {
+            reply.parts = vec![Part::Text(NO_LIBRARY.into())];
+        }
         reply
     }
 
@@ -1062,7 +1072,7 @@ impl Crew {
             Phase::Waiting => a
                 .owed
                 .first()
-                .is_none_or(|o| all.iter().all(|x| x.id != *o || !x.active())),
+                .map_or(true, |o| all.iter().all(|x| x.id != *o || !x.active())),
             _ => false,
         };
         let n = self.agents.len();
@@ -1099,7 +1109,7 @@ impl Crew {
         let ok = |verb: &str, args: &[String]| {
             let fine = match verb {
                 "wait" => lead && owed > 0,
-                "spawn" => lead && started < 5 && args.first().is_none_or(|r| r != "role:lead"),
+                "spawn" => lead && started < 5 && args.first().map_or(true, |r| r != "role:lead"),
                 "agents" | "stop" | "open" | "view" | "look" => false,
                 "library" | "dig" => reads,
                 "know" => true,
@@ -1505,7 +1515,8 @@ mod tests {
         let links: Vec<&str> = r
             .parts
             .iter()
-            .filter_map(|p| matches!(p, Part::Place(..)).then(|| p.text()))
+            .filter(|p| matches!(p, Part::Place(..)))
+            .map(Part::text)
             .collect();
         assert_eq!(links, ["serve", "call_home", "0x4000b0"]);
         assert_eq!(plain(&r.parts), text.replace("`serve`", "serve"));

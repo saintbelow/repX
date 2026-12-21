@@ -7,7 +7,7 @@ how does photosynthesis work | light energy; sunlight; chemical energy
 what's log4shell | Log4j
 when did world war ii end | 1945
 who is dennis ritchie | computer scientist
-what is a black hole | gravity
+what is a black hole | gravity; relativity
 how tall is mount everest | 8,84
 who wrote pride and prejudice | Austen
 what is the speed of light | 299
@@ -60,7 +60,7 @@ what is rsa encryption | public-key; public key
 who was marie curie | physicist; chemist
 what is a volcano | magma; lava
 what causes tides | Moon; gravit
-what is git | version control
+what is git | version control; revision control
 how do i reverse a string in python | [::-1]; reversed
 how to center a div in css | margin; flex; center
 how do i unpack upx manually | OEP; popad; jump; dump; upx

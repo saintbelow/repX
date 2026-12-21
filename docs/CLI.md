@@ -105,9 +105,11 @@ Every answer starts with how the question was read.
 |---|---|
 | `chat [file]` | A conversation that can act. Works without a file too. |
 | `agent <file> [goal]` | Works on the file unattended, then reports. Without a goal, a lead analyses everything with a team. `--role ROLE` names the kind of agent. |
-| `learn <subject>` | Reads up on a subject on the web and remembers it. |
-| `knowledge` | Lists what was learned. `forget NAME` or `forget --all` removes it. |
-| `web [on\|off]` | Whether to look things up. `--offline` turns it off for one run. |
+| `learn <subject>` | A researcher reads around a subject in the library and reports. |
+| `learn <file>...` | Takes in your own notes, manuals or source code. |
+| `knowledge` | Lists what your documents hold. `forget NAME` or `forget --all` removes it. |
+| `brain` | The larger model: `install FILE`, `on`, `off`, `remove`. |
+| `train` | Learns from your corrections now, not when idle. `train forget` undoes it. |
 
 In `chat`, "it", "the second one" and "tell me more" refer to what was just said. Say
 `approve` or `reject` to settle names an agent suggested, and `exit` to leave.
@@ -116,7 +118,7 @@ Roles: `lead`, `network`, `crypto`, `files`, `naming`, `strings`, `packing`,
 `threats`, `bugs`, `explain`, `trace`, `emulate`, `research`.
 
 Agents only read. They can't run the program, change it or rename anything.
-[MODEL.md](MODEL.md) says what looking things up sends.
+[MODEL.md](MODEL.md) describes the models and what they learn from.
 
 ## Code
 
@@ -172,7 +174,9 @@ WebAssembly modules work with `disasm` and `callgraph`.
 |---|---|---|
 | `~/.repx/projects/` | names and comments, one file per program | `REPX_PROJECTS` |
 | `~/.repx/notes.jsonl` | notes | `REPX_NOTES` |
-| `~/.repx/knowledge.jsonl` | pages read on the web | `REPX_KNOWLEDGE` |
+| `~/.repx/knowledge.jsonl` | your documents | `REPX_KNOWLEDGE` |
+| `~/.repx/brain.bin` | the larger model | `REPX_BRAIN` |
+| `~/.repx/lessons.jsonl`, `learned.bin` | what it learns from, and what it learned | beside `REPX_BRAIN` |
 | `~/.repx/settings.json` | the theme and other choices | `REPX_SETTINGS` |
 
 `NO_COLOR` turns off color. `REPX_THEME` picks a theme for one run.

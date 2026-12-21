@@ -17,10 +17,9 @@ repx debug ./program
 ```
 
 This package contains a native binary for your platform: macOS and Linux on x64
-and ARM64, and Windows on x64. It has no install scripts. Files stay on your
-machine, and only `repx debug` runs them. In a conversation, repX may look something
-up on Wikipedia or Stack Exchange, sending only the words of your question;
-`repx web off` stops that.
+and ARM64, and Windows on x64. It has no install scripts and downloads nothing
+when it runs. Files stay on your
+machine, and only `repx debug` runs them.
 
 Reads ELF, PE, Mach-O, COFF and WebAssembly, for x86, x86-64 and ARM64 code.
 Documentation and source: <https://github.com/saintbelow/repX>.

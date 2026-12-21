@@ -49,7 +49,7 @@ impl Entry {
     /// Which of its names a text uses, if any, as that text has it.
     pub(crate) fn used_in(&self, text: &str) -> Option<String> {
         let lower = text.to_lowercase();
-        let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+        let edge = |c: Option<char>| c.map_or(true, |c| !c.is_alphanumeric());
         let mut names: Vec<&String> = self.names.iter().collect();
         names.sort_by_key(|n| std::cmp::Reverse(n.len()));
         names.into_iter().find_map(|n| {
@@ -322,7 +322,10 @@ pub fn forget(name: Option<&str>) -> usize {
     let name = name.map(str::to_lowercase);
     let mut n = 0;
     for e in list.iter_mut() {
-        let goes = |x: &&Entry| name.as_ref().is_none_or(|w| x.names.iter().any(|n| n == w));
+        let goes = |x: &&Entry| {
+            name.as_ref()
+                .map_or(true, |w| x.names.iter().any(|n| n == w))
+        };
         if e.as_ref().is_some_and(goes) {
             *e = None;
             n += 1;
@@ -487,7 +490,7 @@ mod tests {
         assert!(saved.contains("Zorbium") && !saved.contains("wikipedia.org"));
         assert_eq!(forget(Some("notes.md")), 3);
         assert!(
-            library::find("who found zorbium?").is_none_or(|f| !f.0.text.contains("Ada Example"))
+            library::find("who found zorbium?").map_or(true, |f| !f.0.text.contains("Ada Example"))
         );
         assert!(import(&saved) >= 3);
         assert_eq!(import("{\"names\":[],\"text\":\"x\"}\nnot json\n{}"), 0);

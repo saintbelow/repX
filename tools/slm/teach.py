@@ -145,7 +145,7 @@ def words(folder, sessions, ready):
 def exchange(data):
     """Questions people answered well, from the sites about this."""
     import pyarrow.parquet as pq
-    from corpus import text_of
+    from markup import text_of
     system = "You are repX, a reverse-engineering assistant that runs on the user's own computer.\nNo file is open.\n"
     out = []
     for site, least in (("reverseengineering", 3), ("security", 12), ("crypto", 9)):

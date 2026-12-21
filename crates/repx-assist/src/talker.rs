@@ -20,8 +20,15 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::time::{Duration, Instant};
 
-/// What the model may ask for: name, what it does, and its arguments.
-pub const TOOLS: [(&str, &str, &[(&str, &str)]); 15] = [
+/// A tool: its name, what it does, and its arguments with what they are.
+type Tool = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+
+/// What the model may ask for.
+pub const TOOLS: [Tool; 15] = [
     ("overview", "What the program does and where to start reading.", &[]),
     ("identify", "The compiler, packer, libraries, crypto tables and warning signs found in the file.", &[]),
     ("look_for", "Functions that show a behaviour.", &[("behaviour", "network, files, processes, memory, crypto, debug, loading, injection, persistence, input, output, errors, threads or structure")]),
@@ -263,7 +270,7 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
                 .map(|i| *i.0)
                 .collect();
             match place(d, n) {
-                Ok(x) if a.functions.get(&x).is_none_or(|f| f.thunk.is_none()) => Ok(vec![x]),
+                Ok(x) if a.functions.get(&x).map_or(true, |f| f.thunk.is_none()) => Ok(vec![x]),
                 _ if !slots.is_empty() => Ok(slots),
                 r => r.map(|x| vec![x]),
             }

@@ -18,13 +18,26 @@ import collections, glob, gzip, json, math, os, re, struct, sys, zlib
 
 import pyarrow.parquet as pq
 
-from corpus import text_of
+from markup import text_of
 
 BLOCK, POSTINGS, LEAST = 120_000, 120, 260
 WORD = re.compile(r"[a-z0-9+#]+")
 # Places and rocks with one sentence each. Nobody would miss them.
 STUB = re.compile(r" is (a|an|one of the) (commune|comune|municipality|village|asteroid|minor planet|county|town|hamlet|river|railway station|unincorporated community|civil parish|census-designated place|main-belt)\b")
 DULL = set("a an the of in on at to for by with from and or is are was were be been it its this that as not but he she they his her their which who has have had also can may other one two first many some most more such into than then there when where used use called name after between during about over new".split())
+
+# "The longest river", "the currency of Japan": pairs that name one thing.
+ROLES = set("first capital currency author inventor founder president king queen language national creator leader mayor symbol".split())
+
+def pairs(text):
+    """Telling words that stand side by side, small words aside."""
+    out = set()
+    for s in re.split(r"[.!?\n]", text[:1500])[:9]:
+        w = [x for x in WORD.findall(s.lower()) if x not in DULL or x == "first"]
+        for a, b in zip(w, w[1:]):
+            if a in ROLES or b in ROLES or a.endswith("est") and len(a) > 5:
+                out.add(stem(a) + "_" + stem(b))
+    return out
 
 def stem(w):
     """As library::stem in crates/repx-assist does it."""
@@ -43,13 +56,13 @@ def redirects(data):
     clean = lambda b: re.sub(rb"\\(.)", rb"\1", b).decode("utf-8", "replace").replace("_", " ")
     with gzip.open(os.path.join(data, "simplewiki-page.sql.gz")) as f:
         for line in f:
-            if line.startswith(b"INSERT"):
+            if line.startswith((b"INSERT", b"(")):
                 for m in row.finditer(line):
                     title[int(m[1])] = clean(m[2])
     out = collections.defaultdict(list)
     with gzip.open(os.path.join(data, "simplewiki-redirect.sql.gz")) as f:
         for line in f:
-            if line.startswith(b"INSERT"):
+            if line.startswith((b"INSERT", b"(")):
                 for m in row.finditer(line):
                     if int(m[1]) in title:
                         out[clean(m[2])].append(title[int(m[1])])
@@ -107,6 +120,8 @@ def main():
         for w in WORD.findall(title.lower()):
             if w not in DULL:
                 c[stem(w)] += 6
+        for b in pairs(text):
+            c[b] += 3
         per.append(c)
         seen.update(c.keys())
     for n, c in enumerate(per):

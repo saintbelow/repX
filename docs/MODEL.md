@@ -1,100 +1,122 @@
-# The model
+# The models
 
-repX comes with a small language model of its own. It runs the conversation in
-`repx chat` and the workspaces, and it runs the agents. It is part of the program:
-there is no account, no server and nothing to download.
+repX has two language models. Both run on your computer, in repX's own code, with no
+account and no server.
 
-## What it does, and what it doesn't
+| | Built in | Larger, optional |
+|---|---|---|
+| What it is | repX's own, trained from nothing | [Qwen3 4B](https://huggingface.co/Qwen/Qwen3-4B), fine-tuned for repX |
+| Size | 5.4 million parameters, 5.5 MB | 4 billion parameters, @@SIZE@@ |
+| What it does | picks what to look at, runs agents | reads code, explains, reasons a little, holds a conversation |
+| Facts | can't invent one: repX fills in every name and claim | writes its own words, so it can be wrong |
+| Learns from you | no | yes |
+| Needs | nothing | about 4 GB of free memory |
 
-The model decides **what to look at** and **how to say it**. It never supplies a
-fact. When it wants to tell you what a function does, it writes a mark such as
-`<r1> <c1>`, and repX replaces the mark with the name, address and conclusion its
-own analysis produced. So a wrong answer can be about the wrong thing, but it
-can't contain an invented function, address or claim.
+Neither comes close to the well-known assistants. The larger one is about a
+hundredth of their size.
 
-It can only write actions repX knows how to carry out, and only point at things it
-has been shown. That is enforced while it writes, not asked of it.
-
-With about 5.4 million parameters it is thousands of times smaller than the
-well-known assistants. It can't hold knowledge or reason at length, so it looks
-things up.
-
-## What it knows
-
-| Source | Holds |
-|---|---|
-| The open file | everything repX's analysis found |
-| `knowledge/` | 74 languages and 76 subjects: how to spot them in a binary and how to read them. Written by hand, included in the program |
-| The web | anything else: Wikipedia, Stack Overflow and the Reverse Engineering site |
-| `~/.repx/knowledge.jsonl` | every page it has read, so that a thing is looked up once |
-
-`repx learn SUBJECT` puts an agent on a subject. It finds the main article, reads
-on through related ones and keeps them. `repx knowledge` lists what was learned,
-and `repx knowledge forget NAME` removes it.
-
-## What is sent
-
-- **Only the words of your question**, to `en.wikipedia.org` and
-  `api.stackexchange.com`, over HTTPS. A function's name is left out unless you ask
-  for a web search in so many words. A lead agent may also look up a library or
-  tool that repX's own signatures recognised, by its public name.
-- **Never the file**, or any part of it.
-- `repx web off`, the switch in the Agents panel, or `--offline` for one run turns
-  it off. Everything else keeps working.
-
-What comes back is treated as untrusted text. It is quoted to you with a link to
-its source. The model is told only that something was found, never what it says, so
-a page can't give it instructions.
-
-repX picks the sentence that best matches the question. It doesn't check whether
-the page is right, and it can pick the wrong sentence.
-
-## Agents
-
-An agent is the same model working alone toward a goal: it takes a step, looks at
-the result, and decides the next. A lead looks the program over and starts others
-for what it finds, such as networking, cryptography or unsafe calls, then sums up
-their reports.
-
-An agent takes at most 18 steps and only reads. It can't run the program, change
-it, or rename anything: names it suggests wait for your approval.
-
-## How it was made
-
-Nobody's text, code or weights were used. `tools/slm/generate.py` writes every
-training example: it imagines a program and a request, and a scripted expert shows
-what to do and say. Requests are built from phrase lists and are misspelt now and
-then, as people's are.
+## The larger model
 
 ```bash
-# On an Apple silicon Mac:
-uv run --with mlx --with numpy --no-project python3 tools/slm/train.py 32
+repx brain install FILE      # once; conversations use it from then on
+repx brain off               # back to the built-in one
 ```
 
-Training starts from random numbers and takes about half an hour. Two runs don't
-give exactly the same model.
+It looks at the program with fifteen tools, such as `read_function`, `callers` and
+`run_function`, and answers from what they return. Every step is shown beside the
+answer, so you can check it. The tools only look: the model can't run the program,
+change it, or rename anything without you.
 
-## How well it does
+Text from the file does reach this model, so a hostile program could try to talk to
+it. The worst it could do is mislead an answer.
+
+## It learns from you
+
+These become lessons:
+
+- names you give to functions, and names you approve
+- answers you mark as right; those you mark as wrong are never used
+- other conversations, which count for less
+- documents you add with `repx learn FILE`
+
+When repX has been idle for ten minutes and there is enough that is new, it
+fine-tunes itself, and stops as soon as you come back. `repx train` does it now. It
+doesn't touch the model: it learns a small addition of some four megabytes for the
+last four layers, in `~/.repx/learned.bin`.
+
+Before it keeps what it learned, it has to pass a set of sessions it must still
+handle well. If it got worse at them, it keeps nothing.
+
+Everything stays on your computer. Lessons hold your questions and pieces of the
+programs you worked on, in `~/.repx/lessons.jsonl`. `repx train forget` deletes both
+files. The switch in the Agents panel turns learning off.
+
+## The built-in model
+
+It writes only actions and marks. When it wants to say what a function does it
+writes `<r1> <c1>`, and repX puts in the name, the address and the conclusion of its
+own analysis. It can only write actions repX knows, and only point at things it has
+been shown. That is enforced while it writes.
+
+An agent is this model working alone toward a goal. A lead looks the program over,
+starts others for what it finds, and sums up their reports. An agent takes at most
+18 steps and only reads. Names it suggests wait for your approval.
+
+## The library
+
+Questions about the world are answered from a library inside repX: @@PAGES@@ pages of
+Simple English Wikipedia, and answers from the Reverse Engineering and Information
+Security sites of Stack Exchange. repX finds the page and the sentence, and shows
+where it is from. Nothing is fetched. It can pick the wrong sentence, and the pages
+date from 2023.
+
+Beside it are 74 languages and 76 subjects described for reverse engineers, written
+by hand in `knowledge/`, and any documents you add.
+
+## How they were made
+
+**Built in.** `tools/slm/generate.py` writes every example: it imagines a program and a
+request, and a scripted expert shows what to do and say. No outside text, code or
+weights are used.
+
+**Larger.** Qwen3 4B by the Qwen team, fine-tuned here on:
+
+| Data | Examples | Licence |
+|---|---|---|
+| Sessions with real programs: @@LIBS@@ open-source libraries, with their function names hidden, so that the true name is the answer | @@SESSIONS@@ | made by repX |
+| Questions people answered well on Stack Exchange, from [this collection](https://huggingface.co/datasets/HuggingFaceH4/stack-exchange-preferences) | @@PEOPLE@@ | CC BY-SA 4.0 |
+
+`crates/repx-assist/examples/harvest.rs` makes the sessions. It uses repX's tools for
+real, and the base model puts the answers into words. An answer that names something
+the tools didn't return is thrown away.
+
+## How well they do
 
 @@SCORES@@
 
-Run them yourself:
+## Repeat it
+
+You need an Apple silicon Mac for training. Everything else runs anywhere.
 
 ```bash
+# The built-in model, in about half an hour
+uv run --with mlx --with numpy --no-project python3 tools/slm/train.py 32
+
+# The larger one
+python3 tools/slm/questions.py questions.json
+cargo run --release -p repx-assist --example harvest -- questions.json sessions.jsonl LIBRARY...
+uv run --with mlx-lm --no-project python3 tools/slm/teach.py words QWEN sessions.jsonl ready.jsonl
+uv run --with mlx-lm --with pyarrow --no-project python3 tools/slm/teach.py learn QWEN ready.jsonl DATA 8 ADAPTER
+uv run --with numpy --no-project python3 tools/slm/brain.py QWEN brain.bin ADAPTER
+
+# The exams
 cargo run --release -p repx-assist --example exam -- crates/repx-slm/model/repx.slm all
-cargo run --release -p repx-assist --example general -- /tmp/pages      # uses the web
-python3 tools/slm/generate.py 200 777 /tmp/lessons.jsonl
-cargo run --release -p repx-slm --example lessons -- crates/repx-slm/model/repx.slm /tmp/lessons.jsonl
+cargo run --release -p repx-assist --example general
 ```
 
-## Its files
+## Licences
 
-| Path | Contents |
-|---|---|
-| `tools/slm/spec.py` | the actions and marks the model and repX share |
-| `tools/slm/generate.py`, `subjects.txt` | the examples |
-| `tools/slm/train.py`, `tokens.py` | training |
-| `tools/slm/exam.txt`, `general.txt` | the exams; the generator refuses to use their questions |
-| `crates/repx-slm` | the weights, and the code that runs them, in plain Rust |
-| `crates/repx-assist/src/desk.rs`, `crew.rs` | the actions, the conversation and the agents |
-| `crates/repx-assist/src/web.rs`, `knowledge.rs` | choosing pages and sentences, and remembering them |
+repX's code and its built-in model are MIT. The larger model is under Apache 2.0, like
+the one it came from. The text in the library stays under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), written by the
+contributors of Wikipedia and Stack Exchange; every page links to its source.

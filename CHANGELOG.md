@@ -20,10 +20,12 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
   itself. It runs the conversation in `chat` and in every workspace, and it runs
   agents: `agent`, and the Agents panel. Agents can start others, only read, and
   leave suggested names for you to approve.
-- Looking things up on Wikipedia and Stack Overflow, with sources, and a knowledge
-  base of what was read: `learn`, `knowledge` and `web on|off`. Only the words of a
-  question are sent.
-- A written reference of 74 languages and 76 subjects.
+- A larger model, Qwen3 4B fine-tuned on real reverse-engineering sessions, as a
+  separate install: `brain`. It runs in repX's own code.
+- Learning from its user while idle, on their computer: `train`.
+- An offline library of Simple English Wikipedia and Stack Exchange answers, a
+  written reference of 74 languages and 76 subjects, and your own documents:
+  `learn` and `knowledge`.
 - `diff`, to compare two builds.
 - Names, comments and reversible byte patches, saved per file.
 - COFF objects, import stubs and Mach-O objects. PE exports, per-function
@@ -47,8 +49,8 @@ repX becomes a full reverse-engineering platform with its own reasoning engine.
 - `ask` takes the file first: `repx ask FILE "question"`.
 - `remember` and `memory` are now `note` and `notes`. Notes saved by 0.1 are
   still read.
-- `--offline` keeps repX off the web for one run. `--no-model` is accepted and does
-  nothing.
+- `--offline` and `--no-model` are accepted and do nothing, because repX is
+  always offline.
 
 ## 0.1.0
 

@@ -32,11 +32,15 @@ You are responsible for following the laws and licenses that apply to you.
   the address it prints, and refuses requests from other websites. It can run
   only the file you named when starting it, never one named by the page.
 - **Replies from debug servers.** They are parsed as untrusted text, like files.
-- **Your questions.** Looking something up sends the words of a question to
-  Wikipedia or Stack Exchange, and nothing from the file. If even that could tip off
-  someone, run `repx web off` first, or work without a network.
-- **The model.** Text from files and web pages never reaches it, so neither can give
-  it instructions. Its actions only read, and names it suggests wait for you.
+- **Your questions.** They are answered on your machine and sent nowhere.
+- **The built-in model.** Text from files never reaches it, so a file can't give it
+  instructions.
+- **The larger model.** It reads code and strings from the file, so a hostile file can
+  try to mislead its answers. It can't do more: its tools only look, and names it
+  suggests wait for you.
+- **What it learns.** Lessons hold your questions and pieces of the programs you
+  worked on. They are in `~/.repx/lessons.jsonl`, and `repx train forget` deletes
+  them. Turn learning off when working on something confidential.
 - **Your originals.** repX never writes to the file it has open.
 
 ## Report a vulnerability

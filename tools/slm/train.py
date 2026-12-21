@@ -1,31 +1,27 @@
 #!/usr/bin/env python3
-"""Train repX's model from nothing, in two stages.
+"""Train repX's built-in model from nothing, on examples made as it goes.
 
-    uv run --with mlx --with numpy --no-project python3 tools/slm/train.py read CORPUS HOURS BASE
-    uv run --with mlx --with numpy --no-project python3 tools/slm/train.py teach CORPUS HOURS BASE OUT
+    uv run --with mlx --with numpy --no-project python3 tools/slm/train.py MINUTES [OUT]
 
-`read` learns language from the text that corpus.py prepared, starting from random
-numbers. `teach` goes on from there with conversations people wrote and with
-repX's own lessons, which generate.py makes as it goes. Needs an Apple silicon Mac.
-Both can be stopped and started again.
+Needs an Apple silicon Mac. No data is read from anywhere else: generate.py
+writes every example, and knowledge/ supplies words for the tokenizer.
 """
-import glob, json, math, os, struct, sys, time
-from multiprocessing import Process, Queue
+import json, math, os, struct, sys, time
+from multiprocessing import Pool, Process, Queue
 
 import mlx.core as mx
 import mlx.nn as nn
 import mlx.optimizers as optim
-from mlx.utils import tree_flatten, tree_map, tree_unflatten
+from mlx.utils import tree_flatten, tree_map
 import numpy as np
 
-import generate, talk
+import generate
 from spec import ACTS, SPECIAL
-from tokens import Tokens
+from tokens import Tokens, learn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DIM, LAYERS, HEADS, INNER = 384, 10, 6, 1056
-CONTEXT = 512
-WIDTHS, TOKENS = (48, 80, 128, 208, 336, 512), 16_384
+DIM, LAYERS, HEADS, INNER, VOCAB = 256, 6, 8, 704, 2304
+WIDTHS, TOKENS = (48, 80, 128, 208, 336), 16_128
 
 class Block(nn.Module):
     def __init__(self):
@@ -58,17 +54,21 @@ class Model(nn.Module):
             x = b(x, mask)
         return self.embed.as_linear(self.norm(x))
 
-def feed(queue, merges, part, parts, talks):
-    """Make batches of lessons and conversations of similar length, for ever."""
+def vocabulary():
+    with Pool() as pool:
+        texts = ["".join(t for t, _ in e) for e in pool.imap(generate.example, range(60_000), chunksize=1000)]
+    for f in ("languages.txt", "topics.txt"):
+        texts += [open(os.path.join(HERE, "..", "..", "knowledge", f), encoding="utf-8").read()] * 3
+    return learn(texts, VOCAB)
+
+def feed(queue, merges, part, parts):
+    """Make batches of examples of similar length, for ever."""
     tok, seed = Tokens(merges), 10_000_000 + part
-    pick = np.random.default_rng(part)
     while True:
         pool = []
         for _ in range(6000):
             ids, mine = [], []
-            # Two lessons for each conversation: what repX does comes first.
-            lesson = generate.example(seed) if seed % 3 else talks[int(pick.integers(len(talks)))]
-            for text, own in lesson:
+            for text, own in generate.example(seed):
                 e = tok.encode(text)
                 ids += e
                 mine += [1.0 if own else 0.06] * len(e)
@@ -118,106 +118,42 @@ def export(model, merges, path):
     with open(path, "wb") as f:
         f.write(b"REPXSLM1" + struct.pack("<I", len(head)) + head + blob)
 
-def names(model):
-    return dict(tree_flatten(model.parameters()))
-
-def corpus(folder):
-    """Every array of tokens, with the last of each kept back for testing."""
-    parts = [np.load(f, mmap_mode="r") for f in sorted(glob.glob(os.path.join(folder, "*.npy")))]
-    keep = 200_000
-    return [p[:-keep] for p in parts if len(p) > 3 * keep], [p[-keep:] for p in parts if len(p) > 3 * keep]
-
-def windows(parts, rng, n):
-    size = np.array([len(p) for p in parts], float)
-    out = np.empty((n, CONTEXT + 1), np.int32)
-    for i, k in enumerate(rng.choice(len(parts), n, p=size / size.sum())):
-        at = int(rng.integers(0, len(parts[k]) - CONTEXT - 1))
-        out[i] = parts[k][at : at + CONTEXT + 1]
-    return out
-
-def run(model, hours, batches, rate, path, check, warm=400):
-    """Train until the time is up, saving as it goes. `path` keeps the state."""
-    opt = optim.AdamW(learning_rate=rate, betas=[0.9, 0.98], weight_decay=0.04)
-    done, step = 0.0, 0
-    if os.path.exists(path + ".state.npz"):
-        kept = dict(mx.load(path + ".state.npz"))
-        done, step = kept.pop("done").item(), int(kept.pop("step").item())
-        model.load_weights([(k[2:], v) for k, v in kept.items() if k.startswith("m.")])
-        opt.init(model.trainable_parameters())
-        opt.state = tree_unflatten([(k[2:], v) for k, v in kept.items() if k.startswith("o.")])
-        print(f"going on from {done:.2f} hours, step {step}", flush=True)
-    grads = nn.value_and_grad(model, loss)
-    state = [model.state, opt.state]
-
-    def one(x, m):
-        l, g = grads(model, x, m)
-        g, _ = optim.clip_grad_norm(g, 1.0)
-        opt.update(model, g)
-        return l
-    one = mx.compile(one, inputs=state, outputs=state)
-
-    def save():
-        flat = {"m." + k: v for k, v in tree_flatten(model.parameters())} | {"o." + k: v for k, v in tree_flatten(opt.state)}
-        mx.savez(path + ".new.npz", **flat, done=mx.array(done), step=mx.array(step))
-        os.replace(path + ".new.npz", path + ".state.npz")
-    start, before, saved, losses, tokens = time.time(), done, time.time(), [], 0
-    while done < hours:
-        x, m = next(batches)
-        t = done / hours
-        opt.learning_rate = rate * min(1, (step + 1) / warm) * (0.03 + 0.97 * 0.5 * (1 + math.cos(math.pi * t)))
-        l = one(mx.array(x), mx.array(m))
-        mx.eval(l, state)
-        losses.append(l.item())
-        step, tokens = step + 1, tokens + x.size
-        done = before + (time.time() - start) / 3600
-        if step % 200 == 0 or step == 20:
-            print(f"{done:6.2f} h  step {step}  {tokens / (time.time() - start) / 1000:.1f}k tokens a second  loss {np.mean(losses[-200:]):.4f}", flush=True)
-        if time.time() - saved > 600:
-            save()
-            saved = time.time()
-            print(f"{done:6.2f} h  saved; on text kept back: {check():.4f}", flush=True)
-    save()
-    print(f"finished at {done:.2f} h; on text kept back: {check():.4f}", flush=True)
-
 def main():
-    what, folder, hours, base = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
-    merges = [(bytes.fromhex(a), bytes.fromhex(b)) for a, b in json.load(open(os.path.join(folder, "merges.json")))]
+    minutes, out = float(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "..", "..", "crates", "repx-slm", "model", "repx.slm")
+    merges = vocabulary()
     tok = Tokens(merges)
     mx.random.seed(7)
     model = Model(tok.size)
     mx.eval(model.parameters())
-    size = sum(v.size for v in names(model).values())
+    size = sum(v.size for _, v in tree_flatten(model.parameters()))
     print(f"{size / 1e6:.2f} million parameters, {tok.size} tokens", flush=True)
-    rng = np.random.default_rng(3)
-    if what == "read":
-        parts, back = corpus(folder)
-        print(f"{sum(map(len, parts)) / 1e6:.0f}M tokens to read", flush=True)
-        tests = [windows(back, np.random.default_rng(9), 32) for _ in range(6)]
-        rows = TOKENS // CONTEXT
-        ones = np.ones((rows, CONTEXT + 1), np.float32)
-        def batches():
-            while True:
-                yield windows(parts, rng, rows), ones
-        check = lambda: float(np.mean([loss(model, mx.array(x), mx.ones(x.shape)).item() for x in tests]))
-        run(model, hours, batches(), 8e-4, base, check)
-        return
-    kept = mx.load(base + ".state.npz")
-    model.load_weights([(k[2:], v) for k, v in kept.items() if k.startswith("m.")])
-    talks = talk.conversations(os.path.dirname(os.path.abspath(folder)) + "/data")
-    print(f"{len(talks):,} conversations people wrote", flush=True)
-    queue, workers = Queue(60), 6
-    makers = [Process(target=feed, args=(queue, merges, i, workers, talks), daemon=True) for i in range(workers)]
+    queue, workers = Queue(60), 5
+    makers = [Process(target=feed, args=(queue, merges, i, workers), daemon=True) for i in range(workers)]
     for p in makers:
         p.start()
-    def batches():
-        while True:
-            yield queue.get()
-    tests = [queue.get() for _ in range(8)]
-    check = lambda: float(np.mean([loss(model, mx.array(x), mx.array(m)).item() for x, m in tests]))
-    out = sys.argv[5]
-    run(model, hours, batches(), 4e-4, out, check, 100)
+    opt = optim.AdamW(learning_rate=1e-3, betas=[0.9, 0.98], weight_decay=0.02)
+    step_fn = nn.value_and_grad(model, loss)
+    state = [model.state, opt.state]
+
+    def one(x, m):
+        l, g = step_fn(model, x, m)
+        g, _ = optim.clip_grad_norm(g, 1.0)
+        opt.update(model, g)
+        return l
+    one = mx.compile(one, inputs=state, outputs=state)
+    start, step, seen, losses = time.time(), 0, 0, []
+    while (t := (time.time() - start) / (minutes * 60)) < 1:
+        x, m = queue.get()
+        opt.learning_rate = 1.2e-3 * min(1, (step + 1) / 200) * (0.03 + 0.97 * 0.5 * (1 + math.cos(math.pi * t)))
+        l = one(mx.array(x), mx.array(m))
+        mx.eval(l, state)
+        losses.append(l.item())
+        step, seen = step + 1, seen + x.shape[0]
+        if step in (50, 100) or step % 250 == 0:
+            print(f"{(time.time() - start) / 60:5.1f} min  step {step}  {seen / 1000:.0f}k examples  loss {np.mean(losses[-250:]):.4f}", flush=True)
     for p in makers:
         p.terminate()
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     export(model, merges, out)
     print(f"wrote {out}, {os.path.getsize(out) / 1e6:.1f} MB", flush=True)
 

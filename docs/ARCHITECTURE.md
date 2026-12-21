@@ -7,7 +7,7 @@
 | `repx-asm` | Hash kernel in AArch64 and x86-64 assembly, with a Rust reference |
 | `repx-core` | Formats, decoding, analysis, decompiler, identification, graphs |
 | `repx-debug` | Debugging sessions: remote protocol client and emulation |
-| `repx-slm` | repX's language model: the weights, and the code that runs them |
+| `repx-slm` | The language models: the small one's weights, the code that runs both, and fine-tuning |
 | `repx-assist` | Findings, reasoning, conversation, agents, notes, projects, the workbench |
 | `repx-cli` | The `repx` command, GUI server and terminal interface |
 | `repx-wasm` | The same engine for browsers |
@@ -102,13 +102,16 @@ request ─ mark ─▶ model ─ action ─▶ desk ─ result as marks ─▶ 
 - **`desk`** carries the action out with the reasoning engine and describes the
   result in marks. The model never reads a name or a string from the file.
 
-Nothing in `repx-assist` touches the network. When an answer needs pages, the
-request comes back with `wants`, a list of addresses. The caller fetches them (`curl`
-in the native tool, the browser on the web), hands them over and asks again. `web`
-decides which pages to ask for and which sentence answers; `knowledge` keeps what
-was read. Agents take one step per request, so an interface stays responsive.
+`library` looks things up in the pack that `tools/slm/library.py` makes: sorted names
+and words, and deflated blocks of pages, so that a question inflates only what it
+needs. `knowledge` holds the written reference and a person's documents. Agents take
+one step per request, so an interface stays responsive.
 
-[MODEL.md](MODEL.md) covers the model itself.
+`talker` is the conversation with the larger model. It gets tools and their results as
+text, and works in slices of a tenth of a second for the same reason. `lessons` keeps
+what a person confirmed, and has `repx-slm::train` learn from it.
+
+[MODEL.md](MODEL.md) covers the models themselves.
 
 ## Interfaces
 
@@ -129,6 +132,5 @@ Colours and shared components come from `design/`; see [DESIGN.md](DESIGN.md).
 - **Headers can lie.** Reads return `Option`; sizes are checked before use.
 - **Say what is missing.** Undecodable bytes, unresolved jumps and overlapping
   stack accesses are reported where they occur.
-- **Stay local.** No analysis leaves the machine. Two things use the network: the
-  Malware Atlas while it is open, and looking up a question, which sends only its
-  words to the two services in `web::allowed`.
+- **Stay local.** No analysis leaves the machine. Only the Malware Atlas fetches
+  anything, and only while it is open.
