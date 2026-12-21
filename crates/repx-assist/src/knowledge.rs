@@ -234,7 +234,7 @@ pub fn learn(mut page: Page) -> usize {
         page: Some(page),
     }));
     // Pages of the library are there anyway; only documents need saving.
-    let own = e.page.as_ref().is_some_and(|p| p.site() == "Your document");
+    let own = e.page.as_ref().is_some_and(Page::own);
     UNSAVED.fetch_or(own, Ordering::Relaxed);
     let at = old.unwrap_or(list.len());
     if at < list.len() {
@@ -262,7 +262,7 @@ pub fn learned() -> Vec<(usize, &'static Entry)> {
 pub fn documents(q: &str) -> Vec<Page> {
     let pages = learned().into_iter().filter_map(|e| e.1.page.clone());
     pages
-        .filter(|p| p.site() == "Your document" && library::touches(q, p))
+        .filter(|p| p.own() && library::touches(q, p))
         .collect()
 }
 
@@ -344,7 +344,7 @@ pub fn take_unsaved() -> bool {
 pub fn export() -> String {
     let mut out = String::new();
     for (_, e) in learned() {
-        let Some(p) = e.page.as_ref().filter(|p| p.site() == "Your document") else {
+        let Some(p) = e.page.as_ref().filter(|p| p.own()) else {
             continue;
         };
         let s = |t: &str| Json::str(t.to_string());

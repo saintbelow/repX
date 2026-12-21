@@ -31,10 +31,17 @@ impl Page {
     pub fn site(&self) -> &'static str {
         match self.url.split('/').nth(2) {
             Some("simple.wikipedia.org") => "Simple Wikipedia",
+            // Read by an earlier version, and still a person's to keep.
+            Some("en.wikipedia.org") => "Wikipedia",
             Some("reverseengineering.stackexchange.com") => "Reverse Engineering Stack Exchange",
             Some("security.stackexchange.com") => "Information Security Stack Exchange",
             _ => "Your document",
         }
+    }
+
+    /// Whether it is a person's own, and not a page of the library.
+    pub fn own(&self) -> bool {
+        matches!(self.site(), "Your document" | "Wikipedia")
     }
 
     fn answers(&self) -> bool {

@@ -353,6 +353,7 @@ pub fn run_chat(bytes: Option<&[u8]>, args: &Args) -> ExitCode {
                 let mut r = w.call(&request(&[("do", "chat"), ("text", said)]));
                 if r.get("more").is_some() {
                     r = follow(&mut w, r);
+                    crate::train_cmd::keep();
                     if matches!(r.get("agents"), Some(Json::Bool(true))) {
                         let end = work(&mut w, false);
                         proposals(&end);

@@ -45,7 +45,7 @@ export class Crew {
     this.known();
   }
 
-  link(e) { const a = this.ui.el("a", "", this.ui.clean(e.name)); if (/^https:\/\/(simple\.wikipedia\.org|reverseengineering\.stackexchange\.com|security\.stackexchange\.com)\//.test(e.url)) a.href = e.url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+  link(e) { const a = this.ui.el("a", "", this.ui.clean(e.name)); if (/^https:\/\/((?:simple|en)\.wikipedia\.org|reverseengineering\.stackexchange\.com|security\.stackexchange\.com)\//.test(e.url)) a.href = e.url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
 
   async reset() {
     this.cards.clear(); this.told.clear();

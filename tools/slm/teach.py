@@ -18,7 +18,7 @@ import mlx.core as mx
 import mlx.nn as nn
 import mlx.optimizers as optim
 import numpy as np
-from mlx.utils import tree_flatten, tree_unflatten
+from mlx.utils import tree_flatten, tree_map, tree_unflatten
 from mlx_lm import load
 
 THINK = "<think>\n\n</think>\n\n"
@@ -148,14 +148,14 @@ def exchange(data):
     from markup import text_of
     system = "You are repX, a reverse-engineering assistant that runs on the user's own computer.\nNo file is open.\n"
     out = []
-    for site, least in (("reverseengineering", 3), ("security", 12), ("crypto", 9)):
+    for site, least in (("reverseengineering", 2), ("security", 7), ("crypto", 6)):
         for f in glob.glob(os.path.join(data, f"*__{site}.*.parquet")):
             for r in pq.read_table(f).to_pylist():
                 a = max(r["answers"], key=lambda a: (a["pm_score"], a["selected"]))
                 q, t = text_of(r["question"]), text_of(a["text"])
                 fine = a["pm_score"] >= least and 40 < len(q) < 1400 and 160 < len(t) < 1900
                 # Answers that lean on a link, a picture or another comment say little here.
-                if fine and t.count("http") < 2 and not re.search(r"@\w|above answer|other answer|this answer|EDIT|screenshot|in the comments", t):
+                if fine and t.count("http") < 3 and not re.search(r"@\w|above answer|other answer|this answer|EDIT|screenshot|in the comments", t):
                     out.append([["system", system], ["user", q], ["assistant", t]])
     return out
 
@@ -172,12 +172,16 @@ def rows(tok, sessions):
     return out
 
 def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
+    from mlx_lm.tuner.trainer import grad_checkpoint
     from mlx_lm.tuner.utils import linear_to_lora_layers
     model, tok = load(folder)
     model.freeze()
     params = {"rank": rank, "scale": scale, "dropout": 0.0}
     linear_to_lora_layers(model, len(model.layers), params)
     model.train()
+    # Work each layer out again on the way back; keeping them all takes more
+    # memory than a laptop has.
+    grad_checkpoint(model.layers[0])
     size = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
     mine = [json.loads(l) for l in open(ready)]
     people = exchange(data)
@@ -195,11 +199,14 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
         x, m = np.zeros((len(part), w), np.int32), np.zeros((len(part), w), np.float32)
         for i, (ids, own) in enumerate(part):
             x[i, : len(ids)], m[i, : len(ids)] = ids, own
-        return mx.array(x), mx.array(m)
+        # Only where something is to be learned are the scores of words needed.
+        row, col = np.nonzero(m[:, 1:])
+        return mx.array(x), mx.array(row), mx.array(col)
 
-    def loss(model, x, m):
-        ce = nn.losses.cross_entropy(model(x[:, :-1]).astype(mx.float32), x[:, 1:])
-        return (ce * m[:, 1:]).sum() / mx.maximum(m[:, 1:].sum(), 1)
+    def loss(model, x, row, col):
+        h = model.model(x[:, :-1])[row, col]
+        s = model.model.embed_tokens.as_linear(h) if model.args.tie_word_embeddings else model.lm_head(h)
+        return nn.losses.cross_entropy(s.astype(mx.float32), x[row, col + 1], reduction="mean")
 
     def batches():
         rng = random.Random(7)
@@ -215,7 +222,7 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
             yield from groups
 
     opt = optim.AdamW(learning_rate=1e-4, weight_decay=0.01)
-    done, step, path = 0.0, 0, os.path.join(adapter, "state.npz")
+    done, step, path = 0.0, 0, os.path.join(adapter, "state.safetensors")
     if os.path.exists(path):
         kept = dict(mx.load(path))
         done, step = kept.pop("done").item(), int(kept.pop("step").item())
@@ -228,15 +235,16 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
     def save():
         flat = dict(tree_flatten(model.trainable_parameters()))
         mx.save_safetensors(os.path.join(adapter, "adapters.safetensors"), flat)
-        mx.savez(path + ".new.npz", **{"m." + k: v for k, v in flat.items()}, **{"o." + k: v for k, v in tree_flatten(opt.state)}, done=mx.array(done), step=mx.array(step))
-        os.replace(path + ".new.npz", path)
+        whole = {"m." + k: v for k, v in flat.items()} | {"o." + k: v for k, v in tree_flatten(opt.state)}
+        mx.save_safetensors(path + ".new.safetensors", whole | {"done": mx.array(done), "step": mx.array(step)})
+        os.replace(path + ".new.safetensors", path)
 
     def check():
         model.eval()
         v = float(np.mean([loss(model, *batch([r])).item() for r in back]))
         model.train()
         return v
-    mx.set_wired_limit(mx.metal.device_info()["max_recommended_working_set_size"])
+    mx.set_cache_limit(2 << 30)
     print(f"before: {check():.4f} on sessions kept back", flush=True)
     start, before, saved, losses, tokens, todo, best = time.time(), done, time.time(), [], 0, batches(), 9.0
     held = None
@@ -245,9 +253,9 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
         opt.learning_rate = 1.2e-4 * min(1, (step + 1) / 60) * (0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * t)))
         # Two small batches for each change, for steadier learning.
         for k in range(2):
-            x, m = batch(next(todo))
-            l, g = grads(model, x, m)
-            held = g if k == 0 else nn.utils.tree_map(lambda a, b: (a + b) / 2, held, g) if hasattr(nn.utils, "tree_map") else __import__("mlx.utils", fromlist=["tree_map"]).tree_map(lambda a, b: (a + b) / 2, held, g)
+            x, row, col = batch(next(todo))
+            l, g = grads(model, x, row, col)
+            held = g if k == 0 else tree_map(lambda a, b: (a + b) / 2, held, g)
             mx.eval(l, held)
             losses.append(l.item())
             tokens += int(x.size)
