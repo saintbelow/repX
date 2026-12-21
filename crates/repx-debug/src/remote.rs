@@ -514,17 +514,23 @@ impl Remote {
     }
 
     /// The server's name for a register: Apple's calls `x29` and `x30` by
-    /// their roles.
+    /// their roles, and GDB's calls `rflags` `eflags`.
     pub fn known_as(&self, name: &str) -> String {
         let role = match name {
             "x29" => "fp",
             "x30" => "lr",
+            "rflags" => "eflags",
             n => n,
         };
         if self.find(name).is_none() && self.find(role).is_some() {
             return role.into();
         }
         name.into()
+    }
+
+    /// Whether the server has a register of this name.
+    pub fn has(&self, name: &str) -> bool {
+        self.find(name).is_some()
     }
 
     /// Read a register by name; 0 if the server doesn't have it.
@@ -921,7 +927,7 @@ mod tests {
 
     #[test]
     fn talks_to_a_gdb_style_server() {
-        let xml = "l<target><reg name=\"rax\" bitsize=\"64\"/><reg name=\"rip\" bitsize=\"64\" regnum=\"16\"/></target>";
+        let xml = "l<target><reg name=\"rax\" bitsize=\"64\"/><reg name=\"rip\" bitsize=\"64\" regnum=\"16\"/><reg name=\"eflags\" bitsize=\"32\"/></target>";
         let at = fake(vec![
             ("QStartNoAckMode", "OK"),
             ("qSupported", "PacketSize=1000;qXfer:features:read+"),
@@ -939,6 +945,9 @@ mod tests {
         assert_eq!(r.register("rip").unwrap(), 0x401000);
         assert_eq!(r.packets, before);
         assert_eq!(r.register("rax").unwrap(), 5);
+        // Computed steps depend on the flags, whatever the server calls them.
+        assert_eq!(r.known_as("rflags"), "eflags");
+        assert!(r.has("eflags") && !r.has("rflags") && !r.has("cpsr"));
         assert!(!r.read(0x1000, &mut [0; 4]), "an error reply is not memory");
         r.start_step().unwrap();
         assert_eq!(r.wait(REPLY).unwrap(), Some(Halt::Signal(5)));

@@ -393,7 +393,12 @@ impl Session {
             let Ok(mut r) = l.remote.lock() else {
                 return false;
             };
-            let Ok(flags) = r.register(flag_register(arch)) else {
+            // Without the real flags, a conditional jump could go either way.
+            let name = r.known_as(flag_register(arch));
+            if !r.has(&name) {
+                return false;
+            }
+            let Ok(flags) = r.register(&name) else {
                 return false;
             };
             drop(r);
@@ -997,6 +1002,7 @@ impl Session {
         self.sync()?;
         let (regs, pc) = self.registers();
         let arm = self.arch == Arch::AArch64;
+        let arch = self.arch;
         let (vectors, flags) = self
             .with_remote(|r| {
                 let v = std::array::from_fn(|n| {
@@ -1007,18 +1013,22 @@ impl Session {
                             .unwrap_or(0)
                     }
                 });
-                let f = ["cpsr", "rflags", "eflags"]
-                    .iter()
-                    .map(|n| r.register(n).unwrap_or(0))
-                    .find(|f| *f != 0);
-                (v, f.unwrap_or(0) as u64)
+                let name = r.known_as(flag_register(arch));
+                let f = if r.has(&name) {
+                    r.register(&name).ok()
+                } else {
+                    None
+                };
+                (v, f)
             })
             .ok_or("no program")?;
         let remote = self.live.as_ref().ok_or("no program")?.remote.clone();
         let reader =
             move |at: u64, page: &mut [u8; 4096]| remote.lock().is_ok_and(|mut r| r.read(at, page));
         let mut m = Machine::fork(self.arch, pc, regs, vectors, Box::new(reader));
-        m.set_flags(flags);
+        let flags =
+            flags.ok_or("this server doesn't show the CPU's flags, so a fork couldn't be exact")?;
+        m.set_flags(flags as u64);
         m.breakpoints = self
             .breakpoints
             .iter()
