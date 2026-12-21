@@ -17,7 +17,7 @@ const PAGE: u64 = 4096;
 
 enum Link {
     Tcp(TcpStream),
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
     Unix(std::os::unix::net::UnixStream),
 }
 
@@ -26,21 +26,21 @@ impl Link {
         let d = Some(d.max(Duration::from_micros(100)));
         match self {
             Link::Tcp(s) => s.set_read_timeout(d),
-            #[cfg(unix)]
+            #[cfg(target_os = "macos")]
             Link::Unix(s) => s.set_read_timeout(d),
         }
     }
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Link::Tcp(s) => s.read(b),
-            #[cfg(unix)]
+            #[cfg(target_os = "macos")]
             Link::Unix(s) => s.read(b),
         }
     }
     fn write(&mut self, b: &[u8]) -> std::io::Result<()> {
         match self {
             Link::Tcp(s) => s.write_all(b),
-            #[cfg(unix)]
+            #[cfg(target_os = "macos")]
             Link::Unix(s) => s.write_all(b),
         }
     }

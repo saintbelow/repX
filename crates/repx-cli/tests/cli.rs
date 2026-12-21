@@ -204,8 +204,10 @@ fn explain_does_not_report_its_own_rules() {
     let o = repx(&["explain", me, "--offline"]);
     assert!(o.status.success());
     let s = stdout(&o);
-    for id in ["packer-upx", "ind-shell"] {
-        assert!(!s.contains(id), "self-reported {id}: {s}");
+    assert!(!s.contains("packer-upx"), "self-reported: {s}");
+    // On Windows repx does use a shell: `cmd /C start` opens the browser.
+    if !cfg!(windows) {
+        assert!(!s.contains("ind-shell"), "self-reported: {s}");
     }
 }
 
