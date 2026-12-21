@@ -23,6 +23,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - uses: jetli/wasm-pack-action@v0.4.0
+        with: { version: v0.15.1 }
       # The exported functions are plain Rust off wasm32, so test them there.
       - run: cargo test -p repx-wasm
       - run: wasm-pack build crates/repx-wasm --target web --release --scope saintbelow --out-dir pkg

@@ -404,6 +404,8 @@ impl Remote {
         }
         self.single = !self.registers.is_empty();
         if self.registers.is_empty() && features.contains("qXfer:features:read+") {
+            // gdbserver describes the current thread, and has none until asked.
+            self.ask("Hg0")?;
             let xml = self.document("target.xml", 0)?;
             let (mut number, mut offset) = (0, 0);
             for tag in xml.split("<reg ").skip(1) {
