@@ -1,4 +1,5 @@
 // Control-flow graph: layered layout, drawn on a canvas with pan and zoom.
+import { calm } from "./liquid.js";
 import { onTheme } from "./theme.js";
 
 const CHAR = 7.2, LINE = 16, PAD = 10, GAP_X = 36, GAP_Y = 46;
@@ -91,7 +92,7 @@ export class Graph {
     new ResizeObserver(() => this.draw()).observe(canvas);
     onTheme(() => this.draw());
     let drag = null;
-    canvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener("pointerdown", (e) => { this.trip = null; drag = { x: e.clientX, y: e.clientY, moved: false }; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener("pointermove", (e) => {
       if (!drag) return;
       const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
@@ -102,18 +103,33 @@ export class Graph {
     canvas.addEventListener("dblclick", (e) => this.pick(e, true));
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
+      this.trip = null;
       if (!e.ctrlKey && !e.metaKey) { this.x -= e.deltaX; this.y -= e.deltaY; return this.draw(); }
       this.zoom(Math.exp(-e.deltaY * 0.01), e.offsetX, e.offsetY);
     }, { passive: false });
     canvas.addEventListener("keydown", (e) => {
       const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
-      if (step) { this.x += step[0]; this.y += step[1]; this.draw(); }
+      if (step) this.glide((this.trip?.x ?? this.x) + step[0], (this.trip?.y ?? this.y) + step[1]);
       else if (e.key === "+" || e.key === "=") this.zoom(1.2);
       else if (e.key === "-") this.zoom(1 / 1.2);
       else if (e.key === "0") this.fit();
       else return;
       e.preventDefault();
     });
+  }
+
+  /** Move the view there, unless something else takes over on the way. */
+  glide(x, y, z = this.z) {
+    if (calm() || !this.c.clientWidth) { [this.x, this.y, this.z] = [x, y, z]; return this.draw(); }
+    const from = [this.x, this.y, this.z], start = performance.now(), trip = (this.trip = { x, y });
+    const step = (now) => {
+      if (this.trip !== trip) return;
+      const t = Math.min(1, (now - start) / 420), k = 1 - (1 - t) ** 4;
+      this.x = from[0] + (x - from[0]) * k; this.y = from[1] + (y - from[1]) * k; this.z = from[2] + (z - from[2]) * k;
+      this.draw();
+      if (t < 1) requestAnimationFrame(step); else this.trip = null;
+    };
+    requestAnimationFrame(step);
   }
 
   zoom(k, px = this.c.clientWidth / 2, py = this.c.clientHeight / 2) {
@@ -126,6 +142,8 @@ export class Graph {
 
   set(blocks, rowsOf) {
     this.g = layout(blocks, rowsOf);
+    this.trip = null;
+    this.born = performance.now();
     this.home();
   }
 
@@ -140,10 +158,8 @@ export class Graph {
     const { nodes } = this.g;
     if (!nodes.length) return;
     const x0 = Math.min(...nodes.map((n) => n.x)), x1 = Math.max(...nodes.map((n) => n.x + n.w)), y1 = Math.max(...nodes.map((n) => n.y + n.h));
-    this.z = Math.min(1, (this.c.clientWidth - 40) / (x1 - x0), (this.c.clientHeight - 40) / y1);
-    this.x = (this.c.clientWidth - (x1 + x0) * this.z) / 2;
-    this.y = 20;
-    this.draw();
+    const z = Math.min(1, (this.c.clientWidth - 40) / (x1 - x0), (this.c.clientHeight - 40) / y1);
+    this.glide((this.c.clientWidth - (x1 + x0) * z) / 2, 20, z);
   }
 
   reveal(addr) {
@@ -152,8 +168,8 @@ export class Graph {
     if (n) {
       const [sx, sy] = [n.x * this.z + this.x, n.y * this.z + this.y];
       if (sx < 0 || sy < 0 || sx + n.w * this.z > this.c.clientWidth || sy + 60 > this.c.clientHeight) {
-        this.x = this.c.clientWidth / 2 - (n.x + n.w / 2) * this.z;
-        this.y = 60 - n.y * this.z;
+        this.draw();
+        return this.glide(this.c.clientWidth / 2 - (n.x + n.w / 2) * this.z, 60 - n.y * this.z);
       }
     }
     this.draw();
@@ -176,8 +192,13 @@ export class Graph {
     k.setTransform(dpr * this.z, 0, 0, dpr * this.z, dpr * this.x, dpr * this.y);
     const color = { true: v("str"), false: v("ret"), jump: v("call"), next: v("dim") }, loop = v("kw");
     const { nodes, edges } = this.g;
+    // New blocks settle in from the top; how far along each is, 0 to 1.
+    const age = calm() ? Infinity : performance.now() - (this.born || 0);
+    const settled = (n) => { const t = Math.max(0, Math.min(1, (age - Math.min(420, n.y * 0.5)) / 300)); return 1 - (1 - t) ** 3; };
+    if (age < 760) requestAnimationFrame(() => this.draw());
     k.lineWidth = 1.3;
     for (const e of edges) {
+      k.globalAlpha = Math.min(settled(nodes[e.u]), settled(nodes[e.v]));
       const a = nodes[e.u], b = nodes[e.v], x1 = a.x + a.w * e.slot, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y;
       k.strokeStyle = k.fillStyle = e.back ? loop : color[e.kind] || color.next;
       k.beginPath();
@@ -194,26 +215,31 @@ export class Graph {
       k.stroke();
       k.beginPath(); k.moveTo(x2 - 4, y2 - 7); k.lineTo(x2 + 4, y2 - 7); k.lineTo(x2, y2); k.fill();
     }
+    k.globalAlpha = 1;
     const tiny = this.z < 0.35, round = parseFloat(v("radius")) || 0;
     k.font = `12px ${v("mono")}`;
     k.textBaseline = "middle";
     for (const n of nodes) {
       const [sx, sy] = [n.x * this.z + this.x, n.y * this.z + this.y];
       if (sx > w || sy > h || sx + n.w * this.z < 0 || sy + n.h * this.z < 0) continue;
+      const s = settled(n);
+      if (!s) continue;
+      k.save(); k.globalAlpha = s; k.translate(0, (s - 1) * 22);
       k.fillStyle = v("panel"); k.strokeStyle = v("line");
       k.beginPath(); k.roundRect(n.x, n.y, n.w, n.h, round); k.fill(); k.stroke();
       // The first row names the block.
       k.fillStyle = v("raise"); k.beginPath(); k.roundRect(n.x + 1, n.y + 1, n.w - 2, PAD + LINE - 2, [round, round, 0, 0]); k.fill();
-      if (tiny) continue;
+      if (tiny) { k.restore(); continue; }
       k.save(); k.beginPath(); k.rect(n.x, n.y, n.w - 4, n.h); k.clip();
       n.rows.forEach((r, i) => {
         const y = n.y + PAD + i * LINE;
         if (r.addr && r.addr === this.sel) { k.fillStyle = v("sel"); k.fillRect(n.x + 1, y, n.w - 2, LINE); }
-        if (r.addr && r.addr === this.pc) { k.fillStyle = v("accent"); k.fillRect(n.x + 1, y, 4, LINE); k.globalAlpha = 0.18; k.fillRect(n.x + 1, y, n.w - 2, LINE); k.globalAlpha = 1; }
+        if (r.addr && r.addr === this.pc) { k.fillStyle = v("accent"); k.fillRect(n.x + 1, y, 4, LINE); k.globalAlpha = 0.18 * s; k.fillRect(n.x + 1, y, n.w - 2, LINE); k.globalAlpha = s; }
         if (this.stops.has(r.addr)) { k.fillStyle = v("ret"); k.beginPath(); k.arc(n.x + 6, y + LINE / 2, 3.2, 0, 7); k.fill(); }
         let x = n.x + PAD;
         for (const [t, cls] of r) { k.fillStyle = v({ a: "dim", dim: "dim", call: "call", jump: "jump", branch: "jump", return: "ret", stop: "ret", str: "str", note: "note", label: "second" }[cls.replace(/^m /, "")] || "text"); k.fillText(t, x, y + LINE / 2); x += t.length * CHAR; }
       });
+      k.restore();
       k.restore();
     }
   }

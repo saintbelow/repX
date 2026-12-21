@@ -322,7 +322,7 @@ function setView(v) {
   $("listing").hidden = $("pseudo").hidden = document.querySelector("[data-resize=listing]").hidden = !split;
   $("graph").hidden = v !== "graph";
   $("hex").hidden = v !== "hex";
-  if (v === "graph" && fn) { graph.home(); if (sel) graph.reveal(sel); }
+  if (v === "graph" && fn) { graph.born = performance.now(); graph.home(); if (sel) graph.reveal(sel); }
   $("run").hidden = !dbg.active;
   $("dock").hidden = !(dbg.active && v === "debug");
   if (v === "debug") dbg.describe();

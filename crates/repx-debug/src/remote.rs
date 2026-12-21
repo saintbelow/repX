@@ -80,6 +80,9 @@ pub struct Remote {
     /// Values known for the current stop, by register number.
     values: HashMap<u32, Vec<u8>>,
     complete: bool,
+    /// All registers as last sent by `g`, for servers that only take all of
+    /// them back.
+    block: Vec<u8>,
     pages: HashMap<u64, Option<Box<[u8]>>>,
     binary_reads: bool,
     /// Whether `p` reads one register. Apple's `g` sends 27 kB.
@@ -170,6 +173,7 @@ impl Remote {
             registers: Vec::new(),
             values: HashMap::new(),
             complete: false,
+            block: Vec::new(),
             pages: HashMap::new(),
             binary_reads: false,
             single: false,
@@ -509,6 +513,7 @@ impl Remote {
                 self.values.insert(d.number, v.to_vec());
             }
         }
+        self.block = b;
         self.complete = true;
         Ok(())
     }
@@ -562,6 +567,16 @@ impl Remote {
         let mut reply = self.ask(&format!("P{:x}={}{suffix}", r.number, hex(&bytes)))?;
         if reply != b"OK" {
             reply = self.ask(&format!("P{:x}={}", r.number, hex(&bytes)))?;
+        }
+        if reply.is_empty() {
+            // gdbserver has no `P`: change this one among all of them.
+            self.fetch_registers()?;
+            let place = r.offset..r.offset + r.bytes;
+            self.block
+                .get_mut(place)
+                .ok_or_else(|| format!("the server didn't send {name}"))?
+                .copy_from_slice(&bytes);
+            reply = self.ask(&format!("G{}", hex(&self.block)))?;
         }
         if reply != b"OK" {
             return Err(format!("the server would not change {name}"));
@@ -934,6 +949,8 @@ mod tests {
             ("qXfer:features", xml),
             ("?", "T05thread:p1.2a;10:0010400000000000;"),
             ("g", "0500000000000000ffffffffffffffff"),
+            // As gdbserver does: no `P`, and `G` must carry every register.
+            ("G07000000000000", "OK"),
             ("m1000,", "E01"),
             ("m401000,", "c3*\"90"),
             ("vCont;s", "T05thread:p1.2a;10:0110400000000000;"),
@@ -948,6 +965,8 @@ mod tests {
         // Computed steps depend on the flags, whatever the server calls them.
         assert_eq!(r.known_as("rflags"), "eflags");
         assert!(r.has("eflags") && !r.has("rflags") && !r.has("cpsr"));
+        r.set_register("rax", 7).unwrap();
+        assert_eq!(r.register("rax").unwrap(), 7);
         assert!(!r.read(0x1000, &mut [0; 4]), "an error reply is not memory");
         r.start_step().unwrap();
         assert_eq!(r.wait(REPLY).unwrap(), Some(Halt::Signal(5)));
