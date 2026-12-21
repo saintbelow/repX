@@ -45,6 +45,21 @@ impl Shared {
     }
 }
 
+/// Tell the system that a person is waiting for this thread, so that it runs on
+/// the fast cores.
+fn hurry() {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn pthread_set_qos_class_self_np(class: u32, relative: i32) -> i32;
+        }
+        /// `QOS_CLASS_USER_INTERACTIVE`
+        const PERSON_WAITING: u32 = 0x21;
+        // SAFETY: a documented system call that only concerns this thread.
+        unsafe { pthread_set_qos_class_self_np(PERSON_WAITING, 0) };
+    }
+}
+
 impl Pool {
     pub fn new(threads: usize) -> Pool {
         let s = Arc::new(Shared {
@@ -61,6 +76,7 @@ impl Pool {
         let each = |_| {
             let s = s.clone();
             std::thread::spawn(move || {
+                hurry();
                 let mut seen = 0;
                 loop {
                     let mut spun = 0;

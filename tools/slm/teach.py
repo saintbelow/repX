@@ -184,6 +184,9 @@ def learn(folder, ready, data, hours, adapter, rank=16, scale=10.0):
     grad_checkpoint(model.layers[0])
     size = sum(v.size for _, v in tree_flatten(model.trainable_parameters()))
     mine = [json.loads(l) for l in open(ready)]
+    # Talk about the tools, when the answer should be about the program.
+    clumsy = re.compile(r"\b(the|analysis|by|provided) tools?\b|tool results?|\bdraft\b|provided (information|results|code|by)|user('s)? (question|asked)", re.I)
+    mine = [l for l in mine if not clumsy.search(l[-1][1]) or l[-1][1].startswith("I'm ") or l[-1][1].startswith("repX.")]
     people = exchange(data)
     random.Random(1).shuffle(mine)
     random.Random(2).shuffle(people)

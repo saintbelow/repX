@@ -408,18 +408,25 @@ pub fn use_tool(d: Option<&Desk>, name: &str, args: &Json) -> Did {
             "imports" => {
                 let part = text("name_has").to_lowercase();
                 did.what = "Listed its imports".into();
-                let all: BTreeSet<&str> = a
-                    .image
-                    .imports
-                    .values()
-                    .map(String::as_str)
+                let all: BTreeSet<&str> = a.image.imports.values().map(String::as_str).collect();
+                let some: BTreeSet<&str> = all
+                    .iter()
+                    .copied()
                     .filter(|n| n.to_lowercase().contains(&part))
                     .collect();
-                format!(
-                    "{} library functions\n{}",
-                    all.len(),
-                    all.into_iter().take(150).collect::<Vec<_>>().join(", ")
-                )
+                let show =
+                    |s: &BTreeSet<&str>| s.iter().take(150).copied().collect::<Vec<_>>().join(", ");
+                // A word such as "internet" is in no function's name, which
+                // doesn't mean that the program stays off it.
+                if some.is_empty() && !part.is_empty() {
+                    format!(
+                        "None has {part:?} in its name. All {}: {}",
+                        all.len(),
+                        show(&all)
+                    )
+                } else {
+                    format!("{} library functions\n{}", some.len(), show(&some))
+                }
             }
             "run_function" => {
                 let x = at("function")?;

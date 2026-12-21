@@ -100,6 +100,105 @@ pub fn dot4(four: bool, row: &[u8], x: [&[i8]; 4], scale: [&[f32]; 4]) -> [f32; 
     [0, 1, 2, 3].map(|i| dot(four, row, x[i], scale[i]))
 }
 
+/// Whether [`dot2`] is worth calling.
+pub fn pairs() -> bool {
+    #[cfg(target_arch = "aarch64")]
+    return std::arch::is_aarch64_feature_detected!("i8mm");
+    #[cfg(not(target_arch = "aarch64"))]
+    false
+}
+
+/// Put two rows of input side by side, eight numbers of each in turn, as
+/// [`dot2`] reads them.
+pub fn weave(a: &[i8], b: &[i8]) -> Vec<i8> {
+    let mut out = Vec::with_capacity(a.len() * 2);
+    for (a, b) in a.chunks_exact(8).zip(b.chunks_exact(8)) {
+        out.extend_from_slice(a);
+        out.extend_from_slice(b);
+    }
+    out
+}
+
+/// Two scales in turn for each block, as [`dot2`] reads them.
+pub fn weave_scales(a: &[f32], b: &[f32]) -> Vec<f32> {
+    a.iter()
+        .zip(b)
+        .flat_map(|(a, b)| [*a, *b, *a, *b])
+        .collect()
+}
+
+/// Two rows of weights opened up, ready to be used with many rows of input.
+#[derive(Default)]
+pub struct Opened {
+    w: Vec<i8>,
+    scale: Vec<f32>,
+}
+
+impl Opened {
+    pub fn set(&mut self, four: bool, rows: [&[u8]; 2]) {
+        let size = if four { Q4 } else { Q8 };
+        let n = rows[0].len() / size;
+        self.w.resize(n * BLOCK * 2, 0);
+        self.scale.resize(n * 4, 0.0);
+        let blocks = rows[0].chunks_exact(size).zip(rows[1].chunks_exact(size));
+        for (((a, b), w), s) in blocks
+            .zip(self.w.chunks_exact_mut(BLOCK * 2))
+            .zip(self.scale.chunks_exact_mut(4))
+        {
+            let (x, y) = (scale_of(a), scale_of(b));
+            s.copy_from_slice(&[x, x, y, y]);
+            // Eight of one row, then eight of the other, in turn.
+            for (k, row) in [a, b].into_iter().enumerate() {
+                let mut all = [0i8; BLOCK];
+                if four {
+                    for i in 0..16 {
+                        all[i] = (row[4 + i] & 15) as i8 - 8;
+                        all[i + 16] = (row[4 + i] >> 4) as i8 - 8;
+                    }
+                } else {
+                    for i in 0..BLOCK {
+                        all[i] = row[4 + i] as i8;
+                    }
+                }
+                for g in 0..4 {
+                    w[g * 16 + k * 8..][..8].copy_from_slice(&all[g * 8..][..8]);
+                }
+            }
+        }
+    }
+}
+
+/// Two rows of weights by `K` pairs of rows of input, for processors that
+/// multiply small matrices. Each pair and its scales come from [`weave`] and
+/// [`weave_scales`]. For each pair it returns both results of the first row of
+/// weights, then both of the second.
+pub fn dot2<const K: usize>(w: &Opened, x: [&[i8]; K], scale: [&[f32]; K]) -> [[f32; 4]; K] {
+    assert!(
+        x.iter().all(|x| x.len() == w.w.len()) && scale.iter().all(|s| s.len() == w.scale.len())
+    );
+    assert!(w.w.len() == w.scale.len() * 16);
+    #[cfg(target_arch = "aarch64")]
+    if pairs() {
+        // SAFETY: the processor has the instruction, and the sizes were checked.
+        return unsafe { arm::dot2(&w.w, &w.scale, x, scale) };
+    }
+    let mut out = [[0f32; 4]; K];
+    for (out, (x, s)) in out.iter_mut().zip(x.iter().zip(scale)) {
+        for (r, out) in out.iter_mut().enumerate() {
+            for (n, (w8, x8)) in w.w.chunks_exact(16).zip(x.chunks_exact(16)).enumerate() {
+                let (w8, x8) = (&w8[r / 2 * 8..][..8], &x8[r % 2 * 8..][..8]);
+                let sum: i32 = w8
+                    .iter()
+                    .zip(x8)
+                    .map(|(a, b)| i32::from(*a) * i32::from(*b))
+                    .sum();
+                *out += sum as f32 * w.scale[n / 4 * 4 + r] * s[n / 4 * 4 + r];
+            }
+        }
+    }
+    out
+}
+
 #[cfg(target_arch = "aarch64")]
 mod arm {
     use super::{BLOCK, Q4, Q8};
@@ -111,6 +210,48 @@ mod arm {
         let mut s = sum;
         asm!("sdot {s:v}.4s, {a:v}.16b, {b:v}.16b", s = inout(vreg) s, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack, preserves_flags));
         s
+    }
+
+    /// Four products of eight numbers each: two rows by two columns.
+    #[inline(always)]
+    unsafe fn smmla(sum: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
+        let mut s = sum;
+        asm!("smmla {s:v}.4s, {a:v}.16b, {b:v}.16b", s = inout(vreg) s, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack, preserves_flags));
+        s
+    }
+
+    #[target_feature(enable = "neon,i8mm")]
+    pub unsafe fn dot2<const K: usize>(
+        w: &[i8],
+        ws: &[f32],
+        x: [&[i8]; K],
+        xs: [&[f32]; K],
+    ) -> [[f32; 4]; K] {
+        let mut out = [vdupq_n_f32(0.0); K];
+        for i in 0..ws.len() / 4 {
+            let p = w.as_ptr().add(i * BLOCK * 2);
+            let w = [
+                vld1q_s8(p),
+                vld1q_s8(p.add(16)),
+                vld1q_s8(p.add(32)),
+                vld1q_s8(p.add(48)),
+            ];
+            let s = vld1q_f32(ws.as_ptr().add(i * 4));
+            for k in 0..K {
+                let p = x[k].as_ptr().add(i * BLOCK * 2);
+                let mut sum = smmla(vdupq_n_s32(0), w[0], vld1q_s8(p));
+                sum = smmla(sum, w[1], vld1q_s8(p.add(16)));
+                sum = smmla(sum, w[2], vld1q_s8(p.add(32)));
+                sum = smmla(sum, w[3], vld1q_s8(p.add(48)));
+                let s = vmulq_f32(s, vld1q_f32(xs[k].as_ptr().add(i * 4)));
+                out[k] = vfmaq_f32(out[k], vcvtq_f32_s32(sum), s);
+            }
+        }
+        out.map(|v| {
+            let mut r = [0f32; 4];
+            vst1q_f32(r.as_mut_ptr(), v);
+            r
+        })
     }
 
     #[target_feature(enable = "neon,dotprod")]
@@ -274,6 +415,22 @@ mod tests {
                     assert!(
                         (plain - exact).abs() < far * (n as f32).sqrt(),
                         "{n} {four}: {plain} {exact}"
+                    );
+                }
+                let other = pack(four, &xs[3]);
+                let mut open = Opened::default();
+                open.set(four, [&row, &other]);
+                let (x, xs) = (weave(&r[0].0, &r[1].0), weave_scales(&r[0].1, &r[1].1));
+                let [two, again] = dot2(&open, [&x, &x], [&xs, &xs]);
+                assert_eq!(two, again);
+                for (got, (w, i)) in
+                    two.iter()
+                        .zip([(&row, 0), (&row, 1), (&other, 0), (&other, 1)])
+                {
+                    let one = dot(four, w, &r[i].0, &r[i].1);
+                    assert!(
+                        (got - one).abs() < 1e-3 * (1.0 + one.abs()),
+                        "{n} {four} {i}: {got} {one}"
                     );
                 }
                 let mut back = vec![0.0; n];

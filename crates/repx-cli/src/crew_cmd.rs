@@ -151,6 +151,13 @@ fn follow(w: &mut Bench, mut r: Json) -> Json {
             steps += 1;
         }
         let words: String = list(&r, "parts").iter().map(|p| text(p, "t")).collect();
+        // A name still being written may yet turn into a link, so wait for it.
+        let more = matches!(r.get("more"), Some(Json::Bool(true)));
+        let words = if more && words.matches('`').count() % 2 == 1 {
+            words[..words.rfind('`').unwrap_or(0)].to_string()
+        } else {
+            words
+        };
         // Words before a tool call are replaced by those after it.
         if words.len() < said {
             println!();
