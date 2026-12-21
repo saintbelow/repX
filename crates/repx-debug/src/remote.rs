@@ -237,8 +237,29 @@ impl Remote {
                 let _ = child.kill();
                 return Err("gdbserver did not start listening".into());
             };
-            std::thread::spawn(move || lines.for_each(drop));
-            let mut r = Remote::connect(&format!("127.0.0.1:{port}"), arch)?;
+            // What it says explains why it went, if it goes.
+            let said = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+            let heard = said.clone();
+            let ears = std::thread::spawn(move || {
+                for l in lines.map_while(Result::ok) {
+                    if let Ok(mut v) = heard.lock() {
+                        v.push(l);
+                        if v.len() > 6 {
+                            v.remove(0);
+                        }
+                    }
+                }
+            });
+            let mut r = match Remote::connect(&format!("127.0.0.1:{port}"), arch) {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = ears.join();
+                    let said = said.lock().map(|v| v.join("; ")).unwrap_or_default();
+                    return Err(format!("{e} (gdbserver said: {said})"));
+                }
+            };
             r.server = Some(child);
             Ok(r)
         }
