@@ -38,6 +38,7 @@ cargo build --release        # ./target/release/repx
 
 ```bash
 repx gui /bin/ls             # the workspace, in your browser
+repx app /bin/ls             # the same, in a window of its own (repx app --install adds it to your apps)
 repx project new case-17 ./a ./b.so   # a project: several files and their work
 repx tui /bin/ls             # the same, in a terminal
 repx scan /bin/ls            # layout, entropy, and what stands out

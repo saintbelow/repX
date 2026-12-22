@@ -107,6 +107,27 @@ jobs:
       # in the page's console.
       - run: REPX_BIN=target/debug/repx node tools/gui_check.mjs
 
+  desktop:
+    name: desktop window (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p repx-cli
+      # The workspace must start in repx app's own window: AppKit and WebKit on
+      # macOS, Chrome in app mode on Linux (on a virtual display).
+      - if: runner.os == 'macOS'
+        run: |
+          target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+          target/debug/repx app --bundle out && codesign --verify out/repX.app && plutil -lint out/repX.app/Contents/Info.plist
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+
   scripts:
     name: site, GUI and npm scripts
     runs-on: ubuntu-latest

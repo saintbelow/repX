@@ -10,7 +10,7 @@ import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
 import { setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
-import { Work } from "./work.js";
+import { dialog, Work } from "./work.js";
 import { Dock } from "./dock.js";
 import { AREAS, COMMANDS as CATALOG, FEATURES, KEYMAPS, TARGETS, TOOLBARS } from "./catalog.js";
 import { Prefs } from "./prefs.js";
@@ -41,7 +41,8 @@ class Server {
     const r = await fetch("api/project", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(request) });
     return r.json();
   }
-  keep(settings) { fetch("api/settings", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(settings) }); }
+  keep(settings) { return fetch("api/settings", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(settings) }); }
+  async quit() { return (await fetch("api/quit", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: "{}" })).json(); }
 }
 class InPage {
   constructor(wasm) { this.wasm = wasm; }
@@ -83,7 +84,7 @@ class VList {
     this.inner.append(this.body);
     root.addEventListener("scroll", () => this.paint(), { passive: true });
     new ResizeObserver(() => this.paint()).observe(root);
-    root.addEventListener("click", (e) => { const i = this.at(e); if (i >= 0) pick(i, e.target.closest(".link") ? "link" : e.target.closest(".g") ? "gutter" : "click", e.target.closest(".link")); });
+    root.addEventListener("click", (e) => { const i = this.at(e); if (i >= 0) pick(i, e.target.closest(".more") ? "more" : e.target.closest(".link") ? "link" : e.target.closest(".g") ? "gutter" : "click", e.target.closest(".link"), e); });
     root.addEventListener("dblclick", (e) => { const i = this.at(e); if (i >= 0) pick(i, "follow"); });
     root.addEventListener("keydown", (e) => {
       const page = Math.max(1, Math.floor(root.clientHeight / 20) - 2);
@@ -127,12 +128,16 @@ class VList {
 // ---- state ----
 
 /** What the page keeps between visits: theme choices, and `ui` for layouts. */
-let kept = {}, keeping = 0;
+let kept = {}, keeping = 0, quitting = false;
 function ui(patch) {
+  if (quitting) return;
   kept = { ...kept, ui: { ...(kept.ui || {}), ...patch } };
   clearTimeout(keeping);
-  keeping = setTimeout(() => api?.keep(kept), 300);
+  keeping = setTimeout(() => Promise.resolve(api?.keep(kept)).catch(() => {}), 300);
 }
+/** Opened by `repx app`: its window owns Escape and full screen. */
+const DESKTOP = new URLSearchParams(location.search).has("desktop"), SHELL = window.webkit?.messageHandlers?.repx;
+let shellFull = false;
 let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], ahead = [], hexAt = null, selVar = null;
 const status = (s) => { $("status").textContent = s; };
 async function ask(request, quietly) {
@@ -150,15 +155,18 @@ const list = new VList($("list"), (r) => {
   const label = which === "strings" ? JSON.stringify(r.name) : r.name;
   const pic = r.thunk ? "import" : PICS[which] || "function";
   const side = r.refs ? "×" + r.refs : r.size != null ? r.size.toLocaleString() : r.where ? r.where : r.active ? "open" : "";
-  const e = el("div", r.active ? "on" : "", icon(pic, which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named === false ? "u" : "c"), el("span", "a", which === "project" ? "" : r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", clean(side)));
+  const more = el("button", "more", icon("more"));
+  more.type = "button"; more.tabIndex = -1; more.title = "What to do with it [right-click]";
+  const e = el("div", r.active ? "on" : "", icon(pic, which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named === false ? "u" : "c"), el("span", "a", which === "project" ? "" : r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", clean(side)), more);
   e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "");
   return e;
-}, (i, how) => {
+}, (i, how, _link, e) => {
   list.select(i);
   if (how === "key") return;
   const r = list.rows[i];
+  if (how === "more") return quiet(itemMenu(e.target.closest(".more").getBoundingClientRect(), r));
   if (r.project) quiet(work.switchTo(r.addr).catch((e) => toast(e.message, { icon: "warn", kind: "bad" })));
-  else quiet(go(r.addr));
+  else quiet(openItem(r, how));
 });
 
 let asked = 0, fresh = false;
@@ -341,13 +349,28 @@ function heading() {
   $("facts").textContent = `${fn.addr} · ${n.toLocaleString()} instructions · ${fn.blocks.length} blocks · complexity ${fn.complexity} · ${fn.refs} reference${fn.refs === 1 ? "" : "s"}`;
 }
 
-async function go(q) {
+/**
+ * Go to an address or name. `how` says where: code opens in the listing, or in
+ * "pseudo" or "graph"; data and imports open as "bytes", or at their first
+ * "uses", or only "refs" (list who uses them and stay put). Links and Go to
+ * show data's bytes; a list item does what the analyst chose.
+ */
+async function go(q, how) {
   const w = await ask({ do: "locate", q });
+  if (w.kind !== "code" && !how) how = w.kind === "import" ? "refs" : "bytes";
+  if (how === "refs") { sel = w.addr; await references(w.addr); dock.show("details"); return; }
+  if (w.kind !== "code" && how === "uses") {
+    const r = await references(w.addr);
+    const first = r.rows.find((x) => x.kind !== "data") || r.rows[0];
+    if (!first) { toast(`Nothing refers to ${w.name}`, { icon: "xref" }); return; }
+    status(`${w.name} is used ${r.rows.length} time${r.rows.length === 1 ? "" : "s"}; this is the first`);
+    return go(first.from, "listing");
+  }
   if (fn) trail.push({ f: fn.addr, at: sel, view });
   ahead = [];
-  if (w.kind === "import") { trail.pop(); sel = w.addr; await references(w.addr); return; }
-  if (w.kind === "data") { dock.show("hex"); await showHex(w.addr); sel = w.addr; details(); await references(w.addr); return; }
-  if (dock.visible("hex") && !dock.visible("listing")) dock.show("listing");
+  if (w.kind !== "code" || how === "bytes") { dock.show("hex"); await showHex(w.addr); sel = w.addr; details(); await references(w.addr); return; }
+  const panel = { pseudo: "pseudo", graph: "graph" }[how] || "listing";
+  if (how || (dock.visible("hex") && !dock.visible("listing"))) dock.show(panel);
   await load(w.addr, w.addr);
   await references(fn.addr);
   status("");
@@ -415,11 +438,13 @@ function about() {
 let shownRefs = null;
 async function references(addr) {
   const r = await ask({ do: "xrefs", addr });
+  if (r.rows.length > 1) r.rows.sort((x, y) => (x.kind === "data") - (y.kind === "data"));
   shownRefs = addr;
   const box = $("refs");
   box.replaceChildren(title("xref", `${r.rows.length} reference${r.rows.length === 1 ? "" : "s"} to `, r.name));
   box.append(el("ul", "", ...r.rows.slice(0, 200).map((x) => el("li", "", jump(x.from, `${x.name}+0x${x.offset.toString(16)}`), el("span", "dim", " " + x.kind)))));
   if (r.rows.length > 200) box.append(el("p", "dim", `${r.rows.length - 200} more not shown`));
+  return r;
 }
 
 async function details() {
@@ -452,7 +477,7 @@ async function patch(change) {
 async function rename(addr, name) {
   const r = await ask({ do: "rename", addr, name });
   work.note(r);
-  await Promise.all([fill(), load(fn.addr, sel)]);
+  await Promise.all([fill(), fn ? load(fn.addr, sel) : null]);
   status(`${addr} is now ${r.name}`);
   toast(`Now called ${clean(r.name)}`, { icon: "rename", kind: "good" });
 }
@@ -508,7 +533,7 @@ function prompt(label, value, act) {
   };
 }
 const promptRename = (a) => prompt(`Name for ${a} (empty restores the original)`, a === fn.addr && fn.named ? fn.name : "", (v) => rename(a, v));
-const promptComment = (a) => prompt(`Comment at ${a}`, listing.rows.find((r) => r.a === a)?.n || "", async (v) => { work.note(await ask({ do: "comment", addr: a, text: v })); await load(fn.addr, a); });
+const promptComment = (a) => prompt(`Comment at ${a}`, listing.rows.find((r) => r.a === a)?.n || "", async (v) => { work.note(await ask({ do: "comment", addr: a, text: v })); if (fn) await load(fn.addr, listing.rows.some((r) => r.a === a) ? a : sel); if (which === "comments") fill(); toast(v ? "Comment kept" : "Comment removed", { icon: "comment", kind: "good", ms: 1600 }); });
 const promptBytes = (a, b) => prompt(`Bytes at ${a}, in hex`, b.match(/../g).join(" "), (v) => patch({ addr: a, bytes: v }));
 
 // ---- the debugger ----
@@ -653,6 +678,7 @@ const C = {
   motion: { on: moving, act: () => setMotion(!moving()) },
   effects: { on: () => root.dataset.effects === "on", act: () => setEffects(root.dataset.effects !== "on") },
   shortcuts: { act: () => shortcuts() },
+  quit: { off: () => !api?.server, act: () => quit() },
   newProject: { off: () => !work.canProject, act: () => work.newProject() },
   openProject: { off: () => !work.canProject, act: () => quiet(work.openProject()) },
   projectHome: { off: () => !work.project, act: () => pane("project") },
@@ -735,7 +761,7 @@ const C = {
   zoomIn: { act: () => zoom(1) },
   zoomOut: { act: () => zoom(-1) },
   zoomReset: { act: () => zoom(0) },
-  fullScreen: { on: () => !!document.fullscreenElement, act: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {}) },
+  fullScreen: { on: () => (SHELL ? shellFull : !!document.fullscreenElement), act: () => fullScreen() },
   startDebug: { off: noFile, act: () => { setView("debug"); dock.show("debugger"); } },
   emulate: { off: noFn, act: () => { setView("debug"); return dbg.start("emulate"); } },
   go: { off: idle, act: debugging("go") },
@@ -786,9 +812,11 @@ let keymap = "repx", customKeys = {};
     where that keymap has none. */
 function keysOf(c) {
   if (customKeys[c.id] !== undefined && customKeys[c.id] !== null) return customKeys[c.id];
-  if (keymap === "repx") return c.k || "";
+  // In a browser, Escape leaves full screen, so repX's own keys move off it there.
+  const own = (!DESKTOP && c.web) || c.k || "";
+  if (keymap === "repx") return own;
   if (c[keymap] !== undefined) return c[keymap];
-  const k = c.k || "";
+  const k = own;
   // repX's key, unless this keymap gives it to another command.
   return k && !CATALOG.some((o) => o.id !== c.id && o[keymap] === k) ? k : "";
 }
@@ -796,7 +824,14 @@ function setKeymap(k) {
   keymap = KEYMAPS.some(([id]) => id === k) ? k : "repx";
   for (const c of COMMAND_LIST) c.keys = keysOf(c);
   for (const b of toolButtons) b.title = tip(b.cmd);
+  hints();
   ui({ keymap });
+}
+/** The keys along the bottom, in the keymap in use. */
+function hints() {
+  const k = (id) => C[id]?.keys;
+  const say = [["Enter", "follow"], [k("back"), "back"], [k("refs"), "xrefs"], [k("rename"), "rename"], [k("comment"), "comment"], [k("breakpoint"), "breakpoint"]].filter(([key]) => key);
+  $("foot").querySelector(".keys").replaceChildren(...say.flatMap(([key, what]) => [el("kbd", "", keys(key)), ` ${what} `]));
 }
 function customKey(id, k) {
   if (k === null) return;
@@ -812,6 +847,11 @@ const prefs = new Prefs({
   codeSize: () => codeSize, zoom: (d) => zoom(d),
   toolbars: TOOLBARS, toolbarShown: (id) => toolbarShown(id), showToolbar: (id, on) => showToolbar(id, on),
   resetLayout: () => resetLayout(),
+  server: () => !!api?.server,
+  quietQuit: () => !!kept.ui?.quietQuit,
+  setQuietQuit: (on) => keepNow({ quietQuit: on }),
+  click: (kind) => (kind === "code" ? clickCode() : clickData()),
+  setClick: (kind, v) => ui(kind === "code" ? { clickCode: v } : { clickData: v }),
   counts: () => [readyCount(), plannedCount(), Object.values(TARGETS).reduce((a, b) => a + b, 0)],
 });
 const keymapMenu = KEYMAPS.map(([id, label]) => ({ name: label, on: () => keymap === id, act: () => { setKeymap(id); toast(`Keys now as in ${label}`, { icon: "keyboard", kind: "good", ms: 2200 }); } }));
@@ -868,6 +908,69 @@ function places() {
   d.addEventListener("close", () => setTimeout(() => d.remove(), 400));
   document.body.append(d);
   openDialog(d, null);
+}
+
+// ---- full screen, and the mouse's back and forward buttons ----
+
+function fullScreen() {
+  // The desktop window goes full screen itself, and Escape stays repX's.
+  if (SHELL) return SHELL.postMessage(JSON.stringify({ do: "fullscreen" }));
+  if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+  // Chrome and Edge let the page keep Escape: holding it leaves full screen.
+  return document.documentElement.requestFullscreen?.({ navigationUI: "hide" })
+    .then(() => navigator.keyboard?.lock?.(["Escape"]))
+    .then(() => toast(navigator.keyboard?.lock ? "Full screen: hold Esc to leave" : `Full screen: Esc leaves; ${keys(C.back.keys)} goes back`, { icon: "maximize", ms: 2600 }))
+    .catch(() => {});
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); refreshTools(); });
+window.repxShellState = (s) => { shellFull = !!s.full; refreshTools(); };
+window.repxShellSaid = (m) => toast(m, { icon: m.startsWith("Saved") ? "save" : "warn", kind: m.startsWith("Saved") ? "good" : "bad" });
+addEventListener("mouseup", (e) => {
+  if ((e.button !== 3 && e.button !== 4) || !info) return;
+  e.preventDefault();
+  quiet(e.button === 3 ? back() : forward());
+});
+
+// ---- quitting ----
+
+/** Quit `repx gui`: asked twice, unless the analyst said not to ask again. */
+function quit() {
+  if (kept.ui?.quietQuit) return stop();
+  const patched = !$("save").hidden;
+  dialog("Quit repX?", [
+    el("p", "", "This stops repx gui on this computer and closes the workspace. Names, comments, types, bookmarks and layouts are already saved."),
+    patched ? el("p", "warn", icon("warn"), " Your patches haven't been saved to a file. Use File ▸ Save patched copy first, or they are lost.") : null,
+    dbg.active ? el("p", "warn", icon("warn"), " The debugging session ends too.") : null,
+  ], [["Cancel"], ["Quit…", () => { setTimeout(again, 220); }, true]]);
+  function again() {
+    const tick = el("input");
+    tick.type = "checkbox";
+    tick.id = "quiet-quit";
+    dialog("Really quit?", [
+      el("p", "", "repX stops now. Run repx gui again to come back to where you were."),
+      el("label", "pv-check", tick, "Don't ask me again before quitting"),
+      el("p", "dim", "Preferences ▸ Workspace turns the questions back on."),
+    ], [["Cancel"], ["Quit repX", async () => {
+      if (tick.checked) await keepNow({ quietQuit: true });
+      await stop();
+    }, true]]);
+  }
+}
+/** Save the page's choices now, not after the usual pause. */
+async function keepNow(patch) {
+  kept = { ...kept, ui: { ...(kept.ui || {}), ...patch } };
+  clearTimeout(keeping);
+  await Promise.resolve(api.keep(kept)).catch(() => {});
+}
+async function stop() {
+  clearTimeout(keeping);
+  quitting = true;
+  await api.quit().catch(() => {});
+  play("exit");
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  const end = el("section", "quit-screen", el("div", "card", icon("power"), el("h1", "", "repX has quit"), el("p", "", "You can close this tab. Run repx gui to start again; your work is where you left it.")));
+  document.body.replaceChildren(end);
+  document.title = "repX has quit";
 }
 
 /** Code a size larger, smaller, or back to normal. */
@@ -982,7 +1085,12 @@ addEventListener("keydown", (e) => {
   if ($("finder").open || $("prompt").open || document.querySelector("dialog[open]") || document.querySelector(".rx-pop:popover-open:not(.rx-peek)")) return;
   const typing = e.target.matches?.("input, textarea, select");
   const c = COMMAND_LIST.find((c) => c.keys && pressed(e, c.keys));
-  if (!c) { if (e.key === "Backspace" && !typing && info) { e.preventDefault(); quiet(back()); } return; }
+  if (!c) {
+    // Back and forward as a browser has them, in every keymap.
+    const step = typing || !info ? null : e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft") || e.key === "BrowserBack" ? back : (e.altKey && e.key === "ArrowRight") || e.key === "BrowserForward" ? forward : null;
+    if (step) { e.preventDefault(); quiet(step()); }
+    return;
+  }
   // In a field, only keys with Ctrl or Alt reach commands.
   if (typing && !e.ctrlKey && !e.metaKey && !e.altKey) return;
   e.preventDefault();
@@ -1020,14 +1128,54 @@ function marking(at) {
     { icon: "copy", name: "Copy address", act: () => copy(sel) },
   ]);
 }
-const nameMenu = (at, addr, name) => menu(at, [
-  { icon: "right", name: "Open", keys: "Enter", act: () => quiet(go(addr)) },
-  { icon: "xref", name: "References", act: () => quiet(references(addr)) },
-  { icon: "rename", name: "Rename", off: which !== "functions", act: () => prompt(`Name for ${addr} (empty restores the original)`, name, (v) => rename(addr, v)) },
-  null,
-  { icon: "copy", name: "Copy name", act: () => copy(name) },
-  { icon: "copy", name: "Copy address", act: () => copy(addr) },
-], "Item");
+// ---- what to do with an item in a list ----
+
+/** What clicking an item does: code opens; data and imports do what the analyst chose. */
+const clickCode = () => kept.ui?.clickCode || "open", clickData = () => kept.ui?.clickData || "menu";
+async function openItem(r) {
+  const w = await ask({ do: "locate", q: r.addr });
+  const pick = w.kind === "code" ? clickCode() : clickData();
+  if (pick === "menu") {
+    const row = list.root.querySelector(".row.sel");
+    return itemMenu(row ? row.getBoundingClientRect() : { x: innerWidth / 3, y: innerHeight / 3 }, r, w);
+  }
+  return go(r.addr, w.kind === "code" ? undefined : pick);
+}
+/** Everything that can be done with one item: the ⋯ button and right-click. */
+async function itemMenu(at, r, w) {
+  if (r.project) return menu(at, [
+    { icon: "open", name: "Open", keys: "Enter", off: r.active, act: () => quiet(work.switchTo(r.addr)) },
+    { icon: "info", name: "Properties", off: !r.active, act: () => C.fileInfo.act() },
+    null,
+    { icon: "minus", name: "Remove from the project…", act: () => quiet(work.removeFile(r.addr, r.name)) },
+  ], "File");
+  w ||= await ask({ do: "locate", q: r.addr }, true).catch(() => ({ kind: "data", addr: r.addr, name: r.name }));
+  const a = w.addr, code = w.kind === "code", isText = which === "strings";
+  const items = code ? [
+    { icon: "read", name: "Open in the listing", keys: "Enter", act: () => quiet(go(a, "listing")) },
+    { icon: "source", name: "Open in pseudo-C", act: () => quiet(go(a, "pseudo")) },
+    { icon: "graph", name: "Open in the graph", act: () => quiet(go(a, "graph")) },
+    { icon: "bytes", name: "Show its bytes", act: () => quiet(go(a, "bytes")) },
+  ] : [
+    { icon: "right", name: "Go to where it's used", act: () => quiet(go(a, "uses")) },
+    { icon: "bytes", name: "Show its bytes", act: () => quiet(go(a, "bytes")) },
+    { icon: "type", name: "Show its value", off: w.kind === "import", act: () => quiet(ask({ do: "data", addr: a }).then((d) => (d.value ? work.showValue(d) : work.typeGlobal(a)))) },
+  ];
+  items.push(
+    { icon: "xref", name: "References to it", act: () => quiet(go(a, "refs")) },
+    null,
+    { icon: "rename", name: "Rename…", act: () => prompt(`Name for ${a} (empty restores the original)`, w.name === r.name && r.named !== false ? r.name : "", (v) => rename(a, v)) },
+    { icon: "comment", name: "Comment…", act: () => promptComment(a) },
+    { icon: "bookmark", name: "Bookmark…", act: () => work.bookmark(a) },
+    { icon: "type", name: "Set its type…", off: code || w.kind === "import", act: () => quiet(work.typeGlobal(a)) },
+    null,
+    { icon: "copy", name: isText ? "Copy the text" : "Copy the name", act: () => copy(r.name) },
+    { icon: "copy", name: "Copy the address", act: () => copy(a) },
+    null,
+    { icon: "options", name: "When I click an item…", act: () => prefs.open("workspace") },
+  );
+  menu(at, items, isText ? "String" : code ? "Function" : w.kind === "import" ? "Import" : "Item");
+}
 for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]) v.root.addEventListener("contextmenu", (e) => {
   const i = v.at(e), r = v.rows[i >= 0 ? i : v.sel];
   if (!r) return;
@@ -1035,7 +1183,7 @@ for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]
   // The menu key has no pointer position; open beside the row instead.
   const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : v.root.querySelector(".row.sel, .row.pc")?.getBoundingClientRect();
   // With a pointer, code gets the ring of actions; the menu key gets the list.
-  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); (e.clientX || e.clientY ? marking : (p) => open_(p, v === listing ? "listing" : "pseudo"))(at); } else { v.select(i >= 0 ? i : v.sel, false); nameMenu(at, r.addr, r.name); }
+  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); (e.clientX || e.clientY ? marking : (p) => open_(p, v === listing ? "listing" : "pseudo"))(at); } else { v.select(i >= 0 ? i : v.sel, false); quiet(itemMenu(at, r)); }
 });
 peek("[data-go]", async (t) => {
   const p = await ask({ do: "peek", addr: t.dataset.go }, true), pic = { function: "function", import: "import", string: "string", code: "read", data: "bytes" }[p.kind];
@@ -1155,6 +1303,8 @@ try {
     stagger(document.querySelectorAll("#welcome .card > *"), 70, { y: 26 });
     quiet(work.welcome($("welcome").querySelector(".card")));
   }
+  // The desktop window waits for this before closing asks the page.
+  SHELL?.postMessage(JSON.stringify({ do: "ready", commands: COMMAND_LIST.length }));
 } catch (e) {
   $("why").textContent = "The analysis engine could not start: " + e.message;
 }

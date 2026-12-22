@@ -13,6 +13,9 @@ Most commands accept `--json`. A file can be inside another, as in
 |---|---|
 | `gui [file]` | Opens the workspace in your browser. `--port N`, `--no-open`. |
 | `gui --project NAME` | Opens a project, at the file that was open last. |
+| `app [file]`, `app --project NAME` | The same workspace in a window of its own. |
+| `app --install` | Adds repX to Applications (macOS) or the app menu (Linux). |
+| `app --bundle DIR` | Makes `DIR/repX.app` (macOS). |
 | `tui <file>` | The same in a terminal. Press `F1` for the keys. |
 | `project new NAME [FILE...]` | Makes a project, and adds files to it. |
 | `project list`, `show NAME` | Lists projects, or one project's files. |
@@ -30,7 +33,7 @@ These keys work in both:
 | Key | Action |
 |---|---|
 | `Enter` | follow a call, jump or reference |
-| `Esc` | go back |
+| `Esc` | go back (in a browser: `Backspace`, `Alt ←` or the mouse's back button) |
 | `g` | go to a name or address |
 | `x` | show references |
 | `n` | rename |
@@ -65,6 +68,20 @@ holds the commands used most; tools that don't fit go into a » menu, and **View
 Layout ▸ Toolbars** chooses which show. **repX ▸ Preferences** (`Ctrl ,`) has the
 theme with a live preview, the code size, the keyboard, toolbars and sound.
 
+Every item in a list has a **⋯** button, and right-click gives the same menu:
+open it in the listing, pseudo-C, graph or bytes; go to where a string or global is
+used; references, rename, comment, bookmark, type, copy. A plain click opens code,
+and for strings, data and imports it asks with that menu; **Preferences ▸
+Workspace** can make it go straight to where they're used, or to their bytes.
+
+A browser keeps Escape to leave full screen, so in a browser **Back** is
+`Backspace` (and `Alt ←`, and the mouse's back button). In full screen, Chrome and
+Edge leave Escape to repX, and holding it leaves full screen.
+
+**repX ▸ Quit repX** stops `repx gui` from the page. It asks twice, and warns if
+patches haven't been saved to a file; the second question can stop it asking again,
+and **Preferences ▸ Workspace** turns the questions back on.
+
 **repX ▸ Keyboard map** gives every command the keys it has in IDA, Ghidra or
 x64dbg instead of repX's own (`P` makes a function in IDA's map, `L` renames in
 Ghidra's, `Ctrl G` goes to an address in x64dbg's), and Preferences lets any
@@ -79,6 +96,23 @@ copy** writes a new file. `Ctrl K` finds functions, addresses and commands.
 Export** writes the whole program as pseudo-C, a listing, an address map, its names,
 comments and types as JSON, or its call graph and a function's flow graph as DOT or
 GraphML; **Take names and types from a file** reads the JSON back into another copy.
+
+### The desktop app
+
+`repx app` opens the same workspace in a window of its own, served from the same
+process. On macOS it is a native window (AppKit, with WebKit drawing the page): it
+has the Mac's menus, open and save panels, and its own full screen, and Escape is
+repX's again. Closing it quits repX, asking first as **Quit repX** does. On Windows
+and Linux the window is Edge, Chrome, Chromium or Brave in app mode, with a profile
+of its own; without one of those, the workspace opens in your browser.
+
+`repx app --install` puts `repX.app` in `~/Applications` on macOS, or a menu entry
+and icon in `~/.local/share` on Linux, so repX opens from Launchpad, Spotlight, the
+Dock or the app menu. Run it again after updating repx. Each release also has
+`repX-VERSION-macos-arm64.app.zip` and `-x86_64.app.zip`; they are signed ad hoc,
+not by a developer ID, so macOS asks before the first open (Control-click ▸ Open).
+`repx app --check` opens the window, waits for the workspace to start in it and
+closes it again; CI runs it on macOS and Linux.
 
 `theme` lists the palettes and `theme NAME` chooses one for the GUI, the terminal
 interface and command output. `theme auto` goes back to following your system.

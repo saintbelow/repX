@@ -363,6 +363,17 @@ ui | Undo and redo for every edit | gui:history | IDA undo
 ui | Command palette | gui:commands | IDA Ctrl Shift P
 ui | Catalog of every feature | gui:catalog |
 ui | Several files at once | gui:project.home |
+ui | Every list item has a menu: its ⋯ button and right-click | gui:items | IDA and Ghidra context menus
+ui | Choose what clicking an item does: open it, ask, go to its uses or show its bytes | gui:items |
+ui | Open an item in the listing, pseudo-C, graph or bytes | gui:items | Ghidra Show in
+ui | Go to where a string or global is used | gui:items | IDA Jump to xref
+ui | Back as a browser has it: Backspace, Alt ← and the mouse's back button | gui:navigation |
+ui | Full screen keeps Escape for repX in Chrome and Edge (hold Esc to leave) | gui:navigation |
+ui | Desktop window: AppKit and WebKit on macOS, Chrome or Edge in app mode elsewhere | ci:desktop |
+ui | The desktop window owns Escape and full screen, and asks before closing | ci:desktop |
+ui | Save dialogs and file choosers of the desktop window | ci:desktop |
+ui | repX.app for macOS, with its icon, signed ad hoc | test:app_icon_plist_and_menu_entry_are_well_formed |
+ui | A menu entry and icon for Linux desktops | test:app_icon_plist_and_menu_entry_are_well_formed |
 ui | Layouts saved by name | phase 1 | IDA Save desktop
 ui | Two listings of one file side by side | phase 1 | IDA new IDA View
 ui | Synchronised views across panels | phase 1 | IDA Synchronize with

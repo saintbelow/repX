@@ -10,6 +10,14 @@ const when = (secs) => (secs ? new Date(secs * 1000).toLocaleDateString(undefine
 
 /** Save text as a file the browser downloads. */
 export function download(name, text, type = "text/plain") {
+  // In the desktop window, the window asks where to save it.
+  const shell = window.webkit?.messageHandlers?.repx;
+  if (shell) {
+    const r = new FileReader();
+    r.onload = () => shell.postMessage(JSON.stringify({ do: "save", name, data: String(r.result).split(",")[1] || "" }));
+    r.readAsDataURL(new Blob([text], { type }));
+    return;
+  }
   const a = el("a"), url = URL.createObjectURL(new Blob([text], { type }));
   a.href = url;
   a.download = name;

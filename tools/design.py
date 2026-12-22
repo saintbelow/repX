@@ -184,7 +184,7 @@ MENUS = ["repX", "File", "Edit", "Jump", "Search", "View", "Debug", "Help", "Ana
 BADGES = {"plus": "plus", "minus": "minus", "x": "close", "check": "check", "in": "into", "out": "external", "up": "up", "down": "down", "edit": "rename", "clock": "clock", "bolt": "zap", "eye": "eye", "search": "search", "right": "right", "left": "left"}
 
 def tests():
-    """Rust test names and gui_check scenario ids that exist."""
+    """Rust test names, gui_check scenario ids, and CI jobs (as ci:job) that exist."""
     rust, gui = set(), set()
     for d, _, files in os.walk(os.path.join(ROOT, "crates")):
         if "target" in d:
@@ -196,6 +196,10 @@ def tests():
     g = os.path.join(ROOT, "tools", "gui_check.mjs")
     if os.path.exists(g):
         gui.update(re.findall(r'scenario\("([\w.-]+)"', open(g).read()))
+    # A CI job proves what only a real machine can show, as a desktop window.
+    ci = os.path.join(ROOT, ".github", "workflows", "ci.yml")
+    if os.path.exists(ci):
+        rust.update("ci:" + j for j in re.findall(r"^  ([\w-]+):\s*$", open(ci).read(), re.M))
     return rust, gui
 
 def catalog(icon_names):
@@ -203,7 +207,7 @@ def catalog(icon_names):
     base = os.path.join(ROOT, "design", "features")
     c = json.load(open(os.path.join(base, "commands.json")))
     rust, gui = tests()
-    bad, seen, keys = [], set(), {k: {} for k, _ in c["keymaps"]}
+    bad, seen, keys = [], set(), {k: {} for k, _ in c["keymaps"] + [["web", ""]]}
     def proven(t):
         return (t.startswith("gui:") and t[4:] in gui) or t in rust
     for e in c["commands"]:
@@ -218,8 +222,10 @@ def catalog(icon_names):
             bad.append(f"commands.json: {i} is in an unknown menu {e['menu']}")
         if not e.get("test") or not proven(e["test"]):
             bad.append(f"commands.json: {i} is listed as ready but its test {e.get('test')!r} doesn't exist")
-        for k, _ in c["keymaps"]:
-            key = e.get(k, "") if k != "repx" else e.get("k", "")
+        if e.get("web") == "Escape":
+            bad.append(f"commands.json: {i} gives Escape to the browser keymap, which a browser keeps")
+        for k, _ in c["keymaps"] + [["web", ""]]:
+            key = e.get(k, "") if k not in ("repx", "web") else e.get("web") or e.get("k", "") if k == "web" else e.get("k", "")
             if key and key in keys[k]:
                 bad.append(f"commands.json: {key} is both {keys[k][key]} and {i} in the {k} keymap")
             if key:

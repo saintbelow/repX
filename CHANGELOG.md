@@ -20,8 +20,24 @@
   with what it matches in IDA, Ghidra and x64dbg. `tools/design.py --check` fails
   if a ready feature's test doesn't exist.
 - `tools/gui_check.mjs`: the workspace driven in headless Chrome, in CI.
+- repX ▸ Quit repX: stops `repx gui` from the page, after asking twice, with a
+  choice not to ask again.
+- `repx app`: the workspace in a window of its own. On macOS a native AppKit and
+  WebKit window, with the Mac's menus, open and save panels and full screen; on
+  Windows and Linux, Edge or Chrome in app mode. `repx app --install` adds repX to
+  Applications or the app menu, and each release has `repX.app` for both kinds of
+  Mac. The app's icon is new, drawn from the repX mark.
+- Every list item has a ⋯ menu, and right-click gives it too: open it in any view,
+  go to where it's used, show its bytes, rename, comment, bookmark, type or copy.
+  Preferences ▸ Workspace chooses what a plain click does.
+- In a browser, Back is Backspace, Alt ← and the mouse's back button, because a
+  browser keeps Escape to leave full screen; in full screen Chrome and Edge leave
+  Escape to repX. The desktop app keeps Escape for Back.
 
 ### Fixed
+
+- Clicking a string, or anything else that isn't code, no longer switches the
+  listing to the bytes: it asks what to do, as the analyst chose.
 
 - Opening a project with no files showed an error instead of the project.
 

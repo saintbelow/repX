@@ -6,11 +6,11 @@ Every feature here is either ready, which means a test in this repository proves
 or planned for a numbered phase. `tools/design.py --check` fails if a ready feature's
 test doesn't exist. Planned areas are listed in full when their phase begins.
 
-**285 ready, 405 planned so far, toward 4,360.**
+**297 ready, 405 planned so far, toward 4,360.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 134 | 208 | 900 |
+| Commands and actions | 135 | 208 | 900 |
 | Windows, columns and filters | 30 | 20 | 350 |
 | Formats and structures | 34 | 61 | 500 |
 | CPUs and instruction sets | 5 | 16 | 400 |
@@ -21,9 +21,9 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Scripting | 0 | 3 | 500 |
 | Import and export | 6 | 5 | 120 |
 | Search and diff | 3 | 3 | 140 |
-| Interface | 17 | 5 | 200 |
+| Interface | 28 | 5 | 200 |
 | repX's own | 3 | 5 | 150 |
-| **All** | **285** | **405** | **4,360** |
+| **All** | **297** | **405** | **4,360** |
 
 ## Commands and actions
 
@@ -39,6 +39,7 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | repX ▸ Liquid motion | ready |  |
 | repX ▸ Scanlines and glow | ready |  |
 | repX ▸ Keyboard shortcuts | ready |  |
+| repX ▸ Quit repX… | ready | IDA File ▸ Quit; Ghidra File ▸ Exit; x64dbg File ▸ Exit |
 | File ▸ New project… | ready | Ghidra File ▸ New Project |
 | File ▸ Open project… | ready | IDA File ▸ Open; Ghidra File ▸ Open Project |
 | File ▸ Recent projects | ready | IDA File ▸ Recent; Ghidra File ▸ Reopen |
@@ -761,6 +762,17 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Command palette | ready | IDA Ctrl Shift P |
 | Catalog of every feature | ready |  |
 | Several files at once | ready |  |
+| Every list item has a menu: its ⋯ button and right-click | ready | IDA and Ghidra context menus |
+| Choose what clicking an item does: open it, ask, go to its uses or show its bytes | ready |  |
+| Open an item in the listing, pseudo-C, graph or bytes | ready | Ghidra Show in |
+| Go to where a string or global is used | ready | IDA Jump to xref |
+| Back as a browser has it: Backspace, Alt ← and the mouse's back button | ready |  |
+| Full screen keeps Escape for repX in Chrome and Edge (hold Esc to leave) | ready |  |
+| Desktop window: AppKit and WebKit on macOS, Chrome or Edge in app mode elsewhere | ready |  |
+| The desktop window owns Escape and full screen, and asks before closing | ready |  |
+| Save dialogs and file choosers of the desktop window | ready |  |
+| repX.app for macOS, with its icon, signed ad hoc | ready |  |
+| A menu entry and icon for Linux desktops | ready |  |
 | Layouts saved by name | phase 1 | IDA Save desktop |
 | Two listings of one file side by side | phase 1 | IDA new IDA View |
 | Synchronised views across panels | phase 1 | IDA Synchronize with |

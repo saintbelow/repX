@@ -14,6 +14,7 @@ use repx_assist::Workbench;
 use repx_core::Json;
 use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 const JS: &str = "text/javascript; charset=utf-8";
@@ -56,6 +57,8 @@ struct Gui {
     port: u16,
     token: String,
     state: Mutex<State>,
+    /// The page has asked for its settings: it is up and running.
+    connected: AtomicBool,
 }
 
 /// The open project, if any, and the open file.
@@ -110,7 +113,7 @@ fn base_name(path: &str) -> &str {
         .unwrap_or("program")
 }
 
-fn browse(url: &str) {
+pub(crate) fn browse(url: &str) {
     let (program, first): (&str, &[&str]) = if cfg!(target_os = "macos") {
         ("open", &[])
     } else if cfg!(windows) {
@@ -129,6 +132,69 @@ fn browse(url: &str) {
 }
 
 pub fn run_gui(args: &Args) -> ExitCode {
+    let served = match start(args) {
+        Ok(s) => s,
+        Err(code) => return code,
+    };
+    let url = served.url("");
+    println!(
+        "{} {url}  {}",
+        design::paint("accent", "repx gui →"),
+        design::paint("muted", "(this machine only; Ctrl-C to stop)")
+    );
+    if !args.no_open {
+        browse(&url);
+    }
+    served.serve();
+    ExitCode::SUCCESS
+}
+
+/// A workspace server, listening and ready to serve: `repx gui` serves it to a
+/// browser, and `repx app` to a window of its own.
+pub(crate) struct Served {
+    listener: TcpListener,
+    gui: Arc<Gui>,
+}
+
+impl Served {
+    /// The page's address; `query` goes before the token, as `?desktop=1`.
+    pub(crate) fn url(&self, query: &str) -> String {
+        format!(
+            "http://127.0.0.1:{}/{query}#{}",
+            self.gui.port, self.gui.token
+        )
+    }
+
+    /// Whether the page has started and called the server.
+    pub(crate) fn connected(&self) -> impl Fn() -> bool + Send + Sync + 'static {
+        let g = self.gui.clone();
+        move || g.connected.load(Ordering::Relaxed)
+    }
+
+    /// What to do when the window closes: put the file down, which ends a
+    /// debugging session the way the debugger leaves a process.
+    pub(crate) fn stopper(&self) -> impl Fn() + Send + Sync + 'static {
+        let g = self.gui.clone();
+        move || {
+            let mut s = g.state.lock().unwrap_or_else(|e| e.into_inner());
+            s.bench = None;
+            s.project = None;
+        }
+    }
+
+    /// Serve until the process ends.
+    pub(crate) fn serve(self) {
+        for stream in self.listener.incoming().flatten() {
+            let st = self.gui.clone();
+            std::thread::spawn(move || {
+                let _ = handle(&st, stream);
+            });
+        }
+    }
+}
+
+/// Open the file or project `args` name, and listen on loopback.
+pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
     let fail = |m: String| {
         eprintln!("{} {m}", design::paint_err("err", "error:"));
         ExitCode::FAILURE
@@ -137,27 +203,27 @@ pub fn run_gui(args: &Args) -> ExitCode {
         None => None,
         Some(q) => match Workspace::find(q) {
             Ok(ws) => Some(ws),
-            Err(e) => return fail(e),
+            Err(e) => return Err(fail(e)),
         },
     };
     let bench = match (args.at(1), &project) {
         (None, Some(ws)) => match ws.active.or_else(|| ws.files.first().map(|f| f.hash)) {
             Some(h) => match design::spin_while("analyzing", || load_member(ws, h)) {
                 Ok(w) => Some(w),
-                Err(e) => return fail(e),
+                Err(e) => return Err(fail(e)),
             },
             None => None,
         },
         (None, None) => None,
         (Some(_), Some(_)) => {
-            return fail(
+            return Err(fail(
                 "give a file or --project, not both; add files with `repx project add`".into(),
-            )
+            ))
         }
         (Some(p), None) => {
             let bytes = match crate::archive_cmd::read(p) {
                 Ok(b) => b,
-                Err(e) => return fail(e),
+                Err(e) => return Err(fail(e)),
             };
             match design::spin_while("analyzing", || load(base_name(p), &bytes, Some(args))) {
                 Ok(mut w) => {
@@ -167,37 +233,23 @@ pub fn run_gui(args: &Args) -> ExitCode {
                     }
                     Some(w)
                 }
-                Err(e) => return fail(format!("{p}: {e}")),
+                Err(e) => return Err(fail(format!("{p}: {e}"))),
             }
         }
     };
     let want = args.port.unwrap_or(0);
     let listener = match TcpListener::bind(("127.0.0.1", want)) {
         Ok(l) => l,
-        Err(e) => return fail(format!("127.0.0.1:{want}: {e}")),
+        Err(e) => return Err(fail(format!("127.0.0.1:{want}: {e}"))),
     };
     let port = listener.local_addr().map_or(want, |a| a.port());
-    let st = Arc::new(Gui {
+    let gui = Arc::new(Gui {
         port,
         token: token(),
         state: Mutex::new(State { bench, project }),
+        connected: AtomicBool::new(false),
     });
-    let url = format!("http://127.0.0.1:{port}/#{}", st.token);
-    println!(
-        "{} {url}  {}",
-        design::paint("accent", "repx gui →"),
-        design::paint("muted", "(this machine only; Ctrl-C to stop)")
-    );
-    if !args.no_open {
-        browse(&url);
-    }
-    for stream in listener.incoming().flatten() {
-        let st = st.clone();
-        std::thread::spawn(move || {
-            let _ = handle(&st, stream);
-        });
-    }
-    ExitCode::SUCCESS
+    Ok(Served { listener, gui })
 }
 
 /// Compare without leaking how much matched.
@@ -244,6 +296,7 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
     let body = || Json::parse(&String::from_utf8_lossy(&req.body)).ok();
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/api/gui") => {
+            st.connected.store(true, Ordering::Relaxed);
             let mut j = settings::Choices::now().to_json();
             if let Json::Object(v) = &mut j {
                 v.retain(|f| f.0 != "theme");
@@ -332,6 +385,26 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                 Ok(j) => json(s, "200 OK", &j),
                 Err(e) => error(s, "200 OK", &e),
             }
+        }
+        // Quit from the page: end any debugging session the way the debugger
+        // leaves a process, answer, then stop the server.
+        ("POST", "/api/quit") if typed("application/json") => {
+            *bench = None;
+            *project = None;
+            json(
+                s,
+                "200 OK",
+                &Json::Object(vec![("quit".into(), Json::Bool(true))]),
+            )?;
+            println!(
+                "{} quit from the workspace",
+                design::paint("accent", "repx gui →")
+            );
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                std::process::exit(0);
+            });
+            Ok(())
         }
         ("GET", "/api/export") => match bench.as_ref() {
             Some(w) => respond(s, "200 OK", "application/octet-stream", w.export()),

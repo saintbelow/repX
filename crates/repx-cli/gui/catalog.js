@@ -80,6 +80,16 @@ export const COMMANDS = [
 "k": "?"
 },
 {
+"id": "quit",
+"name": "Quit repX…",
+"menu": "repX",
+"sep": true,
+"icon": "power",
+"ida": "Alt X",
+"x64": "Alt X",
+"m": "IDA File ▸ Quit; Ghidra File ▸ Exit; x64dbg File ▸ Exit"
+},
+{
 "id": "newProject",
 "name": "New project…",
 "menu": "File",
@@ -503,6 +513,7 @@ export const COMMANDS = [
 "menu": "Jump",
 "icon": "back",
 "k": "Escape",
+"web": "Backspace",
 "ida": "Escape",
 "ghidra": "Alt ArrowLeft",
 "x64": "-",
@@ -3237,6 +3248,72 @@ export const FEATURES = [
 },
 {
 "area": "ui",
+"name": "Every list item has a menu: its ⋯ button and right-click",
+"test": "gui:items",
+"m": "IDA and Ghidra context menus"
+},
+{
+"area": "ui",
+"name": "Choose what clicking an item does: open it, ask, go to its uses or show its bytes",
+"test": "gui:items",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Open an item in the listing, pseudo-C, graph or bytes",
+"test": "gui:items",
+"m": "Ghidra Show in"
+},
+{
+"area": "ui",
+"name": "Go to where a string or global is used",
+"test": "gui:items",
+"m": "IDA Jump to xref"
+},
+{
+"area": "ui",
+"name": "Back as a browser has it: Backspace, Alt ← and the mouse's back button",
+"test": "gui:navigation",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Full screen keeps Escape for repX in Chrome and Edge (hold Esc to leave)",
+"test": "gui:navigation",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Desktop window: AppKit and WebKit on macOS, Chrome or Edge in app mode elsewhere",
+"test": "ci:desktop",
+"m": ""
+},
+{
+"area": "ui",
+"name": "The desktop window owns Escape and full screen, and asks before closing",
+"test": "ci:desktop",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Save dialogs and file choosers of the desktop window",
+"test": "ci:desktop",
+"m": ""
+},
+{
+"area": "ui",
+"name": "repX.app for macOS, with its icon, signed ad hoc",
+"test": "app_icon_plist_and_menu_entry_are_well_formed",
+"m": ""
+},
+{
+"area": "ui",
+"name": "A menu entry and icon for Linux desktops",
+"test": "app_icon_plist_and_menu_entry_are_well_formed",
+"m": ""
+},
+{
+"area": "ui",
 "name": "Layouts saved by name",
 "phase": 1,
 "m": "IDA Save desktop"
@@ -4620,6 +4697,12 @@ export const FEATURES = [
 "name": "repX ▸ Keyboard shortcuts",
 "test": "gui:commands",
 "m": ""
+},
+{
+"area": "commands",
+"name": "repX ▸ Quit repX…",
+"test": "gui:quit",
+"m": "IDA File ▸ Quit; Ghidra File ▸ Exit; x64dbg File ▸ Exit"
 },
 {
 "area": "commands",

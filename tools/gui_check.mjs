@@ -14,7 +14,7 @@
 // A ready feature in design/features/*.json may name a scenario here as its
 // test, as "gui:<id>"; tools/design.py checks that it exists.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, existsSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -146,7 +146,7 @@ const gotoFn = async (p, name) => { await p.command("funcs"); await p.js("docume
 scenario("commands", async (p) => {
   // Every ready command that opens nothing permanent runs without an error.
   const ids = await p.js("[...new Set(Object.keys(window.repxCommandList()))]");
-  const skip = new Set(["open", "addFiles", "importNames", "save", "closeProject", "newProject", "openProject", "fullScreen", "end", "emulate", "startDebug", "go", "pause", "step", "over", "out", "stepBack", "rewind", "runTo", "fork", "rejoin", "debug", "makeFunc", "nop", "invert", "bytes", "undo", "editUndo", "editRedo", "maximize", "resetLayout"]);
+  const skip = new Set(["open", "addFiles", "importNames", "save", "closeProject", "newProject", "openProject", "fullScreen", "end", "emulate", "startDebug", "go", "pause", "step", "over", "out", "stepBack", "rewind", "runTo", "fork", "rejoin", "debug", "makeFunc", "nop", "invert", "bytes", "undo", "editUndo", "editRedo", "maximize", "resetLayout", "quit"]);
   let ran = 0;
   for (const id of ids) {
     if (skip.has(id) || id.startsWith("p.")) continue;
@@ -302,7 +302,15 @@ scenario("navigation", async (p) => {
   await gotoFn(p, "conn_fd");
   await p.command("next");
   await p.wait("document.getElementById('name').textContent === 'total_sent'");
-  await p.press("Escape");
+  // In a browser, Back is Backspace: Escape belongs to full screen there.
+  assert((await p.js("window.repxCommandKeys('back')")) === "Backspace", "back is Backspace in a browser");
+  assert((await p.text("#foot .keys")).includes("back"), "the footer names the back key");
+  // Full screen asks the browser to leave Escape to the page. Headless Chrome
+  // has no screen to fill, so its full screen is stood in for here.
+  await p.js("window.lockedKeys = null; Object.defineProperty(navigator, 'keyboard', { value: { lock: async (k) => { window.lockedKeys = k; }, unlock() {} }, configurable: true }); document.documentElement.requestFullscreen = async () => {}; true");
+  await p.command("fullScreen");
+  await p.wait("JSON.stringify(window.lockedKeys) === '[\"Escape\"]'");
+  await p.press("Backspace");
   await p.wait("document.getElementById('name').textContent === 'conn_fd'");
   await p.press("Ctrl Enter");
   await p.wait("document.getElementById('name').textContent === 'total_sent'");
@@ -425,6 +433,104 @@ scenario("catalog", async (p) => {
   await closeDialogs(p);
 });
 
+scenario("items", async (p) => {
+  // hello_x64.o has a string, used by main.
+  await p.command("projectHome");
+  await p.wait("document.querySelector('#pane-project .ph-files')");
+  await p.js("[...document.querySelectorAll('#pane-project .go')].find((b) => b.textContent === 'hello_x64.o').click()");
+  await p.wait("document.getElementById('file').textContent.includes('hello_x64.o')");
+  await loaded(p, "main");
+  await p.command("strs");
+  const row = "[...document.querySelectorAll('#list .row')].find((r) => r.textContent.includes('elf probe'))";
+  await p.wait(`!!${row}`);
+  const menuSays = (t) => p.wait(`document.querySelector('.rx-menu:popover-open')?.innerText.includes(${JSON.stringify(t)})`);
+  const shown = (id) => p.js(`document.getElementById(${JSON.stringify(id)}).offsetParent !== null`);
+  assert(await p.js(`!!${row}.querySelector('.more')`), "each item has its ⋯ button");
+  // A plain click on a string asks; it doesn't jump to the bytes.
+  await p.js(`${row}.click()`);
+  await menuSays("Go to where it's used");
+  assert(await shown("listing"), "the listing stays");
+  await p.click(".rx-menu:popover-open button", "Go to where it's used");
+  await p.wait("document.getElementById('name').textContent === 'main'");
+  assert((await shown("listing")) && !(await shown("hex")), "where it's used is shown in the listing");
+  // The ⋯ button has the same menu, with the bytes too.
+  await p.js(`${row}.querySelector('.more').click()`);
+  await menuSays("Show its bytes");
+  await p.click(".rx-menu:popover-open button", "Show its bytes");
+  await p.wait("document.getElementById('hex').offsetParent !== null");
+  // Right-click on a function: open it in another view.
+  await p.command("funcs");
+  const fnRow = "[...document.querySelectorAll('#list .row')].find((r) => r.textContent.includes('helper'))";
+  await p.wait(`!!${fnRow}`);
+  await p.js(`(() => { const r = ${fnRow}, b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.x + 30, clientY: b.y + 6 })); })()`);
+  await menuSays("Open in pseudo-C");
+  await p.click(".rx-menu:popover-open button", "Open in pseudo-C");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+  assert(await shown("pseudo"), "pseudo-C is shown");
+  // The analyst's choice: a click on a string goes to where it's used.
+  await p.command("strs");
+  await p.wait(`!!${row}`);
+  await p.js(`${row}.querySelector('.more').click()`);
+  await menuSays("When I click an item");
+  await p.click(".rx-menu:popover-open button", "When I click an item");
+  await p.wait("document.querySelectorAll('dialog[open] .pv-seg').length === 2");
+  await p.js("document.querySelectorAll('dialog[open] .pv-seg')[1].querySelector('[data-value=uses]').click()");
+  await closeDialogs(p);
+  await p.js(`${row}.click()`);
+  await p.wait("document.getElementById('name').textContent === 'main'");
+  assert(!(await p.js("!!document.querySelector('.rx-menu:popover-open')")), "no menu this time");
+  // Alt ← goes back, as in a browser.
+  await p.press("Alt ArrowLeft");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+  await sleep(400);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.clickData === "uses", "the choice is kept");
+});
+
+scenario("quit.ask", async (p) => {
+  // Two questions; cancelling either keeps repX running.
+  for (const cancelAt of [1, 2]) {
+    await p.command("quit");
+    await p.wait("document.querySelector('dialog[open]')?.innerText.includes('Quit repX?')");
+    if (cancelAt === 1) { await p.click("dialog[open] button", "Cancel"); continue; }
+    await p.click("dialog[open] button", "Quit…");
+    await p.wait("document.querySelector('dialog[open]')?.innerText.includes('Really quit?')");
+    assert(await p.js("!!document.getElementById('quiet-quit')"), "the second question offers not to ask again");
+    await p.click("dialog[open] button", "Cancel");
+  }
+  await sleep(300);
+  assert((await p.js("fetch('api/gui', { headers: { 'X-Repx-Token': location.hash.slice(1) } }).then((r) => r.ok)")), "still running");
+});
+
+// Last: this one stops the server.
+scenario("quit", async (p) => {
+  await p.command("quit");
+  await p.click("dialog[open] button", "Quit…");
+  await p.wait("document.getElementById('quiet-quit')");
+  await p.js("document.getElementById('quiet-quit').click()");
+  await p.click("dialog[open] button", "Quit repX");
+  await p.wait("document.querySelector('.quit-screen')");
+  await sleep(600);
+  const up = await p.js("fetch('api/gui').then(() => true, () => false)");
+  assert(!up, "repx gui has stopped");
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.quietQuit === true, "not asking again is kept");
+  // Started again, it quits without asking.
+  const again = spawn(REPX, ["gui", "--project", "Check project", "--no-open", "--port", "0"], { env: globalThis.CHECK_ENV, stdio: ["ignore", "pipe", "ignore"] });
+  try {
+    const url = await new Promise((r) => { let out = ""; again.stdout.on("data", (d) => { out += d; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/#\w+/); if (m) r(m[0]); }); });
+    await p.go(url);
+    await p.wait("!document.getElementById('desk').hidden && typeof window.repxCommand === 'function'");
+    await p.command("quit");
+    assert(!(await p.js("!!document.querySelector('dialog[open]')")), "no question this time");
+    await p.wait("document.querySelector('.quit-screen')");
+    const gone = await new Promise((r) => { if (again.exitCode !== null) return r(true); again.on("exit", () => r(true)); setTimeout(() => r(again.exitCode !== null), 3000); });
+    assert(gone, "repx gui stopped without asking");
+  } finally {
+    again.kill();
+  }
+});
+
 const argv = process.argv.slice(2);
 const SHOTS = argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null;
 const SKIP = new Set(argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--shots"));
@@ -433,7 +539,9 @@ async function main() {
   if (!CHROME) { console.log("no Chrome or Chromium found: set CHROME"); process.exit(2); }
   if (!existsSync(REPX)) { console.log(`build first: cargo build --release -p repx-cli (${REPX})`); process.exit(2); }
   const home = mkdtempSync(join(tmpdir(), "repx-gui-check-"));
+  globalThis.CHECK_HOME = home;
   const env = { ...process.env, REPX_WORKSPACES: join(home, "ws"), REPX_PROJECTS: join(home, "projects"), REPX_SETTINGS: join(home, "settings.json"), NO_COLOR: "1" };
+  globalThis.CHECK_ENV = env;
   execFileSync(REPX, ["project", "new", "Check project", join(FIX, "types_x64.o"), join(FIX, "hello_x64.o"), join(FIX, "mind_a64.o")], { env, stdio: "ignore" });
   const server = spawn(REPX, ["gui", "--project", "Check project", "--no-open", "--port", "0"], { env, stdio: ["ignore", "pipe", "pipe"] });
   let said = "";

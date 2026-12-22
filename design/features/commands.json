@@ -1,5 +1,5 @@
 {
-  "about": "Every command of the workspace: where it sits in the menus and toolbars, its icon, its keys in each keymap, and what it matches in IDA, Ghidra and x64dbg. A command is shown only when it names a test that exists; tools/design.py checks, and makes gui/catalog.js and docs/FEATURES.md from this. Keys: k is repX's, then ida, ghidra, x64. m says what it mirrors.",
+  "about": "Every command of the workspace: where it sits in the menus and toolbars, its icon, its keys in each keymap, and what it matches in IDA, Ghidra and x64dbg. A command is shown only when it names a test that exists; tools/design.py checks, and makes gui/catalog.js and docs/FEATURES.md from this. Keys: k is repX's, and web is repX's in a browser where k is Escape (a browser keeps Escape to leave full screen); then ida, ghidra, x64. m says what it mirrors.",
   "toolbars": [["file", "File"], ["nav", "Navigation"], ["edit", "Edit"], ["search", "Search"], ["view", "Views"], ["types", "Types"], ["debug", "Debugger"], ["layout", "Layout"]],
   "keymaps": [["repx", "repX"], ["ida", "IDA"], ["ghidra", "Ghidra"], ["x64", "x64dbg"]],
   "commands": [
@@ -13,6 +13,7 @@
     {"id": "motion", "name": "Liquid motion", "menu": "repX", "icon": "liquid", "on": true, "test": "gui:commands"},
     {"id": "effects", "name": "Scanlines and glow", "menu": "repX", "icon": "effects", "on": true, "test": "gui:commands"},
     {"id": "shortcuts", "name": "Keyboard shortcuts", "menu": "repX", "sep": true, "icon": "keyboard", "k": "?", "test": "gui:commands"},
+    {"id": "quit", "name": "Quit repX…", "menu": "repX", "sep": true, "icon": "power", "ida": "Alt X", "x64": "Alt X", "test": "gui:quit", "m": "IDA File ▸ Quit; Ghidra File ▸ Exit; x64dbg File ▸ Exit"},
 
     {"id": "newProject", "name": "New project…", "menu": "File", "icon": "project.plus", "k": "Ctrl Shift N", "tb": "file", "test": "gui:project.empty", "m": "Ghidra File ▸ New Project"},
     {"id": "openProject", "name": "Open project…", "menu": "File", "icon": "project", "k": "Ctrl Shift O", "tb": "file", "test": "gui:project.reopen", "m": "IDA File ▸ Open; Ghidra File ▸ Open Project"},
@@ -59,7 +60,7 @@
     {"id": "copyListing", "name": "Copy the function's listing", "menu": "Edit/Copy", "icon": "copy", "ctx": ["listing"], "test": "gui:copy"},
 
     {"id": "goto", "name": "Go to…", "menu": "Jump", "icon": "right", "k": "G", "ida": "G", "ghidra": "G", "x64": "Ctrl G", "tb": "nav", "test": "gui:commands", "m": "IDA Jump ▸ Jump to address; Ghidra Navigation ▸ Go To; x64dbg Go to ▸ Expression"},
-    {"id": "back", "name": "Back", "menu": "Jump", "icon": "back", "k": "Escape", "ida": "Escape", "ghidra": "Alt ArrowLeft", "x64": "-", "tb": "nav", "test": "gui:navigation", "m": "IDA Jump ▸ Jump back; Ghidra Previous Location"},
+    {"id": "back", "name": "Back", "menu": "Jump", "icon": "back", "k": "Escape", "web": "Backspace", "ida": "Escape", "ghidra": "Alt ArrowLeft", "x64": "-", "tb": "nav", "test": "gui:navigation", "m": "IDA Jump ▸ Jump back; Ghidra Previous Location"},
     {"id": "forward", "name": "Forward", "menu": "Jump", "icon": "right", "k": "Ctrl Enter", "ida": "Ctrl Enter", "ghidra": "Alt ArrowRight", "x64": "+", "tb": "nav", "test": "gui:navigation", "m": "IDA Jump ▸ Jump forward; Ghidra Next Location"},
     {"id": "navHistory", "name": "Where I've been…", "menu": "Jump", "icon": "clock", "ghidra": "", "test": "gui:navigation", "m": "IDA Jump ▸ Jump history; Ghidra Navigation history"},
     {"id": "entry", "name": "Entry point", "menu": "Jump", "sep": true, "icon": "go", "ida": "Ctrl E", "x64": "", "test": "gui:commands", "m": "IDA Jump ▸ Jump to entry point; x64dbg Go to ▸ Origin"},

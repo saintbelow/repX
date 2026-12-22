@@ -56,6 +56,29 @@ jobs:
           checksum: sha256
           token: ${{ secrets.GITHUB_TOKEN }}
 
+  # repX.app for each kind of Mac, zipped: the same repx, as a desktop app.
+  desktop:
+    needs: create
+    name: repX.app (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: macos-latest }
+          - { arch: x86_64, os: macos-13 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p repx-cli
+      - run: target/release/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+      - run: target/release/repx app --bundle out && codesign --verify out/repX.app
+      - name: Attach it
+        run: |
+          zip="repX-$TAG-macos-${{ matrix.arch }}.app.zip"
+          ditto -c -k --keepParent out/repX.app "$zip"
+          gh release upload "$TAG" --clobber "$zip"
+
   npm:
     needs: binaries
     runs-on: ubuntu-latest

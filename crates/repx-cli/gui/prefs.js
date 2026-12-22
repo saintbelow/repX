@@ -43,7 +43,7 @@ export class Prefs {
 
   open(page = "appearance") {
     const d = el("dialog", "sheet prefs"), nav = el("nav", "pv-nav"), body = el("div", "pv-body");
-    const pages = [["appearance", "Appearance", "theme"], ["code", "Code and size", "read"], ["keyboard", "Keyboard", "keyboard"], ["toolbars", "Toolbars and layout", "window"], ["sound", "Sound", "sound"], ["features", "Features", "guide"]];
+    const pages = [["appearance", "Appearance", "theme"], ["code", "Code and size", "read"], ["keyboard", "Keyboard", "keyboard"], ["toolbars", "Toolbars and layout", "window"], ["workspace", "Workspace", "power"], ["sound", "Sound", "sound"], ["features", "Features", "guide"]];
     const show = (id) => {
       for (const b of nav.children) b.setAttribute("aria-current", String(b.dataset.page === id));
       body.replaceChildren(this[id]());
@@ -191,6 +191,44 @@ export class Prefs {
     return el("div", "pv-page", el("h3", "", "Toolbars and layout"),
       el("p", "dim", "Toolbars to show. Tools that don't fit go into the » menu at the end."), list,
       el("h3", "", "Layout"), el("p", "dim", "Every view (Read, Graph, Bytes, Debug) keeps its own arrangement of panels. Drag a tab to move it, to a side of a panel to split it, or outside to float it; double-click a tab to maximize its panel."), reset);
+  }
+
+  workspace() {
+    const ask = el("input");
+    ask.type = "checkbox";
+    ask.checked = !this.ui.quietQuit();
+    ask.disabled = !this.ui.server();
+    ask.addEventListener("change", () => this.ui.setQuietQuit(!ask.checked));
+    const choice = (kind, label, pic, options) => {
+      const row = el("div", "pv-choice", el("span", "pv-choice-label", icon(pic), label));
+      const group = el("div", "pv-seg");
+      group.setAttribute("role", "radiogroup");
+      group.setAttribute("aria-label", label);
+      for (const [value, name] of options) {
+        const b = el("button", this.ui.click(kind) === value ? "on" : "", name);
+        b.type = "button";
+        b.dataset.value = value;
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", String(this.ui.click(kind) === value));
+        b.addEventListener("click", () => {
+          this.ui.setClick(kind, value);
+          for (const o of group.children) { o.classList.toggle("on", o === b); o.setAttribute("aria-checked", String(o === b)); }
+        });
+        group.append(b);
+      }
+      row.append(group);
+      return row;
+    };
+    return el("div", "pv-page", el("h3", "", "Workspace"),
+      el("h4", "", "Clicking an item in a list"),
+      el("p", "dim", "The ⋯ on an item, and right-click, always give every choice. This is what a plain click, Enter or a double-click does."),
+      el("div", "pv-choices",
+        choice("code", "Functions and other code", "function", [["open", "Open it"], ["menu", "Ask with a menu"]]),
+        choice("data", "Strings, data and imports", "string", [["menu", "Ask with a menu"], ["uses", "Go to where it's used"], ["bytes", "Show its bytes"]])),
+      el("h4", "", "Quitting"),
+      el("p", "dim", "repX ▸ Quit repX stops repx gui on this computer. Names, comments, types and layouts are kept as you work, so nothing else needs saving; patches are saved only by File ▸ Save patched copy."),
+      el("label", "pv-check", ask, icon("power"), "Ask twice before quitting"),
+      this.ui.server() ? null : el("p", "dim", "This page runs on its own, without repx gui, so there is nothing to quit."));
   }
 
   sound() {

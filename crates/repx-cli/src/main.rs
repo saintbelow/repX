@@ -4,6 +4,7 @@
 //! the pieces that already work: the asm<->rust pipeline, the IR/CFG graph, and
 //! the trnX node registry. Run `repx help` for the command list.
 
+mod app;
 mod archive_cmd;
 mod debug_cmd;
 mod design;
@@ -46,11 +47,15 @@ fn default_sigpipe() {
 fn default_sigpipe() {}
 
 fn main() -> ExitCode {
-    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let mut raw: Vec<String> = std::env::args().skip(1).collect();
+    // Opened as repX.app: the workspace, in its window.
+    if app::launched_as_app(&raw) {
+        raw = vec!["app".into()];
+    }
     // Long-running commands outlive the connections they write to.
     if !matches!(
         raw.first().map(String::as_str),
-        Some("gui" | "serve" | "tui")
+        Some("gui" | "app" | "serve" | "tui")
     ) {
         default_sigpipe();
     }
@@ -75,6 +80,7 @@ fn main() -> ExitCode {
         "debug" => with_file(&args, 1, debug_cmd::run_debug),
         "diff" => native_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
+        "app" => app::run_app(&args),
         "project" => project_cmd::run(&args),
         "tui" => with_file(&args, 1, native_cmd::run_tui),
         "theme" => settings::run_theme(&args),
@@ -178,6 +184,10 @@ struct Args {
     port: Option<u16>,
     site: Option<String>,
     no_open: bool,
+    /// `app --install`, `app --bundle DIR`, `app --check`.
+    install: bool,
+    bundle: Option<String>,
+    check: bool,
     // `extract` options
     out: Option<String>,
     // `debug` options
@@ -217,6 +227,9 @@ impl Args {
                 // Accepted for scripts from older repX; repX is offline.
                 "--offline" | "--no-model" => {}
                 "--no-open" => a.no_open = true,
+                "--install" => a.install = true,
+                "--bundle" => a.bundle = value("--bundle"),
+                "--check" => a.check = true,
                 "-o" | "--out" => a.out = value("--out"),
                 "--min" => {
                     a.min = value("--min").and_then(|v| parse_num(&mut a.errors, "--min", &v))
@@ -1405,6 +1418,8 @@ USAGE
 WORK IN
   gui [file]              the workspace, in your browser, on this computer
   gui --project NAME      with a project: several files and their work
+  app [file]              the workspace in a window of its own (takes --project too)
+  app --install           add repX to Applications (macOS) or the app menu (Linux)
   tui <file>              the same in a terminal
   project new NAME [FILE...] | list | add NAME FILE... | show NAME
 

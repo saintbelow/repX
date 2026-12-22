@@ -471,6 +471,10 @@ export const ICONS = {
 "assemble": [
 "M14 4l6 6-10 10H4v-6zM12 6l6 6",
 "M4 14l6 6H4z"
+],
+"power": [
+"M12 3v8.5M6.4 6.4a8 8 0 1 0 11.2 0",
+"M12 20.5a8 8 0 0 0 5.6-14.1L12 12 6.4 6.4A8 8 0 0 0 12 20.5z"
 ]
 };
 export const BADGES = {"plus": "plus", "minus": "minus", "x": "close", "check": "check", "in": "into", "out": "external", "up": "up", "down": "down", "edit": "rename", "clock": "clock", "bolt": "zap", "eye": "eye", "search": "search", "right": "right", "left": "left"};
