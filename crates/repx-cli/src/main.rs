@@ -193,6 +193,7 @@ struct Args {
     // `debug` options
     emulate: Option<String>,
     connect: Option<String>,
+    attach: Option<String>,
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
@@ -291,6 +292,7 @@ impl Args {
                     })
                 }
                 "--connect" => a.connect = value("--connect"),
+                "--attach" => a.attach = value("--attach"),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1432,6 +1434,7 @@ RUN IT
   debug <file> --emulate FUNC [NUMBER]...    run one function inside repX; it can
                                  step backwards, and nothing runs for real
   debug <file> --connect HOST:PORT           use gdbserver, QEMU or a probe
+  debug <file> --attach PID      debug a running program (Windows)
 
 READ CODE
   funcs <file> [filter]   functions

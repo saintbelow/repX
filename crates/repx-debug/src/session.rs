@@ -1385,6 +1385,9 @@ impl Session {
         if self.status == Status::Running {
             return Err("pause the program first".into());
         }
+        if self.live.is_none() {
+            return Err("this needs a live process".into());
+        }
         if self.machine.is_some() {
             return Err("this shows the live process; rejoin it first".into());
         }

@@ -23,6 +23,9 @@ const PROCESS_WOW64_INFORMATION: u32 = 26;
 const THREAD_BASIC_INFORMATION: u32 = 0;
 const DUPLICATE_SAME_ACCESS: u32 = 2;
 const FILE_TYPE_DISK: u32 = 1;
+const STARTF_USESTDHANDLES: u32 = 0x100;
+/// STD_INPUT_HANDLE, STD_OUTPUT_HANDLE and STD_ERROR_HANDLE.
+const STD_HANDLES: [u32; 3] = [-10i32 as u32, -11i32 as u32, -12i32 as u32];
 const INT3: u8 = 0xCC;
 
 #[link(name = "kernel32")]
@@ -104,6 +107,7 @@ extern "system" {
         options: u32,
     ) -> i32;
     fn GetCurrentProcess() -> Handle;
+    fn GetStdHandle(which: u32) -> Handle;
     fn GetFileType(file: Handle) -> u32;
     fn GetProcessId(process: Handle) -> u32;
     fn GetThreadId(thread: Handle) -> u32;
@@ -395,11 +399,29 @@ impl Debuggee {
     }
 
     fn launch(path: &str, args: &[String]) -> Result<Debuggee, String> {
-        let exe = plain_path(path);
+        let full = std::fs::canonicalize(path)
+            .map_or_else(|_| path.to_string(), |p| p.to_string_lossy().into_owned());
+        let exe = plain_path(&full);
         let app = wide(&exe);
         let mut line = wide(&command_line(&exe, args));
         let mut si = StartupInfo::zeroed();
         si.cb = std::mem::size_of::<StartupInfo>() as u32;
+        // The program gets repX's input and output, as copies it inherits,
+        // whatever they are: a console, a pipe or a file.
+        // SAFETY: plain calls on repX's own handles.
+        let me = unsafe { GetCurrentProcess() };
+        let mut copies = [0 as Handle; 3];
+        for (k, which) in STD_HANDLES.iter().enumerate() {
+            // SAFETY: as above; a missing handle stays 0.
+            let h = unsafe { GetStdHandle(*which) };
+            if h != 0 && h != -1 {
+                // SAFETY: an inheritable copy, closed below.
+                unsafe { DuplicateHandle(me, h, me, &mut copies[k], 0, 1, DUPLICATE_SAME_ACCESS) };
+            }
+        }
+        si.flags = STARTF_USESTDHANDLES;
+        (si.std_input, si.std_output, si.std_error) =
+            (copies[0] as u64, copies[1] as u64, copies[2] as u64);
         let mut pi = ProcessInformation::zeroed();
         // SAFETY: the strings end in NUL, the command line is writable as
         // CreateProcessW needs, and the structures have the system's layout.
@@ -409,7 +431,7 @@ impl Debuggee {
                 line.as_mut_ptr(),
                 std::ptr::null(),
                 std::ptr::null(),
-                0,
+                1,
                 DEBUG_ONLY_THIS_PROCESS | CREATE_NEW_PROCESS_GROUP,
                 std::ptr::null(),
                 std::ptr::null(),
@@ -417,8 +439,13 @@ impl Debuggee {
                 &mut pi,
             )
         };
+        let e = last_error();
+        for h in copies.into_iter().filter(|h| *h != 0) {
+            // SAFETY: the copies made above; the program has its own.
+            unsafe { CloseHandle(h) };
+        }
         if ok == 0 {
-            return Err(format!("could not start {exe}: {}", last_error()));
+            return Err(format!("could not start {exe}: {e}"));
         }
         // SAFETY: CreateProcessW gave this handle; the debug events give
         // another for the thread.

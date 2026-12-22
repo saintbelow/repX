@@ -33,7 +33,30 @@ fn catch_interrupts() {
     }
 }
 
-#[cfg(not(unix))]
+/// On Windows the console calls a handler on a thread of its own; the
+/// program being debugged was started without Ctrl C of its own.
+#[cfg(windows)]
+fn catch_interrupts() {
+    extern "system" fn on_control(kind: u32) -> i32 {
+        if kind != 0 {
+            return 0; // Ctrl Break and closing go on as usual
+        }
+        if INTERRUPTED.swap(true, Ordering::SeqCst) {
+            std::process::exit(130);
+        }
+        1
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetConsoleCtrlHandler(handler: extern "system" fn(u32) -> i32, add: i32) -> i32;
+    }
+    // SAFETY: the handler only touches an atomic, or ends repX.
+    unsafe {
+        SetConsoleCtrlHandler(on_control, 1);
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 fn catch_interrupts() {}
 
 const COMMANDS: &str = "\
@@ -45,6 +68,9 @@ const COMMANDS: &str = "\
   x  mem ADDR [LEN]    memory           set REG VALUE  change a register
   watch ADDR [SIZE]    stop on writes   write ADDR HEX change memory
   fork                 try it in the emulator, from here     join  drop the fork
+  regions  seh  handles  events   memory map, exception handlers, handles, debug events
+  hide                 clear what tells the program it's debugged   (Windows)
+  swallow              don't pass this exception to the program     detach  let it run
   bk back              undo a step      rw rewind      undo to a breakpoint or the start
   ans VALUE            return value for a library call the emulator can't make
   q  quit              PLACE is a name or address; ADDR also takes a register";
@@ -155,6 +181,35 @@ impl Prompt {
         for r in j.get(key).and_then(Json::as_array).unwrap_or(&[]) {
             let [a, b, c] = columns.map(|k| Self::field(r, k));
             println!("  {a:<18} {b:<20} {}", design::paint("muted", &c));
+        }
+    }
+
+    /// A view's rows, one line each, with its note and how it ended.
+    fn rows(j: &Json) {
+        if let Some(n) = j.get("note").and_then(Json::as_str) {
+            println!("  {}", design::paint("muted", n));
+        }
+        for r in j.get("rows").and_then(Json::as_array).unwrap_or(&[]) {
+            let line = match r {
+                Json::Object(f) => f
+                    .iter()
+                    .filter(|(_, v)| !matches!(v, Json::Null) && v.as_str() != Some(""))
+                    .map(|(k, v)| {
+                        format!("{k}={}", v.as_str().map_or(v.to_string(), str::to_string))
+                    })
+                    .collect::<Vec<_>>()
+                    .join("  "),
+                v => v.as_str().map_or(v.to_string(), str::to_string),
+            };
+            println!("  {line}");
+        }
+        for k in ["count", "end", "addr", "old", "swallowed", "detached"] {
+            if let Some(v) = j.get(k) {
+                println!(
+                    "  {k}: {}",
+                    v.as_str().map_or(v.to_string(), str::to_string)
+                );
+            }
         }
     }
 
@@ -308,6 +363,18 @@ impl Prompt {
                 self.s.request(&self.a, &r)?;
                 return Ok(true);
             }
+            "regions" | "map" | "seh" | "handles" | "events" | "log" | "hide" | "swallow"
+            | "detach" => {
+                let act = match arg(0) {
+                    "map" => "regions",
+                    "log" => "events",
+                    a => a,
+                };
+                let r = Json::Object(vec![("act".into(), Json::str(act))]);
+                let j = self.s.request(&self.a, &r)?;
+                Self::rows(&j);
+                return Ok(act != "detach");
+            }
             "ans" | "answer" => {
                 self.s
                     .answer_import(parse_number(arg(1)).ok_or("usage: ans VALUE")?)?;
@@ -355,6 +422,11 @@ pub fn run_debug(bytes: &[u8], args: &Args) -> ExitCode {
         }
     } else if let Some(to) = &args.connect {
         Session::connect(&a, to)
+    } else if let Some(pid) = &args.attach {
+        pid.parse::<u32>()
+            .map_err(|_| format!("{pid} is not a process id"))
+            .and_then(repx_debug::target::attach)
+            .and_then(|t| Session::live(&a, t))
     } else {
         let mut words = args.positional[2..].to_vec();
         words.extend(args.rest.iter().cloned());

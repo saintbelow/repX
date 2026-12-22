@@ -1,5 +1,7 @@
 /* A varied workload for crates/repx-debug/examples/audit.rs: each stage() call
-   starts a different kind of code, much of it in the system's own library. */
+   starts a different kind of code, much of it in the system's own library.
+   On Windows (clang, MSVC's runtime) stage() is exported, because a PE keeps
+   no symbols, and 128-bit division, which that runtime lacks, is left out. */
 #include <ctype.h>
 #include <setjmp.h>
 #include <stdatomic.h>
@@ -8,7 +10,13 @@
 #include <string.h>
 #include <time.h>
 
-__attribute__((noinline)) void stage(int n) { __asm__ volatile("" ::"r"(n)); }
+#ifdef _WIN32
+#define FOUND __declspec(dllexport)
+#else
+#define FOUND
+#endif
+
+FOUND __attribute__((noinline)) void stage(int n) { __asm__ volatile("" ::"r"(n)); }
 static volatile unsigned long long sink;
 static int by_value(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
 static int kind(int c) {
@@ -43,9 +51,19 @@ int main(void) {
   sink += crc((unsigned char *)text, 200);
   for (const char *s = "now is the time. 0 for 9 good"; *s; s++) sink += kind(*s);
   stage(6);
+#if defined(__SIZEOF_INT128__) && !defined(_WIN32)
   unsigned __int128 w = 1;
   for (unsigned long long i = 1; i < 40; i++) w = w * (i | 0x100000001ull) + (w >> 64) % i;
   sink += (unsigned long long)(w >> 64) / 977 + (long long)w % 12345;
+#else
+  unsigned long long w = 1, h = 0;
+  for (unsigned long long i = 1; i < 40; i++) {
+    unsigned long long m = i | 0x100000001ull, lo = (w & 0xffffffffu) * (m & 0xffffffffu);
+    h = h * m + (w >> 32) * (m >> 32) + (lo >> 63) + h % i;
+    w = w * m + h % i;
+  }
+  sink += h / 977 + (long long)w % 12345;
+#endif
   stage(7);
   struct packed k = {5, 1000, 99999, -3, -300};
   for (int i = 0; i < 50; i++) { k.a++; k.b -= k.a; k.c ^= k.b << 3; k.d += k.c; k.e = (short)(k.e * k.d); }
