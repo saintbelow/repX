@@ -247,6 +247,8 @@ main#desk { display: flex; flex-direction: column; gap: var(--gap); min-height: 
 .dock-ghost { position: fixed; left: 0; top: 0; z-index: 1001; pointer-events: none; padding: 4px 10px; border-radius: var(--radius-s); background: var(--accent); color: var(--ink); font: 600 12px var(--ui); box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
 .dock-float { position: absolute; z-index: 40; display: flex; flex-direction: column; min-width: 200px; min-height: 120px; resize: both; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: 0 24px 60px rgb(0 0 0 / .35); }
 .dock-group.max { position: absolute; inset: 0; z-index: 30; }
+/* A panel made full size hides the rest, rather than floating over them. */
+#dockhost.has-max .dock-group:not(.max), #dockhost.has-max .dock-gutter { visibility: hidden; }
 #side { display: flex; flex-direction: column; }
 .pane ul { list-style: none; margin: 0; padding: 0; } .pane li { padding: 2px 0; overflow-wrap: anywhere; }
 #pane-details > section, #pane-debugger > :is(section, form), #pane-registers > section, #pane-callstack > section { padding: 12px 13px; border-bottom: 1px solid var(--line); }

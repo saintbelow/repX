@@ -532,10 +532,14 @@ export class Work {
 
   /** The welcome card: recent projects and how to start. */
   async welcome(card) {
-    const box = card.querySelector(".recent") || el("div", "recent");
+    // One block, made now: the welcome can be asked for twice at once.
+    let box = card.querySelector(".recent");
+    if (!box) { box = el("div", "recent"); card.append(box); }
+    const mine = (this.welcomes = (this.welcomes || 0) + 1);
     box.replaceChildren();
     if (!this.canProject) return;
     const recent = await this.recent();
+    if (mine !== this.welcomes) return; // a later call fills it
     const acts = el("div", "actions", this.ui.button("New project…", () => this.newProject(), "project"), this.ui.button("Open project…", () => this.openProject(), "open"));
     box.append(acts);
     if (recent.length) {
@@ -546,7 +550,6 @@ export class Work {
         return el("li", "", b);
       })));
     }
-    if (!box.isConnected) card.append(box);
     enter(box, { y: 16 });
   }
 }

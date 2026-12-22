@@ -143,6 +143,11 @@
 
 ### Fixed
 
+- A list item's menu opened in the window's corner: the ⋯ was measured after the
+  list had drawn its rows again. It now opens beside the item.
+- The start screen could show New project and the recent projects twice.
+- A panel made full size let the panels behind it show through.
+
 - Continuing after a signal now hands it to the program, as a debugger should;
   before, it was dropped, so a program that faulted faulted again.
 - Errors from the debugger while a session runs are shown; before, they were

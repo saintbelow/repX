@@ -186,10 +186,12 @@ const list = new VList($("list"), (r) => {
   e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "") + (r.value ? ` = ${r.value}` : "") + (r.tags ? ` · ${r.tags}` : "");
   return e;
 }, (i, how, _link, e) => {
+  // Measure the ⋯ before selecting: selecting draws the rows again.
+  const where = how === "more" ? e.target.closest(".more").getBoundingClientRect() : null;
   list.select(i);
   if (how === "key") return;
   const r = list.rows[i];
-  if (how === "more") return quiet(itemMenu(e.target.closest(".more").getBoundingClientRect(), r));
+  if (how === "more") return quiet(itemMenu(where, r));
   if (r.project) quiet(work.switchTo(r.addr).catch((e) => toast(e.message, { icon: "warn", kind: "bad" })));
   else quiet(openItem(r, how));
 });
@@ -1506,6 +1508,7 @@ window.repxGo = (q, how) => go(q, how);
 window.repxLayouts = () => Object.keys(layouts);
 window.repxLayout = (n) => useLayout(n);
 window.repxShow = (id) => dock.show(id);
+window.repxTheme = (id) => setTheme(id, true);
 window.repxGraph = (z) => { if (z) graph.zoom(z); return { z: graph.z, nodes: graph.g.nodes.length, overview: !!graph.overview }; };
 
 // ---- keys, by the keymap the analyst chose ----

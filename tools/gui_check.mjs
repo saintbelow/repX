@@ -28,7 +28,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- a browser over the DevTools protocol ----
 
-export async function browser(url, { width = 1480, height = 920 } = {}) {
+export async function browser(url, { width = 1480, height = 920, scale = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "repx-chrome-"));
   const port = 9300 + Math.floor(Math.random() * 600);
   const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", ...(process.env.CI ? ["--no-sandbox"] : []), `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
@@ -41,9 +41,10 @@ export async function browser(url, { width = 1480, height = 920 } = {}) {
   const ws = new WebSocket(tabs[0].webSocketDebuggerUrl);
   await new Promise((r, x) => { ws.addEventListener("open", r); ws.addEventListener("error", x); });
   let id = 0;
-  const waiting = new Map(), errors = [];
+  const waiting = new Map(), errors = [], listeners = new Map();
   ws.addEventListener("message", (m) => {
     const d = JSON.parse(m.data);
+    if (d.method) for (const f of listeners.get(d.method) || []) f(d.params);
     if (d.id && waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); }
     if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
     if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push("console: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
@@ -51,7 +52,7 @@ export async function browser(url, { width = 1480, height = 920 } = {}) {
   const send = (method, params = {}) => new Promise((r) => { const n = ++id; waiting.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
   await send("Runtime.enable");
   await send("Page.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
   const js = async (expr) => {
     const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
     const x = r.result?.exceptionDetails;
@@ -60,6 +61,8 @@ export async function browser(url, { width = 1480, height = 920 } = {}) {
   };
   const page = {
     errors, send, js,
+    /** Hear a DevTools event, such as Page.screencastFrame. */
+    on(method, f) { listeners.set(method, [...(listeners.get(method) || []), f]); },
     async go(u) { await send("Page.navigate", { url: u }); },
     async wait(expr, ms = 20000) {
       const t = Date.now();
@@ -884,9 +887,11 @@ scenario("items", async (p) => {
   await p.click(".rx-menu:popover-open button", "Go to where it's used");
   await p.wait("document.getElementById('name').textContent === 'main'");
   assert((await shown("listing")) && !(await shown("hex")), "where it's used is shown in the listing");
-  // The ⋯ button has the same menu, with the bytes too.
+  // The ⋯ button has the same menu, with the bytes too, beside the item.
   await p.js(`${row}.querySelector('.more').click()`);
   await menuSays("Show its bytes");
+  const beside = await p.js(`(() => { const m = document.querySelector('.rx-menu:popover-open').getBoundingClientRect(), r = ${row}.getBoundingClientRect(); return Math.abs(m.top - r.bottom) < 60 || Math.abs(m.bottom - r.top) < 60; })()`);
+  assert(beside, "the menu opens beside its item");
   await p.click(".rx-menu:popover-open button", "Show its bytes");
   await p.wait("document.getElementById('hex').offsetParent !== null");
   // Right-click on a function: open it in another view.
