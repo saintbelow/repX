@@ -34,8 +34,9 @@ against a target of 10,000. A feature counts as ready only when a test proves it
   and edit functions, repeatable and block comments, stack variables, patched
   bytes window, colours, and the pseudo-C actions (split, map and retype
   variables)
-- [ ] Phase 2: the debugger as far as x64dbg goes
-- [ ] Phase 3: more formats and CPUs
+- [ ] Phase 2: the debugger as far as x64dbg goes, Windows included; more file
+  formats; and many more CPUs, from Ghidra's SLEIGH processor specifications
+- [x] Phase 3: merged into phase 2
 - [ ] Phase 4: analyzers: library signatures, RTTI, exception data, language
   metadata
 - [ ] Phase 5: scripting, import and export, diffing

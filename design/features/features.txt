@@ -94,67 +94,67 @@ formats | Archives with lying headers are errors | test:lying_headers_are_errors
 formats | Damaged files never panic | test:damaged_files_never_panic |
 
 # ---- formats: planned (phase 3) ----
-formats | PE imports by name and ordinal | phase 3 | IDA Imports
-formats | PE delay-load imports | phase 3 | Ghidra PE delay imports
-formats | PE bound imports | phase 3 |
-formats | PE exports with forwarders | phase 3 | IDA Exports
-formats | PE base relocations | phase 3 | Ghidra Relocation Table
-formats | PE TLS directory and callbacks | phase 3 | IDA TLS callbacks
-formats | PE load configuration and CFG tables | phase 3 |
-formats | PE exception directory (.pdata unwind info) | phase 3 |
-formats | PE debug directory and CodeView PDB path | phase 3 |
-formats | PE Authenticode certificates | phase 3 |
-formats | PE Rich header | phase 3 |
-formats | PE resources: tree | phase 3 | Resource Hacker
-formats | PE resources: version information | phase 3 |
-formats | PE resources: manifests | phase 3 |
-formats | PE resources: icons and bitmaps | phase 3 |
-formats | PE resources: string tables | phase 3 |
-formats | PE resources: dialogs and menus | phase 3 |
-formats | PE overlay data | phase 3 |
-formats | PE checksum verification | phase 3 |
-formats | .NET CLR header | phase 3 | dnSpy
-formats | .NET metadata tables | phase 3 |
-formats | .NET IL method bodies | phase 3 |
-formats | ELF dynamic section | phase 3 |
-formats | ELF symbol versions | phase 3 |
-formats | ELF GNU hash table | phase 3 |
-formats | ELF notes: build id, ABI tag, properties | phase 3 |
-formats | ELF relocations for x86-64 | phase 3 |
-formats | ELF relocations for AArch64 | phase 3 |
-formats | ELF relocations for i386 | phase 3 |
-formats | ELF relocations for ARM | phase 3 |
-formats | ELF relocations for MIPS | phase 3 |
-formats | ELF relocations for RISC-V | phase 3 |
-formats | ELF .init_array and .fini_array | phase 3 |
-formats | ELF .eh_frame and .eh_frame_hdr | phase 3 |
-formats | ELF core dumps | phase 3 |
-formats | Linux kernel modules (.ko) | phase 3 |
-formats | Mach-O chained fixups | phase 3 |
-formats | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 3 |
-formats | Mach-O export trie | phase 3 |
-formats | Mach-O function starts | phase 3 |
-formats | Mach-O data in code | phase 3 |
-formats | Mach-O entitlements | phase 3 |
-formats | Mach-O code directory hashes | phase 3 |
-formats | Mach-O Objective-C classes and methods | phase 3 |
-formats | Mach-O Objective-C selectors and protocols | phase 3 |
-formats | Mach-O Swift metadata | phase 3 |
-formats | dyld shared cache | phase 3 |
-formats | Java class files | phase 3 | JADX
-formats | Android DEX | phase 3 | JADX
-formats | Android APK manifest (binary XML) | phase 3 |
-formats | Android boot images | phase 3 |
-formats | Intel HEX | phase 3 | IDA Intel HEX loader
-formats | Motorola S-record | phase 3 |
-formats | U-Boot uImage | phase 3 |
-formats | UEFI firmware volumes | phase 3 |
-formats | UEFI PE images (TE) | phase 3 |
-formats | Raw firmware with a chosen base | phase 3 |
-formats | Mini-dumps (Windows .dmp) | phase 3 |
-formats | 7z and xz archives | phase 3 |
-formats | bzip2 | phase 3 |
-formats | Zstandard | phase 3 |
+formats | PE imports by name and ordinal | phase 2 | IDA Imports
+formats | PE delay-load imports | phase 2 | Ghidra PE delay imports
+formats | PE bound imports | phase 2 |
+formats | PE exports with forwarders | phase 2 | IDA Exports
+formats | PE base relocations | phase 2 | Ghidra Relocation Table
+formats | PE TLS directory and callbacks | phase 2 | IDA TLS callbacks
+formats | PE load configuration and CFG tables | phase 2 |
+formats | PE exception directory (.pdata unwind info) | phase 2 |
+formats | PE debug directory and CodeView PDB path | phase 2 |
+formats | PE Authenticode certificates | phase 2 |
+formats | PE Rich header | phase 2 |
+formats | PE resources: tree | phase 2 | Resource Hacker
+formats | PE resources: version information | phase 2 |
+formats | PE resources: manifests | phase 2 |
+formats | PE resources: icons and bitmaps | phase 2 |
+formats | PE resources: string tables | phase 2 |
+formats | PE resources: dialogs and menus | phase 2 |
+formats | PE overlay data | phase 2 |
+formats | PE checksum verification | phase 2 |
+formats | .NET CLR header | phase 2 | dnSpy
+formats | .NET metadata tables | phase 2 |
+formats | .NET IL method bodies | phase 2 |
+formats | ELF dynamic section | phase 2 |
+formats | ELF symbol versions | phase 2 |
+formats | ELF GNU hash table | phase 2 |
+formats | ELF notes: build id, ABI tag, properties | phase 2 |
+formats | ELF relocations for x86-64 | phase 2 |
+formats | ELF relocations for AArch64 | phase 2 |
+formats | ELF relocations for i386 | phase 2 |
+formats | ELF relocations for ARM | phase 2 |
+formats | ELF relocations for MIPS | phase 2 |
+formats | ELF relocations for RISC-V | phase 2 |
+formats | ELF .init_array and .fini_array | phase 2 |
+formats | ELF .eh_frame and .eh_frame_hdr | phase 2 |
+formats | ELF core dumps | phase 2 |
+formats | Linux kernel modules (.ko) | phase 2 |
+formats | Mach-O chained fixups | phase 2 |
+formats | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 2 |
+formats | Mach-O export trie | phase 2 |
+formats | Mach-O function starts | phase 2 |
+formats | Mach-O data in code | phase 2 |
+formats | Mach-O entitlements | phase 2 |
+formats | Mach-O code directory hashes | phase 2 |
+formats | Mach-O Objective-C classes and methods | phase 2 |
+formats | Mach-O Objective-C selectors and protocols | phase 2 |
+formats | Mach-O Swift metadata | phase 2 |
+formats | dyld shared cache | phase 2 |
+formats | Java class files | phase 2 | JADX
+formats | Android DEX | phase 2 | JADX
+formats | Android APK manifest (binary XML) | phase 2 |
+formats | Android boot images | phase 2 |
+formats | Intel HEX | phase 2 | IDA Intel HEX loader
+formats | Motorola S-record | phase 2 |
+formats | U-Boot uImage | phase 2 |
+formats | UEFI firmware volumes | phase 2 |
+formats | UEFI PE images (TE) | phase 2 |
+formats | Raw firmware with a chosen base | phase 2 |
+formats | Mini-dumps (Windows .dmp) | phase 2 |
+formats | 7z and xz archives | phase 2 |
+formats | bzip2 | phase 2 |
+formats | Zstandard | phase 2 |
 
 # ---- cpus ----
 cpus | x86-64 instruction lengths agree with LLVM | test:x86_encodings | IDA x86 processor module
@@ -162,22 +162,22 @@ cpus | AArch64 instructions agree with LLVM | test:aarch64_encodings | IDA ARM64
 cpus | Decoders never panic on random bytes | test:decoders_survive_random_bytes |
 cpus | WebAssembly instructions with depth and names | test:disassembles_with_depth_names_and_offsets |
 cpus | Raw code with a chosen architecture | test:raw_code_needs_an_architecture |
-cpus | 32-bit ARM | phase 3 | IDA ARM; Ghidra ARM
-cpus | Thumb and Thumb-2 | phase 3 |
-cpus | MIPS32 | phase 3 |
-cpus | MIPS64 | phase 3 |
-cpus | RISC-V RV32I and RV64I | phase 3 |
-cpus | RISC-V M, A, F, D extensions | phase 3 |
-cpus | RISC-V compressed instructions | phase 3 |
-cpus | RISC-V vector extension | phase 3 |
-cpus | PowerPC 32 and 64 | phase 3 |
-cpus | x86 AVX-512 | phase 3 |
-cpus | x86 AMX | phase 3 |
-cpus | AArch64 SVE and SVE2 | phase 3 |
-cpus | AArch64 SME | phase 3 |
-cpus | 8051 | phase 3 |
-cpus | AVR | phase 3 |
-cpus | Xtensa | phase 3 |
+cpus | 32-bit ARM | phase 2 | IDA ARM; Ghidra ARM
+cpus | Thumb and Thumb-2 | phase 2 |
+cpus | MIPS32 | phase 2 |
+cpus | MIPS64 | phase 2 |
+cpus | RISC-V RV32I and RV64I | phase 2 |
+cpus | RISC-V M, A, F, D extensions | phase 2 |
+cpus | RISC-V compressed instructions | phase 2 |
+cpus | RISC-V vector extension | phase 2 |
+cpus | PowerPC 32 and 64 | phase 2 |
+cpus | x86 AVX-512 | phase 2 |
+cpus | x86 AMX | phase 2 |
+cpus | AArch64 SVE and SVE2 | phase 2 |
+cpus | AArch64 SME | phase 2 |
+cpus | 8051 | phase 2 |
+cpus | AVR | phase 2 |
+cpus | Xtensa | phase 2 |
 
 # ---- analysis ----
 analysis | Functions from symbols, unwind data and flow | test:native_code_is_disassembled_with_names_resolved | IDA auto-analysis
@@ -411,3 +411,6 @@ windows | Defined data, with type and value | gui:data | Ghidra Defined Data
 windows | Structures | gui:structures | IDA Structures
 windows | Enums | gui:structures | IDA Enums
 windows | Right-click menu in the bytes | gui:data |
+
+# Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
+# (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.

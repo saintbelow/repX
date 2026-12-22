@@ -2031,367 +2031,367 @@ export const FEATURES = [
 {
 "area": "formats",
 "name": "PE imports by name and ordinal",
-"phase": 3,
+"phase": 2,
 "m": "IDA Imports"
 },
 {
 "area": "formats",
 "name": "PE delay-load imports",
-"phase": 3,
+"phase": 2,
 "m": "Ghidra PE delay imports"
 },
 {
 "area": "formats",
 "name": "PE bound imports",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE exports with forwarders",
-"phase": 3,
+"phase": 2,
 "m": "IDA Exports"
 },
 {
 "area": "formats",
 "name": "PE base relocations",
-"phase": 3,
+"phase": 2,
 "m": "Ghidra Relocation Table"
 },
 {
 "area": "formats",
 "name": "PE TLS directory and callbacks",
-"phase": 3,
+"phase": 2,
 "m": "IDA TLS callbacks"
 },
 {
 "area": "formats",
 "name": "PE load configuration and CFG tables",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE exception directory (.pdata unwind info)",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE debug directory and CodeView PDB path",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE Authenticode certificates",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE Rich header",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: tree",
-"phase": 3,
+"phase": 2,
 "m": "Resource Hacker"
 },
 {
 "area": "formats",
 "name": "PE resources: version information",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: manifests",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: icons and bitmaps",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: string tables",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: dialogs and menus",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE overlay data",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE checksum verification",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": ".NET CLR header",
-"phase": 3,
+"phase": 2,
 "m": "dnSpy"
 },
 {
 "area": "formats",
 "name": ".NET metadata tables",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": ".NET IL method bodies",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF dynamic section",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF symbol versions",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF GNU hash table",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF notes: build id, ABI tag, properties",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for x86-64",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for AArch64",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for i386",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for ARM",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for MIPS",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for RISC-V",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF .init_array and .fini_array",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF .eh_frame and .eh_frame_hdr",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF core dumps",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Linux kernel modules (.ko)",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O chained fixups",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O dyld info opcodes (rebase, bind, lazy, weak)",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O export trie",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O function starts",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O data in code",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O entitlements",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O code directory hashes",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O Objective-C classes and methods",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O Objective-C selectors and protocols",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O Swift metadata",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "dyld shared cache",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Java class files",
-"phase": 3,
+"phase": 2,
 "m": "JADX"
 },
 {
 "area": "formats",
 "name": "Android DEX",
-"phase": 3,
+"phase": 2,
 "m": "JADX"
 },
 {
 "area": "formats",
 "name": "Android APK manifest (binary XML)",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Android boot images",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Intel HEX",
-"phase": 3,
+"phase": 2,
 "m": "IDA Intel HEX loader"
 },
 {
 "area": "formats",
 "name": "Motorola S-record",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "U-Boot uImage",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "UEFI firmware volumes",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "UEFI PE images (TE)",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Raw firmware with a chosen base",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mini-dumps (Windows .dmp)",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "7z and xz archives",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "bzip2",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "formats",
 "name": "Zstandard",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
@@ -2427,97 +2427,97 @@ export const FEATURES = [
 {
 "area": "cpus",
 "name": "32-bit ARM",
-"phase": 3,
+"phase": 2,
 "m": "IDA ARM; Ghidra ARM"
 },
 {
 "area": "cpus",
 "name": "Thumb and Thumb-2",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "MIPS32",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "MIPS64",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "RISC-V RV32I and RV64I",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "RISC-V M, A, F, D extensions",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "RISC-V compressed instructions",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "RISC-V vector extension",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "PowerPC 32 and 64",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "x86 AVX-512",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "x86 AMX",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "AArch64 SVE and SVE2",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "AArch64 SME",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "8051",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "AVR",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
 "area": "cpus",
 "name": "Xtensa",
-"phase": 3,
+"phase": 2,
 "m": ""
 },
 {
@@ -4931,6 +4931,126 @@ export const FEATURES = [
 "name": "Tools ▸ Hex converter",
 "phase": 5,
 "m": "x64dbg Calculator"
+},
+{
+"area": "commands",
+"name": "Debug/Trace ▸ Trace into beyond a module",
+"phase": 2,
+"m": "x64dbg Trace ▸ Trace into into"
+},
+{
+"area": "commands",
+"name": "Debug/Trace ▸ Run trace with a log file",
+"phase": 2,
+"m": "x64dbg Trace ▸ Log"
+},
+{
+"area": "commands",
+"name": "Debug/Trace ▸ Trace coverage of every module",
+"phase": 2,
+"m": "x64dbg Trace ▸ Trace coverage"
+},
+{
+"area": "commands",
+"name": "Debug/Trace ▸ Step over until a return",
+"phase": 2,
+"m": "x64dbg Run till return (Ctrl F9)"
+},
+{
+"area": "commands",
+"name": "Debug/Trace ▸ Step until user code",
+"phase": 2,
+"m": "x64dbg Run to user code"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Pause on the first instruction of every new thread",
+"phase": 2,
+"m": "x64dbg Options ▸ Events ▸ Thread start"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Pause when a library loads",
+"phase": 2,
+"m": "x64dbg Options ▸ Events ▸ DLL load"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Pause at the entry point",
+"phase": 2,
+"m": "x64dbg Options ▸ Events ▸ Entry breakpoint"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Pause at TLS callbacks",
+"phase": 2,
+"m": "x64dbg Options ▸ Events ▸ TLS callbacks"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Copy the call stack",
+"phase": 2,
+"m": "x64dbg Call Stack ▸ Copy"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Copy registers",
+"phase": 2,
+"m": "x64dbg Registers ▸ Copy all"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Copy a dump selection as C bytes",
+"phase": 2,
+"m": "x64dbg Dump ▸ Copy ▸ C array"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Edit memory as text",
+"phase": 2,
+"m": "x64dbg Dump ▸ Binary ▸ Edit"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Goto expression in dump",
+"phase": 2,
+"m": "x64dbg Dump ▸ Go to ▸ Expression (Ctrl G)"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Bookmarks in the dump",
+"phase": 2,
+"m": "x64dbg Dump ▸ Bookmark"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Comments while debugging, kept in the project",
+"phase": 2,
+"m": "x64dbg comments database"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Labels while debugging, kept in the project",
+"phase": 2,
+"m": "x64dbg labels database"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Command line for debugger commands",
+"phase": 2,
+"m": "x64dbg command bar"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Log window",
+"phase": 2,
+"m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Source view with DWARF lines",
+"phase": 2,
+"m": "x64dbg Source"
 },
 {
 "area": "commands",

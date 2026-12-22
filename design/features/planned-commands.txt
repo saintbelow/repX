@@ -192,3 +192,23 @@
 5 | Tools | Checksums of a range | Ghidra Checksum Generator
 5 | Tools | Entropy graph | Ghidra Entropy
 5 | Tools | Hex converter | x64dbg Calculator
+2 | Debug/Trace | Trace into beyond a module | x64dbg Trace ▸ Trace into into
+2 | Debug/Trace | Run trace with a log file | x64dbg Trace ▸ Log
+2 | Debug/Trace | Trace coverage of every module | x64dbg Trace ▸ Trace coverage
+2 | Debug/Trace | Step over until a return | x64dbg Run till return (Ctrl F9)
+2 | Debug/Trace | Step until user code | x64dbg Run to user code
+2 | Debug | Pause on the first instruction of every new thread | x64dbg Options ▸ Events ▸ Thread start
+2 | Debug | Pause when a library loads | x64dbg Options ▸ Events ▸ DLL load
+2 | Debug | Pause at the entry point | x64dbg Options ▸ Events ▸ Entry breakpoint
+2 | Debug | Pause at TLS callbacks | x64dbg Options ▸ Events ▸ TLS callbacks
+2 | Debug | Copy the call stack | x64dbg Call Stack ▸ Copy
+2 | Debug | Copy registers | x64dbg Registers ▸ Copy all
+2 | Debug | Copy a dump selection as C bytes | x64dbg Dump ▸ Copy ▸ C array
+2 | Debug | Edit memory as text | x64dbg Dump ▸ Binary ▸ Edit
+2 | Debug | Goto expression in dump | x64dbg Dump ▸ Go to ▸ Expression (Ctrl G)
+2 | Debug | Bookmarks in the dump | x64dbg Dump ▸ Bookmark
+2 | Debug | Comments while debugging, kept in the project | x64dbg comments database
+2 | Debug | Labels while debugging, kept in the project | x64dbg labels database
+2 | Debug | Command line for debugger commands | x64dbg command bar
+2 | Debug | Log window | x64dbg Log
+2 | Debug | Source view with DWARF lines | x64dbg Source

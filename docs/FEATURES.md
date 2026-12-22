@@ -12,11 +12,11 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**342 ready, 386 planned so far, toward 10,000.**
+**342 ready, 406 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 160 | 189 | 1800 |
+| Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **342** | **386** | **10,000** |
+| **All** | **342** | **406** | **10,000** |
 
 ## Commands and actions
 
@@ -368,6 +368,26 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Debug ▸ Debug a child process | phase 2 | x64dbg Options ▸ Debug child processes |
 | Debug ▸ Take a snapshot of the process | phase 2 | IDA Debugger ▸ Take memory snapshot |
 | Debug ▸ Coverage colouring | phase 2 | Lighthouse |
+| Debug/Trace ▸ Trace into beyond a module | phase 2 | x64dbg Trace ▸ Trace into into |
+| Debug/Trace ▸ Run trace with a log file | phase 2 | x64dbg Trace ▸ Log |
+| Debug/Trace ▸ Trace coverage of every module | phase 2 | x64dbg Trace ▸ Trace coverage |
+| Debug/Trace ▸ Step over until a return | phase 2 | x64dbg Run till return (Ctrl F9) |
+| Debug/Trace ▸ Step until user code | phase 2 | x64dbg Run to user code |
+| Debug ▸ Pause on the first instruction of every new thread | phase 2 | x64dbg Options ▸ Events ▸ Thread start |
+| Debug ▸ Pause when a library loads | phase 2 | x64dbg Options ▸ Events ▸ DLL load |
+| Debug ▸ Pause at the entry point | phase 2 | x64dbg Options ▸ Events ▸ Entry breakpoint |
+| Debug ▸ Pause at TLS callbacks | phase 2 | x64dbg Options ▸ Events ▸ TLS callbacks |
+| Debug ▸ Copy the call stack | phase 2 | x64dbg Call Stack ▸ Copy |
+| Debug ▸ Copy registers | phase 2 | x64dbg Registers ▸ Copy all |
+| Debug ▸ Copy a dump selection as C bytes | phase 2 | x64dbg Dump ▸ Copy ▸ C array |
+| Debug ▸ Edit memory as text | phase 2 | x64dbg Dump ▸ Binary ▸ Edit |
+| Debug ▸ Goto expression in dump | phase 2 | x64dbg Dump ▸ Go to ▸ Expression (Ctrl G) |
+| Debug ▸ Bookmarks in the dump | phase 2 | x64dbg Dump ▸ Bookmark |
+| Debug ▸ Comments while debugging, kept in the project | phase 2 | x64dbg comments database |
+| Debug ▸ Labels while debugging, kept in the project | phase 2 | x64dbg labels database |
+| Debug ▸ Command line for debugger commands | phase 2 | x64dbg command bar |
+| Debug ▸ Log window | phase 2 | x64dbg Log |
+| Debug ▸ Source view with DWARF lines | phase 2 | x64dbg Source |
 | File ▸ Script file | phase 5 | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
 | File ▸ Script command | phase 5 | IDA File ▸ Script command (Shift F2) |
 | File ▸ Load PDB file | phase 5 | IDA File ▸ Load file ▸ PDB file |
@@ -483,67 +503,67 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | tar with pax records | ready |  |
 | Archives with lying headers are errors | ready |  |
 | Damaged files never panic | ready |  |
-| PE imports by name and ordinal | phase 3 | IDA Imports |
-| PE delay-load imports | phase 3 | Ghidra PE delay imports |
-| PE bound imports | phase 3 |  |
-| PE exports with forwarders | phase 3 | IDA Exports |
-| PE base relocations | phase 3 | Ghidra Relocation Table |
-| PE TLS directory and callbacks | phase 3 | IDA TLS callbacks |
-| PE load configuration and CFG tables | phase 3 |  |
-| PE exception directory (.pdata unwind info) | phase 3 |  |
-| PE debug directory and CodeView PDB path | phase 3 |  |
-| PE Authenticode certificates | phase 3 |  |
-| PE Rich header | phase 3 |  |
-| PE resources: tree | phase 3 | Resource Hacker |
-| PE resources: version information | phase 3 |  |
-| PE resources: manifests | phase 3 |  |
-| PE resources: icons and bitmaps | phase 3 |  |
-| PE resources: string tables | phase 3 |  |
-| PE resources: dialogs and menus | phase 3 |  |
-| PE overlay data | phase 3 |  |
-| PE checksum verification | phase 3 |  |
-| .NET CLR header | phase 3 | dnSpy |
-| .NET metadata tables | phase 3 |  |
-| .NET IL method bodies | phase 3 |  |
-| ELF dynamic section | phase 3 |  |
-| ELF symbol versions | phase 3 |  |
-| ELF GNU hash table | phase 3 |  |
-| ELF notes: build id, ABI tag, properties | phase 3 |  |
-| ELF relocations for x86-64 | phase 3 |  |
-| ELF relocations for AArch64 | phase 3 |  |
-| ELF relocations for i386 | phase 3 |  |
-| ELF relocations for ARM | phase 3 |  |
-| ELF relocations for MIPS | phase 3 |  |
-| ELF relocations for RISC-V | phase 3 |  |
-| ELF .init_array and .fini_array | phase 3 |  |
-| ELF .eh_frame and .eh_frame_hdr | phase 3 |  |
-| ELF core dumps | phase 3 |  |
-| Linux kernel modules (.ko) | phase 3 |  |
-| Mach-O chained fixups | phase 3 |  |
-| Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 3 |  |
-| Mach-O export trie | phase 3 |  |
-| Mach-O function starts | phase 3 |  |
-| Mach-O data in code | phase 3 |  |
-| Mach-O entitlements | phase 3 |  |
-| Mach-O code directory hashes | phase 3 |  |
-| Mach-O Objective-C classes and methods | phase 3 |  |
-| Mach-O Objective-C selectors and protocols | phase 3 |  |
-| Mach-O Swift metadata | phase 3 |  |
-| dyld shared cache | phase 3 |  |
-| Java class files | phase 3 | JADX |
-| Android DEX | phase 3 | JADX |
-| Android APK manifest (binary XML) | phase 3 |  |
-| Android boot images | phase 3 |  |
-| Intel HEX | phase 3 | IDA Intel HEX loader |
-| Motorola S-record | phase 3 |  |
-| U-Boot uImage | phase 3 |  |
-| UEFI firmware volumes | phase 3 |  |
-| UEFI PE images (TE) | phase 3 |  |
-| Raw firmware with a chosen base | phase 3 |  |
-| Mini-dumps (Windows .dmp) | phase 3 |  |
-| 7z and xz archives | phase 3 |  |
-| bzip2 | phase 3 |  |
-| Zstandard | phase 3 |  |
+| PE imports by name and ordinal | phase 2 | IDA Imports |
+| PE delay-load imports | phase 2 | Ghidra PE delay imports |
+| PE bound imports | phase 2 |  |
+| PE exports with forwarders | phase 2 | IDA Exports |
+| PE base relocations | phase 2 | Ghidra Relocation Table |
+| PE TLS directory and callbacks | phase 2 | IDA TLS callbacks |
+| PE load configuration and CFG tables | phase 2 |  |
+| PE exception directory (.pdata unwind info) | phase 2 |  |
+| PE debug directory and CodeView PDB path | phase 2 |  |
+| PE Authenticode certificates | phase 2 |  |
+| PE Rich header | phase 2 |  |
+| PE resources: tree | phase 2 | Resource Hacker |
+| PE resources: version information | phase 2 |  |
+| PE resources: manifests | phase 2 |  |
+| PE resources: icons and bitmaps | phase 2 |  |
+| PE resources: string tables | phase 2 |  |
+| PE resources: dialogs and menus | phase 2 |  |
+| PE overlay data | phase 2 |  |
+| PE checksum verification | phase 2 |  |
+| .NET CLR header | phase 2 | dnSpy |
+| .NET metadata tables | phase 2 |  |
+| .NET IL method bodies | phase 2 |  |
+| ELF dynamic section | phase 2 |  |
+| ELF symbol versions | phase 2 |  |
+| ELF GNU hash table | phase 2 |  |
+| ELF notes: build id, ABI tag, properties | phase 2 |  |
+| ELF relocations for x86-64 | phase 2 |  |
+| ELF relocations for AArch64 | phase 2 |  |
+| ELF relocations for i386 | phase 2 |  |
+| ELF relocations for ARM | phase 2 |  |
+| ELF relocations for MIPS | phase 2 |  |
+| ELF relocations for RISC-V | phase 2 |  |
+| ELF .init_array and .fini_array | phase 2 |  |
+| ELF .eh_frame and .eh_frame_hdr | phase 2 |  |
+| ELF core dumps | phase 2 |  |
+| Linux kernel modules (.ko) | phase 2 |  |
+| Mach-O chained fixups | phase 2 |  |
+| Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 2 |  |
+| Mach-O export trie | phase 2 |  |
+| Mach-O function starts | phase 2 |  |
+| Mach-O data in code | phase 2 |  |
+| Mach-O entitlements | phase 2 |  |
+| Mach-O code directory hashes | phase 2 |  |
+| Mach-O Objective-C classes and methods | phase 2 |  |
+| Mach-O Objective-C selectors and protocols | phase 2 |  |
+| Mach-O Swift metadata | phase 2 |  |
+| dyld shared cache | phase 2 |  |
+| Java class files | phase 2 | JADX |
+| Android DEX | phase 2 | JADX |
+| Android APK manifest (binary XML) | phase 2 |  |
+| Android boot images | phase 2 |  |
+| Intel HEX | phase 2 | IDA Intel HEX loader |
+| Motorola S-record | phase 2 |  |
+| U-Boot uImage | phase 2 |  |
+| UEFI firmware volumes | phase 2 |  |
+| UEFI PE images (TE) | phase 2 |  |
+| Raw firmware with a chosen base | phase 2 |  |
+| Mini-dumps (Windows .dmp) | phase 2 |  |
+| 7z and xz archives | phase 2 |  |
+| bzip2 | phase 2 |  |
+| Zstandard | phase 2 |  |
 
 ## CPUs and instruction sets
 
@@ -554,22 +574,22 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decoders never panic on random bytes | ready |  |
 | WebAssembly instructions with depth and names | ready |  |
 | Raw code with a chosen architecture | ready |  |
-| 32-bit ARM | phase 3 | IDA ARM; Ghidra ARM |
-| Thumb and Thumb-2 | phase 3 |  |
-| MIPS32 | phase 3 |  |
-| MIPS64 | phase 3 |  |
-| RISC-V RV32I and RV64I | phase 3 |  |
-| RISC-V M, A, F, D extensions | phase 3 |  |
-| RISC-V compressed instructions | phase 3 |  |
-| RISC-V vector extension | phase 3 |  |
-| PowerPC 32 and 64 | phase 3 |  |
-| x86 AVX-512 | phase 3 |  |
-| x86 AMX | phase 3 |  |
-| AArch64 SVE and SVE2 | phase 3 |  |
-| AArch64 SME | phase 3 |  |
-| 8051 | phase 3 |  |
-| AVR | phase 3 |  |
-| Xtensa | phase 3 |  |
+| 32-bit ARM | phase 2 | IDA ARM; Ghidra ARM |
+| Thumb and Thumb-2 | phase 2 |  |
+| MIPS32 | phase 2 |  |
+| MIPS64 | phase 2 |  |
+| RISC-V RV32I and RV64I | phase 2 |  |
+| RISC-V M, A, F, D extensions | phase 2 |  |
+| RISC-V compressed instructions | phase 2 |  |
+| RISC-V vector extension | phase 2 |  |
+| PowerPC 32 and 64 | phase 2 |  |
+| x86 AVX-512 | phase 2 |  |
+| x86 AMX | phase 2 |  |
+| AArch64 SVE and SVE2 | phase 2 |  |
+| AArch64 SME | phase 2 |  |
+| 8051 | phase 2 |  |
+| AVR | phase 2 |  |
+| Xtensa | phase 2 |  |
 
 ## Analysis
 
