@@ -96,6 +96,56 @@ pub(super) fn change(a: &Project, b: &Project) -> Option<String> {
         .or_else(|| (a.locals != b.locals).then(|| "A variable named, typed or mapped".into()))
 }
 
+/// Accesses through `var` in a line of pseudo-C: `*(u32 *)(var + 0x8)` and
+/// `*(u64 *)var`, as (offset, size, C type).
+fn accesses(line: &str, var: &str, word: u64) -> Vec<(u64, u64, String)> {
+    let mut out = Vec::new();
+    let mut rest = line;
+    while let Some(k) = rest.find("*(") {
+        rest = &rest[k + 2..];
+        let Some(close) = rest.find(" *)") else { break };
+        let ty = &rest[..close];
+        let after = &rest[close + 3..];
+        let (size, c) = match ty {
+            "u8" => (1, "unsigned char"),
+            "i8" | "char" => (1, "char"),
+            "u16" => (2, "unsigned short"),
+            "i16" => (2, "short"),
+            "u32" => (4, "unsigned int"),
+            "i32" => (4, "int"),
+            "u64" => (8, "unsigned long long"),
+            "i64" => (8, "long long"),
+            "f32" => (4, "float"),
+            "f64" => (8, "double"),
+            "char *" | "void *" => (word, "void *"),
+            _ => continue,
+        };
+        let word_end = |s: &str| {
+            s.chars()
+                .next()
+                .map_or(true, |c| !(c.is_alphanumeric() || c == '_'))
+        };
+        let off = if let Some(x) = after.strip_prefix(&format!("({var} + ")) {
+            let n: String = x
+                .chars()
+                .take_while(|c| c.is_ascii_hexdigit() || *c == 'x')
+                .collect();
+            if !x[n.len()..].starts_with(')') {
+                continue;
+            }
+            super::more::number(&n)
+        } else if after.strip_prefix(var).is_some_and(word_end) {
+            Some(0)
+        } else {
+            None
+        };
+        if let Some(o) = off.filter(|o| *o < 1 << 16) {
+            out.push((o, size, c.to_string()));
+        }
+    }
+    out
+}
+
 fn plain_text(s: &str) -> Result<String, String> {
     let s = s.trim();
     if s.len() > MAX_TEXT {
@@ -133,6 +183,7 @@ impl Workbench {
             "split" => self.split(r),
             "map-var" => self.map_var(r),
             "struct-from" => self.struct_from(r),
+            "struct-from-var" => self.struct_from_var(r),
             "fill" => self.fill(r),
             "revert" => self.revert(r),
             "import-dif" => self.import_dif(r),
@@ -846,6 +897,89 @@ impl Workbench {
         self.type_info(&obj(vec![("name", Json::str(ty))]))
     }
 
+    /// `{"do":"struct-from-var","func":…,"var":"a1","name":"conn"}`: a new
+    /// structure with a field for each access the pseudo-C makes through a
+    /// pointer variable, `*(u32 *)(a1 + 8)`, then the variable typed as a
+    /// pointer to it, as IDA's Create new struct type.
+    fn struct_from_var(&mut self, r: &Json) -> Reply {
+        let f = self.func_of(addr(r, "func")?)?;
+        let key = text(r, "var").trim().to_string();
+        let name = text(r, "name").trim().to_string();
+        if !valid_name(&name) || name.contains([':', '.', '$', '~', '<', '>']) {
+            return Err(format!("{name:?} can't name a structure"));
+        }
+        if self.a.types.lib.tag(&name).is_some() {
+            return Err(format!("struct {name} exists already"));
+        }
+        let func = self.a.functions[&f].clone();
+        let d = repx_core::decompile::decompile(&self.a, &func);
+        let v = d
+            .vars
+            .iter()
+            .find(|v| v.key == key)
+            .ok_or_else(|| format!("{key} isn't a variable of {}", func.name))?;
+        let word = self.a.image.ptr_size() as u64;
+        let mut fields: BTreeMap<u64, (u64, String)> = BTreeMap::new();
+        for l in &d.lines {
+            for (off, size, ty) in accesses(&l.text, &v.name, word) {
+                let e = fields.entry(off).or_insert((size, ty.clone()));
+                if size > e.0 {
+                    *e = (size, ty);
+                }
+            }
+        }
+        if fields.is_empty() {
+            return Err(format!(
+                "the pseudo-C reads nothing through {} by offset",
+                v.name
+            ));
+        }
+        let mut c = format!(
+            "struct {name} {{
+"
+        );
+        let mut at = 0u64;
+        for (&off, (size, ty)) in &fields {
+            if off < at {
+                continue;
+            }
+            if off > at {
+                c.push_str(&format!(
+                    "    unsigned char gap_{at:x}[{}];
+",
+                    off - at
+                ));
+            }
+            c.push_str(&format!(
+                "    {ty} field_{off:x};
+"
+            ));
+            at = off + size;
+        }
+        c.push_str(
+            "};
+",
+        );
+        let ty = format!("struct {name} *");
+        let var = v.key.clone();
+        self.edit(|w| {
+            let d = w.project.declare(&mut w.a, &c);
+            if let Some(p) = d.problems.first() {
+                return Err(p.text.clone());
+            }
+            let old = w
+                .project
+                .locals
+                .get(&f)
+                .and_then(|m| m.get(&var))
+                .map(|g| g.name.clone())
+                .unwrap_or_default();
+            w.project.local(&mut w.a, f, &var, &old, &ty)?;
+            Ok(obj(vec![]))
+        })?;
+        self.type_info(&obj(vec![("name", Json::str(format!("struct {name}")))]))
+    }
+
     /// `{"do":"fill","addr":…,"len":…,"byte":"90"}`: x64dbg's Binary ▸ Fill.
     fn fill(&mut self, r: &Json) -> Reply {
         let at = addr(r, "addr")?;
@@ -1465,6 +1599,35 @@ mod tests {
         fails(
             &mut w,
             r#"{"do":"fill","addr":"0x1000","len":0,"byte":"90"}"#,
+        );
+    }
+
+    #[test]
+    fn a_structure_from_a_variable() {
+        let mut w = open();
+        let busy = at(&mut w, "count_busy");
+        let t = ask(
+            &mut w,
+            &format!(r#"{{"do":"struct-from-var","func":"0x{busy:x}","var":"a1","name":"node"}}"#),
+        );
+        let fields = t.get("fields").and_then(Json::as_array).unwrap();
+        let at_ = |o: u64| {
+            fields
+                .iter()
+                .find(|f| f.get("offset").and_then(Json::as_u64) == Some(o))
+                .map(|f| s(f, "type").to_string())
+        };
+        assert_eq!(at_(4).as_deref(), Some("unsigned int"), "{t}");
+        assert!(at_(0x30).is_some(), "the next pointer at 0x30: {t}");
+        let f = ask(
+            &mut w,
+            &format!(r#"{{"do":"function","addr":"0x{busy:x}"}}"#),
+        );
+        assert!(f.to_string().contains("struct node *a1"), "{f}");
+        assert!(f.to_string().contains("a1->field_4"), "{f}");
+        fails(
+            &mut w,
+            &format!(r#"{{"do":"struct-from-var","func":"0x{busy:x}","var":"a1","name":"node"}}"#),
         );
     }
 

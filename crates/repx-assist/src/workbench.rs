@@ -687,7 +687,10 @@ impl Workbench {
         let kind = if self.a.image.imports.contains_key(&at) && !self.a.functions.contains_key(&at)
         {
             "import"
-        } else if self.a.functions.contains_key(&at) || self.owner(at).is_some() {
+        } else if self.a.functions.contains_key(&at)
+            || self.owner(at).is_some()
+            || self.loose_function(at, &Json::Null).is_some()
+        {
             "code"
         } else if self.a.image.region(at).is_some() {
             "data"

@@ -1575,6 +1575,31 @@ mod tests {
     }
 
     #[test]
+    fn void_operands_and_problems_are_found_next() {
+        // mov eax, 0x1010 (an address in the file, shown as a number); then
+        // jmp [rax*8 + 0x2000], through a table that isn't there.
+        let mut code = vec![
+            0x90u8, 0xb8, 0x10, 0x10, 0, 0, 0x90, 0xff, 0x24, 0xc5, 0, 0x20, 0, 0,
+        ];
+        code.resize(0x20, 0xcc);
+        let mut w = Workbench::open_raw("raw", &code, repx_core::Arch::X86_64, 0x1000).unwrap();
+        let v = ask(&mut w, r#"{"do":"next","what":"void","addr":"0x1000"}"#);
+        assert_eq!(s(&v, "addr"), "0x1001");
+        // Once shown as something, it is void no more.
+        ask(&mut w, r#"{"do":"operand","addr":"0x1001","as":"hex"}"#);
+        assert!(w
+            .call_text(r#"{"do":"next","what":"void","addr":"0x1000"}"#)
+            .contains("nothing of that kind"));
+        let p = ask(&mut w, r#"{"do":"next","what":"problem","addr":"0x1000"}"#);
+        assert_eq!(s(&p, "addr"), "0x1007", "{p}");
+        let probs = ask(&mut w, r#"{"do":"problems"}"#);
+        assert!(
+            rows(&probs).iter().any(|r| s(r, "kind") == "jump"),
+            "{probs}"
+        );
+    }
+
+    #[test]
     fn searches_by_pattern_range_and_shape() {
         let mut w = Workbench::open("types", TYPES, None).unwrap();
         let r = ask(

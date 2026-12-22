@@ -139,9 +139,14 @@ pub fn show(ops: &str, how: &str, lib: &Types) -> Result<String, String> {
 /// [`show`], with names and equates to look up.
 pub fn show_in(ops: &str, how: &str, cx: &Ctx) -> Result<String, String> {
     let (at, v) = constant(ops).ok_or("this instruction has no constant to show another way")?;
-    let mut text = number_in(v, how, cx)?;
     let inside =
         ops[..at.start].matches(['[', '(']).count() > ops[..at.start].matches([']', ')']).count();
+    // A displacement keeps the sign written before it, so negating it
+    // would read as the opposite address.
+    if inside && matches!(how, "neg" | "not") {
+        return Err("negating applies to an immediate, not to a displacement".into());
+    }
+    let mut text = number_in(v, how, cx)?;
     if how == "ptr" && !inside {
         text = format!("offset {text}");
     }
@@ -434,6 +439,7 @@ mod tests {
             s("edi, 0x403", "enum:enum mode"),
             "edi, M_READ|M_WRITE|0x400"
         );
+        assert!(show_in("eax, dword ptr [rbp - 0x10]", "neg", &cx).is_err());
         assert!(show_in("ecx, 0x105", "equ:MAX_PATH", &cx).is_err());
         assert!(show_in("edi, 0x1234", "ptr", &cx).is_err());
         assert!(known("equ:MAX_PATH") && known("neg") && !known("equ:two words"));

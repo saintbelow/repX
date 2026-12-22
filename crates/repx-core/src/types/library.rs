@@ -216,6 +216,42 @@ mod tests {
     }
 
     #[test]
+    fn type_libraries_give_win32_prototypes() {
+        let target = Target::of(Arch::X86_64, Format::Pe);
+        let mut lib = Types::new(target);
+        let called: BTreeSet<String> = [
+            "CreateFileW",
+            "VirtualAlloc",
+            "__imp_GetProcAddress",
+            "printf",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let a = apply(&mut lib, &automatic(Format::Pe), &called);
+        let mut names: Vec<(&str, &str)> =
+            a.functions.iter().map(|f| (f.0.as_str(), f.1)).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                ("CreateFileW", "win32"),
+                ("GetProcAddress", "win32"),
+                ("VirtualAlloc", "win32"),
+                ("printf", "libc")
+            ]
+        );
+        let f = lib.function("CreateFileW").unwrap();
+        assert_eq!(f.params.len(), 7);
+        assert_eq!(lib.name(&f.params[3].ty), "LPSECURITY_ATTRIBUTES");
+        assert_eq!(lib.size_of(&f.params[3].ty), Some(8));
+        assert_eq!(
+            lib.name(&lib.function("VirtualAlloc").unwrap().ret),
+            "LPVOID"
+        );
+    }
+
+    #[test]
     fn type_libraries_declare_only_what_is_called() {
         let target = Target::of(Arch::X86_64, Format::Elf);
         let mut lib = Types::new(target);
