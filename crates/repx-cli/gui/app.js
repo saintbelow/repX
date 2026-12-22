@@ -8,9 +8,13 @@ import { fluid } from "./fluid.js";
 import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
 import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
-import { attachPicker, setEffects, setMotion, setTheme, startThemes } from "./theme.js";
+import { setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
 import { Work } from "./work.js";
+import { Dock } from "./dock.js";
+import { AREAS, COMMANDS as CATALOG, FEATURES, KEYMAPS, TARGETS, TOOLBARS } from "./catalog.js";
+import { Prefs } from "./prefs.js";
+import { ProjectHome } from "./project.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -122,6 +126,13 @@ class VList {
 
 // ---- state ----
 
+/** What the page keeps between visits: theme choices, and `ui` for layouts. */
+let kept = {}, keeping = 0;
+function ui(patch) {
+  kept = { ...kept, ui: { ...(kept.ui || {}), ...patch } };
+  clearTimeout(keeping);
+  keeping = setTimeout(() => api?.keep(kept), 300);
+}
 let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], ahead = [], hexAt = null, selVar = null;
 const status = (s) => { $("status").textContent = s; };
 async function ask(request, quietly) {
@@ -321,7 +332,7 @@ async function load(addr, at) {
   about();
   mark();
   dbg.describe();
-  if (shownPane === "calls") quiet(work.showCalls());
+  if (dock.visible("calls")) quiet(work.showCalls());
   choose(listing.rows.some((r) => r.a === at) ? at : fn.addr, "load");
 }
 function heading() {
@@ -335,8 +346,8 @@ async function go(q) {
   if (fn) trail.push({ f: fn.addr, at: sel, view });
   ahead = [];
   if (w.kind === "import") { trail.pop(); sel = w.addr; await references(w.addr); return; }
-  if (w.kind === "data") { setView("hex"); await showHex(w.addr); sel = w.addr; details(); await references(w.addr); return; }
-  if (view === "hex") setView("read");
+  if (w.kind === "data") { dock.show("hex"); await showHex(w.addr); sel = w.addr; details(); await references(w.addr); return; }
+  if (dock.visible("hex") && !dock.visible("listing")) dock.show("listing");
   await load(w.addr, w.addr);
   await references(fn.addr);
   status("");
@@ -355,27 +366,30 @@ async function forward() {
   if (t.view !== view) setView(t.view);
   await load(t.f, t.at);
 }
+// Each view is a desktop of docked panels the analyst can rearrange; switching
+// views swaps desktops, and each is kept as it was left.
+const DESKTOPS = {
+  read: { root: { s: "row", w: [0.19, 0.31, 0.28, 0.22], k: [{ t: ["lists"], a: "lists" }, { t: ["listing", "graph", "hex"], a: "listing" }, { t: ["pseudo"], a: "pseudo" }, { t: ["details", "types", "calls", "results", "findings"], a: "details" }] }, floats: [] },
+  graph: { root: { s: "row", w: [0.18, 0.56, 0.26], k: [{ t: ["lists"], a: "lists" }, { t: ["graph", "listing"], a: "graph" }, { s: "col", w: [0.6, 0.4], k: [{ t: ["pseudo"], a: "pseudo" }, { t: ["details", "calls", "types"], a: "details" }] }] }, floats: [] },
+  hex: { root: { s: "row", w: [0.2, 0.55, 0.25], k: [{ t: ["lists"], a: "lists" }, { t: ["hex", "listing"], a: "hex" }, { t: ["details", "types", "results"], a: "details" }] }, floats: [] },
+  debug: { root: { s: "row", w: [0.74, 0.26], k: [{ s: "col", w: [0.66, 0.34], k: [{ s: "row", w: [0.55, 0.45], k: [{ t: ["listing", "graph"], a: "listing" }, { t: ["pseudo"], a: "pseudo" }] }, { s: "row", w: [0.45, 0.3, 0.25], k: [{ t: ["memory"], a: "memory" }, { t: ["stack"], a: "stack" }, { t: ["output", "lists"], a: "output" }] }] }, { s: "col", w: [0.5, 0.5], k: [{ t: ["registers", "debugger"], a: "debugger" }, { t: ["callstack", "details"], a: "callstack" }] }] }, floats: [] },
+};
+let desks = {};
+const saveDesks = () => { desks[view] = dock.layout(); ui({ desks, view }); };
 function setView(v) {
   const from = view;
+  if (dock.ready) desks[from] = dock.layout();
   view = v;
   for (const b of $("views").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
   document.body.dataset.view = v;
-  const split = v === "read" || v === "debug";
-  $("listing").hidden = $("pseudo").hidden = document.querySelector("[data-resize=listing]").hidden = !split;
-  $("graph").hidden = v !== "graph";
-  $("hex").hidden = v !== "hex";
-  if (v === "graph" && fn) { graph.born = performance.now(); graph.home(); if (sel) graph.reveal(sel); }
   $("run").hidden = !dbg.active;
-  $("dock").hidden = !(dbg.active && v === "debug");
+  if (v !== from || !dock.ready) { dock.ready = true; dock.load(desks[v] || DESKTOPS[v]); enter($("dockhost"), { x: ["read", "graph", "hex", "debug"].indexOf(v) > ["read", "graph", "hex", "debug"].indexOf(from) ? 30 : -30, y: 0 }); }
   if (v === "debug") dbg.describe();
-  if (v !== from) {
-    // The new view arrives from the side its tab is on.
-    const order = ["read", "graph", "hex", "debug"], x = order.indexOf(v) > order.indexOf(from) ? 44 : -44;
-    for (const id of ["listing", "pseudo", "graph", "hex"]) if (!$(id).hidden && !(from === "debug" && v === "read") && !(from === "read" && v === "debug")) enter($(id), { x, y: 0 });
-    if (v === "debug" || from === "debug") { stagger([...$("pane-details").children].filter((e) => e.offsetHeight), 55, { x: 30, y: 0 }); if (!$("dock").hidden) enter($("dock"), { y: 60 }); }
-  }
-  if (v === "hex") quiet(showHex(sel || hexAt || fn?.addr || info.regions[0]?.addr)); else if (fn) heading();
+  if (fn && v !== "hex") heading();
+  ui({ desks, view });
 }
+/** Reset this view's desktop to how repX lays it out. */
+function resetLayout() { delete desks[view]; dock.load(DESKTOPS[view]); saveDesks(); }
 
 // ---- right: details ----
 
@@ -446,29 +460,35 @@ async function rename(addr, name) {
 // ---- the right-hand panels ----
 
 // More panels beside Details, each filled when shown.
-const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()]];
-for (const [id, label, pic] of PANES) {
-  const b = el("button", "", icon(pic), label);
-  b.setAttribute("role", "tab");
-  b.dataset.pane = id;
-  b.setAttribute("aria-selected", "false");
-  b.setAttribute("aria-controls", "pane-" + id);
-  $("info-tabs").append(b);
+const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()], ["history", "Undo history", "clock", () => work.showHistory()], ["project", "Project", "project", () => home.render($("pane-project"))], ["threads", "Threads", "thread", () => work.showThreads()], ["modules", "Modules", "module", () => work.showModules()]];
+for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
-  p.setAttribute("role", "tabpanel");
-  p.hidden = true;
-  $("info").append(p);
+  $("stash").append(p);
 }
-let shownPane = "details";
+// Every view, as a panel to dock.
+const PANELS = [
+  ["lists", "Lists", "function", "side"], ["listing", "Listing", "read", "listing"], ["pseudo", "Pseudo-C", "source", "pseudo"], ["graph", "Graph", "graph", "graph"], ["hex", "Bytes", "bytes", "hex"],
+  ["details", "Details", "info", "pane-details"], ["types", "Types", "type", "pane-types"], ["calls", "Calls", "tree", "pane-calls"], ["results", "Found", "search", "pane-results"], ["findings", "Findings", "shield", "pane-findings"],
+  ["debugger", "Debugger", "debug", "pane-debugger"], ["registers", "Registers", "registers", "pane-registers"], ["callstack", "Call stack", "calls", "pane-callstack"], ["memory", "Memory", "memory", "panel-memory"], ["stack", "Stack", "stack", "panel-stack"], ["output", "Output", "output", "panel-output"],
+  ["history", "Undo history", "clock", "pane-history"], ["project", "Project", "project", "pane-project"], ["threads", "Threads", "thread", "pane-threads"], ["modules", "Modules", "module", "pane-modules"],
+];
+const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger" };
+const dock = new Dock($("dockhost"), {
+  onChange: () => saveDesks(),
+  onShow: (id) => {
+    PANES.find((x) => x[0] === id)?.[3]();
+    if (id === "graph" && fn) { graph.home(); if (sel) graph.reveal(sel); }
+    if (id === "hex" && info) quiet(showHex(sel || hexAt || fn?.addr || info.regions[0]?.addr));
+  },
+});
+dock.menu = menu;
+for (const [id, title, pic, elId] of PANELS) dock.add(id, { title, pic, el: $(elId), home: HOMES[id] });
+/** Bring a panel forward; it returns the panel's box. */
 function pane(name) {
-  shownPane = name;
-  for (const b of $("info-tabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.pane === name));
-  for (const p of ["details", ...PANES.map((x) => x[0])]) { const e = $("pane-" + p), was = e.hidden; e.hidden = p !== name; if (was && !e.hidden) enter(e, { y: 14 }); }
-  PANES.find((x) => x[0] === name)?.[3]();
-  return $("pane-" + name);
+  dock.show(name);
+  return $(PANELS.find((p) => p[0] === name)?.[3] || "pane-" + name);
 }
-for (const b of $("info-tabs").querySelectorAll("button")) b.addEventListener("click", () => pane(b.dataset.pane));
 // ---- prompts and keys ----
 
 /** The selected row on screen, to open things from. */
@@ -574,11 +594,11 @@ const work = new Work({
   showFile: (i) => show(i),
   welcome: () => toWelcome(),
   undoPatch: () => patch(null),
-  projectChanged: (p) => { projectHeader(p); quiet(refreshRecent()); if (which === "project") quiet(fill()); },
+  projectChanged: (p) => { projectHeader(p); quiet(refreshRecent()); if (which === "project") quiet(fill()); if (dock.isOpen("project")) home.render($("pane-project")); if (!$("welcome").hidden) toWelcome(); },
   async reload() {
     if (fn) await load(fn.addr, sel).catch(() => load(info.start, info.start));
     await fill();
-    if (shownPane !== "details") pane(shownPane);
+    for (const [id, , , show_] of PANES) if (dock.visible(id)) show_();
   },
 });
 async function refreshRecent() {
@@ -592,118 +612,234 @@ function projectHeader(p) {
   if (!box) return; // made with the file's heading
   if (p) { box.replaceChildren(icon("project"), clean(p.name)); box.title = clean(p.dir); } else box.replaceChildren();
 }
+const home = new ProjectHome({
+  project: () => work.project,
+  add: () => pickFiles(true),
+  open: (h) => quiet(work.switchTo(h).catch((e) => toast(e.message, { icon: "warn", kind: "bad" }))),
+  remove: (h, t) => work.removeFile(h, t),
+  rename: () => work.renameProject(),
+  close: () => quiet(work.closeProject()),
+});
+const projectBox = el("section", "card wide");
+projectBox.id = "project-home";
+projectBox.hidden = true;
+$("welcome").append(projectBox);
+/** The opening screen: a project's home while it has nothing open, else the
+    card for opening a program. */
 function toWelcome() {
   info = null; fn = null; sel = null; selVar = null;
   for (const v of [listing, pseudo, list]) v.set([]);
   $("desk").hidden = $("band").hidden = true;
   $("welcome").hidden = false;
   $("file").replaceChildren();
-  document.title = "repX";
-  quiet(work.welcome($("welcome").querySelector(".card")));
+  document.title = work.project ? `${clean(work.project.name)} · repX` : "repX";
+  const card = $("welcome").querySelector(".card:not(#project-home)");
+  card.hidden = !!work.project;
+  projectBox.hidden = !work.project;
+  if (work.project) home.render(projectBox); else quiet(work.welcome(card));
 }
 
-// Every command, written once. The menu bar, the toolbar and the finder are
-// all made from these, so a command shows the same name and keys everywhere.
+// Every command's behaviour, by its id in design/features/commands.json. The
+// catalog gives names, menus, icons, toolbars and keys; this gives `act`,
+// `off` (unavailable now), `on` (ticked) and, where it changes, a `label`.
+const panelCmd = (id) => ({ on: () => dock.isOpen(id), off: noFile, act: () => (dock.visible(id) ? dock.close(id) : dock.show(id)) });
+const textOf = (rows) => rows.map((r) => "    ".repeat(r.i || 0) + r.t).join("\n");
 const C = {
-  newProject: { name: "New project…", icon: "project", off: () => !work.canProject, act: () => work.newProject() },
-  openProject: { name: "Open project…", keys: "Ctrl Shift O", icon: "project", off: () => !work.canProject, act: () => quiet(work.openProject()) },
-  renameProject: { name: "Rename project…", icon: "rename", off: () => !work.project, act: () => work.renameProject() },
-  closeProject: { name: "Close project", icon: "close", off: () => !work.project, act: () => quiet(work.closeProject()) },
-  open: { get name() { return work?.project ? "Add a file to the project…" : "Open a file…"; }, keys: "Ctrl O", icon: "open", act: () => $("picker").click() },
-  exportC: { name: "Pseudo-C (.c)", icon: "export", off: noFile, act: () => quiet(work.export("c")) },
-  exportAsm: { name: "Listing (.asm)", icon: "export", off: noFile, act: () => quiet(work.export("asm")) },
-  exportMap: { name: "Address map (.map)", icon: "export", off: noFile, act: () => quiet(work.export("map")) },
-  exportNames: { name: "Names, comments and types (.json)", icon: "export", off: noFile, act: () => quiet(work.export("names")) },
-  importNames: { name: "Take names and types from a file…", icon: "open", off: noFile, act: () => work.importNames() },
-  editUndo: { name: "Undo", keys: "Ctrl Z", icon: "undo", off: noFile, act: () => quiet(work.undo()) },
-  editRedo: { name: "Redo", keys: "Ctrl Shift Z", icon: "redo", off: noFile, act: () => quiet(work.redo()) },
-  setType: { get name() { return varAt() ? `Set type of ${selVar}…` : "Edit function signature…"; }, keys: "Y", icon: "type", off: noFn, act: () => (varAt() ? work.variable(varAt(), "type") : work.signature()) },
-  signature: { name: "Edit function signature…", icon: "function", off: noFn, act: () => work.signature() },
-  renameVar: { name: "Rename variable…", icon: "rename", off: () => !varAt(), act: () => work.variable(varAt(), "name") },
-  declare: { name: "Declare types…", keys: "Shift F1", icon: "type", off: noFile, act: () => work.declareTypes() },
-  typeGlobal: { name: "Set the type of data here…", icon: "bytes", off: noSel, act: () => quiet(work.typeGlobal(sel)) },
-  bookmark: { name: "Bookmark…", keys: "Alt M", icon: "bookmark", off: noSel, act: () => work.bookmark(sel) },
-  nextMark: { name: "Next bookmark", keys: "Ctrl M", icon: "down", off: noFile, act: () => quiet(work.nextMark(1)) },
-  prevMark: { name: "Previous bookmark", keys: "Ctrl Shift M", icon: "left", off: noFile, act: () => quiet(work.nextMark(-1)) },
-  makeFunc: { name: "Make a function here", keys: "Shift P", icon: "function", off: () => !sel || fn?.addr === sel, act: () => quiet(work.makeFunction(sel)) },
-  forward: { name: "Forward", keys: "Ctrl Enter", icon: "right", off: () => !ahead.length, act: () => quiet(forward()) },
-  callTree: { name: "Callers and callees", icon: "tree", off: noFn, act: () => pane("calls") },
-  searchBytes: { name: "Bytes…", keys: "Alt B", icon: "bytes", off: noFile, act: () => work.search("bytes") },
-  searchText: { name: "Text…", keys: "Alt T", icon: "string", off: noFile, act: () => work.search("text") },
-  searchValue: { name: "Number…", keys: "Alt I", icon: "search", off: noFile, act: () => work.search("value") },
-  searchInsn: { name: "Instruction text…", keys: "Alt S", icon: "read", off: noFile, act: () => work.search("insn") },
-  nextResult: { name: "Next result", keys: "F3", icon: "down", off: () => !work.results?.rows.length, act: () => quiet(work.step(1)) },
-  prevResult: { name: "Previous result", keys: "Shift F3", icon: "left", off: () => !work.results?.rows.length, act: () => quiet(work.step(-1)) },
-  exps: { name: "Exports", icon: "external", off: noFile, act: () => showList("exports") },
-  secs: { name: "Sections", icon: "sections", off: noFile, act: () => showList("sections") },
-  syms: { name: "Symbols", icon: "note", off: noFile, act: () => showList("symbols") },
-  marks: { name: "Bookmarks", icon: "bookmark", off: noFile, act: () => showList("bookmarks") },
-  notes: { name: "Comments", icon: "comment", off: noFile, act: () => showList("comments") },
-  files: { name: "Files in the project", icon: "project", off: () => !work.project, act: () => showList("project") },
-  detailsPane: { name: "Details", icon: "info", off: noFile, act: () => pane("details") },
-  typesPane: { name: "Types", icon: "type", off: noFile, act: () => pane("types") },
-  resultsPane: { name: "Search results", icon: "search", off: noFile, act: () => pane("results") },
-  findingsPane: { name: "Findings", icon: "shield", off: noFile, act: () => pane("findings") },
-  save: { name: "Save patched copy…", keys: "Ctrl S", icon: "save", off: () => $("save").hidden, act: () => $("save").click() },
-  hash: { name: "Copy file hash", icon: "copy", off: noFile, act: () => copy(info.hash) },
-  rename: { get name() { return varAt() ? `Rename ${selVar}…` : "Rename…"; }, keys: "N", icon: "rename", off: noFn, act: () => (varAt() ? work.variable(varAt(), "name") : promptRename(fn.addr)) },
-  comment: { name: "Comment…", keys: ";", icon: "comment", off: noSel, act: () => promptComment(sel) },
-  bytes: { name: "Edit bytes…", icon: "patch", off: () => !row(), act: () => promptBytes(sel, row().b) },
-  invert: { name: "Invert jump", icon: "invert", off: () => row()?.f !== "branch", act: () => quiet(patch({ addr: sel, invert: true })) },
-  nop: { name: "Remove instruction", icon: "nop", off: () => !row(), act: () => quiet(patch({ addr: sel, nop: true })) },
-  undo: { name: "Undo last patch", icon: "undo", off: () => $("save").hidden, act: () => quiet(patch(null)) },
-  copyAddr: { name: "Copy address", icon: "copy", off: noSel, act: () => copy(sel) },
-  copyInsn: { name: "Copy instruction", icon: "copy", off: () => !row(), act: () => copy(`${row().m} ${row().o}`.trim()) },
-  copyName: { name: "Copy function name", icon: "copy", off: noFn, act: () => copy(fn.name) },
-  goto: { name: "Go to…", keys: "G", icon: "right", off: noFile, act: openFinder },
-  back: { name: "Back", keys: "Esc", icon: "back", off: () => !trail.length, act: () => quiet(back()) },
-  entry: { name: "Entry point", icon: "go", off: () => !info?.entry, act: () => quiet(go(info.entry)) },
-  main: { name: "main", icon: "function", off: noFile, act: () => quiet(go("main")) },
-  next: { name: "Next function", keys: "]", icon: "down", off: noFn, act: () => quiet(neighbour(1)) },
-  prev: { name: "Previous function", keys: "[", icon: "left", off: noFn, act: () => quiet(neighbour(-1)) },
-  refs: { name: "References to this", keys: "X", icon: "xref", off: noFn, act: () => quiet(references(row()?.t || sel || fn.addr)) },
-  find: { name: "Find anything…", keys: "Ctrl K", icon: "search", act: openFinder },
-  filter: { name: "Filter the list", keys: "/", icon: "filter", off: noFile, act: () => $("filter").focus() },
-  funcs: { name: "Functions", icon: "function", off: noFile, act: () => showList("functions") },
-  strs: { name: "Strings", icon: "string", off: noFile, act: () => showList("strings") },
-  imps: { name: "Imports", icon: "import", off: noFile, act: () => showList("imports") },
-  read: { name: "Read", keys: "1", icon: "read", on: () => view === "read", off: noFile, act: () => setView("read") },
-  graph: { name: "Graph", keys: "2", icon: "graph", on: () => view === "graph", off: noFile, act: () => setView("graph") },
-  hex: { name: "Bytes", keys: "3", icon: "bytes", on: () => view === "hex", off: noFile, act: () => setView("hex") },
-  debug: { name: "Debug", keys: "4", icon: "debug", on: () => view === "debug", off: noFile, act: () => setView("debug") },
-  emulate: { name: "Emulate this function", icon: "emulate", off: noFn, act: () => { setView("debug"); return dbg.start("emulate"); } },
-  go: { name: "Continue", keys: "F9", icon: "go", off: idle, act: debugging("go") },
-  pause: { name: "Pause", keys: "P", icon: "pause", off: idle, act: debugging("pause") },
-  step: { name: "Step into", keys: "F7", icon: "into", off: idle, act: debugging("step") },
-  over: { name: "Step over", keys: "F8", icon: "over", off: idle, act: debugging("over") },
-  out: { name: "Step out", keys: "Ctrl F9", icon: "out", off: idle, act: debugging("out") },
-  stepBack: { name: "Step back", keys: "Shift F7", icon: "back", off: idle, act: debugging("back") },
-  rewind: { name: "Rewind", keys: "Shift F9", icon: "rewind", off: idle, act: debugging("rewind") },
-  breakpoint: { name: "Toggle breakpoint", keys: "F2", icon: "breakpoint", off: noSel, act: () => dbg.toggle(sel) },
-  runTo: { name: "Run to here", keys: "F4", icon: "go", off: () => idle() || !sel, act: () => dbg.act("to", { addr: sel }) },
-  end: { name: "End the session", icon: "stop", off: idle, act: () => dbg.act("stop") },
-  sound: { name: "Sound", icon: "sound", on: soundOn, act: () => setSound(!soundOn()) },
-  typing: { name: "Typing clicks", icon: "keyboard", on: typingClicks, act: () => setTyping(!typingClicks()) },
-  motion: { name: "Liquid motion", icon: "liquid", on: moving, act: () => setMotion(!moving()) },
-  effects: { name: "Scanlines and glow", icon: "effects", on: () => root.dataset.effects === "on", act: () => setEffects(root.dataset.effects !== "on") },
-  system: { name: "Follow the system", icon: "system", act: () => setTheme(null) },
-  appearance: { name: "Appearance…", icon: "theme", act: () => $("themes").click() },
-  shortcuts: { name: "Keyboard shortcuts", keys: "?", icon: "keyboard", act: () => shortcuts() },
-  about: { name: "About repX", icon: "info", act: () => sheet("About repX", el("p", "", `repX ${version}: a disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files.`), el("p", "dim", "MIT-licensed. Analyse only what you own or may examine.")) },
+  about: { act: () => sheet("About repX", el("p", "", `repX ${version}: a disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files.`), el("p", "", `${readyCount().toLocaleString()} features are ready, each proven by a test; ${plannedCount().toLocaleString()} more are planned so far. Help ▸ What repX can do lists them.`), el("p", "dim", "MIT-licensed. Analyse only what you own or may examine.")) },
+  preferences: { act: () => prefs.open() },
+  appearance: { act: () => prefs.open("appearance") },
+  sound: { on: soundOn, act: () => setSound(!soundOn()) },
+  typing: { on: typingClicks, act: () => setTyping(!typingClicks()) },
+  motion: { on: moving, act: () => setMotion(!moving()) },
+  effects: { on: () => root.dataset.effects === "on", act: () => setEffects(root.dataset.effects !== "on") },
+  shortcuts: { act: () => shortcuts() },
+  newProject: { off: () => !work.canProject, act: () => work.newProject() },
+  openProject: { off: () => !work.canProject, act: () => quiet(work.openProject()) },
+  projectHome: { off: () => !work.project, act: () => pane("project") },
+  renameProject: { off: () => !work.project, act: () => work.renameProject() },
+  closeProject: { off: () => !work.project, act: () => quiet(work.closeProject()) },
+  addFiles: { off: () => !work.project, act: () => pickFiles(true) },
+  open: { label: () => (work.project ? "Add a file to the project…" : "Open a file…"), act: () => pickFiles(!!work.project) },
+  save: { off: () => $("save").hidden, act: () => $("save").click() },
+  fileInfo: { off: noFile, act: () => quiet(work.fileInfo()) },
+  exportC: { off: noFile, act: () => quiet(work.export("c")) },
+  exportAsm: { off: noFile, act: () => quiet(work.export("asm")) },
+  exportMap: { off: noFile, act: () => quiet(work.export("map")) },
+  exportNames: { off: noFile, act: () => quiet(work.export("names")) },
+  exportCallDot: { off: noFile, act: () => quiet(work.export("calls-dot")) },
+  exportCallGraphml: { off: noFile, act: () => quiet(work.export("calls-graphml")) },
+  exportCfgDot: { off: noFn, act: () => quiet(work.export("cfg-dot", { addr: fn.addr })) },
+  importNames: { off: noFile, act: () => work.importNames() },
+  hash: { off: noFile, act: () => copy(info.hash) },
+  editUndo: { off: noFile, act: () => quiet(work.undo()) },
+  editRedo: { off: noFile, act: () => quiet(work.redo()) },
+  history: { off: noFile, act: () => pane("history") },
+  rename: { label: () => (varAt() ? `Rename ${selVar}…` : "Rename…"), off: noFn, act: () => (varAt() ? work.variable(varAt(), "name") : promptRename(fn.addr)) },
+  renameVar: { off: () => !varAt(), act: () => work.variable(varAt(), "name") },
+  setType: { label: () => (varAt() ? `Set type of ${selVar}…` : "Set type…"), off: noFn, act: () => (varAt() ? work.variable(varAt(), "type") : work.signature()) },
+  signature: { off: noFn, act: () => work.signature() },
+  comment: { off: noSel, act: () => promptComment(sel) },
+  bookmark: { off: noSel, act: () => work.bookmark(sel) },
+  makeFunc: { off: () => !sel || fn?.addr === sel, act: () => quiet(work.makeFunction(sel)) },
+  typeGlobal: { off: noSel, act: () => quiet(work.typeGlobal(sel)) },
+  declare: { off: noFile, act: () => work.declareTypes() },
+  bytes: { off: () => !row(), act: () => promptBytes(sel, row().b) },
+  invert: { off: () => row()?.f !== "branch", act: () => quiet(patch({ addr: sel, invert: true })) },
+  nop: { off: () => !row(), act: () => quiet(patch({ addr: sel, nop: true })) },
+  undo: { off: () => $("save").hidden, act: () => quiet(patch(null)) },
+  copyAddr: { off: noSel, act: () => copy(sel) },
+  copyInsn: { off: () => !row(), act: () => copy(`${row().m} ${row().o}`.trim()) },
+  copyBytes: { off: () => !row(), act: () => copy(row().b.match(/../g).join(" ")) },
+  copyName: { off: noFn, act: () => copy(fn.name) },
+  copyLine: { off: () => pseudo.sel < 0 && pseudo.twin < 0, act: () => copy(textOf([pseudo.rows[pseudo.sel >= 0 ? pseudo.sel : pseudo.twin]]).trim()) },
+  copyFunction: { off: noFn, act: () => copy(textOf(fn.pseudo)) },
+  copyListing: { off: noFn, act: () => copy(listing.rows.map((r) => (r.label ? r.label : `${r.a}  ${r.m} ${r.o}`)).join("\n")) },
+  goto: { off: noFile, act: openFinder },
+  back: { off: () => !trail.length, act: () => quiet(back()) },
+  forward: { off: () => !ahead.length, act: () => quiet(forward()) },
+  navHistory: { off: () => !trail.length && !ahead.length, act: () => places() },
+  entry: { off: () => !info?.entry, act: () => quiet(go(info.entry)) },
+  main: { off: noFile, act: () => quiet(go("main")) },
+  next: { off: noFn, act: () => quiet(neighbour(1)) },
+  prev: { off: noFn, act: () => quiet(neighbour(-1)) },
+  nextMark: { off: noFile, act: () => quiet(work.nextMark(1)) },
+  prevMark: { off: noFile, act: () => quiet(work.nextMark(-1)) },
+  refs: { off: noFn, act: () => { dock.show("details"); return quiet(references(row()?.t || sel || fn.addr)); } },
+  xrefsFrom: { off: noSel, act: () => quiet(work.refsFrom(sel)) },
+  callTree: { off: noFn, act: () => pane("calls") },
+  find: { act: openFinder },
+  palette: { act: openFinder },
+  filter: { off: noFile, act: () => { dock.show("lists"); $("filter").focus(); } },
+  searchBytes: { off: noFile, act: () => work.search("bytes") },
+  searchText: { off: noFile, act: () => work.search("text") },
+  searchValue: { off: noFile, act: () => work.search("value") },
+  searchInsn: { off: noFile, act: () => work.search("insn") },
+  searchPseudo: { off: noFile, act: () => work.search("pseudo") },
+  nextResult: { off: () => !work.results?.rows.length, act: () => quiet(work.step(1)) },
+  prevResult: { off: () => !work.results?.rows.length, act: () => quiet(work.step(-1)) },
+  read: { on: () => view === "read", off: noFile, act: () => setView("read") },
+  graph: { on: () => view === "graph", off: noFile, act: () => setView("graph") },
+  hex: { on: () => view === "hex", off: noFile, act: () => setView("hex") },
+  debug: { on: () => view === "debug", off: noFile, act: () => setView("debug") },
+  funcs: { off: noFile, act: () => showList("functions") },
+  strs: { off: noFile, act: () => showList("strings") },
+  imps: { off: noFile, act: () => showList("imports") },
+  exps: { off: noFile, act: () => showList("exports") },
+  secs: { off: noFile, act: () => showList("sections") },
+  syms: { off: noFile, act: () => showList("symbols") },
+  marks: { off: noFile, act: () => showList("bookmarks") },
+  notes: { off: noFile, act: () => showList("comments") },
+  files: { off: () => !work.project, act: () => showList("project") },
+  resetLayout: { off: noFile, act: () => resetLayout() },
+  maximize: { off: noFile, act: () => { const g = document.activeElement?.closest(".dock-group") || $("dockhost").querySelector(".dock-group"); if (g) (g.classList.contains("max") ? dock.unmax() : dock.max(g)); } },
+  zoomIn: { act: () => zoom(1) },
+  zoomOut: { act: () => zoom(-1) },
+  zoomReset: { act: () => zoom(0) },
+  fullScreen: { on: () => !!document.fullscreenElement, act: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {}) },
+  startDebug: { off: noFile, act: () => { setView("debug"); dock.show("debugger"); } },
+  emulate: { off: noFn, act: () => { setView("debug"); return dbg.start("emulate"); } },
+  go: { off: idle, act: debugging("go") },
+  pause: { off: idle, act: debugging("pause") },
+  step: { off: idle, act: debugging("step") },
+  over: { off: idle, act: debugging("over") },
+  out: { off: idle, act: debugging("out") },
+  stepBack: { off: idle, act: debugging("back") },
+  rewind: { off: idle, act: debugging("rewind") },
+  runTo: { off: () => idle() || !sel, act: () => dbg.act("to", { addr: sel }) },
+  breakpoint: { off: noSel, act: () => dbg.toggle(sel) },
+  clearBreaks: { off: () => !dbg.stops.size, act: async () => { for (const a of [...dbg.stops]) await dbg.toggle(a); } },
+  fork: { off: idle, act: debugging("fork") },
+  rejoin: { off: idle, act: debugging("rejoin") },
+  end: { off: idle, act: () => dbg.act("stop") },
+  catalog: { act: () => work.catalog() },
+  shortcutsHelp: { act: () => shortcuts() },
+  aboutHelp: { act: () => C.about.act() },
+  themes: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
 };
-const themeMenu = [C.system, ...THEMES.flatMap((t) => [null, ...t.palettes.map((p) => ({ name: `${t.label}: ${p.label}`, on: () => root.dataset.palette === p.id, act: () => setTheme(p.id) }))])];
+for (const [id] of PANELS) C["p." + id] = panelCmd(id);
+// Catalog entries gain their behaviour; the menus, toolbars and keys below
+// come from the catalog, so a command reads the same everywhere.
+for (const e of CATALOG) {
+  const own = C[e.id];
+  if (!own) { console.error(`no behaviour for the command ${e.id}`); continue; }
+  const fixed = e.name, { act, on, off } = own;
+  // The catalog describes; the behaviour here decides.
+  Object.assign(own, e);
+  Object.assign(own, { act, on, off });
+  if (own.label) Object.defineProperty(own, "name", { get: () => own.label() || fixed, configurable: true });
+}
+for (const id of Object.keys(C)) if (!CATALOG.some((e) => e.id === id)) delete C[id];
+const COMMAND_LIST = CATALOG.map((e) => C[e.id]);
+window.repxCommand = (id) => { const c = C[id]; if (!c) throw new Error("no command " + id); if (c.off?.()) throw new Error(`${id} isn't available now`); return Promise.resolve(c.act()); };
+window.repxProject = (r) => work.act(r);
+// For tools/gui_check.mjs and scripts: what each command is, and the rest.
+window.repxCommandList = () => Object.fromEntries(COMMAND_LIST.filter((c) => !c.sub).map((c) => [c.id, !!c.off?.()]));
+window.repxCommandKeys = (id) => C[id]?.keys || "";
+window.repxKeymap = (k) => setKeymap(k);
+window.repxAsk = (r) => ask(r);
+window.repxToolbar = (id, on) => showToolbar(id, on);
+
+// ---- keys, by the keymap the analyst chose ----
+
+let keymap = "repx", customKeys = {};
+/** A command's keys: the analyst's own, else the chosen keymap's, else repX's
+    where that keymap has none. */
+function keysOf(c) {
+  if (customKeys[c.id] !== undefined && customKeys[c.id] !== null) return customKeys[c.id];
+  if (keymap === "repx") return c.k || "";
+  if (c[keymap] !== undefined) return c[keymap];
+  const k = c.k || "";
+  // repX's key, unless this keymap gives it to another command.
+  return k && !CATALOG.some((o) => o.id !== c.id && o[keymap] === k) ? k : "";
+}
+function setKeymap(k) {
+  keymap = KEYMAPS.some(([id]) => id === k) ? k : "repx";
+  for (const c of COMMAND_LIST) c.keys = keysOf(c);
+  for (const b of toolButtons) b.title = tip(b.cmd);
+  ui({ keymap });
+}
+function customKey(id, k) {
+  if (k === null) return;
+  customKeys = { ...customKeys, [id]: k };
+  ui({ keys: customKeys });
+  setKeymap(keymap);
+}
+const readyCount = () => FEATURES.filter((f) => f.test).length;
+const plannedCount = () => FEATURES.filter((f) => !f.test).length;
+const prefs = new Prefs({
+  KEYMAPS, keymap: () => keymap, setKeymap, customKey,
+  commands: () => COMMAND_LIST,
+  codeSize: () => codeSize, zoom: (d) => zoom(d),
+  toolbars: TOOLBARS, toolbarShown: (id) => toolbarShown(id), showToolbar: (id, on) => showToolbar(id, on),
+  resetLayout: () => resetLayout(),
+  counts: () => [readyCount(), plannedCount(), Object.values(TARGETS).reduce((a, b) => a + b, 0)],
+});
+const keymapMenu = KEYMAPS.map(([id, label]) => ({ name: label, on: () => keymap === id, act: () => { setKeymap(id); toast(`Keys now as in ${label}`, { icon: "keyboard", kind: "good", ms: 2200 }); } }));
+
+// ---- menus ----
+
+const themeMenu = [{ name: "Follow the system", icon: "system", act: () => setTheme(null) }, ...THEMES.flatMap((t) => [null, ...t.palettes.map((p) => ({ name: `${t.label}: ${p.label}`, on: () => root.dataset.palette === p.id, act: () => setTheme(p.id) }))])];
 const recentMenu = [{ name: "None yet", off: () => true }];
-const MENUS = [
-  { name: "repX", app: true, items: [C.about, null, C.appearance, { name: "Theme", icon: "theme", sub: themeMenu }, null, C.sound, C.typing, C.motion, C.effects, null, C.shortcuts] },
-  { name: "File", icon: "file", items: [C.newProject, C.openProject, { name: "Recent projects", icon: "project", sub: recentMenu }, C.renameProject, C.closeProject, null, C.open, C.save, null, { name: "Export", icon: "export", sub: [C.exportC, C.exportAsm, C.exportMap, C.exportNames] }, C.importNames, null, C.hash] },
-  { name: "Edit", icon: "rename", items: [C.editUndo, C.editRedo, null, C.rename, C.renameVar, C.setType, C.signature, C.comment, C.bookmark, null, C.makeFunc, C.typeGlobal, C.declare, null, C.bytes, C.invert, C.nop, C.undo, null, C.copyAddr, C.copyInsn, C.copyName] },
-  { name: "Jump", icon: "go", items: [C.goto, C.back, C.forward, null, C.entry, C.main, C.next, C.prev, null, C.nextMark, C.prevMark, null, C.refs, C.callTree] },
-  { name: "Search", icon: "search", items: [C.find, C.filter, null, C.searchBytes, C.searchText, C.searchValue, C.searchInsn, null, C.nextResult, C.prevResult] },
-  { name: "View", icon: "window", items: [C.read, C.graph, C.hex, C.debug, null, { name: "Lists", icon: "function", sub: [C.funcs, C.strs, C.imps, C.exps, C.secs, C.syms, C.marks, C.notes, C.files] }, { name: "Panels", icon: "window", sub: [C.detailsPane, C.typesPane, C.callTree, C.resultsPane, C.findingsPane] }] },
-  { name: "Debug", icon: "debug", items: [C.emulate, null, C.go, C.pause, C.step, C.over, C.out, C.stepBack, C.rewind, null, C.breakpoint, C.runTo, null, C.end] },
-  { name: "Help", icon: "info", search: true, items: [C.shortcuts, C.about] },
-];
-const COMMANDS = Object.values(C);
+const sectionsMenu = [];
+const toolbarMenu = TOOLBARS.map(([id, label]) => ({ name: label, on: () => toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) }));
+const SUBS = { themes: themeMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu };
+const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Debug", "Help"];
+function buildMenus() {
+  const menus = TOP.map((name) => ({ name, items: [], ...(name === "repX" ? { app: true } : {}), ...(name === "Help" ? { search: true } : {}) }));
+  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Debug: "debug", Help: "info" };
+  for (const m of menus) m.icon = ICONS_[m.name];
+  const subOf = (items, name, pic) => { let s = items.find((x) => x?.name === name && x.sub && !x.id); if (!s) { s = { name, icon: pic, sub: [] }; items.push(s); } return s.sub; };
+  for (const c of COMMAND_LIST) {
+    const [top, ...path] = c.menu.split("/");
+    let items = menus.find((m) => m.name === top)?.items;
+    if (!items) continue;
+    for (const p of path) items = subOf(items, p, c.icon);
+    if (c.sep && items.length) items.push(null);
+    items.push(c.sub ? { ...c, name: c.name, sub: SUBS[c.sub] || [] } : c);
+  }
+  return menus;
+}
+const MENUS = buildMenus();
 
 /** A sheet with a title, its content and a Close button. */
 function sheet(title, ...kids) {
@@ -716,36 +852,104 @@ function sheet(title, ...kids) {
   openDialog(d, null);
 }
 function shortcuts() {
-  const rows = MENUS.flatMap((m) => m.items.filter((i) => i?.keys).map((i, k) => el("tr", k ? "" : "first", el("td", "dim", k ? "" : m.name), el("td", "", i.name.replace("…", "")), el("td", "", el("kbd", "", keys(i.keys))))));
-  sheet("Keyboard shortcuts", el("table", "keys-table", ...rows), el("p", "dim", "F10 or Alt with a menu's letter opens the menus; Ctrl K finds anything."));
+  const every = (items) => items.flatMap((x) => (x?.sub && !x.id ? every(x.sub) : [x]));
+  const rows = MENUS.flatMap((m) => every(m.items).filter((i) => i?.keys).map((i, k) => el("tr", k ? "" : "first", el("td", "dim", k ? "" : m.name), el("td", "", i.name.replace("…", "")), el("td", "", el("kbd", "", keys(i.keys))))));
+  sheet(`Keyboard shortcuts · ${KEYMAPS.find(([id]) => id === keymap)[1]} keys`, el("div", "keys-scroll", el("table", "keys-table", ...rows)), el("p", "dim", "repX ▸ Keyboard map switches to IDA's, Ghidra's or x64dbg's keys. F10 or Alt with a menu's letter opens the menus; Ctrl K finds anything."));
 }
 
-// The toolbar: the commands used most, in groups.
-const TOOLS = [[C.back], [C.rename, C.comment, C.refs], [C.bytes, C.undo], [C.breakpoint, C.emulate]];
+/** Where I've been: back and forward, to pick from. */
+function places() {
+  const item = (t, d) => { const b = el("button", "go", clean(`${t.f}${t.at && t.at !== t.f ? "  at " + t.at : ""}`)); b.addEventListener("click", () => { d.close(); quiet(go(t.at || t.f)); }); return el("li", "", b); };
+  const d = el("dialog", "sheet"), list = el("ul", "picks-plain");
+  list.append(...[...trail].reverse().map((t) => item(t, d)), ...(ahead.length ? [el("li", "dim", "Ahead:"), ...[...ahead].reverse().map((t) => item(t, d))] : []));
+  const x = el("button", "rx-key", "Close");
+  x.addEventListener("click", () => d.close());
+  d.append(el("h2", "rx-label", icon("clock"), "Where I've been"), list, el("div", "actions", x));
+  d.addEventListener("close", () => setTimeout(() => d.remove(), 400));
+  document.body.append(d);
+  openDialog(d, null);
+}
+
+/** Code a size larger, smaller, or back to normal. */
+let codeSize = 12;
+function zoom(d) {
+  codeSize = d === 0 ? 12 : Math.max(9, Math.min(22, codeSize + d));
+  root.style.setProperty("--code-size", codeSize + "px");
+  root.style.setProperty("--row", Math.round(codeSize * 1.65) + "px");
+  for (const v of [list, listing, pseudo, hex]) v.paint();
+  ui({ codeSize });
+}
+
+function pickFiles(many) {
+  const p = $("picker");
+  p.multiple = many;
+  p.click();
+}
+
+// ---- toolbars ----
+
 const toolButtons = [];
-const tools = el("div", "", ...TOOLS.map((g) => el("div", "group", ...g.map((c) => {
-  const b = el("button", "rx-key tool", icon(c.icon));
-  b.type = "button";
-  b.title = `${c.name.replace("…", "")}${c.keys ? ` [${keys(c.keys)}]` : ""}`;
-  b.setAttribute("aria-label", c.name.replace("…", ""));
-  b.addEventListener("click", () => c.act());
-  b.cmd = c;
-  toolButtons.push(b);
-  return b;
-}))));
-tools.id = "tools";
-$("views").after(tools);
-const refreshTools = () => { for (const b of toolButtons) b.disabled = !!b.cmd.off?.(); };
+let hiddenBars = new Set();
+const toolbarShown = (id) => !hiddenBars.has(id);
+const tip = (c) => `${c.name.replace("…", "")}${c.keys ? ` [${keys(c.keys)}]` : ""}`;
+function showToolbar(id, on) {
+  if (on) hiddenBars.delete(id); else hiddenBars.add(id);
+  for (const g of $("toolbar").querySelectorAll(".group")) g.hidden = hiddenBars.has(g.dataset.bar);
+  ui({ toolbars: [...hiddenBars] });
+  fitToolbar();
+}
+const bar = el("div", "", ...TOOLBARS.map(([id, label]) => {
+  const g = el("div", "group");
+  g.dataset.bar = id;
+  g.setAttribute("role", "group");
+  g.setAttribute("aria-label", label);
+  for (const c of COMMAND_LIST.filter((c) => c.tb === id)) {
+    const b = el("button", "rx-key tool", icon(c.icon));
+    b.type = "button";
+    b.title = tip(c);
+    b.setAttribute("aria-label", c.name.replace("…", ""));
+    b.addEventListener("click", () => quiet(Promise.resolve(c.act())));
+    b.cmd = c;
+    toolButtons.push(b);
+    g.append(b);
+  }
+  return g;
+}));
+bar.id = "toolbar";
+bar.setAttribute("role", "toolbar");
+bar.setAttribute("aria-label", "Tools");
+const more = el("button", "rx-key tool more", icon("more"));
+more.title = "More tools";
+more.addEventListener("click", () => {
+  const r = more.getBoundingClientRect();
+  menu({ x: r.left, y: r.bottom }, toolButtons.filter((b) => b.classList.contains("over") && !b.parentElement.hidden).map((b) => ({ icon: b.cmd.icon, name: b.cmd.name, keys: b.cmd.keys, off: b.cmd.off?.(), act: () => b.cmd.act() })), "Tools");
+});
+bar.append(more);
+$("bar").after(bar);
+/** Tools that don't fit go into the » menu. */
+function fitToolbar() {
+  for (const b of toolButtons) b.classList.remove("over");
+  more.hidden = true;
+  const right = bar.getBoundingClientRect().right - 40;
+  let over = false;
+  for (const b of toolButtons) if (!b.parentElement.hidden && b.getBoundingClientRect().right > right) { b.classList.add("over"); over = true; }
+  more.hidden = !over;
+}
+new ResizeObserver(fitToolbar).observe(bar);
+const refreshTools = () => { for (const b of toolButtons) { b.disabled = !!b.cmd.off?.(); b.classList.toggle("on", !!b.cmd.on?.()); } };
 for (const e of ["pointerup", "keyup"]) addEventListener(e, () => requestAnimationFrame(refreshTools));
+
+// ---- the finder: functions, addresses and commands in one box ----
+
 const row = () => listing.rows.find((r) => r.a === sel);
 let found = [], pick = 0, search = 0;
 async function look() {
   const mine = ++search, q = $("goto-input").value.trim(), low = q.toLowerCase();
-  const commands = COMMANDS.filter((c) => (!q || c.name.toLowerCase().includes(low)) && !c.off?.()).map((c) => ({ name: c.name.replace("…", ""), side: keys(c.keys), act: c.act, pic: c.icon }));
+  const commands = COMMAND_LIST.filter((c) => !c.sub && (!q || c.name.toLowerCase().includes(low) || c.menu.toLowerCase().includes(low)) && !c.off?.()).map((c) => ({ name: c.name.replace("…", ""), side: keys(c.keys) || c.menu.replace("/", " ▸ "), act: c.act, pic: c.icon }));
   const functions = q && info ? (await ask({ do: "list", what: "functions", filter: q, limit: 40 }, true).catch(() => ({ rows: [] }))).rows.sort((a, b) => (b.name.toLowerCase() === low) - (a.name.toLowerCase() === low) || a.name.length - b.name.length).map((f) => ({ name: f.name, side: f.addr, pic: f.thunk ? "import" : "function", act: () => go(f.addr) })) : [];
   if (mine !== search) return;
   const address = /^(0x)?[0-9a-f]{3,16}$/i.test(q) && !functions.some((f) => f.name === q) ? [{ name: `Go to address ${q}`, side: "", pic: "right", act: () => go(q) }] : [];
-  found = [...address, ...functions, ...commands].slice(0, 60);
+  found = [...address, ...functions, ...commands].slice(0, 80);
   pick = 0;
   paintFound();
 }
@@ -763,63 +967,43 @@ $("goto").addEventListener("submit", async (e) => { e.preventDefault(); await lo
 /** Whether a key event is `keys`, as commands write them: "Ctrl Shift Z". */
 function pressed(e, k) {
   const parts = k.split(" "), key = parts.pop();
-  if ((e.ctrlKey || e.metaKey) !== parts.includes("Ctrl") || e.shiftKey !== parts.includes("Shift") || e.altKey !== parts.includes("Alt")) return false;
-  // Letters by position: Alt changes what the key types on a Mac.
+  const symbol = key.length === 1 && !/[A-Za-z0-9]/.test(key);
+  if ((e.ctrlKey || e.metaKey) !== parts.includes("Ctrl") || e.altKey !== parts.includes("Alt")) return false;
+  // Shift makes some symbols ("?"), so it only counts where it is named.
+  if (!symbol && e.shiftKey !== parts.includes("Shift")) return false;
+  // Letters and digits by position: Alt changes what they type on a Mac.
   if (/^[A-Z]$/.test(key)) return e.code === "Key" + key;
+  if (/^[0-9]$/.test(key)) return e.code === "Digit" + key;
+  if (key === "=") return e.key === "=" || e.key === "+";
   return e.key === key;
 }
-// Keys that need more than one finger, or that are new: the rest are below.
-const BOUND = [C.open, C.save, C.openProject, C.editUndo, C.editRedo, C.setType, C.declare, C.bookmark, C.nextMark, C.prevMark, C.makeFunc, C.forward, C.searchBytes, C.searchText, C.searchValue, C.searchInsn, C.nextResult, C.prevResult];
 
 addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!$("finder").open) openFinder(); return; }
-  // Commands with their own keys, before the browser takes them.
-  const typing = e.target.matches?.("input, textarea") || document.querySelector("dialog[open]");
-  const own = !typing && BOUND.find((c) => pressed(e, c.keys));
-  if (own) { e.preventDefault(); if (!own.off?.()) quiet(Promise.resolve(own.act())); return; }
-  if (!info || $("prompt").open || $("finder").open || document.querySelector(".rx-pop:popover-open:not(.rx-peek)")) return;
-  const f = { F2: () => dbg.toggle(sel), F4: () => dbg.act("to", { addr: sel }), F7: () => dbg.act(e.shiftKey ? "back" : "step"), F8: () => dbg.act("over"), F9: () => dbg.act(e.shiftKey ? "rewind" : e.ctrlKey ? "out" : "go") }[e.key];
-  if (f && (e.key === "F2" || dbg.active)) { e.preventDefault(); return quiet(Promise.resolve(f())); }
-  if (e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey) return;
-  const act = {
-    g: openFinder, "/": () => $("filter").focus(),
-    Escape: () => quiet(back()), Backspace: () => quiet(back()),
-    x: () => quiet(references(row()?.t || sel || fn.addr)), n: () => C.rename.act(), ";": () => sel && promptComment(sel),
-    p: () => dbg.active && dbg.act("pause"),
-    "]": () => quiet(neighbour(1)), "[": () => quiet(neighbour(-1)), "?": shortcuts,
-    1: () => setView("read"), 2: () => setView("graph"), 3: () => setView("hex"), 4: () => setView("debug"),
-  }[e.key];
-  if (act) { e.preventDefault(); act(); }
+  if ($("finder").open || $("prompt").open || document.querySelector("dialog[open]") || document.querySelector(".rx-pop:popover-open:not(.rx-peek)")) return;
+  const typing = e.target.matches?.("input, textarea, select");
+  const c = COMMAND_LIST.find((c) => c.keys && pressed(e, c.keys));
+  if (!c) { if (e.key === "Backspace" && !typing && info) { e.preventDefault(); quiet(back()); } return; }
+  // In a field, only keys with Ctrl or Alt reach commands.
+  if (typing && !e.ctrlKey && !e.metaKey && !e.altKey) return;
+  e.preventDefault();
+  if (!c.off?.()) quiet(Promise.resolve(c.act()));
 });
 
 // ---- right-click menus and hover cards ----
 
 const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast("Copied", { icon: "copy", kind: "good", ms: 1600 }), () => {});
-function codeMenu(at) {
+function codeMenu(at, where = "listing") {
   const r = row();
-  if (!r?.m) return;
-  menu(at, [
-    { icon: "right", name: r.f === "call" ? `Go to ${clean(r.c || r.t || "")}` : "Follow", keys: "Enter", off: !r.t, act: () => quiet(go(r.t)) },
-    { icon: "xref", name: "References", keys: "x", act: () => quiet(references(r.t || sel)) },
-    { icon: "bytes", name: "Show as bytes", act: () => { setView("hex"); } },
-    null,
-    { icon: "breakpoint", name: dbg.stops.has(sel) ? "Remove breakpoint" : "Set breakpoint", keys: "F2", act: () => dbg.toggle(sel) },
-    { icon: "go", name: "Run to here", keys: "F4", off: dbg.s?.status !== "stopped", act: () => dbg.act("to", { addr: sel }) },
-    { icon: "emulate", name: "Emulate this function", off: dbg.active, act: () => { setView("debug"); quiet(Promise.resolve(dbg.start("emulate"))); } },
-    null,
-    { icon: "comment", name: "Comment", keys: ";", act: () => promptComment(sel) },
-    { icon: "bookmark", name: "Bookmark", keys: "Alt M", act: () => work.bookmark(sel) },
-    ...(varAt() ? [{ icon: "rename", name: `Rename ${clean(selVar)}`, keys: "N", act: () => work.variable(varAt(), "name") }, { icon: "type", name: `Set type of ${clean(selVar)}`, keys: "Y", act: () => work.variable(varAt(), "type") }] : []),
-    { icon: "function", name: "Edit function signature", act: () => work.signature() },
-    { icon: "function", name: "Make a function here", off: fn?.addr === sel, act: () => quiet(work.makeFunction(sel)) },
-    null,
-    { icon: "patch", name: "Edit bytes", act: () => promptBytes(sel, r.b) },
-    { icon: "invert", name: "Invert jump", off: r.f !== "branch", act: () => quiet(patch({ addr: sel, invert: true })) },
-    { icon: "nop", name: "Remove instruction", act: () => quiet(patch({ addr: sel, nop: true })) },
-    null,
-    { icon: "copy", name: "Copy address", act: () => copy(sel) },
-    { icon: "copy", name: "Copy instruction", act: () => copy(`${r.m} ${r.o}`.trim()) },
-  ], "Instruction");
+  if (!r?.m && where === "listing") return;
+  // Follow first, then every command for this view, grouped by its menu.
+  const items = [{ icon: "right", name: r?.f === "call" ? `Go to ${clean(r.c || r.t || "")}` : "Follow", keys: "Enter", off: !r?.t, act: () => quiet(go(r.t)) }];
+  let group = null;
+  for (const c of COMMAND_LIST.filter((c) => c.ctx?.includes(where) && !c.off?.())) {
+    const top = c.menu.split("/")[0];
+    if (top !== group) { items.push(null); group = top; }
+    items.push({ icon: c.icon, name: c.name.replace("…", ""), keys: c.keys, act: c.act });
+  }
+  menu(at, items, where === "pseudo" ? "Pseudo-C" : "Instruction");
 }
 /** The radial menu on code: the eight things done most to an instruction. */
 function marking(at) {
@@ -851,7 +1035,7 @@ for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]
   // The menu key has no pointer position; open beside the row instead.
   const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : v.root.querySelector(".row.sel, .row.pc")?.getBoundingClientRect();
   // With a pointer, code gets the ring of actions; the menu key gets the list.
-  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); (e.clientX || e.clientY ? marking : open_)(at); } else { v.select(i >= 0 ? i : v.sel, false); nameMenu(at, r.addr, r.name); }
+  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); (e.clientX || e.clientY ? marking : (p) => open_(p, v === listing ? "listing" : "pseudo"))(at); } else { v.select(i >= 0 ? i : v.sel, false); nameMenu(at, r.addr, r.name); }
 });
 peek("[data-go]", async (t) => {
   const p = await ask({ do: "peek", addr: t.dataset.go }, true), pic = { function: "function", import: "import", string: "string", code: "read", data: "bytes" }[p.kind];
@@ -875,14 +1059,6 @@ for (const b of document.querySelectorAll("[data-list]")) b.addEventListener("cl
 $("filter").addEventListener("input", () => quiet(fill()));
 for (const i of document.querySelectorAll("input")) i.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("prompt").open && !$("finder").open) i.blur(); });
 
-for (const g of document.querySelectorAll(".grip")) g.addEventListener("pointerdown", (e) => {
-  g.setPointerCapture(e.pointerId);
-  const id = g.dataset.resize, box = $(id), start = box.getBoundingClientRect().width, x = e.clientX, sign = id === "info" ? -1 : 1;
-  const move = (m) => document.documentElement.style.setProperty("--" + id, Math.max(140, Math.min(innerWidth * 0.7, start + sign * (m.clientX - x))) + "px");
-  g.addEventListener("pointermove", move);
-  g.addEventListener("pointerup", () => g.removeEventListener("pointermove", move), { once: true });
-});
-
 // ---- opening and saving ----
 
 async function show(i) {
@@ -893,14 +1069,16 @@ async function show(i) {
   $("welcome").hidden = true;
   const first = $("desk").hidden;
   $("desk").hidden = $("band").hidden = false;
-  if (first) { enter($("band"), { y: -20 }); stagger([$("side"), $("center"), $("info")], 90, { y: 50, delay: 60 }); }
+  if (first) { enter($("band"), { y: -20 }); stagger([$("where-bar"), $("dockhost")], 90, { y: 50, delay: 60 }); }
+  if (!dock.ready) setView(view);
   $("file").replaceChildren(el("span", "", ), el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
   $("file").firstChild.id = "project-name";
   projectHeader(work.project);
+  sectionsMenu.length = 0;
+  sectionsMenu.push(...i.regions.map((r) => ({ name: `${r.name}  ${r.addr}`, icon: r.code ? "code" : "data", act: () => quiet(go(r.addr)) })));
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
   $("filter").value = "";
-  if (view === "hex") setView("read");
   pane("details");
   await fill();
   if (i.start) { await load(i.start, i.start); await references(i.start); }
@@ -911,7 +1089,11 @@ async function show(i) {
 }
 async function open(file) {
   if (!file) return;
+  const t0 = performance.now(), tick = setInterval(() => status(`Analyzing ${file.name}… ${Math.round((performance.now() - t0) / 1000)} s`), 1000);
   status(`Reading ${file.name}…`);
+  try { await opening(file); } finally { clearInterval(tick); }
+}
+async function opening(file) {
   $("why").textContent = "";
   const r = await api.open(file).catch((e) => ({ error: e.message }));
   if (r.error) { status(r.error); $("why").textContent = r.error; return; }
@@ -919,7 +1101,11 @@ async function open(file) {
   await quiet(show(r));
 }
 for (const id of ["open", "open-2"]) $(id).addEventListener("click", () => $("picker").click());
-$("picker").addEventListener("change", (e) => { open(e.target.files[0]); e.target.value = ""; });
+/** Several files go into the project one after another; the last stays open. */
+async function openAll(files) {
+  for (const f of files) await open(f);
+}
+$("picker").addEventListener("change", (e) => { quiet(openAll([...e.target.files])); e.target.value = ""; });
 $("save").dataset.sound = "save";
 $("save").addEventListener("click", async () => {
   const a = el("a"), url = URL.createObjectURL(await api.exported());
@@ -930,13 +1116,15 @@ $("save").addEventListener("click", async () => {
 });
 addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
 addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
-addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); open(e.dataTransfer.files[0]); });
+addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); const all = [...e.dataTransfer.files]; quiet(openAll(work.project ? all : all.slice(0, 1))); });
 
 try {
   api = await connect();
   const look = await api.settings();
   // The theme's own choices, and those that belong to this page.
-  let kept = look;
+  kept = look;
+  desks = look.ui?.desks || {};
+  view = DESKTOPS[look.ui?.view] ? look.ui.view : "read";
   const keep = () => api.keep(kept);
   // Theme and sound choices are kept together, each without losing the other.
   const remember = (s) => { kept = { ...kept, ...s }; keep(); };
@@ -945,9 +1133,17 @@ try {
   version = look.version || "";
   menuBar(document.body, MENUS, { extras: [soundButton(icon)] });
   $("find").querySelector("kbd").textContent = keys("Ctrl K");
+  // What the page kept: keymap, toolbars, code size.
+  if (look.ui?.keymap) setKeymap(look.ui.keymap); else setKeymap("repx");
+  hiddenBars = new Set(look.ui?.toolbars || []);
+  for (const g of $("toolbar").querySelectorAll(".group")) g.hidden = hiddenBars.has(g.dataset.bar);
+  if (look.ui?.codeSize) zoom(look.ui.codeSize - codeSize);
+  customKeys = look.ui?.keys || {};
+  setKeymap(keymap);
   refreshTools();
-  attachPicker($("themes"), { motionBox: true });
-  for (const box of [$("views"), document.querySelector("#side .tabs"), $("info-tabs")]) flowTabs(box);
+  fitToolbar();
+  $("themes").addEventListener("click", () => prefs.open("appearance"));
+  for (const box of [$("views"), document.querySelector("#side .tabs")]) flowTabs(box);
   tips();
   pointerLight();
   await work.refreshProject();

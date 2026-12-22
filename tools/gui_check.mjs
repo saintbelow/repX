@@ -1,0 +1,488 @@
+#!/usr/bin/env node
+// Check the graphical workspace in a real browser.
+//
+// Starts `repx gui` on a throwaway project of test fixtures, opens it in
+// headless Chrome through the DevTools protocol, and runs every scenario
+// below. Any uncaught exception or console error fails the run. No
+// dependencies: Node 22 or later, and Chrome or Chromium.
+//
+//     cargo build --release -p repx-cli
+//     node tools/gui_check.mjs [SCENARIO...] [--show] [--shots DIR]
+//
+// REPX_BIN names another build, CHROME another browser.
+//
+// A ready feature in design/features/*.json may name a scenario here as its
+// test, as "gui:<id>"; tools/design.py checks that it exists.
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, "..");
+const REPX = process.env.REPX_BIN || join(ROOT, "target", "release", process.platform === "win32" ? "repx.exe" : "repx");
+const FIX = join(ROOT, "crates", "repx-core", "tests", "fixtures");
+const CHROME = [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => p && existsSync(p));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---- a browser over the DevTools protocol ----
+
+export async function browser(url, { width = 1480, height = 920 } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "repx-chrome-"));
+  const port = 9300 + Math.floor(Math.random() * 600);
+  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", ...(process.env.CI ? ["--no-sandbox"] : []), `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+  let tabs = [];
+  for (let i = 0; i < 150 && !tabs.length; i++) {
+    try { tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page"); } catch { /* not up yet */ }
+    if (!tabs.length) await sleep(100);
+  }
+  if (!tabs.length) throw new Error("Chrome did not start");
+  const ws = new WebSocket(tabs[0].webSocketDebuggerUrl);
+  await new Promise((r, x) => { ws.addEventListener("open", r); ws.addEventListener("error", x); });
+  let id = 0;
+  const waiting = new Map(), errors = [];
+  ws.addEventListener("message", (m) => {
+    const d = JSON.parse(m.data);
+    if (d.id && waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); }
+    if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
+    if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") errors.push("console: " + d.params.args.map((a) => a.value ?? a.description).join(" "));
+  });
+  const send = (method, params = {}) => new Promise((r) => { const n = ++id; waiting.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  await send("Runtime.enable");
+  await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  const js = async (expr) => {
+    const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+    const x = r.result?.exceptionDetails;
+    if (x) throw new Error(x.exception?.description?.split("\n")[0] || x.text);
+    return r.result?.result?.value;
+  };
+  const page = {
+    errors, send, js,
+    async go(u) { await send("Page.navigate", { url: u }); },
+    async wait(expr, ms = 20000) {
+      const t = Date.now();
+      while (Date.now() - t < ms) { if (await js(expr).catch(() => false)) return; await sleep(80); }
+      throw new Error("timed out waiting for " + expr);
+    },
+    async shot(file) { const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(file, Buffer.from(r.result.data, "base64")); },
+    /** Press a key: "Ctrl Shift Z", "Alt B", "N", "Escape", "F3". */
+    async press(spec) {
+      const parts = spec.split(" "), key = parts.pop();
+      const mods = (parts.includes("Alt") ? 1 : 0) | (parts.includes("Ctrl") ? 2 : 0) | (parts.includes("Meta") ? 4 : 0) | (parts.includes("Shift") ? 8 : 0);
+      const letter = /^[A-Za-z]$/.test(key), digit = /^[0-9]$/.test(key);
+      const code = letter ? "Key" + key.toUpperCase() : digit ? "Digit" + key : key;
+      const k = letter ? (parts.includes("Shift") ? key.toUpperCase() : key.toLowerCase()) : key;
+      const text = (letter || digit || key.length === 1) && !(mods & 7) ? k : undefined;
+      for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key: k, code, modifiers: mods, text: type === "keyDown" ? text : undefined, windowsVirtualKeyCode: letter ? key.toUpperCase().charCodeAt(0) : undefined });
+      await sleep(60);
+    },
+    /** Click the first element matching `sel` whose text includes `text`. */
+    async click(sel, text = "") {
+      const ok = await js(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.includes(${JSON.stringify(text)})); if (!e) return false; e.click(); return true; })()`);
+      if (!ok) throw new Error(`nothing to click: ${sel} ${text}`);
+      await sleep(120);
+    },
+    /** Answer the open prompt. */
+    async answer(value) {
+      await page.wait("document.getElementById('prompt').open");
+      await js(`document.getElementById('prompt-input').value = ${JSON.stringify(value)}`);
+      await js("document.querySelector('#prompt button.primary').click()");
+      await page.wait("!document.getElementById('prompt').open").catch(() => {});
+      await sleep(300);
+    },
+    text: (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.innerText ?? ""`),
+    /** Run a catalog command by id, as a menu would. */
+    command: async (id) => { await js(`window.repxCommand(${JSON.stringify(id)})`); await sleep(250); },
+    async close() {
+      ws.close();
+      proc.kill();
+      await new Promise((r) => { proc.on("exit", r); setTimeout(r, 3000); });
+      try { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome's last writes */ }
+    },
+  };
+  await page.go(url);
+  return page;
+}
+
+// ---- scenarios ----
+
+const SCENARIOS = new Map();
+/** `id` is what a feature's `test` names, as "gui:<id>". */
+function scenario(id, run) { SCENARIOS.set(id, run); }
+const loaded = (p, name) => p.wait(`!document.getElementById('desk').hidden && document.getElementById('name').textContent === ${JSON.stringify(name)}`);
+const assert = (ok, what) => { if (!ok) throw new Error(what); };
+
+scenario("start", async (p) => {
+  await loaded(p, "conn_fd");
+  assert((await p.text("#file")).includes("Check project"), "the project's name is shown");
+});
+
+scenario("project.empty", async (p) => {
+  // The regression: opening a project with no files.
+  await p.command("closeProject");
+  await p.wait("!document.getElementById('welcome').hidden");
+  await p.js("window.repxProject({ act: 'new', name: 'Empty one' })");
+  await p.wait("document.querySelector('#project-home') && !document.getElementById('project-home').hidden");
+  assert((await p.text("#project-home")).includes("Empty one"), "an empty project shows its home");
+  await p.command("closeProject");
+  await p.wait("document.querySelector('#welcome .recent .pick')");
+  await p.click("#welcome .recent .pick", "Empty one");
+  await p.wait("!document.getElementById('project-home').hidden");
+});
+
+scenario("project.reopen", async (p) => {
+  await p.command("closeProject");
+  await p.wait("document.querySelector('#welcome .recent .pick')");
+  await p.click("#welcome .recent .pick", "Check project");
+  await p.wait("document.getElementById('file').textContent.includes('Check project')");
+});
+
+const pseudoText = (p) => p.text("#pseudo");
+const closeDialogs = (p) => p.js("for (const d of document.querySelectorAll('dialog[open]')) d.close(); document.querySelectorAll('.rx-pop:popover-open').forEach((x) => x.hidePopover?.())");
+const gotoFn = async (p, name) => { await p.command("funcs"); await p.js("document.getElementById('filter').value = ''"); await p.wait(`[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes(${JSON.stringify(name)}))`); await p.js(`[...document.querySelectorAll('#list .row')].find((r) => r.textContent.includes(${JSON.stringify(name)}))?.click()`); await p.wait(`document.getElementById('name').textContent === ${JSON.stringify(name)}`); await sleep(300); };
+
+scenario("commands", async (p) => {
+  // Every ready command that opens nothing permanent runs without an error.
+  const ids = await p.js("[...new Set(Object.keys(window.repxCommandList()))]");
+  const skip = new Set(["open", "addFiles", "importNames", "save", "closeProject", "newProject", "openProject", "fullScreen", "end", "emulate", "startDebug", "go", "pause", "step", "over", "out", "stepBack", "rewind", "runTo", "fork", "rejoin", "debug", "makeFunc", "nop", "invert", "bytes", "undo", "editUndo", "editRedo", "maximize", "resetLayout"]);
+  let ran = 0;
+  for (const id of ids) {
+    if (skip.has(id) || id.startsWith("p.")) continue;
+    const off = await p.js(`window.repxCommandList()[${JSON.stringify(id)}]`);
+    if (off) continue;
+    await p.js(`window.repxCommand(${JSON.stringify(id)})`).catch(() => {});
+    await sleep(120);
+    await closeDialogs(p);
+    ran++;
+  }
+  assert(ran > 40, `ran ${ran} commands`);
+  await p.command("read");
+  await p.command("resetLayout");
+  await p.command("zoomReset");
+});
+
+scenario("preferences", async (p) => {
+  await p.command("preferences");
+  await p.wait("document.querySelector('dialog.prefs[open]')");
+  for (const page of ["Code and size", "Keyboard", "Toolbars and layout", "Sound", "Features", "Appearance"]) await p.click("dialog.prefs .pv-tab", page);
+  const before = await p.js("document.documentElement.dataset.palette");
+  await p.js("[...document.querySelectorAll('.pv-palette')].find((b) => b.getAttribute('aria-pressed') !== 'true').click()");
+  await sleep(300);
+  assert((await p.js("document.documentElement.dataset.palette")) !== before, "a palette is chosen in Preferences");
+  assert(await p.js("!!document.querySelector('.pv-sample .pv-code')"), "the preview shows code");
+  await p.js(`document.documentElement.dataset.palette = ${JSON.stringify(before)}`);
+  await closeDialogs(p);
+});
+
+scenario("keymaps", async (p) => {
+  await p.js("window.repxKeymap('ida')");
+  await sleep(150);
+  assert((await p.js("window.repxCommandKeys('makeFunc')")) === "P", "IDA's P makes a function");
+  assert((await p.js("window.repxCommandKeys('rename')")) === "N", "IDA's N renames");
+  await p.js("window.repxKeymap('ghidra')");
+  assert((await p.js("window.repxCommandKeys('rename')")) === "L", "Ghidra's L renames");
+  await p.js("window.repxKeymap('x64')");
+  assert((await p.js("window.repxCommandKeys('goto')")) === "Ctrl G", "x64dbg's Ctrl G goes to");
+  await p.js("window.repxKeymap('repx')");
+});
+
+scenario("project.home", async (p) => {
+  await p.command("projectHome");
+  await p.wait("document.querySelector('#pane-project .ph-files')");
+  const t = await p.text("#pane-project");
+  assert(t.includes("types_x64.o") && t.includes("hello_x64.o"), "the project's files are listed");
+  await p.js("[...document.querySelectorAll('#pane-project .go')].find((b) => b.textContent === 'hello_x64.o').click()");
+  await p.wait("document.getElementById('file').textContent.includes('hello_x64.o')");
+  await p.js("[...document.querySelectorAll('#pane-project .go, #list .row')].find((b) => b.textContent.includes('types_x64.o'))?.click()");
+  await p.command("projectHome");
+  await p.js("[...document.querySelectorAll('#pane-project .go')].find((b) => b.textContent === 'types_x64.o').click()");
+  await p.wait("document.getElementById('file').textContent.includes('types_x64.o')");
+  await loaded(p, "conn_fd");
+});
+
+scenario("file.info", async (p) => {
+  await p.command("fileInfo");
+  await p.wait("document.querySelector('dialog[open] .info-table')");
+  const t = await p.text("dialog[open]");
+  assert(/SHA256\s+[0-9a-f]{64}/.test(t) && /MD5\s+[0-9a-f]{32}/.test(t), "hashes are shown");
+  await closeDialogs(p);
+});
+
+scenario("export", async (p) => {
+  for (const what of ["c", "asm", "map", "names", "calls-dot", "calls-graphml"]) {
+    const r = await p.js(`window.repxAsk({ do: "export", what: ${JSON.stringify(what)} })`);
+    assert(r.text && r.name, `export ${what}`);
+  }
+  const cfg = await p.js("window.repxAsk({ do: 'export', what: 'cfg-dot', addr: '0x400000' })");
+  assert(cfg.text.includes("digraph"), "a flow graph as DOT");
+});
+
+scenario("rename", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.press("N");
+  await p.answer("fd_of");
+  await p.wait("document.getElementById('name').textContent === 'fd_of'");
+  await p.press("Ctrl Z");
+  await p.wait("document.getElementById('name').textContent === 'conn_fd'");
+});
+
+scenario("comment", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.press(";");
+  await p.answer("reads the descriptor");
+  assert((await p.text("#listing")).includes("reads the descriptor"), "the comment shows in the listing");
+  await p.press("Ctrl Z");
+});
+
+scenario("types", async (p) => {
+  await p.command("p.types");
+  await p.js(`window.repxAsk({ do: "declare", c: "enum state { IDLE, BUSY = 3, DONE }; struct hdr { unsigned short kind; unsigned int len; }; struct conn { int fd; enum state state; struct hdr hdr; long sent[4]; struct conn *next; char name[16]; }; int conn_fd(struct conn *c); int count_busy(struct conn *c);" })`);
+  await gotoFn(p, "count_busy");
+  const t = await pseudoText(p);
+  assert(t.includes("c->state == BUSY") && t.includes("c = c->next"), "pseudo-C reads through the types");
+  await p.command("signature");
+  await p.answer("int count_busy(struct conn *list)");
+  assert((await pseudoText(p)).includes("list->next"), "the signature names the parameter");
+  await p.command("typeGlobal");
+  await closeDialogs(p);
+});
+
+scenario("variables", async (p) => {
+  await gotoFn(p, "count_busy");
+  await p.js("[...document.querySelectorAll('#pseudo .var')].find((v) => v.textContent === 'v1').click()");
+  await sleep(150);
+  assert((await p.js("document.querySelectorAll('#pseudo .var.hot').length")) >= 3, "every use lights up");
+  await p.js("document.getElementById('pseudo').focus()");
+  await p.press("N");
+  await p.answer("busy");
+  assert((await pseudoText(p)).includes("busy"), "renamed");
+  await p.js("[...document.querySelectorAll('#pseudo .var')].find((v) => v.textContent === 'busy').click()");
+  await p.press("Y");
+  await p.answer("unsigned int");
+  assert((await pseudoText(p)).includes("unsigned int busy"), "typed");
+});
+
+scenario("bookmarks", async (p) => {
+  await gotoFn(p, "finish");
+  await p.press("Alt M");
+  await p.answer("look here");
+  assert(await p.js("!!document.querySelector('#listing .row.marked')"), "the bookmark shows");
+  await gotoFn(p, "conn_fd");
+  await p.press("Ctrl M");
+  await p.wait("document.getElementById('name').textContent === 'finish'");
+  await p.command("prevMark");
+});
+
+scenario("make.function", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.js("[...document.querySelectorAll('#listing .row')].find((r) => r.textContent.includes('400002')).click()");
+  await p.command("makeFunc");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sub_400002'))");
+  await p.press("Ctrl Z");
+  await p.wait("![...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sub_400002'))");
+});
+
+scenario("patches", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.js("[...document.querySelectorAll('#listing .row')].find((r) => r.textContent.includes('400000')).click()");
+  await p.command("nop");
+  await p.wait("!document.getElementById('save').hidden");
+  await p.command("undo");
+  await p.wait("document.getElementById('save').hidden");
+});
+
+scenario("copy", async (p) => {
+  await gotoFn(p, "conn_fd");
+  for (const id of ["copyAddr", "copyInsn", "copyBytes", "copyName", "copyFunction", "copyListing"]) await p.command(id);
+});
+
+scenario("navigation", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.command("next");
+  await p.wait("document.getElementById('name').textContent === 'total_sent'");
+  await p.press("Escape");
+  await p.wait("document.getElementById('name').textContent === 'conn_fd'");
+  await p.press("Ctrl Enter");
+  await p.wait("document.getElementById('name').textContent === 'total_sent'");
+  await p.command("navHistory");
+  await p.wait("document.querySelector('dialog[open] .picks-plain')");
+  await closeDialogs(p);
+});
+
+scenario("xrefs", async (p) => {
+  await gotoFn(p, "announce");
+  await p.command("xrefsFrom");
+  await p.wait("document.getElementById('pane-results').innerText.includes('send_hdr')");
+  await p.press("X");
+});
+
+scenario("calls", async (p) => {
+  await gotoFn(p, "announce");
+  await p.command("callTree");
+  await p.wait("document.getElementById('pane-calls').innerText.includes('send_hdr')");
+});
+
+scenario("search", async (p) => {
+  await p.press("Alt B");
+  await p.answer("8b ?? c3");
+  await p.wait("document.getElementById('pane-results').innerText.includes('conn_fd')");
+  await p.command("searchPseudo");
+  await p.answer("send_hdr(");
+  await p.wait("document.getElementById('pane-results').innerText.includes('announce')");
+  await p.press("F3");
+  await p.press("Shift F3");
+  await p.command("searchInsn");
+  await p.answer("cmp");
+  await p.wait("document.getElementById('pane-results').innerText.includes('count_busy')");
+});
+
+scenario("desktops", async (p) => {
+  for (const [key, panel] of [["2", "graph"], ["3", "hex"], ["4", "registers"], ["1", "listing"]]) {
+    await p.press(key);
+    await p.wait(`!!document.querySelector('#dockhost [data-panel="${panel}"]')`);
+  }
+});
+
+scenario("panels", async (p) => {
+  await p.command("read");
+  await p.command("p.findings");
+  await p.wait("document.querySelector('#dockhost [data-panel=findings][aria-selected=true]')");
+  await p.js("document.querySelector('#dockhost [data-panel=findings] .dock-x').click()");
+  await sleep(150);
+  assert(!(await p.js("!!document.querySelector('#dockhost [data-panel=findings]')")), "a panel closes");
+  await p.command("p.findings");
+  assert(await p.js("!!document.querySelector('#dockhost [data-panel=findings]')"), "and reopens");
+  // Drag Calls to the left side of the listing's group: a new split.
+  const groups = await p.js("document.querySelectorAll('#dockhost .dock-group').length");
+  const at = await p.js("(() => { const t = document.querySelector('#dockhost [data-panel=calls]').getBoundingClientRect(); const g = document.querySelector('#dockhost [data-panel=listing]').closest('.dock-group').getBoundingClientRect(); return [t.x + 10, t.y + 8, g.x + 12, g.y + g.height / 2]; })()");
+  await p.send("Input.dispatchMouseEvent", { type: "mousePressed", x: at[0], y: at[1], button: "left", clickCount: 1 });
+  for (let i = 1; i <= 8; i++) await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at[0] + (at[2] - at[0]) * i / 8, y: at[1] + (at[3] - at[1]) * i / 8, button: "left" });
+  await p.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at[2], y: at[3], button: "left", clickCount: 1 });
+  await sleep(300);
+  assert((await p.js("document.querySelectorAll('#dockhost .dock-group').length")) === groups + 1, "dragging a tab to a side splits the group");
+  await p.command("maximize");
+  await p.command("maximize");
+  await p.command("resetLayout");
+  assert((await p.js("document.querySelectorAll('#dockhost .dock-group').length")) === 4, "reset restores the layout");
+});
+
+scenario("lists", async (p) => {
+  for (const [id, has] of [["strs", ""], ["imps", ""], ["exps", "conn_fd"], ["secs", ".text"], ["syms", "conn_fd"], ["marks", ""], ["notes", ""], ["files", "hello_x64.o"], ["funcs", "conn_fd"]]) {
+    await p.command(id);
+    if (has) await p.wait(`document.getElementById('list').innerText.includes(${JSON.stringify(has)})`);
+  }
+});
+
+scenario("toolbars", async (p) => {
+  const n = await p.js("document.querySelectorAll('#toolbar .tool').length");
+  assert(n > 40, `${n} tools`);
+  await p.js("window.repxToolbar('debug', false)");
+  assert(await p.js("document.querySelector('#toolbar [data-bar=debug]').hidden"), "a toolbar hides");
+  await p.js("window.repxToolbar('debug', true)");
+});
+
+scenario("zoom", async (p) => {
+  const row = () => p.js("getComputedStyle(document.documentElement).getPropertyValue('--row')");
+  const before = await row();
+  await p.press("Ctrl =");
+  assert((await row()) !== before, "code grows");
+  await p.press("Ctrl 0");
+});
+
+scenario("debug", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.js("[...document.querySelectorAll('#listing .row')].find((r) => r.textContent.includes('400000')).click()");
+  await p.press("F2");
+  await p.command("emulate");
+  await p.wait("document.body.dataset.session");
+  await p.press("F7");
+  await p.press("Shift F7");
+  await p.command("p.threads");
+  await p.command("p.modules");
+  await p.command("clearBreaks");
+  await p.command("end");
+  await p.wait("!document.body.dataset.session");
+  await p.command("read");
+});
+
+scenario("history", async (p) => {
+  await gotoFn(p, "conn_fd");
+  await p.press("Alt M");
+  await p.answer("one");
+  await p.command("p.history");
+  await p.wait("document.getElementById('pane-history').innerText.includes('Bookmark')");
+  await p.press("Ctrl Z");
+  await p.press("Ctrl Shift Z");
+  await p.press("Ctrl Z");
+});
+
+scenario("catalog", async (p) => {
+  await p.command("catalog");
+  await p.wait("document.querySelector('dialog[open] .cat-list .cat-row')");
+  assert((await p.text("dialog[open]")).includes("ready"), "the catalog lists ready features");
+  await closeDialogs(p);
+});
+
+const argv = process.argv.slice(2);
+const SHOTS = argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null;
+const SKIP = new Set(argv.filter((a, i) => !a.startsWith("--") && argv[i - 1] !== "--shots"));
+
+async function main() {
+  if (!CHROME) { console.log("no Chrome or Chromium found: set CHROME"); process.exit(2); }
+  if (!existsSync(REPX)) { console.log(`build first: cargo build --release -p repx-cli (${REPX})`); process.exit(2); }
+  const home = mkdtempSync(join(tmpdir(), "repx-gui-check-"));
+  const env = { ...process.env, REPX_WORKSPACES: join(home, "ws"), REPX_PROJECTS: join(home, "projects"), REPX_SETTINGS: join(home, "settings.json"), NO_COLOR: "1" };
+  execFileSync(REPX, ["project", "new", "Check project", join(FIX, "types_x64.o"), join(FIX, "hello_x64.o"), join(FIX, "mind_a64.o")], { env, stdio: "ignore" });
+  const server = spawn(REPX, ["gui", "--project", "Check project", "--no-open", "--port", "0"], { env, stdio: ["ignore", "pipe", "pipe"] });
+  let said = "";
+  server.stderr.on("data", (d) => { said += d; });
+  const stop = () => server.kill();
+  process.on("exit", stop);
+  const url = await new Promise((r, x) => {
+    let out = "";
+    server.stdout.on("data", (d) => { out += d; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/#\w+/); if (m) r(m[0]); });
+    server.on("exit", () => x(new Error("repx gui stopped: " + said)));
+    setTimeout(() => x(new Error("repx gui did not start: " + said)), 20000);
+  });
+  const p = await browser(url);
+  const show = process.argv.includes("--show");
+  let failed = 0, ran = 0;
+  try {
+    for (const [id, run] of SCENARIOS) {
+      if (SKIP.size && !SKIP.has(id) && id !== "start") continue;
+      ran++;
+      const before = p.errors.length;
+      try {
+        await run(p);
+        if (SHOTS) { await sleep(400); await p.shot(join(SHOTS, `${id}.png`)); }
+        if (p.errors.length > before) throw new Error(p.errors.slice(before).join("\n"));
+        console.log(`  ok    ${id}`);
+      } catch (e) {
+        failed++;
+        console.log(`  FAIL  ${id}: ${e.message}`);
+        if (show) await p.shot(join(home, `fail-${id}.png`));
+      }
+    }
+  } finally {
+    await p.close();
+    server.kill();
+  }
+  console.log(`${ran} scenarios: ${ran - failed} passed${failed ? `, ${failed} failed` : ""}${show && failed ? ` (screenshots in ${home})` : ""}`);
+  if (!show) rmSync(home, { recursive: true, force: true });
+  process.exit(failed ? 1 : 0);
+}
+
+/** A server on a throwaway project, for scripts that import this file. */
+export async function serve() {
+  const home = mkdtempSync(join(tmpdir(), "repx-gui-check-"));
+  const env = { ...process.env, REPX_WORKSPACES: join(home, "ws"), REPX_PROJECTS: join(home, "projects"), REPX_SETTINGS: join(home, "settings.json"), NO_COLOR: "1" };
+  execFileSync(REPX, ["project", "new", "Check project", join(FIX, "types_x64.o"), join(FIX, "hello_x64.o"), join(FIX, "mind_a64.o")], { env, stdio: "ignore" });
+  const server = spawn(REPX, ["gui", "--project", "Check project", "--no-open", "--port", "0"], { env, stdio: ["ignore", "pipe", "pipe"] });
+  process.on("exit", () => server.kill());
+  const url = await new Promise((r) => { let out = ""; server.stdout.on("data", (d) => { out += d; const m = out.match(/http:\/\/127\.0\.0\.1:\d+\/#\w+/); if (m) r(m[0]); }); });
+  return { url, server, home };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((e) => { console.error(e); process.exit(2); });

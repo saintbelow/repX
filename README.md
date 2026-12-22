@@ -88,7 +88,12 @@ Native code is decoded for **x86, x86-64 and AArch64**.
   `conn->hdr.len` and `items[i].tag` instead of offsets, with parameter names from
   prototypes and enum names for constants. Layouts follow each target's compiler.
 - **Keeps your work.** Names, comments and types are saved per file and shared
-  by the GUI, the TUI and the command line.
+  by the GUI, the TUI and the command line. A project keeps several files and their
+  work in one folder you can copy.
+- **Works the way you already do.** Docked panels you can drag, split and float, a
+  row of toolbars, and keymaps that give every command its IDA, Ghidra or x64dbg
+  key. [FEATURES.md](docs/FEATURES.md) lists every feature, each proven by a test,
+  and what is planned.
 - **Patches safely.** Byte edits, removed instructions and flipped jumps can be
   undone, and are only ever written to a new file.
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
@@ -128,6 +133,7 @@ add your own.
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
 | Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
 | Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
+| The graphical workspace | headless Chrome, driving every command through its menus and keys | 29 scenarios; no error in the page's console |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
@@ -139,6 +145,7 @@ are vector code, and 18 on 32-bit x86 still read some memory by offset, which on
 a 32-bit computer can run. Run the checks
 yourself with [`decompile_check.py`](tools/decompile_check.py),
 [`types_check.py`](tools/types_check.py),
+[`gui_check.mjs`](tools/gui_check.mjs),
 [`emulate_check.py`](tools/emulate_check.py) and the examples in
 [`repx-core`](crates/repx-core/examples) and
 [`repx-debug`](crates/repx-debug/examples).

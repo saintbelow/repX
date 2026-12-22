@@ -11,6 +11,28 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Edits that can be undone, at most.
 const HISTORY: usize = 200;
 
+/// What changed from one state of the project to the next, in a few words.
+fn change(a: &Project, b: &Project) -> String {
+    let named =
+        |m: &BTreeMap<u64, String>, n: &BTreeMap<u64, String>, what: &str| -> Option<String> {
+            let k = m.keys().chain(n.keys()).find(|k| m.get(k) != n.get(k))?;
+            Some(match (m.get(k), n.get(k)) {
+                (_, Some(v)) => format!("{what} 0x{k:x}: {v}"),
+                (Some(_), None) => format!("{what} removed at 0x{k:x}"),
+                _ => what.to_string(),
+            })
+        };
+    named(&a.names, &b.names, "Named")
+        .or_else(|| named(&a.comments, &b.comments, "Comment"))
+        .or_else(|| named(&a.bookmarks, &b.bookmarks, "Bookmark"))
+        .or_else(|| named(&a.signatures, &b.signatures, "Signature"))
+        .or_else(|| named(&a.data, &b.data, "Type of data"))
+        .or_else(|| (a.types != b.types).then(|| "Types declared or removed".to_string()))
+        .or_else(|| (a.locals != b.locals).then(|| "A variable named or typed".to_string()))
+        .or_else(|| (a.entries != b.entries).then(|| "A function made".to_string()))
+        .unwrap_or_else(|| "Names and types taken from a file".to_string())
+}
+
 /// A number as `0x…` hex or decimal.
 fn number(s: &str) -> Option<u64> {
     let s = s.trim();
@@ -105,6 +127,161 @@ impl Workbench {
         })
     }
 
+    /// What each step of the undo history changed, oldest first, and what
+    /// redo would bring back.
+    pub(super) fn history_list(&self) -> Json {
+        let mut states: Vec<&Project> = self.past.iter().collect();
+        states.push(&self.project);
+        let steps = states
+            .windows(2)
+            .map(|w| Json::str(change(w[0], w[1])))
+            .collect();
+        let mut ahead: Vec<&Project> = vec![&self.project];
+        ahead.extend(self.future.iter().rev());
+        let redo = ahead
+            .windows(2)
+            .map(|w| Json::str(change(w[0], w[1])))
+            .collect();
+        obj(vec![
+            ("undo", Json::Array(steps)),
+            ("redo", Json::Array(redo)),
+        ])
+    }
+
+    /// What an instruction refers to.
+    pub(super) fn xrefs_from(&self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        let f = self
+            .a
+            .function_at(at)
+            .ok_or_else(|| format!("no function contains 0x{at:x}"))?;
+        let whole = f.addr == at && r.get("whole").and_then(Json::as_bool).unwrap_or(false);
+        let rows = f
+            .refs
+            .iter()
+            .filter(|x| whole || x.from == at)
+            .map(|x| {
+                obj(vec![
+                    ("addr", hex(x.to)),
+                    ("from", hex(x.from)),
+                    ("name", Json::str(self.place(x.to))),
+                    ("kind", Json::str(x.kind.label())),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![("addr", hex(at)), ("rows", Json::Array(rows))]))
+    }
+
+    /// Lines of pseudo-C that contain some text, over the first 2000
+    /// functions (decompiling all of a large program takes a while).
+    pub(super) fn search_pseudo(&self, q: &str, limit: usize) -> Vec<Json> {
+        let want = q.trim().to_lowercase();
+        let mut out = Vec::new();
+        if want.is_empty() {
+            return out;
+        }
+        for f in self
+            .a
+            .functions
+            .values()
+            .filter(|f| f.thunk.is_none())
+            .take(2000)
+        {
+            let d = decompile::decompile(&self.a, f);
+            for l in &d.lines {
+                if l.text.to_lowercase().contains(&want) {
+                    let at = l.addr.unwrap_or(f.addr);
+                    out.push(obj(vec![
+                        ("addr", hex(at)),
+                        ("where", Json::str(self.place(at))),
+                        ("text", Json::str(l.text.trim().to_string())),
+                        ("code", Json::Bool(true)),
+                    ]));
+                    if out.len() >= limit {
+                        return out;
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The file as a whole: what it is, and its hashes.
+    pub(super) fn file_info(&self) -> Json {
+        let ins = repx_core::inspect(&self.file);
+        let im = &self.a.image;
+        let code: u64 = im.regions.iter().filter(|g| g.code).map(|g| g.size).sum();
+        obj(vec![
+            ("title", Json::str(self.title.clone())),
+            ("size", num(self.file.len())),
+            ("format", Json::str(im.program.format.to_string())),
+            ("arch", Json::str(im.arch().to_string())),
+            ("entry", im.entry.map_or(Json::Null, hex)),
+            ("base", im.program.image_base.map_or(Json::Null, hex)),
+            ("sections", num(im.program.sections.len())),
+            ("symbols", num(im.program.symbols.len())),
+            ("libraries", num(im.program.libraries.len())),
+            ("functions", num(self.a.functions.len())),
+            ("code", Json::U64(code)),
+            (
+                "entropy",
+                Json::F64((ins.triage.entropy * 1000.0).round() / 1000.0),
+            ),
+            ("md5", Json::str(repx_core::hash::md5(&self.file))),
+            ("sha1", Json::str(repx_core::hash::sha1(&self.file))),
+            ("sha256", Json::str(repx_core::hash::sha256(&self.file))),
+            (
+                "crc32",
+                Json::str(format!("{:08x}", repx_core::container::crc32(&self.file))),
+            ),
+            ("fnv", Json::str(format!("0x{:016x}", self.hash))),
+        ])
+    }
+
+    /// The call graph, or one function's flow graph, as DOT or GraphML.
+    pub(super) fn export_graph(&self, what: &str, r: &Json) -> Result<(String, String), String> {
+        let stem = self
+            .title
+            .rsplit(['/', '\\', '!'])
+            .next()
+            .unwrap_or("program")
+            .to_string();
+        match what {
+            "calls-dot" | "calls-graphml" => {
+                let g = repx_core::analysis::call_graph(&self.a, None, u32::MAX, 20_000);
+                Ok(if what == "calls-dot" {
+                    (format!("{stem}.calls.dot"), g.to_dot())
+                } else {
+                    (format!("{stem}.calls.graphml"), g.to_graphml())
+                })
+            }
+            _ => {
+                let at = addr(r, "addr")?;
+                let f = self
+                    .a
+                    .function_at(at)
+                    .ok_or_else(|| format!("no function contains 0x{at:x}"))?;
+                let mut g = repx_core::ir::Cfg::new(f.name.clone());
+                let ids: std::collections::HashMap<u64, _> = f
+                    .blocks
+                    .iter()
+                    .map(|b| (b.start, g.add_block(b.start)))
+                    .collect();
+                for b in &f.blocks {
+                    for i in self.a.insns(b) {
+                        g.push_instruction(ids[&b.start], format!("{:x}  {i}", i.addr));
+                    }
+                    for (t, k) in &b.succ {
+                        if let Some(t) = ids.get(t) {
+                            g.connect(ids[&b.start], *t, *k);
+                        }
+                    }
+                }
+                Ok((format!("{}.cfg.dot", f.name), g.to_dot()))
+            }
+        }
+    }
+
     /// Where an address is, for lists: `main+0x14`, or its region.
     pub(super) fn place(&self, at: u64) -> String {
         if let Some(f) = self.a.function_at(at) {
@@ -133,25 +310,26 @@ impl Workbench {
         };
         Some(match what {
             "exports" => {
+                // By the image's addresses: in an object file a symbol's
+                // value is only an offset into its section.
                 let fmt = im.program.format;
-                let mut seen = BTreeSet::new();
-                im.program
+                let global: BTreeSet<String> = im
+                    .program
                     .symbols
                     .iter()
-                    .filter(|s| s.global && s.defined && s.value != 0)
-                    .filter_map(|s| {
-                        let n = repx_core::image::plain_name(fmt, &s.name).to_string();
-                        (keep(&n) && seen.insert((s.value, n.clone()))).then(|| {
-                            let code = im.is_code(s.value);
-                            row(
-                                s.value,
-                                n,
-                                vec![
-                                    ("refs", num(self.a.xrefs_to(s.value).len())),
-                                    ("code", Json::Bool(code)),
-                                ],
-                            )
-                        })
+                    .filter(|s| s.global && s.defined)
+                    .map(|s| repx_core::image::plain_name(fmt, &s.name).to_string())
+                    .collect();
+                im.names
+                    .iter()
+                    .filter(|(_, n)| global.contains(n.as_str()) && keep(n))
+                    .map(|(&a, n)| {
+                        let refs = num(self.a.xrefs_to(a).len());
+                        row(
+                            a,
+                            n.clone(),
+                            vec![("refs", refs), ("code", Json::Bool(im.is_code(a)))],
+                        )
                     })
                     .collect()
             }
@@ -304,9 +482,10 @@ impl Workbench {
                 }
                 out
             }
+            "pseudo" => self.search_pseudo(q, limit),
             w => {
                 return Err(format!(
-                    "can't search for {w:?}: bytes, text, value or insn"
+                    "can't search for {w:?}: bytes, text, value, insn or pseudo"
                 ))
             }
         };
@@ -635,7 +814,12 @@ impl Workbench {
                 format!("{stem}.repx.json"),
                 self.project.to_json().to_string_pretty(2),
             ),
-            w => return Err(format!("can't export {w:?}: c, asm, map or names")),
+            w @ ("calls-dot" | "calls-graphml" | "cfg-dot") => self.export_graph(w, r)?,
+            w => {
+                return Err(format!(
+                    "can't export {w:?}: c, asm, map, names, calls-dot, calls-graphml or cfg-dot"
+                ))
+            }
         };
         Ok(obj(vec![
             ("name", Json::str(name)),
@@ -929,5 +1113,60 @@ mod tests {
         ask(&mut w, r#"{"do":"edit-undo"}"#);
         let back = w.call_text(&format!(r#"{{"do":"calls","addr":"0x{inside:x}"}}"#));
         assert!(back.contains("conn_fd"), "{back}");
+    }
+
+    #[test]
+    fn history_references_pseudo_search_info_and_graphs() {
+        let mut w = open();
+        let at = s(&ask(&mut w, r#"{"do":"locate","q":"announce"}"#), "addr").to_string();
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"rename","addr":"{at}","name":"tell"}}"#),
+        );
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"bookmark","addr":"{at}","text":"here"}}"#),
+        );
+        ask(&mut w, r#"{"do":"edit-undo"}"#);
+        let h = ask(&mut w, r#"{"do":"history"}"#);
+        let undo = h.get("undo").and_then(Json::as_array).unwrap();
+        let redo = h.get("redo").and_then(Json::as_array).unwrap();
+        assert_eq!(undo.len(), 1);
+        assert!(undo[0].as_str().unwrap().contains("tell"), "{h}");
+        assert!(redo[0].as_str().unwrap().contains("Bookmark"), "{h}");
+
+        let from = ask(
+            &mut w,
+            &format!(r#"{{"do":"xrefs-from","addr":"{at}","whole":true}}"#),
+        );
+        assert!(
+            rows(&from).iter().any(|x| s(x, "name") == "send_hdr"),
+            "{from}"
+        );
+
+        let found = ask(&mut w, r#"{"do":"search","what":"pseudo","q":"send_hdr("}"#);
+        assert!(
+            rows(&found)
+                .iter()
+                .any(|x| s(x, "where").starts_with("tell")),
+            "{found}"
+        );
+
+        let i = ask(&mut w, r#"{"do":"info-file"}"#);
+        assert_eq!(s(&i, "md5").len(), 32);
+        assert_eq!(s(&i, "sha256").len(), 64);
+        assert_eq!(s(&i, "sha256"), repx_core::hash::sha256(TYPES));
+
+        for (what, has) in [
+            ("calls-dot", "digraph"),
+            ("calls-graphml", "<graphml"),
+            ("cfg-dot", "digraph"),
+        ] {
+            let e = ask(
+                &mut w,
+                &format!(r#"{{"do":"export","what":"{what}","addr":"{at}"}}"#),
+            );
+            assert!(s(&e, "text").contains(has), "{what}: {e}");
+        }
     }
 }

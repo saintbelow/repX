@@ -25,21 +25,12 @@
     <button id="themes" class="rx-key" aria-haspopup="dialog" title="Themes and motion"><svg class="ic" data-ic="theme" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3zM7.2 12h.01M9 7.7h.01M14 6.9h.01"/></svg><span>Theme</span></button>
     <button id="open" class="rx-key" title="Open a file"><svg class="ic" data-ic="open" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M3 11h18v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Open</span></button>
     <button id="save" class="rx-key primary" hidden><svg class="ic" data-ic="save" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 16.5h16V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 3v11.5M7.5 10.5 12 15l4.5-4.5M4 16.5V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2.5"/></svg><span>Save patched copy</span></button>
-    <input id="picker" type="file" hidden>
+    <input id="picker" type="file" multiple hidden>
   </header>
   <div id="band" hidden><canvas id="map" tabindex="0" role="img" aria-label="Map of the whole file. Arrow keys move through it."></canvas><output id="map-tip" hidden></output></div>
 
   <main id="desk" hidden>
-    <section id="side" class="panel" aria-label="Contents">
-      <div class="tabs" role="tablist" aria-label="Lists">
-        <button role="tab" data-list="functions" aria-selected="true"><svg class="ic" data-ic="function" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 3h16v18H4z"/><path d="M15.5 4.5c-2.8-1-4 .8-4.4 3.5l-1.5 8.5c-.5 2.7-1.9 4-4.4 3M7 10.5h8.5"/></svg>Functions</button><button role="tab" data-list="strings" aria-selected="false"><svg class="ic" data-ic="string" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5 7h4.5v5H5zM14 7h4.5v5H14z"/><path d="M5 7h4.5v5A4.5 4.5 0 0 1 6 16.5M14 7h4.5v5a4.5 4.5 0 0 1-3.5 4.5"/></svg>Strings</button><button role="tab" data-list="imports" aria-selected="false"><svg class="ic" data-ic="import" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4z"/><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M3 12h11.5M10.5 8l4 4-4 4"/></svg>Imports</button>
-      </div>
-      <div class="filter"><svg class="ic" data-ic="filter" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 5h16l-6.2 7.5h-3.6z"/><path d="M4 5h16l-6.2 7.5V19l-3.6-2v-4.5z"/></svg><input id="filter" class="rx-field" aria-label="Filter the list" placeholder="Filter" autocomplete="off" spellcheck="false"><span id="count"></span></div>
-      <div id="list" class="vlist" tabindex="0" role="listbox" aria-label="List"></div>
-    </section>
-    <div class="grip" data-resize="side" role="separator" aria-orientation="vertical"></div>
-
-    <section id="center" class="panel" aria-label="Code">
+    <div id="where-bar">
       <div id="heading"><svg class="ic" data-ic="function" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 3h16v18H4z"/><path d="M15.5 4.5c-2.8-1-4 .8-4.4 3.5l-1.5 8.5c-.5 2.7-1.9 4-4.4 3M7 10.5h8.5"/></svg><h1 id="name" class="rx-bloom"></h1><span id="facts"></span></div>
       <div id="run" role="toolbar" aria-label="Debugger" hidden>
         <span class="state"><i class="rx-lamp" id="lamp"></i><b id="mode" class="rx-label"></b><span id="reason" role="status"></span></span>
@@ -63,27 +54,27 @@
         <label id="timeline"><span class="rx-label">Step <b id="step-now">0</b></span><input id="time" type="range" min="0" max="0" value="0" aria-label="Position in the emulated run"><span class="rx-label" id="step-end">0</span></label>
         <form id="answer" hidden><label for="answer-value" id="answer-label"></label><input id="answer-value" class="rx-field" value="0" size="10" autocomplete="off" spellcheck="false"><button class="rx-key primary">Return it</button></form>
       </div>
-      <div id="panes">
-        <div id="listing" class="vlist code" tabindex="0" role="listbox" aria-label="Disassembly"></div>
-        <div class="grip" data-resize="listing" role="separator" aria-orientation="vertical"></div>
-        <div id="pseudo" class="vlist code" tabindex="0" role="listbox" aria-label="Pseudo-C"></div>
-        <canvas id="graph" tabindex="0" hidden aria-label="Control-flow graph. The Read view has the same content as text."></canvas>
-        <div id="hex" class="vlist code" tabindex="0" role="listbox" aria-label="Bytes" hidden></div>
-      </div>
-    </section>
-    <div id="dock" class="panel" hidden>
-      <section aria-label="Memory"><form id="dump-go"><h2 class="rx-label"><svg class="ic" data-ic="memory" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M3 7h18v9H3z"/><path d="M3 7h18v9H3zM7.5 10.5v2.5M12 10.5v2.5M16.5 10.5v2.5M6 16v3M10 16v3M14 16v3M18 16v3"/></svg>Memory</h2><input id="dump-at" class="rx-field" aria-label="Address or register" placeholder="address or register" autocomplete="off" spellcheck="false"></form><div id="dump" class="vlist code" tabindex="0" role="listbox" aria-label="Memory"></div></section>
-      <section aria-label="Stack"><h2 class="rx-label"><svg class="ic" data-ic="stack" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>Stack</h2><div id="stack" class="vlist code" tabindex="0" role="listbox" aria-label="Stack"></div></section>
-      <section aria-label="Program output"><h2 class="rx-label"><svg class="ic" data-ic="output" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5 3.5h14V21l-2.4-1.6L14.3 21 12 19.4 9.7 21l-2.3-1.6L5 21z"/><path d="M5 3.5h14V21l-2.4-1.6L14.3 21 12 19.4 9.7 21l-2.3-1.6L5 21zM8.5 8.5h7M8.5 12.5h5"/></svg>Output</h2><pre id="output" tabindex="0"></pre></section>
     </div>
-    <div class="grip" data-resize="info" role="separator" aria-orientation="vertical"></div>
-
-    <aside id="info" class="panel" aria-label="Details">
-      <div class="tabs" id="info-tabs" role="tablist" aria-label="Panels">
-        <button role="tab" data-pane="details" aria-selected="true" aria-controls="pane-details"><svg class="ic" data-ic="info" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.5M12 7.6h.01"/></svg>Details</button>
+    <div id="dockhost"></div>
+    <div id="stash" hidden>
+      <section id="side" aria-label="Lists">
+      <div class="tabs" role="tablist" aria-label="Lists">
+        <button role="tab" data-list="functions" aria-selected="true"><svg class="ic" data-ic="function" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 3h16v18H4z"/><path d="M15.5 4.5c-2.8-1-4 .8-4.4 3.5l-1.5 8.5c-.5 2.7-1.9 4-4.4 3M7 10.5h8.5"/></svg>Functions</button><button role="tab" data-list="strings" aria-selected="false"><svg class="ic" data-ic="string" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5 7h4.5v5H5zM14 7h4.5v5H14z"/><path d="M5 7h4.5v5A4.5 4.5 0 0 1 6 16.5M14 7h4.5v5a4.5 4.5 0 0 1-3.5 4.5"/></svg>Strings</button><button role="tab" data-list="imports" aria-selected="false"><svg class="ic" data-ic="import" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4z"/><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M3 12h11.5M10.5 8l4 4-4 4"/></svg>Imports</button>
       </div>
-      <div class="pane" id="pane-details" role="tabpanel">
-      <form id="start" class="debug-only">
+      <div class="filter"><svg class="ic" data-ic="filter" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 5h16l-6.2 7.5h-3.6z"/><path d="M4 5h16l-6.2 7.5V19l-3.6-2v-4.5z"/></svg><input id="filter" class="rx-field" aria-label="Filter the list" placeholder="Filter" autocomplete="off" spellcheck="false"><span id="count"></span></div>
+      <div id="list" class="vlist" tabindex="0" role="listbox" aria-label="List"></div>
+    </section>
+      <div id="listing" class="vlist code" tabindex="0" role="listbox" aria-label="Disassembly"></div>
+      <div id="pseudo" class="vlist code" tabindex="0" role="listbox" aria-label="Pseudo-C"></div>
+      <canvas id="graph" tabindex="0" aria-label="Control-flow graph. The Read view has the same content as text."></canvas>
+      <div id="hex" class="vlist code" tabindex="0" role="listbox" aria-label="Bytes"></div>
+      <div class="pane" id="pane-details" aria-label="Details">
+      <section id="about"></section>
+      <section id="refs"></section>
+      <section id="patches"></section>
+      </div>
+      <div class="pane" id="pane-debugger" aria-label="Debugger">
+      <form id="start">
         <h2 class="rx-label"><svg class="ic" data-ic="debug" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M7 10h10v5a5 5 0 0 1-10 0z"/><path d="M8 8.5a4 4 0 0 1 8 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M3 13.5h4M17 13.5h4M4 7l3 3M20 7l-3 3M4.5 20l3-2.5M19.5 20l-3-2.5"/></svg>Start debugging</h2>
         <div class="choices" role="radiogroup" aria-label="How">
           <label class="rx-lit"><input type="radio" name="how" value="emulate" checked><svg class="ic" data-ic="emulate" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M7 7h10v10H7z"/><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg><span><b>Emulate this function</b><small>Runs inside repX. Nothing executes on this computer, and you can step backwards.</small></span></label>
@@ -95,14 +86,19 @@
         <button class="rx-key primary" id="start-go"><svg class="ic" data-ic="go" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M7 4.5v15L19 12z"/><path d="M7 4.5v15L19 12z"/></svg><span>Start</span></button>
         <p id="start-error" role="alert"></p>
       </form>
-      <section id="regs" class="session-only"><h2 class="rx-label"><svg class="ic" data-ic="registers" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 4h5v4H4zM4 10h5v4H4zM4 16h5v4H4z"/><path d="M4 4h16v4H4zM4 10h16v4H4zM4 16h16v4H4zM9 4v4M9 10v4M9 16v4"/></svg>Registers</h2><div id="flags"></div><table><tbody id="reg-rows"></tbody></table></section>
-      <section id="chain" class="session-only"><h2 class="rx-label"><svg class="ic" data-ic="calls" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 4h6v5H4zM10 9h6v6h-6z"/><path d="M4 4v5h6M10 9v6h6M16 15v5h4"/></svg>Call chain</h2><ol id="frames"></ol></section>
-      <section id="stops" class="debug-only"><h2 class="rx-label"><svg class="ic" data-ic="breakpoint" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Breakpoints</h2><ul id="stop-rows"></ul></section>
-      <section id="about" class="read-only"></section>
-      <section id="refs" class="read-only"></section>
-      <section id="patches" class="read-only"></section>
+      <section id="stops"><h2 class="rx-label"><svg class="ic" data-ic="breakpoint" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Breakpoints</h2><ul id="stop-rows"></ul></section>
       </div>
-    </aside>
+      <div class="pane" id="pane-registers" aria-label="Registers"><p class="no-session dim">Start debugging from the Debugger panel to see this.</p>
+      <section id="regs"><h2 class="rx-label"><svg class="ic" data-ic="registers" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 4h5v4H4zM4 10h5v4H4zM4 16h5v4H4z"/><path d="M4 4h16v4H4zM4 10h16v4H4zM4 16h16v4H4zM9 4v4M9 10v4M9 16v4"/></svg>Registers</h2><div id="flags"></div><table><tbody id="reg-rows"></tbody></table></section>
+      </div>
+      <div class="pane" id="pane-callstack" aria-label="Call stack"><p class="no-session dim">Start debugging from the Debugger panel to see this.</p>
+      <section id="chain"><h2 class="rx-label"><svg class="ic" data-ic="calls" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 4h6v5H4zM10 9h6v6h-6z"/><path d="M4 4v5h6M10 9v6h6M16 15v5h4"/></svg>Call chain</h2><ol id="frames"></ol></section>
+      </div>
+      <section id="panel-memory" class="dbg-panel" aria-label="Memory"><form id="dump-go"><h2 class="rx-label"><svg class="ic" data-ic="memory" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M3 7h18v9H3z"/><path d="M3 7h18v9H3zM7.5 10.5v2.5M12 10.5v2.5M16.5 10.5v2.5M6 16v3M10 16v3M14 16v3M18 16v3"/></svg>Memory</h2><input id="dump-at" class="rx-field" aria-label="Address or register" placeholder="address or register" autocomplete="off" spellcheck="false"></form><div id="dump" class="vlist code" tabindex="0" role="listbox" aria-label="Memory"></div></section>
+      <section id="panel-stack" class="dbg-panel" aria-label="Stack"><h2 class="rx-label"><svg class="ic" data-ic="stack" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg>Stack</h2><div id="stack" class="vlist code" tabindex="0" role="listbox" aria-label="Stack"></div></section>
+      <section id="panel-output" class="dbg-panel" aria-label="Program output"><h2 class="rx-label"><svg class="ic" data-ic="output" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5 3.5h14V21l-2.4-1.6L14.3 21 12 19.4 9.7 21l-2.3-1.6L5 21z"/><path d="M5 3.5h14V21l-2.4-1.6L14.3 21 12 19.4 9.7 21l-2.3-1.6L5 21zM8.5 8.5h7M8.5 12.5h5"/></svg>Output</h2><pre id="output" tabindex="0"></pre></section>
+      <div id="dock" hidden></div>
+    </div>
   </main>
 
   <section id="welcome">

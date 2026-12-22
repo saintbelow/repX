@@ -1334,6 +1334,8 @@ impl Session {
             "fork" => self.fork()?,
             #[cfg(not(target_family = "wasm"))]
             "rejoin" => self.rejoin()?,
+            "threads" => return Ok(self.thread_list()),
+            "modules" => return Ok(self.module_list()),
             "memory" => {
                 return self.memory(
                     number("addr")?,
@@ -1370,6 +1372,51 @@ impl Session {
     #[cfg(not(target_family = "wasm"))]
     pub fn threads(&mut self) -> Vec<u64> {
         self.with_remote(|r| r.threads()).unwrap_or_default()
+    }
+
+    /// The process's threads; emulation has one, which isn't a thread id.
+    fn thread_list(&mut self) -> Json {
+        #[cfg(not(target_family = "wasm"))]
+        let ids = self.threads();
+        #[cfg(target_family = "wasm")]
+        let ids: Vec<u64> = Vec::new();
+        Json::Object(vec![
+            ("live".into(), Json::Bool(!ids.is_empty())),
+            (
+                "rows".into(),
+                Json::Array(
+                    ids.iter()
+                        .map(|t| Json::Object(vec![("id".into(), Json::U64(*t))]))
+                        .collect(),
+                ),
+            ),
+        ])
+    }
+
+    /// What the process has loaded, and where.
+    fn module_list(&self) -> Json {
+        #[cfg(not(target_family = "wasm"))]
+        let rows = self
+            .live
+            .as_ref()
+            .map(|l| {
+                l.modules
+                    .iter()
+                    .map(|m| {
+                        let size: u64 = m.ranges.iter().map(|r| r.1).sum();
+                        Json::Object(vec![
+                            ("base".into(), Json::str(format!("0x{:x}", m.base))),
+                            ("path".into(), Json::str(m.path.clone())),
+                            ("size".into(), Json::U64(size)),
+                            ("segments".into(), Json::U64(m.ranges.len() as u64)),
+                        ])
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        #[cfg(target_family = "wasm")]
+        let rows = Vec::new();
+        Json::Object(vec![("rows".into(), Json::Array(rows))])
     }
 }
 

@@ -5,7 +5,7 @@
 //
 // Motion never delays work: the page changes first, then the change is shown
 // moving. With reduced motion everything simply appears.
-import { ICONS } from "./icons.js";
+import { BADGES, ICONS } from "./icons.js";
 import { play } from "./sound.js";
 
 const root = document.documentElement;
@@ -16,10 +16,27 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (c
 export const calm = () => root.dataset.motion === "off" || (reduce.matches && root.dataset.motion !== "on");
 
 const NS = "http://www.w3.org/2000/svg";
+/** An icon by name. "function.plus" draws a badge in the corner: a smaller
+    icon on a disc that cuts it out of the one beneath. */
 export function icon(name, cls = "") {
-  const s = document.createElementNS(NS, "svg"), [stroke, tint] = ICONS[name] || ICONS.info;
+  const [base, badge] = name.split(".");
+  const s = document.createElementNS(NS, "svg"), [stroke, tint] = ICONS[base] || ICONS.info;
   s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", `ic ${cls}`.trim()); s.setAttribute("aria-hidden", "true"); s.dataset.ic = name;
-  for (const [d, c] of [[tint, "t"], [stroke, ""]]) if (d) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (c) p.setAttribute("class", c); s.append(p); }
+  const draw = (into, [line, fill]) => { for (const [d, c] of [[fill, "t"], [line, ""]]) if (d) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (c) p.setAttribute("class", c); into.append(p); } };
+  const mark = badge && ICONS[BADGES[badge]];
+  if (!mark) { draw(s, [stroke, tint]); return s; }
+  // Cut a round hole where the badge sits, then draw the badge in it.
+  const id = `cut-${name.replace(/\W/g, "-")}-${Math.random().toString(36).slice(2, 7)}`, defs = document.createElementNS(NS, "defs"), m = document.createElementNS(NS, "mask");
+  m.id = id;
+  m.innerHTML = `<rect width="24" height="24" fill="white"/><circle cx="18" cy="18" r="7.5" fill="black"/>`;
+  defs.append(m);
+  const under = document.createElementNS(NS, "g"), over = document.createElementNS(NS, "g");
+  under.setAttribute("mask", `url(#${id})`);
+  over.setAttribute("transform", "translate(12.2 12.2) scale(.48)");
+  over.setAttribute("class", "badge");
+  draw(under, [stroke, tint]);
+  draw(over, mark);
+  s.append(defs, under, over);
   return s;
 }
 

@@ -51,17 +51,34 @@ The GUI adds these, as IDA, Ghidra and x64dbg have them:
 | `Shift P` | make a function start here |
 | `Shift F1` | declare types |
 
-The GUI also has a control-flow graph, a map of the whole file, and patches:
+The GUI is laid out the way IDA and Ghidra are: every view is a docked panel.
+Drag a tab to another group, or to a side of one to split it, or out of the layout
+to float it; double-click a tab to maximize its panel; close panels and reopen them
+from **View ▸ Panels**. Each of the four views (Read, Graph, Bytes, Debug) keeps its
+own arrangement, and **View ▸ Layout ▸ Reset this layout** puts it back. The panels:
+lists, listing, pseudo-C, graph, bytes, details, types, calls, search results,
+findings, undo history, the project, and for debugging the debugger, registers, call
+stack, memory, stack, output, threads and modules.
+
+A row of toolbars (file, navigation, edit, search, views, types, debugger, layout)
+holds the commands used most; tools that don't fit go into a » menu, and **View ▸
+Layout ▸ Toolbars** chooses which show. **repX ▸ Preferences** (`Ctrl ,`) has the
+theme with a live preview, the code size, the keyboard, toolbars and sound.
+
+**repX ▸ Keyboard map** gives every command the keys it has in IDA, Ghidra or
+x64dbg instead of repX's own (`P` makes a function in IDA's map, `L` renames in
+Ghidra's, `Ctrl G` goes to an address in x64dbg's), and Preferences lets any
+command's key be changed. **Help ▸ What repX can do** lists every feature, ready or
+planned, with what it matches in those tools; [FEATURES.md](FEATURES.md) is the same
+list.
+
+The workspace also has a control-flow graph, a map of the whole file, and patches:
 edit bytes, remove an instruction, or flip a conditional jump. **Save patched
 copy** writes a new file. `Ctrl K` finds functions, addresses and commands.
-
-Beside the code are panels for the function's details, **Types** (declare C,
-see layouts, typed globals and signatures), **Calls** (callers and callees),
-**Found** (search results) and **Findings** (what `scan` and `id` report). The
-lists include exports, sections, symbols, bookmarks, comments and the project's
-files. **File ▸ Export** writes the whole program as pseudo-C, a listing, an
-address map, or its names, comments and types as JSON, which another copy of the
-file can take with **Take names and types from a file**.
+**File ▸ Properties** shows the file's MD5, SHA-1, SHA-256 and CRC-32. **File ▸
+Export** writes the whole program as pseudo-C, a listing, an address map, its names,
+comments and types as JSON, or its call graph and a function's flow graph as DOT or
+GraphML; **Take names and types from a file** reads the JSON back into another copy.
 
 `theme` lists the palettes and `theme NAME` chooses one for the GUI, the terminal
 interface and command output. `theme auto` goes back to following your system.

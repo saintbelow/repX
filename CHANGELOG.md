@@ -4,6 +4,27 @@
 
 ### Added
 
+- Docked panels in the GUI, as in IDA and Ghidra: drag, split, float, close,
+  reopen and maximize, with a layout of its own for each view.
+- A row of toolbars, and every command from one catalog
+  (`design/features/commands.json`) that makes the menus, toolbars, right-click
+  menus, keys and command palette.
+- Keymaps: every command's key as in IDA, Ghidra or x64dbg, and keys of your own.
+- Preferences: themes with a live preview, code size, keyboard, toolbars, sound.
+- A project's home, on the opening screen while it has nothing open; adding several
+  files at once; file properties with MD5, SHA-1, SHA-256 and CRC-32; an undo
+  history; references from an instruction; searching the pseudo-C; exporting the
+  call graph and flow graphs as DOT and GraphML; threads and modules while
+  debugging.
+- Help ▸ What repX can do, and docs/FEATURES.md: every feature, ready or planned,
+  with what it matches in IDA, Ghidra and x64dbg. `tools/design.py --check` fails
+  if a ready feature's test doesn't exist.
+- `tools/gui_check.mjs`: the workspace driven in headless Chrome, in CI.
+
+### Fixed
+
+- Opening a project with no files showed an error instead of the project.
+
 - C types. `types --import` reads structures, unions, enums, typedefs,
   prototypes and `extern` variables from a header; `signature`, `local` and `data`
   apply them to functions, variables and globals; `layout` lays a header out with

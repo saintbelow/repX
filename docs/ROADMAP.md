@@ -20,6 +20,23 @@ Ordered by what helps most. Checked items are in the current code.
 - [x] Searching for byte patterns, text, numbers and instructions
 - [x] Projects of several files, kept in a folder that can be shared
 
+## Phases
+
+[FEATURES.md](FEATURES.md) lists every feature by phase, and counts what is ready
+against a target of 4,360. A feature counts as ready only when a test proves it.
+
+- [x] Phase 0: docked panels, toolbars, keymaps of IDA, Ghidra and x64dbg,
+  Preferences, projects of several files, undo for every edit
+- [ ] Phase 1: the analysis interface: structures, enums, operand display, make
+  code, data, string and array, more windows
+- [ ] Phase 2: the debugger as far as x64dbg goes
+- [ ] Phase 3: more formats and CPUs
+- [ ] Phase 4: analyzers: library signatures, RTTI, exception data, language
+  metadata
+- [ ] Phase 5: scripting, import and export, diffing
+- [ ] Phase 6: what only repX does: value history, decrypting by emulation,
+  solving for input
+
 ## Next
 
 - [ ] Launching programs to debug on Windows, and live debugging on ARM64 Linux

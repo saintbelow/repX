@@ -16,87 +16,37 @@ use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 16] = [
-    (
-        "/",
-        "text/html; charset=utf-8",
-        include_str!("../gui/index.html"),
-    ),
-    (
-        "/app.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/app.js"),
-    ),
-    (
-        "/work.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/work.js"),
-    ),
-    (
-        "/debug.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/debug.js"),
-    ),
-    (
-        "/graph.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/graph.js"),
-    ),
-    (
-        "/map.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/map.js"),
-    ),
-    (
-        "/liquid.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/liquid.js"),
-    ),
-    (
-        "/fluid.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/fluid.js"),
-    ),
-    (
-        "/icons.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/icons.js"),
-    ),
-    (
-        "/menubar.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/menubar.js"),
-    ),
-    (
-        "/sound.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/sound.js"),
-    ),
-    (
-        "/sounds.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/sounds.js"),
-    ),
-    (
-        "/theme.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/theme.js"),
-    ),
-    (
-        "/themes.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/themes.js"),
-    ),
-    (
-        "/style.css",
-        "text/css; charset=utf-8",
-        include_str!("../gui/style.css"),
-    ),
-    (
-        "/themes.css",
-        "text/css; charset=utf-8",
-        include_str!("../gui/themes.css"),
-    ),
+const JS: &str = "text/javascript; charset=utf-8";
+const CSS: &str = "text/css; charset=utf-8";
+
+/// Each page file, served at its name, built into the binary.
+macro_rules! assets {
+    ($($name:literal: $kind:expr),* $(,)?) => {
+        [$((concat!("/", $name), $kind, include_str!(concat!("../gui/", $name)))),*]
+    };
+}
+
+const ASSETS: [(&str, &str, &str); 20] = assets![
+    "index.html": "text/html; charset=utf-8",
+    "app.js": JS,
+    "work.js": JS,
+    "dock.js": JS,
+    "debug.js": JS,
+    "graph.js": JS,
+    "map.js": JS,
+    "liquid.js": JS,
+    "fluid.js": JS,
+    "icons.js": JS,
+    "menubar.js": JS,
+    "sound.js": JS,
+    "sounds.js": JS,
+    "theme.js": JS,
+    "themes.js": JS,
+    "style.css": CSS,
+    "themes.css": CSS,
+    "catalog.js": JS,
+    "prefs.js": JS,
+    "project.js": JS,
 ];
 
 /// Largest file the page can send.
@@ -262,10 +212,12 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
     if !same_origin(st.port, &req) {
         return error(&mut s, "403 Forbidden", "cross-origin request refused");
     }
-    if let Some((_, kind, body)) = ASSETS
-        .iter()
-        .find(|a| a.0 == req.path && req.method == "GET")
-    {
+    let path = if req.path == "/" {
+        "/index.html"
+    } else {
+        req.path.as_str()
+    };
+    if let Some((_, kind, body)) = ASSETS.iter().find(|a| a.0 == path && req.method == "GET") {
         return respond(&mut s, "200 OK", kind, body.as_bytes());
     }
     if !req.path.starts_with("/api/") {

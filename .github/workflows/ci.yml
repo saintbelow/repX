@@ -92,6 +92,21 @@ jobs:
       - uses: cachix/install-nix-action@v31
       - run: nix build --print-build-logs && ./result/bin/repx version
 
+  gui:
+    name: workspace in a real browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo build -p repx-cli
+      # Chrome comes with the runner; every scenario must pass with no error
+      # in the page's console.
+      - run: REPX_BIN=target/debug/repx node tools/gui_check.mjs
+
   scripts:
     name: site, GUI and npm scripts
     runs-on: ubuntu-latest

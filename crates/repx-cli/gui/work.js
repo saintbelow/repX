@@ -2,6 +2,7 @@
 // the workspace in app.js. Like the rest of the page, this only shows what the
 // workbench in Rust works out; text from the binary is always set as text.
 import { enter, icon, openDialog, toast } from "./liquid.js";
+import { AREAS, FEATURES, TARGETS } from "./catalog.js";
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
 const clean = (s) => String(s).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "·");
@@ -248,7 +249,7 @@ export class Work {
   // ---- search ----
 
   search(what) {
-    const label = { bytes: "Bytes, in hex: ?? matches any byte, 4? any low half", text: "Text, in ASCII or UTF-16", value: "A number, in hex (0x…) or decimal: where code uses it and where data holds it", insn: "Instruction text, such as `call` or `xor eax`" }[what];
+    const label = { bytes: "Bytes, in hex: ?? matches any byte, 4? any low half", text: "Text, in ASCII or UTF-16", value: "A number, in hex (0x…) or decimal: where code uses it and where data holds it", insn: "Instruction text, such as `call` or `xor eax`", pseudo: "Text in the pseudo-C of every function" }[what];
     const old = this.last?.[what] || "";
     this.ui.prompt(label, old, async (q) => {
       this.last = { ...this.last, [what]: q };
@@ -271,7 +272,7 @@ export class Work {
   showResults() {
     const box = this.ui.pane("results"), r = this.results;
     if (!r) return box.replaceChildren(el("p", "dim", "Search for bytes (Alt B), text (Alt T), a number (Alt I) or instruction text from the Search menu."));
-    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction" }[r.what];
+    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from" }[r.what];
     const rows = r.rows.slice(0, 1000).map((h, i) => {
       const b = this.ui.jump(h.addr, h.where, i === r.at ? "here" : "");
       b.addEventListener("click", () => { r.at = i; });
@@ -311,10 +312,80 @@ export class Work {
       el("p", "dim", `Entropy ${r.entropy} bits per byte. Each finding lists what in the file it rests on.`));
   }
 
+  // ---- references from, the file, history, threads and modules ----
+
+  async refsFrom(addr) {
+    const r = await this.ui.ask({ do: "xrefs-from", addr, whole: addr === this.ui.fn()?.addr });
+    this.results = { what: "from", q: addr, rows: r.rows.map((x) => ({ addr: x.addr, where: x.name, text: `${x.kind} from ${x.from}` })), more: false, at: 0 };
+    this.ui.show("results");
+  }
+
+  async fileInfo() {
+    const i = await this.ui.ask({ do: "info-file" });
+    const row = (k, v, mono) => el("tr", "", el("th", "", k), el("td", mono ? "mono" : "", v == null ? "—" : String(v)));
+    const copyable = (k) => { const b = el("button", "go mono", i[k]); b.title = "Copy"; b.addEventListener("click", () => navigator.clipboard?.writeText(i[k]).then(() => toast("Copied", { icon: "copy", kind: "good", ms: 1500 }))); return el("tr", "", el("th", "", k.toUpperCase()), el("td", "", b)); };
+    dialog(clean(i.title), [el("table", "info-table",
+      row("Format", i.format), row("Architecture", i.arch), row("Size", `${i.size.toLocaleString()} bytes`), row("Entry point", i.entry, true), row("Image base", i.base, true),
+      row("Sections", i.sections), row("Symbols", i.symbols), row("Libraries", i.libraries), row("Functions", i.functions), row("Code", `${i.code.toLocaleString()} bytes`), row("Entropy", `${i.entropy} bits per byte`),
+      copyable("md5"), copyable("sha1"), copyable("sha256"), copyable("crc32"))], [["Close", null, true]]);
+  }
+
+  async showHistory() {
+    const box = this.ui.pane("history");
+    const h = await this.ui.ask({ do: "history" }, true).catch(() => null);
+    if (!h) return box.replaceChildren(el("p", "dim pad", "Open a file to see what you've changed."));
+    const undo = [...h.undo].reverse(), redo = h.redo;
+    box.replaceChildren(el("h2", "rx-label", icon("clock"), `Undo history · ${undo.length}`),
+      el("div", "actions", this.ui.button("Undo", () => this.undo(), "undo"), this.ui.button("Redo", () => this.redo(), "redo")),
+      undo.length ? el("ol", "history", ...undo.map((t, k) => el("li", k ? "" : "here", clean(t)))) : el("p", "dim", "Nothing to undo yet. Names, comments, types, bookmarks and functions you make are kept here."),
+      ...(redo.length ? [el("h2", "rx-label", icon("redo"), `Undone, can be redone · ${redo.length}`), el("ol", "history dim", ...redo.map((t) => el("li", "", clean(t))))] : []));
+  }
+
+  async showThreads() {
+    const box = this.ui.pane("threads");
+    const r = await this.ui.ask({ do: "debug", act: "threads" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Start debugging a live process to see its threads."));
+    box.replaceChildren(el("h2", "rx-label", icon("thread"), `Threads · ${r.rows.length}`),
+      r.rows.length ? el("ul", "", ...r.rows.map((t) => el("li", "mono", `thread ${t.id}`))) : el("p", "dim", "Emulation runs one thread; live processes list theirs here."));
+  }
+
+  async showModules() {
+    const box = this.ui.pane("modules");
+    const r = await this.ui.ask({ do: "debug", act: "modules" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Start debugging a live process to see what it has loaded."));
+    box.replaceChildren(el("h2", "rx-label", icon("module"), `Modules · ${r.rows.length}`),
+      r.rows.length ? el("table", "info-table", el("tbody", "", ...r.rows.map((m) => el("tr", "", el("td", "mono", m.base), el("td", "", clean(m.path.split("/").pop())), el("td", "dim", `${m.size.toLocaleString()} bytes`))))) : el("p", "dim", "Emulation loads only this file."));
+  }
+
+  // ---- what repX can do ----
+
+  catalog() {
+    const q = el("input", "rx-field");
+    q.placeholder = "Find a feature, or what it is in IDA, Ghidra or x64dbg";
+    q.setAttribute("aria-label", "Find a feature");
+    const which = el("select", "rx-field");
+    for (const [v, t] of [["all", "Ready and planned"], ["ready", "Ready"], ["planned", "Planned"]]) { const o = el("option", "", t); o.value = v; which.append(o); }
+    const ready = FEATURES.filter((f) => f.test).length, planned = FEATURES.length - ready, target = Object.values(TARGETS).reduce((a, b) => a + b, 0);
+    const summary = el("table", "info-table cat-sum", el("thead", "", el("tr", "", el("th", "", "Area"), el("th", "", "Ready"), el("th", "", "Planned so far"), el("th", "", "Target"))),
+      el("tbody", "", ...Object.keys(TARGETS).map((a) => el("tr", "", el("td", "", AREAS[a]), el("td", "", String(FEATURES.filter((f) => f.area === a && f.test).length)), el("td", "dim", String(FEATURES.filter((f) => f.area === a && !f.test).length)), el("td", "dim", String(TARGETS[a]))))));
+    const list = el("div", "cat-list");
+    const paint = () => {
+      const t = q.value.trim().toLowerCase(), w = which.value;
+      const rows = FEATURES.filter((f) => (w === "all" || (w === "ready") === !!f.test) && (!t || f.name.toLowerCase().includes(t) || (f.m || "").toLowerCase().includes(t) || AREAS[f.area].toLowerCase().includes(t)));
+      list.replaceChildren(...rows.slice(0, 400).map((f) => el("div", "cat-row " + (f.test ? "ready" : "planned"), el("span", "cat-state", f.test ? "ready" : `phase ${f.phase}`), el("span", "", clean(f.name)), el("span", "dim", AREAS[f.area]), el("span", "dim cat-like", clean(f.m || "")))),
+        ...(rows.length > 400 ? [el("p", "dim", `${rows.length - 400} more; narrow the search.`)] : []));
+    };
+    q.addEventListener("input", paint);
+    which.addEventListener("change", paint);
+    paint();
+    dialog("What repX can do", [el("p", "", `${ready.toLocaleString()} ready, each proven by a test in repX's repository; ${planned.toLocaleString()} planned so far, toward ${target.toLocaleString()}. Planned areas are listed in full when their phase begins.`), summary, el("div", "cat-find", q, which), list], [["Close", null, true]]);
+    setTimeout(() => q.focus(), 60);
+  }
+
   // ---- export and import ----
 
-  async export(what) {
-    const r = await this.ui.ask({ do: "export", what });
+  async export(what, more = {}) {
+    const r = await this.ui.ask({ do: "export", what, ...more });
     download(r.name, r.text);
     this.ui.status(`Saved ${r.name}`);
   }

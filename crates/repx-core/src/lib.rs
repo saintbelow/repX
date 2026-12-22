@@ -17,6 +17,7 @@
 //! - [`emulate`] — run code without running the program, forwards and back.
 //! - [`types`]   — C types from declarations, laid out per target.
 //! - [`json`]    — a tiny dependency-free JSON serializer for `--json` output.
+//! - [`hash`]    — MD5, SHA-1 and SHA-256, for naming files as other tools do.
 //! - [`ir`]      — the control-flow graph scaffold (`Cfg`, `to_dot`).
 //!
 //! The [`triage`] convenience function ties format detection, entropy, and the
@@ -33,6 +34,7 @@ pub mod emulate;
 pub mod entropy;
 pub mod format;
 pub mod graph;
+pub mod hash;
 pub mod ident;
 pub mod image;
 pub mod ir;

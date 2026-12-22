@@ -44,7 +44,7 @@ pub fn palette() -> &'static Palette {
 }
 
 /// Every choice, as it is saved.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Choices {
     pub theme: Option<&'static str>,
     /// Scanlines, bloom and other decoration.
@@ -57,6 +57,15 @@ pub struct Choices {
     pub volume: Option<u8>,
     /// Whether typing into a field clicks, where the theme has a sound for it.
     pub typing: bool,
+    /// What the workspace page keeps for itself: layouts, keymap, fonts.
+    /// repX only stores it.
+    pub ui: Option<Json>,
+}
+
+impl PartialEq for Choices {
+    fn eq(&self, o: &Choices) -> bool {
+        self.to_json().to_string() == o.to_json().to_string()
+    }
 }
 
 impl Choices {
@@ -76,6 +85,11 @@ impl Choices {
                 .and_then(Json::as_u64)
                 .map(|v| v.min(100) as u8),
             typing: set("typing").unwrap_or(false),
+            ui: j
+                .get("ui")
+                .filter(|u| matches!(u, Json::Object(_)))
+                .filter(|u| u.to_string().len() <= 1 << 20)
+                .cloned(),
         }
     }
 
@@ -83,7 +97,7 @@ impl Choices {
         Choices::read(&load().unwrap_or(Json::Null))
     }
 
-    pub fn to_json(self) -> Json {
+    pub fn to_json(&self) -> Json {
         let mut v = vec![];
         v.extend(self.theme.map(|t| ("theme".to_string(), Json::str(t))));
         v.extend(self.motion.map(|m| ("motion".to_string(), Json::Bool(m))));
@@ -94,6 +108,7 @@ impl Choices {
                 .map(|n| ("volume".to_string(), Json::U64(n.into()))),
         );
         v.push(("typing".to_string(), Json::Bool(self.typing)));
+        v.extend(self.ui.clone().map(|u| ("ui".to_string(), u)));
         Json::Object(v)
     }
 

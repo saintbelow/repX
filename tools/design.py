@@ -173,10 +173,115 @@ def rust(t):
             + "".join(f"    pub {n}: Rgb,\n" for n in names) + "}\n\n"
             + f'pub const DEFAULT: &str = "{t["default"]["dark"]}";\n\npub const PALETTES: &[Palette] = &[\n' + "".join(rows) + "];\n")
 
+
+# ---- the feature catalog ----
+
+# What each area aims for; docs/FEATURES.md shows progress against it.
+TARGETS = {"commands": 900, "windows": 350, "formats": 500, "cpus": 400, "analysis": 300, "decompiler": 250, "debugger": 350, "types": 200, "scripting": 500, "interop": 120, "search": 140, "ui": 200, "repx": 150}
+AREA_NAMES = {"commands": "Commands and actions", "windows": "Windows, columns and filters", "formats": "Formats and structures", "cpus": "CPUs and instruction sets", "analysis": "Analysis", "decompiler": "Decompiler", "debugger": "Debugger", "types": "Types and data", "scripting": "Scripting", "interop": "Import and export", "search": "Search and diff", "ui": "Interface", "repx": "repX's own"}
+MENUS = ["repX", "File", "Edit", "Jump", "Search", "View", "Debug", "Help", "Analysis", "Tools"]
+# A badge is drawn small in the corner of an icon: "function.plus".
+BADGES = {"plus": "plus", "minus": "minus", "x": "close", "check": "check", "in": "into", "out": "external", "up": "up", "down": "down", "edit": "rename", "clock": "clock", "bolt": "zap", "eye": "eye", "search": "search", "right": "right", "left": "left"}
+
+def tests():
+    """Rust test names and gui_check scenario ids that exist."""
+    rust, gui = set(), set()
+    for d, _, files in os.walk(os.path.join(ROOT, "crates")):
+        if "target" in d:
+            continue
+        for f in files:
+            if f.endswith(".rs"):
+                t = open(os.path.join(d, f), encoding="utf-8").read()
+                rust.update(re.findall(r"#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn ([a-z0-9_]+)\(", t))
+    g = os.path.join(ROOT, "tools", "gui_check.mjs")
+    if os.path.exists(g):
+        gui.update(re.findall(r'scenario\("([\w.-]+)"', open(g).read()))
+    return rust, gui
+
+def catalog(icon_names):
+    """Check design/features and make the page's catalog and the feature list."""
+    base = os.path.join(ROOT, "design", "features")
+    c = json.load(open(os.path.join(base, "commands.json")))
+    rust, gui = tests()
+    bad, seen, keys = [], set(), {k: {} for k, _ in c["keymaps"]}
+    def proven(t):
+        return (t.startswith("gui:") and t[4:] in gui) or t in rust
+    for e in c["commands"]:
+        i = e["id"]
+        if i in seen:
+            bad.append(f"commands.json: {i} appears twice")
+        seen.add(i)
+        b, _, badge = e["icon"].partition(".")
+        if b not in icon_names or (badge and (badge not in BADGES or BADGES[badge] not in icon_names)):
+            bad.append(f"commands.json: {i} has no icon {e['icon']}")
+        if e["menu"].split("/")[0] not in MENUS:
+            bad.append(f"commands.json: {i} is in an unknown menu {e['menu']}")
+        if not e.get("test") or not proven(e["test"]):
+            bad.append(f"commands.json: {i} is listed as ready but its test {e.get('test')!r} doesn't exist")
+        for k, _ in c["keymaps"]:
+            key = e.get(k, "") if k != "repx" else e.get("k", "")
+            if key and key in keys[k]:
+                bad.append(f"commands.json: {key} is both {keys[k][key]} and {i} in the {k} keymap")
+            if key:
+                keys[k][key] = i
+    rows = []
+    for line in open(os.path.join(base, "features.txt"), encoding="utf-8"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("|")]
+        area, name, how = parts[0], parts[1], parts[2]
+        mirrors = parts[3] if len(parts) > 3 else ""
+        if area not in TARGETS:
+            bad.append(f"features.txt: unknown area {area} for {name}")
+        if how.startswith("phase "):
+            rows.append({"area": area, "name": name, "phase": int(how[6:]), "m": mirrors})
+        else:
+            t = how.split(":", 1)[1] if how.startswith("test:") else how
+            if not proven(t):
+                bad.append(f"features.txt: {name} names a test that doesn't exist: {how}")
+            rows.append({"area": area, "name": name, "test": t, "m": mirrors})
+    for line in open(os.path.join(base, "planned-commands.txt"), encoding="utf-8"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        phase, menu, name, mirrors = ([x.strip() for x in line.split("|")] + [""])[:4]
+        rows.append({"area": "commands", "name": f"{menu} ▸ {name}", "phase": int(phase), "m": mirrors})
+    for e in c["commands"]:
+        rows.append({"area": "commands", "name": f"{e['menu'].replace('/', ' ▸ ')} ▸ {e['name']}", "test": e["test"], "m": e.get("m", "")})
+    ready = [r for r in rows if "test" in r]
+    count = {a: [sum(1 for r in ready if r["area"] == a), sum(1 for r in rows if r["area"] == a and "phase" in r)] for a in TARGETS}
+    commands = [{k: v for k, v in e.items() if k != "test"} for e in c["commands"]]
+    js = (f"// {NOTICE.replace('tokens.json', 'features')}\n"
+          f"export const TOOLBARS = {json.dumps(c['toolbars'])};\n"
+          f"export const KEYMAPS = {json.dumps(c['keymaps'])};\n"
+          f"export const COMMANDS = {json.dumps(commands, ensure_ascii=False, indent=0)};\n"
+          f"export const FEATURES = {json.dumps(rows, ensure_ascii=False, indent=0)};\n"
+          f"export const TARGETS = {json.dumps(TARGETS)};\n"
+          f"export const AREAS = {json.dumps(AREA_NAMES)};\n"
+          f"export const BADGES = {json.dumps(BADGES)};\n")
+    total_ready, total_planned, total_target = len(ready), len(rows) - len(ready), sum(TARGETS.values())
+    md = ["# What repX can do", "", f"<!-- {NOTICE.replace('tokens.json', 'design/features')} -->", "",
+          "Every feature here is either ready, which means a test in this repository proves it,",
+          "or planned for a numbered phase. `tools/design.py --check` fails if a ready feature's",
+          "test doesn't exist. Planned areas are listed in full when their phase begins.", "",
+          f"**{total_ready:,} ready, {total_planned:,} planned so far, toward {total_target:,}.**", "",
+          "| Area | Ready | Planned so far | Target |", "|---|---:|---:|---:|"]
+    for a in TARGETS:
+        md.append(f"| {AREA_NAMES[a]} | {count[a][0]} | {count[a][1]} | {TARGETS[a]} |")
+    md.append(f"| **All** | **{total_ready:,}** | **{total_planned:,}** | **{total_target:,}** |")
+    for a in TARGETS:
+        mine = [r for r in rows if r["area"] == a]
+        if not mine:
+            continue
+        md += ["", f"## {AREA_NAMES[a]}", "", "| Feature | Status | Like |", "|---|---|---|"]
+        for r in sorted(mine, key=lambda r: ("phase" in r, r.get("phase", 0))):
+            status = "ready" if "test" in r else f"phase {r['phase']}"
+            md.append(f"| {r['name'].replace('|', '/')} | {status} | {r['m'].replace('|', '/')} |")
+    return {"crates/repx-cli/gui/catalog.js": js, "docs/FEATURES.md": "\n".join(md) + "\n"}, bad, (total_ready, total_planned, total_target)
+
 def main():
     t = json.load(open(os.path.join(ROOT, "design", "tokens.json")))
     bad = [x for n, th in t["themes"].items() for m, p in th["palettes"].items() for x in problems(f"{n}/{m}", p)]
-    catalog, wrong = sounds()
+    catalog_, wrong = sounds()
     bad += wrong
     files = {"crates/repx-cli/src/palettes.rs": rust(t)}
     for where in ("crates/repx-cli/gui", "site"):
@@ -184,11 +289,14 @@ def main():
         files[f"{where}/themes.js"] = js(t)
         for name in ("theme.js", "liquid.js", "fluid.js", "sound.js", "menubar.js"):
             files[f"{where}/{name}"] = f"// {NOTICE.replace('tokens.json', name)}\n" + source(name)
-        files[f"{where}/icons.js"] = f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\n"
-        files[f"{where}/sounds.js"] = f"// {NOTICE.replace('tokens.json', 'sounds.json')}\nexport const SOUNDS = {json.dumps(catalog, indent=0)};\n"
+        files[f"{where}/icons.js"] = f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\nexport const BADGES = {json.dumps(BADGES)};\n"
+        files[f"{where}/sounds.js"] = f"// {NOTICE.replace('tokens.json', 'sounds.json')}\nexport const SOUNDS = {json.dumps(catalog_, indent=0)};\n"
     for path in ("crates/repx-cli/gui/index.html", "site/index.html", "site/atlas/index.html", "site/design/index.html"):
         if os.path.exists(os.path.join(ROOT, path)):
             files[path] = page(path, icons())
+    made, wrong, counts = catalog(set(icons()))
+    files.update(made)
+    bad += wrong
     for path, text in files.items():
         full = os.path.join(ROOT, path)
         old = open(full).read() if os.path.exists(full) else None
@@ -200,7 +308,8 @@ def main():
     if bad:
         sys.exit("\n".join(bad))
     n = sum(len(th["palettes"]) for th in t["themes"].values())
-    print(f"{len(t['themes'])} themes, {n} palettes: contrast, hues and separation all pass; {len(icons())} icons; {len(catalog['events'])} sounds")
+    print(f"{len(t['themes'])} themes, {n} palettes: contrast, hues and separation all pass; {len(icons())} icons; {len(catalog_['events'])} sounds")
+    print(f"features: {counts[0]:,} ready, {counts[1]:,} planned so far, toward {counts[2]:,}")
 
 if __name__ == "__main__":
     main()

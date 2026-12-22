@@ -1,0 +1,380 @@
+# Every feature that isn't a workspace command, one per line:
+#   area | name | test:RUST_TEST, gui:SCENARIO or "phase N" | what it mirrors
+# A feature counts as ready only when the test named exists; tools/design.py
+# checks. Areas: windows, formats, cpus, analysis, decompiler, types, debugger,
+# search, interop, scripting, ui, repx. Planned areas are listed in full when
+# their phase begins; docs/FEATURES.md shows the target for each.
+
+# ---- windows ----
+windows | Lists window: functions, strings, imports and more | gui:lists | IDA Functions window; Ghidra Symbol Tree
+windows | Listing | gui:panels | IDA IDA View; Ghidra Listing; x64dbg Disassembly
+windows | Pseudo-C | gui:panels | IDA Pseudocode; Ghidra Decompiler
+windows | Control-flow graph | gui:desktops | IDA graph view; Ghidra Function Graph
+windows | Bytes | gui:desktops | IDA Hex View; Ghidra Bytes; x64dbg Dump
+windows | Details of the function at hand | gui:panels |
+windows | Types | gui:types | IDA Local Types; Ghidra Data Type Manager
+windows | Callers and callees | gui:calls | IDA Function calls
+windows | Search results | gui:search | IDA Search results
+windows | Findings and identification | gui:panels | Detect It Easy
+windows | Undo history | gui:history | IDA Undo history
+windows | Project | gui:project.home | Ghidra Project window
+windows | Debugger start | gui:debug |
+windows | Registers | gui:debug | x64dbg Registers
+windows | Call stack | gui:debug | x64dbg Call Stack
+windows | Memory | gui:debug | x64dbg Dump
+windows | Stack | gui:debug | x64dbg Stack
+windows | Output | gui:debug | x64dbg Log
+windows | Threads | gui:debug | x64dbg Threads
+windows | Modules | gui:debug | x64dbg Symbols
+windows | Functions list | gui:lists | IDA Functions
+windows | Strings list | gui:lists | IDA Strings
+windows | Imports list | gui:lists | IDA Imports
+windows | Exports list | gui:lists | IDA Exports
+windows | Sections list | gui:lists | IDA Segments
+windows | Symbols list | gui:lists | IDA Names
+windows | Bookmarks list | gui:lists | Ghidra Bookmarks
+windows | Comments list | gui:lists | Ghidra Comments
+windows | Project files list | gui:lists |
+windows | Lists filter as you type | gui:lists | IDA quick filter
+windows | Patched bytes window | phase 1 | IDA Patched bytes; x64dbg Patches
+windows | Structures window | phase 1 | IDA Structures
+windows | Enums window | phase 1 | IDA Enums
+windows | Names window with columns | phase 1 | IDA Names
+windows | Problems window | phase 1 | IDA Problems
+windows | Program tree | phase 1 | Ghidra Program Trees
+windows | Equates window | phase 1 | Ghidra Equates
+windows | Relocations window | phase 1 | Ghidra Relocation Table
+windows | Proximity browser | phase 1 | IDA Proximity
+windows | Call graph | phase 1 | Ghidra Function Call Graph
+windows | Notepad | phase 1 | IDA Notepad; x64dbg Notes
+windows | Columns chosen per list | phase 1 |
+windows | Sort any list by any column | phase 1 |
+windows | Memory map | phase 2 | x64dbg Memory Map
+windows | Handles | phase 2 | x64dbg Handles
+windows | SEH chain | phase 2 | x64dbg SEH
+windows | Watch | phase 2 | x64dbg Watch
+windows | Trace | phase 2 | x64dbg Trace
+windows | Breakpoints table | phase 2 | x64dbg Breakpoints
+windows | Script console | phase 5 | IDA Output window
+
+# ---- formats: ready ----
+formats | ELF headers, entry point and segments | test:parses_header_and_entry | IDA ELF loader; Ghidra ELF loader
+formats | ELF segment permissions | test:parses_segment_perms |
+formats | ELF section names from .shstrtab | test:names_sections_via_shstrtab |
+formats | ELF symbols by binding and definition | test:symbols_classified_by_binding_and_definition |
+formats | ELF layout of every toolchain target | test:layout_matches_toolchain_target |
+formats | ELF hostile offsets read safely | test:hostile_offsets_do_not_panic |
+formats | ELF truncated files read safely | test:truncation_never_panics |
+formats | PE entry point and sections | test:parses_entry_and_section | IDA PE loader; Ghidra PE loader
+formats | PE with bad header offsets read safely | test:bad_pe_offset_is_safe |
+formats | PE entry by image base and RVAs | test:pe_entry_uses_image_base_and_rvas |
+formats | Mach-O segments, sections, entry and dylibs | test:parses_segment_section_entry_and_dylib | IDA Mach-O loader; Ghidra Mach-O loader
+formats | Mach-O code signature superblob | test:code_signature_points_at_a_superblob |
+formats | Mach-O truncated load commands read safely | test:truncated_commands_do_not_panic |
+formats | Universal Mach-O slices | test:real_fat_binary_slices_if_present | IDA fat binary picker
+formats | Universal Mach-O slice table | test:fat_slice_table_parsed |
+formats | Object files with relocations applied | test:object_files_are_linked_enough_to_read |
+formats | Format detection: ELF x86-64 | test:elf_x86_64_le_64 |
+formats | Format detection: ELF AArch64 | test:elf_aarch64 |
+formats | Format detection: PE x86-64 | test:pe_x86_64 |
+formats | Format detection: Mach-O arm64 | test:macho_arm64_le |
+formats | Format detection: universal Mach-O against Java class | test:fat_vs_java_class_disambiguation |
+formats | Format detection: WebAssembly, DEX and ar | test:wasm_and_dex_and_ar |
+formats | Format detection never fails on tiny or junk input | test:tiny_and_garbage |
+formats | WebAssembly module structure | test:parses_module_structure | Ghidra WebAssembly loader
+formats | WebAssembly program view | test:program_view |
+formats | WebAssembly hostile input read safely | test:hostile_input_never_panics |
+formats | LEB128 numbers | test:leb_and_sleb_edge_cases |
+formats | ZIP deflate: stored, fixed and overlapping blocks | test:inflate_stored_fixed_and_overlapping |
+formats | ZIP deflate never panics on noise | test:inflate_never_panics_on_noise |
+formats | CRC-32 | test:crc32_matches_the_standard_check_value |
+formats | ar archives in every dialect | test:ar_names_in_every_dialect |
+formats | tar with pax records | test:pax_records |
+formats | Archives with lying headers are errors | test:lying_headers_are_errors |
+formats | Damaged files never panic | test:damaged_files_never_panic |
+
+# ---- formats: planned (phase 3) ----
+formats | PE imports by name and ordinal | phase 3 | IDA Imports
+formats | PE delay-load imports | phase 3 | Ghidra PE delay imports
+formats | PE bound imports | phase 3 |
+formats | PE exports with forwarders | phase 3 | IDA Exports
+formats | PE base relocations | phase 3 | Ghidra Relocation Table
+formats | PE TLS directory and callbacks | phase 3 | IDA TLS callbacks
+formats | PE load configuration and CFG tables | phase 3 |
+formats | PE exception directory (.pdata unwind info) | phase 3 |
+formats | PE debug directory and CodeView PDB path | phase 3 |
+formats | PE Authenticode certificates | phase 3 |
+formats | PE Rich header | phase 3 |
+formats | PE resources: tree | phase 3 | Resource Hacker
+formats | PE resources: version information | phase 3 |
+formats | PE resources: manifests | phase 3 |
+formats | PE resources: icons and bitmaps | phase 3 |
+formats | PE resources: string tables | phase 3 |
+formats | PE resources: dialogs and menus | phase 3 |
+formats | PE overlay data | phase 3 |
+formats | PE checksum verification | phase 3 |
+formats | .NET CLR header | phase 3 | dnSpy
+formats | .NET metadata tables | phase 3 |
+formats | .NET IL method bodies | phase 3 |
+formats | ELF dynamic section | phase 3 |
+formats | ELF symbol versions | phase 3 |
+formats | ELF GNU hash table | phase 3 |
+formats | ELF notes: build id, ABI tag, properties | phase 3 |
+formats | ELF relocations for x86-64 | phase 3 |
+formats | ELF relocations for AArch64 | phase 3 |
+formats | ELF relocations for i386 | phase 3 |
+formats | ELF relocations for ARM | phase 3 |
+formats | ELF relocations for MIPS | phase 3 |
+formats | ELF relocations for RISC-V | phase 3 |
+formats | ELF .init_array and .fini_array | phase 3 |
+formats | ELF .eh_frame and .eh_frame_hdr | phase 3 |
+formats | ELF core dumps | phase 3 |
+formats | Linux kernel modules (.ko) | phase 3 |
+formats | Mach-O chained fixups | phase 3 |
+formats | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 3 |
+formats | Mach-O export trie | phase 3 |
+formats | Mach-O function starts | phase 3 |
+formats | Mach-O data in code | phase 3 |
+formats | Mach-O entitlements | phase 3 |
+formats | Mach-O code directory hashes | phase 3 |
+formats | Mach-O Objective-C classes and methods | phase 3 |
+formats | Mach-O Objective-C selectors and protocols | phase 3 |
+formats | Mach-O Swift metadata | phase 3 |
+formats | dyld shared cache | phase 3 |
+formats | Java class files | phase 3 | JADX
+formats | Android DEX | phase 3 | JADX
+formats | Android APK manifest (binary XML) | phase 3 |
+formats | Android boot images | phase 3 |
+formats | Intel HEX | phase 3 | IDA Intel HEX loader
+formats | Motorola S-record | phase 3 |
+formats | U-Boot uImage | phase 3 |
+formats | UEFI firmware volumes | phase 3 |
+formats | UEFI PE images (TE) | phase 3 |
+formats | Raw firmware with a chosen base | phase 3 |
+formats | Mini-dumps (Windows .dmp) | phase 3 |
+formats | 7z and xz archives | phase 3 |
+formats | bzip2 | phase 3 |
+formats | Zstandard | phase 3 |
+
+# ---- cpus ----
+cpus | x86-64 instruction lengths agree with LLVM | test:x86_encodings | IDA x86 processor module
+cpus | AArch64 instructions agree with LLVM | test:aarch64_encodings | IDA ARM64 processor module
+cpus | Decoders never panic on random bytes | test:decoders_survive_random_bytes |
+cpus | WebAssembly instructions with depth and names | test:disassembles_with_depth_names_and_offsets |
+cpus | Raw code with a chosen architecture | test:raw_code_needs_an_architecture |
+cpus | 32-bit ARM | phase 3 | IDA ARM; Ghidra ARM
+cpus | Thumb and Thumb-2 | phase 3 |
+cpus | MIPS32 | phase 3 |
+cpus | MIPS64 | phase 3 |
+cpus | RISC-V RV32I and RV64I | phase 3 |
+cpus | RISC-V M, A, F, D extensions | phase 3 |
+cpus | RISC-V compressed instructions | phase 3 |
+cpus | RISC-V vector extension | phase 3 |
+cpus | PowerPC 32 and 64 | phase 3 |
+cpus | x86 AVX-512 | phase 3 |
+cpus | x86 AMX | phase 3 |
+cpus | AArch64 SVE and SVE2 | phase 3 |
+cpus | AArch64 SME | phase 3 |
+cpus | 8051 | phase 3 |
+cpus | AVR | phase 3 |
+cpus | Xtensa | phase 3 |
+
+# ---- analysis ----
+analysis | Functions from symbols, unwind data and flow | test:native_code_is_disassembled_with_names_resolved | IDA auto-analysis
+analysis | Call graph | test:native_call_graph_follows_calls | IDA Function calls; Ghidra Function Call Graph
+analysis | Loops with two entries keep their labels | test:a_loop_with_two_entries_keeps_its_label |
+analysis | Analysis never panics on random code | test:analysis_and_decompiler_survive_random_code |
+analysis | Control-flow graph counts and complexity | test:cyclomatic_of_diamond_is_two |
+analysis | WebAssembly call map | test:call_map_matches_call_info |
+analysis | WebAssembly calls and call graph | test:calls_and_call_graph |
+analysis | Entropy | test:uniform_256_is_eight_bits |
+analysis | Strings: ASCII | test:finds_ascii_runs_over_threshold | IDA Strings
+analysis | Strings: UTF-16 | test:finds_utf16le |
+analysis | Findings: writable and executable segments | test:flags_wx_and_entry_outside_code_for_elf |
+analysis | Findings: capabilities from imports | test:capabilities_from_imports_and_libraries |
+analysis | Findings: UPX markers | test:upx_markers_by_section_and_string |
+analysis | Findings: high entropy | test:high_entropy_from_triage |
+analysis | Findings: indicators in strings | test:string_indicators |
+analysis | Findings: URLs | test:urls_are_extracted_not_quoted |
+analysis | Identify compilers | test:real_object_names_its_compiler | Detect It Easy
+analysis | Identify Go builds and versions | test:go_buildinfo_with_version |
+analysis | Identify Rust builds | test:rust_from_rustc_path |
+analysis | Identify crypto tables in both byte orders | test:crypto_tables_in_both_byte_orders | IDA findcrypt
+analysis | Identify library versions | test:library_versions |
+analysis | Carve embedded files | test:carves_validated_embedded_files_only | binwalk
+analysis | Identify installers and packers | test:installers_and_packers_lead_the_playbook |
+analysis | Identify WebAssembly producers | test:wasm_producers_and_abi |
+analysis | File graph: links across files | test:real_objects_resolve_across_files |
+analysis | File graph: two-level namespace bindings | test:two_level_bindings_beat_name_matches |
+analysis | Function diff between builds | test:a_build_matches_itself_function_for_function | BinDiff; Ghidra Version Tracking
+analysis | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID
+analysis | MSVC RTTI and vtables | phase 4 | IDA ClassInformer
+analysis | Itanium RTTI and vtables | phase 4 |
+analysis | C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |
+analysis | Go function names from pclntab | phase 4 | GoReSym
+analysis | Rust panic locations and demangling | phase 4 |
+analysis | Swift demangling | phase 4 |
+analysis | C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler
+analysis | Delphi metadata | phase 4 | IDR
+analysis | Calling convention detection | phase 4 |
+analysis | Stack frame analysis | phase 1 | IDA stack view
+analysis | No-return functions from callees | phase 4 |
+analysis | Switch tables of every compiler | phase 4 |
+analysis | Tail calls | phase 4 |
+analysis | Thunks and trampolines | phase 4 |
+analysis | String references from code | phase 1 | x64dbg String references
+analysis | Constants and magic numbers | phase 4 |
+analysis | Pointer tables in data | phase 4 |
+analysis | Firmware base address discovery | phase 6 |
+
+# ---- decompiler ----
+decompiler | Pseudo-C tested by recompiling (534 of 534) | test:analysis_and_decompiler_survive_random_code | IDA Hex-Rays; Ghidra Decompiler
+decompiler | Parameter names and types from prototypes | test:signatures_name_and_type_parameters | IDA Set type
+decompiler | Members, arrays, enums and typed globals | test:members_arrays_enums_and_globals |
+decompiler | Typed pointer arithmetic in elements | test:pointer_steps_count_elements |
+decompiler | Output unchanged without types | test:without_types_nothing_changes |
+decompiler | Structures on the stack | phase 1 | IDA stack variables
+decompiler | Floating-point return values | phase 1 |
+decompiler | for loops | phase 4 |
+decompiler | Bit-field reads and writes | phase 4 |
+decompiler | Unions picked by use | phase 4 |
+decompiler | Variadic calls by format string | phase 4 |
+decompiler | C++ this and virtual calls | phase 4 |
+decompiler | Inline memcpy and memset as calls | phase 4 |
+decompiler | Ternary expressions | phase 4 |
+decompiler | Fewer gotos | phase 4 |
+decompiler | Split and merge variables by hand | phase 1 | IDA Split variable
+decompiler | Collapse and expand blocks | phase 1 | IDA Collapse item
+decompiler | Number display per operand | phase 1 | IDA Number base
+
+# ---- types ----
+types | Layouts for nine targets | test:layouts_follow_the_target | IDA Local types; Ghidra Data Type Manager
+types | Packing, alignment and flexible arrays | test:packing_alignment_and_flexible_arrays |
+types | Typedefs, enums and prototypes | test:typedefs_enums_and_prototypes |
+types | C printed back reads the same | test:printing_reads_back_the_same |
+types | Preprocessor: #define, #if, #pragma pack | test:the_preprocessor_handles_what_headers_use |
+types | Bad declarations skipped and reported | test:bad_declarations_are_skipped_and_reported |
+types | Members at offsets, through unions | test:members_at_offsets |
+types | Types for variables use only what exists | test:reading_a_type_for_a_variable_uses_only_what_exists |
+types | Removing keeps what depends on it | test:removing_keeps_what_depends_on_it |
+types | Hostile headers never panic | test:hostile_input_never_panics |
+types | Values as C initializers | test:values_read_as_initializers |
+types | Target macros for #if | test:headers_see_the_target |
+types | Types kept in the project | test:types_persist_and_reapply |
+types | Signatures, variables and globals by request | test:types_signatures_and_variables |
+types | Structure editor | phase 1 | IDA Structures; Ghidra Structure Editor
+types | Enum editor | phase 1 | IDA Enums
+types | Built-in type libraries: C library | phase 1 | IDA til files
+types | Built-in type libraries: POSIX | phase 1 |
+types | Built-in type libraries: Win32 | phase 1 |
+types | Make code | phase 1 | IDA C
+types | Make data (byte, word, dword, qword) | phase 1 | IDA D
+types | Make string (C, UTF-16, Pascal) | phase 1 | IDA A
+types | Make array | phase 1 | IDA *
+types | Undefine | phase 1 | IDA U
+types | Operand as hexadecimal | phase 1 | IDA Q
+types | Operand as decimal | phase 1 | IDA H
+types | Operand as octal | phase 1 |
+types | Operand as binary | phase 1 | IDA B
+types | Operand as character | phase 1 | IDA R
+types | Operand as enum member | phase 1 | IDA M
+types | Operand as offset | phase 1 | IDA O
+types | Operand as stack variable | phase 1 | IDA K
+types | Equates | phase 1 | Ghidra Equates
+
+# ---- debugger ----
+debugger | Emulation that steps both ways | test:emulation_steps_both_ways_and_stops_where_told | x64dbg trace; rr
+debugger | Complete state as JSON | test:state_is_complete_json |
+debugger | Live processes | test:a_live_process | x64dbg; IDA debugger
+debugger | gdb remote protocol | test:talks_to_a_gdb_style_server | IDA remote gdb debugger
+debugger | Debugging by request | test:debugging_by_request |
+debugger | Debugging from a script | test:debugging_from_a_script | x64dbg scripts
+debugger | Emulating in the terminal both ways | test:emulating_a_function_in_both_directions |
+debugger | Memory map | phase 2 | x64dbg Memory Map
+debugger | Modules list | phase 2 | x64dbg Symbols
+debugger | Threads list and switching | phase 2 | x64dbg Threads
+debugger | Conditional breakpoints | phase 2 | x64dbg Breakpoint condition
+debugger | Log breakpoints | phase 2 | x64dbg Log text
+debugger | Hit counts | phase 2 |
+debugger | Hardware breakpoints | phase 2 | x64dbg Hardware breakpoints
+debugger | Memory access breakpoints | phase 2 | x64dbg Memory breakpoints
+debugger | Library load breakpoints | phase 2 | x64dbg DLL breakpoints
+debugger | Exception breakpoints | phase 2 | x64dbg Exceptions
+debugger | Enable and disable breakpoints | phase 2 |
+debugger | Attach to a running process | phase 2 | x64dbg File ▸ Attach
+debugger | Detach | phase 2 | x64dbg Detach
+debugger | Restart | phase 2 | x64dbg Restart
+debugger | Set the instruction pointer here | phase 2 | x64dbg Set New Origin
+debugger | Trace into with a log | phase 2 | x64dbg Trace into
+debugger | Trace over with a log | phase 2 | x64dbg Trace over
+debugger | Coverage from a run | phase 2 | Lighthouse
+debugger | Dump memory to a file | phase 2 | x64dbg Dump memory
+debugger | Search memory | phase 2 | x64dbg Find pattern in memory
+debugger | Fill memory | phase 2 | x64dbg Fill
+debugger | Patch memory, then the file | phase 2 | x64dbg Patches
+debugger | Watch expressions | phase 2 | x64dbg Watch
+debugger | FPU, SSE and AVX registers | phase 2 | x64dbg FPU registers
+debugger | Handles | phase 2 | x64dbg Handles
+debugger | SEH chain | phase 2 | x64dbg SEH
+debugger | Launching on Windows | phase 2 | x64dbg
+debugger | Live debugging on ARM64 Linux | phase 2 |
+
+# ---- search ----
+search | Byte patterns with wildcards | test:patterns | IDA binary search; x64dbg find pattern
+search | Text in ASCII and UTF-16, and numbers in data | test:text_values_and_regions | IDA text search
+search | Bytes, text, numbers and instruction text by request | test:search_finds_bytes_text_values_and_instructions |
+search | Regular expressions | phase 1 |
+search | Search within a selection | phase 1 |
+search | Search all files of a project | phase 5 |
+
+# ---- interop ----
+interop | JSON for every command | test:info_json_is_one_object_with_program |
+interop | Call graphs as JSON, DOT and GraphML | test:callgraph_in_every_format |
+interop | File graphs exported well formed | test:exports_are_well_formed_and_escaped |
+interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
+interop | Damaged project files stay inside their folder | test:a_damaged_project_file_cannot_escape_its_folder |
+interop | Names, comments and types between copies | test:calls_lists_findings_export_and_functions |
+interop | Import PDB symbols | phase 5 | IDA Load PDB
+interop | Import DWARF | phase 5 | IDA DWARF plugin
+interop | Import IDA and Ghidra name exports | phase 5 |
+interop | HTML report | phase 5 |
+interop | SARIF findings | phase 5 |
+
+# ---- scripting ----
+scripting | `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe
+scripting | Script console in the workspace | phase 5 | IDA Output window
+scripting | Python client | phase 5 |
+
+# ---- ui ----
+ui | Workspace in the browser, guarded by a token | test:gui_needs_its_token_and_its_own_origin |
+ui | Terminal workspace | test:shows_list_listing_and_pseudo_c_side_by_side |
+ui | Terminal: following and going back | test:following_and_going_back |
+ui | Terminal: filter, rename, comment and references | test:filter_rename_comment_and_xrefs |
+ui | Terminal: hostile text can't reach the terminal | test:hostile_text_cannot_reach_the_terminal |
+ui | Themes kept with sound choices | test:sound_choices_are_kept_and_volume_is_capped |
+ui | Docked panels | gui:panels | IDA desktops; Ghidra windows
+ui | A desktop per view | gui:desktops |
+ui | Toolbars | gui:toolbars |
+ui | Keyboard maps of IDA, Ghidra and x64dbg | gui:keymaps |
+ui | Preferences | gui:preferences |
+ui | Code size | gui:zoom |
+ui | Project home | gui:project.home |
+ui | Undo and redo for every edit | gui:history | IDA undo
+ui | Command palette | gui:commands | IDA Ctrl Shift P
+ui | Catalog of every feature | gui:catalog |
+ui | Several files at once | gui:project.home |
+ui | Layouts saved by name | phase 1 | IDA Save desktop
+ui | Two listings of one file side by side | phase 1 | IDA new IDA View
+ui | Synchronised views across panels | phase 1 | IDA Synchronize with
+ui | Font choice | phase 1 |
+ui | Screen-reader labels for every tool | phase 1 |
+
+# ---- repX's own ----
+repx | Fork a live process into the emulator, rejoin untouched | test:emulation_steps_both_ways_and_stops_where_told |
+repx | Findings that list their evidence | test:scan_reports_findings_as_text_and_json |
+repx | Never identifies its own signature table | test:id_does_not_identify_its_own_signature_table |
+repx | Value history across a recorded run | phase 6 |
+repx | Decrypt strings by emulating the decoder | phase 6 |
+repx | Solve for the input that takes a branch | phase 6 |
+repx | Fuzz one function in the emulator | phase 6 |
+repx | Coverage colouring of graph and pseudo-C | phase 6 |
