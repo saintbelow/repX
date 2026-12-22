@@ -156,7 +156,7 @@ jobs:
           target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
           target/debug/repx app --bundle out && codesign --verify out/repX.app && plutil -lint out/repX.app/Contents/Info.plist
       - if: runner.os == 'Linux'
-        run: xvfb-run -a target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+        run: REPX_BROWSER="$(command -v google-chrome)" xvfb-run -a target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
 
   scripts:
     name: site, GUI and npm scripts

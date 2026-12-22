@@ -529,6 +529,8 @@ impl Debuggee {
             let (pid, tid) = (ev.process_id, ev.thread_id);
             match self.event(&ev) {
                 Next::Go(status) => {
+                    // Registers read for this event are stale once it runs.
+                    self.context = None;
                     // SAFETY: answers the event just received.
                     if unsafe { ContinueDebugEvent(pid, tid, status) } == 0 {
                         return Err(format!("could not let the program go on: {}", last_error()));

@@ -81,7 +81,9 @@ fn windows_child_program() {
         "repx child: exception swallowed"
     });
     let _ = std::hint::black_box(mark(3));
-    std::process::exit(42);
+    // Hidden from it, a program's debug strings no longer reach the
+    // debugger, so what it saw is in its exit code too.
+    std::process::exit(if seen { 42 } else { 41 });
 }
 
 /// A program that waits for its input to end, to be attached to.
@@ -377,8 +379,8 @@ fn hiding_the_debugger_clears_the_peb() {
     assert!(p.read(peb + 2, &mut b));
     assert_eq!(b[0], 0);
     let (_, code, out) = run_out(&mut p);
-    assert_eq!(code, 42);
-    assert!(out.contains("repx child: debugger hidden"), "{out}");
+    assert_eq!(code, 41, "the program saw the debugger: {out}");
+    assert!(!out.contains("debugger seen"), "{out}");
 }
 
 #[test]

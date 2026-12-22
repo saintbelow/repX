@@ -2288,7 +2288,15 @@ impl Session {
                     #[cfg(not(target_family = "wasm"))]
                     {
                         let quiet: Vec<u8> = (1..64u8).filter(|&s| matches!(self.x.policy(s), (false, true))).collect();
-                        self.with_gdb(|r| r.pass_signals(&quiet));
+                        // A server that takes the list passes them without
+                        // telling repX, so say so here.
+                        let handed = self.with_gdb(|r| r.pass_signals(&quiet)).unwrap_or(false);
+                        if handed && !stop && pass {
+                            self.x.log(format!(
+                                "{} passed by the debug server itself, without stopping",
+                                signal_name(s)
+                            ));
+                        }
                     }
                 }
                 let rows: Vec<Json> = (1..32u8)

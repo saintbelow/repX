@@ -125,6 +125,10 @@ fn window(
     if check && std::env::var_os("CI").is_some() {
         command.arg("--no-sandbox");
     }
+    // A check shows what the browser said if the page never starts.
+    if check {
+        command.args(["--enable-logging=stderr", "--v=0"]);
+    }
     let child = command.spawn();
     let mut child = match child {
         Ok(c) => c,
@@ -151,7 +155,8 @@ fn window(
         let _ = child.kill();
         let _ = child.wait();
         return fail(&format!(
-            "the workspace didn't start in the window:\n{}",
+            "the workspace didn't start in {}'s window:\n{}",
+            browser.display(),
             said(&mut child)
         ));
     }
