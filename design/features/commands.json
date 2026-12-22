@@ -131,6 +131,7 @@
     {"id": "p.output", "name": "Output", "menu": "View/Panels", "icon": "output", "on": true, "test": "gui:panels", "m": "x64dbg Log"},
     {"id": "p.threads", "name": "Threads", "menu": "View/Panels", "icon": "process", "on": true, "test": "gui:panels", "m": "x64dbg Threads"},
     {"id": "p.modules", "name": "Modules", "menu": "View/Panels", "icon": "library", "on": true, "test": "gui:panels", "m": "x64dbg Symbols ▸ Modules; IDA Modules"},
+    {"//": "formats", "id": "p.structure", "name": "File structure", "menu": "View/Panels", "icon": "segments", "on": true, "test": "gui:structure", "m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"},
     {"id": "funcs", "name": "Functions", "menu": "View/Lists", "icon": "function", "ida": "Shift F3", "test": "gui:lists", "m": "IDA Functions window"},
     {"id": "strs", "name": "Strings", "menu": "View/Lists", "icon": "string", "ida": "Shift F12", "test": "gui:lists", "m": "IDA Strings window; Ghidra Defined Strings"},
     {"id": "imps", "name": "Imports", "menu": "View/Lists", "icon": "import", "test": "gui:lists", "m": "IDA Imports"},

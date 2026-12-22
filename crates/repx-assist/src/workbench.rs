@@ -18,6 +18,8 @@ use repx_core::{decompile, Arch, Format, Json};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod more;
+// formats: the File structure panel's request.
+mod structure;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -230,6 +232,7 @@ impl Workbench {
             "undo" => self.undo(),
             "patches" => Ok(self.patch_list()),
             "debug" => self.debug(r),
+            "structure" => self.structure(r),
             "" => Err("the request has no \"do\"".into()),
             other => Err(format!("unknown request {other:?}")),
         };

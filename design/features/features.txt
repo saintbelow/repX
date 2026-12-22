@@ -97,6 +97,8 @@ formats | Damaged files never panic | test:damaged_files_never_panic |
 formats | File structure as a tree with offsets and sizes (repx structure) | test:tree_paths_and_text |
 formats | Base64 for pictures in the structure tree | test:base64_matches_the_rfc_vectors |
 formats | Dates and LEB128 numbers as formats store them | test:dates_and_leb128_read_as_their_formats_say |
+formats | File structure in the workbench's JSON API | test:workbench_structure_request |
+windows | File structure panel: the tree, pictures, text and a filter | gui:structure | PE-bear; CFF Explorer; ImHex
 formats | PE imports by name and ordinal | test:pe_imports_by_name_and_ordinal | IDA Imports
 formats | PE delay-load imports | test:pe_delay_load_imports | Ghidra PE delay imports
 formats | PE bound imports | test:pe_bound_imports |

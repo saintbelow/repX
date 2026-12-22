@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**451 ready, 346 planned so far, toward 10,000.**
+**454 ready, 346 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 160 | 209 | 1800 |
-| Windows, columns and filters | 35 | 20 | 700 |
-| Formats and structures | 143 | 1 | 1200 |
+| Commands and actions | 161 | 209 | 1800 |
+| Windows, columns and filters | 36 | 20 | 700 |
+| Formats and structures | 144 | 1 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **451** | **346** | **10,000** |
+| **All** | **454** | **346** | **10,000** |
 
 ## Commands and actions
 
@@ -158,6 +158,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Output | ready | x64dbg Log |
 | View ▸ Panels ▸ Threads | ready | x64dbg Threads |
 | View ▸ Panels ▸ Modules | ready | x64dbg Symbols ▸ Modules; IDA Modules |
+| View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
 | View ▸ Lists ▸ Functions | ready | IDA Functions window |
 | View ▸ Lists ▸ Strings | ready | IDA Strings window; Ghidra Defined Strings |
 | View ▸ Lists ▸ Imports | ready | IDA Imports |
@@ -439,6 +440,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Comments list | ready | Ghidra Comments |
 | Project files list | ready |  |
 | Lists filter as you type | ready | IDA quick filter |
+| File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
@@ -506,6 +508,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File structure as a tree with offsets and sizes (repx structure) | ready |  |
 | Base64 for pictures in the structure tree | ready |  |
 | Dates and LEB128 numbers as formats store them | ready |  |
+| File structure in the workbench's JSON API | ready |  |
 | PE imports by name and ordinal | ready | IDA Imports |
 | PE delay-load imports | ready | Ghidra PE delay imports |
 | PE bound imports | ready |  |

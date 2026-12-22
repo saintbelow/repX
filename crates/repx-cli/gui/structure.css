@@ -1,0 +1,19 @@
+/* formats: the File structure panel (structure.js). */
+.st-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin: .25rem 0 .5rem; }
+.st-head input { flex: 1; min-width: 8rem; }
+.st-tree { font-size: .92em; }
+.st-tree details > summary { cursor: pointer; list-style: none; padding: 1px 0; }
+.st-tree details > summary::before { content: "▸"; display: inline-block; width: 1em; color: var(--dim); }
+.st-tree details[open] > summary::before { content: "▾"; }
+.st-tree .st-kids { margin-left: 1.1em; border-left: 1px solid var(--line); padding-left: .4em; }
+.st-leaf { padding: 1px 0 1px 1em; }
+.st-name { font-weight: 600; }
+.st-val { margin-left: .6em; }
+.st-at { margin-left: .6em; color: var(--dim); font-family: var(--mono, monospace); font-size: .9em; cursor: copy; }
+.st-warn > .st-val, .st-warn > summary > .st-val { color: var(--ret); }
+.st-text { margin: .2em 0 .3em 1em; padding: .4em .6em; background: var(--raise); border: 1px solid var(--line); border-radius: 4px; max-height: 22em; overflow: auto; white-space: pre; font-size: .9em; }
+.st-img { image-rendering: pixelated; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 12px 12px; border: 1px solid var(--line); margin: .2em .4em .2em 1em; vertical-align: middle; }
+.st-gallery { display: flex; flex-wrap: wrap; gap: .6rem; margin: .3rem 0 .6rem; }
+.st-gallery figure { margin: 0; text-align: center; font-size: .8em; color: var(--dim); }
+.st-gallery img { image-rendering: pixelated; display: block; margin: 0 auto .2em; min-width: 32px; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
+.st-hits div { padding: 1px 0; cursor: pointer; }

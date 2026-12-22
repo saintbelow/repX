@@ -1200,6 +1200,15 @@ export const COMMANDS = [
 "m": "x64dbg Symbols ▸ Modules; IDA Modules"
 },
 {
+"//": "formats",
+"id": "p.structure",
+"name": "File structure",
+"menu": "View/Panels",
+"icon": "segments",
+"on": true,
+"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
+},
+{
 "id": "funcs",
 "name": "Functions",
 "menu": "View/Lists",
@@ -2045,6 +2054,18 @@ export const FEATURES = [
 "name": "Dates and LEB128 numbers as formats store them",
 "test": "dates_and_leb128_read_as_their_formats_say",
 "m": ""
+},
+{
+"area": "formats",
+"name": "File structure in the workbench's JSON API",
+"test": "workbench_structure_request",
+"m": ""
+},
+{
+"area": "windows",
+"name": "File structure panel: the tree, pictures, text and a filter",
+"test": "gui:structure",
+"m": "PE-bear; CFF Explorer; ImHex"
 },
 {
 "area": "formats",
@@ -6083,6 +6104,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Modules",
 "test": "gui:panels",
 "m": "x64dbg Symbols ▸ Modules; IDA Modules"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ File structure",
+"test": "gui:structure",
+"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
 },
 {
 "area": "commands",
