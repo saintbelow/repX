@@ -84,6 +84,34 @@ jobs:
       - run: cargo run --release -p repx-debug --example audit -- ./audit 3000
       - run: cargo run --release -p repx-debug --example audit -- ./audit 3000 5
 
+  live-debugging-windows:
+    name: live debugging on Windows, through its own debugging interface
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The debugger against this test binary, started again as the program:
+      # breakpoints, steps, debug registers, exceptions, memory, handles,
+      # SEH, hiding, attaching and detaching.
+      - run: cargo test -p repx-debug --lib windows -- --nocapture
+      - run: clang -O2 -w -o audit.exe tools/audit.c
+      - run: cargo run --release -p repx-debug --example audit -- ./audit.exe 2
+      - run: cargo run --release -p repx-debug --example audit -- ./audit.exe 3000
+      - run: cargo run --release -p repx-debug --example audit -- ./audit.exe 3000 5
+
+  live-debugging-windows-32:
+    name: live debugging of a 32-bit program on 64-bit Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # WOW64: registers from WOW64_CONTEXT, and the SEH chain from FS:[0].
+      - run: clang --target=i686-pc-windows-msvc -O2 -w -o audit32.exe tools/audit.c
+      - run: cargo run --release -p repx-debug --example audit -- ./audit32.exe 2
+      - run: cargo run --release -p repx-debug --example audit -- ./audit32.exe 1000 3
+
   nix:
     name: nix build
     runs-on: ubuntu-latest

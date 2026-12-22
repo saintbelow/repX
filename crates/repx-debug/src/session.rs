@@ -13,7 +13,9 @@ use std::time::Duration;
 use std::time::Instant;
 
 #[cfg(not(target_family = "wasm"))]
-use crate::remote::{Halt, Module, Remote};
+use crate::remote::Remote;
+#[cfg(not(target_family = "wasm"))]
+use crate::target::{Halt, Module, Target};
 #[cfg(not(target_family = "wasm"))]
 use std::sync::{Arc, Mutex};
 
@@ -26,7 +28,7 @@ pub enum Status {
 
 #[cfg(not(target_family = "wasm"))]
 struct Live {
-    remote: Arc<Mutex<Remote>>,
+    remote: Arc<Mutex<Box<dyn Target>>>,
     modules: Vec<Module>,
     /// The stopped process one or more steps ahead: worked out here, not yet
     /// written back.
@@ -156,7 +158,7 @@ impl Session {
     /// Start a real program and stop it at its entry point.
     #[cfg(not(target_family = "wasm"))]
     pub fn launch(a: &Analysis, path: &str, args: &[String]) -> Result<Session, String> {
-        let r = Remote::launch(path, args, a.image.arch())?;
+        let r = crate::target::launch(path, args, a.image.arch())?;
         let mut s = Session::live(a, r)?;
         // Servers stop in the loader; go on to the program's own code.
         if let Some(e) = a.image.entry {
@@ -182,21 +184,23 @@ impl Session {
     /// Use a debug server that is already running.
     #[cfg(not(target_family = "wasm"))]
     pub fn connect(a: &Analysis, address: &str) -> Result<Session, String> {
-        Session::live(a, Remote::connect(address, a.image.arch())?)
+        Session::live(a, Box::new(Remote::connect(address, a.image.arch())?))
     }
 
+    /// Debug a process through any [`Target`], such as one attached to with
+    /// [`target::attach`](crate::target::attach).
     #[cfg(not(target_family = "wasm"))]
-    fn live(a: &Analysis, mut r: Remote) -> Result<Session, String> {
-        if r.arch != a.image.arch() {
+    pub fn live(a: &Analysis, mut r: Box<dyn Target>) -> Result<Session, String> {
+        if r.arch() != a.image.arch() {
             return Err(format!(
                 "the process is {}, but the open file is {}",
-                r.arch,
+                r.arch(),
                 a.image.arch()
             ));
         }
-        let mut s = Session::with(r.arch);
+        let mut s = Session::with(r.arch());
         let modules = r.modules();
-        s.slide = find_slide(a, &mut r, &modules);
+        s.slide = find_slide(a, &mut *r, &modules);
         // On a bare machine, reading memory can change a device.
         s.quick = !modules.is_empty() || r.auxv(9).is_some();
         s.live = Some(Live {
@@ -226,9 +230,9 @@ impl Session {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    fn with_remote<T>(&mut self, f: impl FnOnce(&mut Remote) -> T) -> Option<T> {
+    fn with_remote<T>(&mut self, f: impl FnOnce(&mut dyn Target) -> T) -> Option<T> {
         let l = self.live.as_ref()?;
-        l.remote.lock().ok().map(|mut r| f(&mut r))
+        l.remote.lock().ok().map(|mut r| f(&mut **r))
     }
 
     /// Names for [`registers`](Self::registers), in the same order.
@@ -248,7 +252,7 @@ impl Session {
         #[cfg(not(target_family = "wasm"))]
         {
             let (arch, names) = (self.arch, names(self.arch));
-            let read = |r: &mut Remote| {
+            let read = |r: &mut dyn Target| {
                 let mut v = [0u64; 32];
                 for (k, n) in names.iter().enumerate() {
                     let n = r.known_as(n);
@@ -704,10 +708,10 @@ impl Session {
 
     #[cfg(not(target_family = "wasm"))]
     fn halted(&mut self, h: Option<Halt>) {
-        let out = self
-            .with_remote(|r| std::mem::take(&mut r.output))
-            .unwrap_or_default();
+        let out = self.with_remote(|r| r.take_output()).unwrap_or_default();
         self.output.push_str(&out);
+        // A Windows exception says more than the signal nearest to it.
+        let told = self.with_remote(|r| r.stop_reason()).flatten();
         (self.status, self.reason) = match h {
             None => (Status::Running, "running".into()),
             Some(Halt::Exited(c)) => (Status::Ended, format!("exited with code {c}")),
@@ -744,6 +748,9 @@ impl Session {
                 )
             }
         };
+        if let Some(t) = told.filter(|_| self.reason != "breakpoint") {
+            self.reason = t;
+        }
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -1102,7 +1109,7 @@ impl Session {
             .iter()
             .find(|m| m.ranges.iter().any(|r| v.wrapping_sub(r.0) < r.1))
             .map_or(String::new(), |m| {
-                let name = m.path.rsplit('/').next().unwrap_or("");
+                let name = m.path.rsplit(['/', '\\']).next().unwrap_or("");
                 // Data is placed far from the code, so an offset says little.
                 let code = m.ranges.iter().find(|r| r.0 == m.base);
                 if code.is_some_and(|r| v.wrapping_sub(r.0) < r.1) {
@@ -1335,6 +1342,9 @@ impl Session {
             #[cfg(not(target_family = "wasm"))]
             "rejoin" => self.rejoin()?,
             "threads" => return Ok(self.thread_list()),
+            #[cfg(not(target_family = "wasm"))]
+            "regions" | "seh" | "handles" | "hide" | "events" | "alloc" | "protect" | "free"
+            | "swallow" | "detach" => return self.inspect(r),
             "modules" => return Ok(self.module_list()),
             "memory" => {
                 return self.memory(
@@ -1367,6 +1377,29 @@ impl Session {
             ("addr".into(), Json::str(format!("0x{at:x}"))),
             ("rows".into(), Json::Array(rows)),
         ]))
+    }
+
+    /// Views and actions only some targets have; see [`Target::inspect`].
+    #[cfg(not(target_family = "wasm"))]
+    fn inspect(&mut self, r: &Json) -> Result<Json, String> {
+        if self.status == Status::Running {
+            return Err("pause the program first".into());
+        }
+        if self.live.is_none() {
+            return Err("this needs a live process".into());
+        }
+        if self.machine.is_some() {
+            return Err("this shows the live process; rejoin it first".into());
+        }
+        self.sync()?;
+        let j = self
+            .with_remote(|t| t.inspect(r))
+            .ok_or("this needs a live process")??;
+        if matches!(j.get("detached"), Some(Json::Bool(true))) {
+            self.status = Status::Ended;
+            self.reason = "detached; the program runs on by itself".into();
+        }
+        Ok(j)
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -1467,8 +1500,13 @@ fn strip(v: u64) -> u64 {
 
 /// Where the program was loaded, relative to its own addresses.
 #[cfg(not(target_family = "wasm"))]
-fn find_slide(a: &Analysis, r: &mut Remote, modules: &[Module]) -> u64 {
+fn find_slide(a: &Analysis, r: &mut dyn Target, modules: &[Module]) -> u64 {
     let p = &a.image.program;
+    if p.format == Format::Pe {
+        if let (Some(real), Some(file)) = (r.program_base(), p.image_base) {
+            return real.wrapping_sub(file);
+        }
+    }
     if matches!(p.format, Format::MachO | Format::MachOFat) {
         let Some(text) = p
             .segments
@@ -1478,7 +1516,7 @@ fn find_slide(a: &Analysis, r: &mut Remote, modules: &[Module]) -> u64 {
         else {
             return 0;
         };
-        let is_program = |r: &mut Remote, at: u64| {
+        let is_program = |r: &mut dyn Target, at: u64| {
             // mach_header_64 with filetype MH_EXECUTE.
             let mut h = [0u8; 16];
             r.read(at, &mut h) && h[..4] == [0xcf, 0xfa, 0xed, 0xfe] && h[12] == 2
@@ -1486,7 +1524,11 @@ fn find_slide(a: &Analysis, r: &mut Remote, modules: &[Module]) -> u64 {
         // At a process's very first instruction, the stack starts with the
         // address of the program's header.
         let sp = r
-            .register(if r.arch == Arch::AArch64 { "sp" } else { "rsp" })
+            .register(if r.arch() == Arch::AArch64 {
+                "sp"
+            } else {
+                "rsp"
+            })
             .unwrap_or(0) as u64;
         let mut b = [0u8; 8];
         if r.read(sp, &mut b) {

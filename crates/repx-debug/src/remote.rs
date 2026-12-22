@@ -46,13 +46,7 @@ impl Link {
     }
 }
 
-/// Why the process is stopped.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Halt {
-    Signal(u8),
-    Exited(u8),
-    Killed(u8),
-}
+pub use crate::target::{Halt, Module};
 
 #[derive(Clone, Debug)]
 struct Register {
@@ -61,15 +55,6 @@ struct Register {
     bytes: usize,
     /// Place in the `g` packet.
     offset: usize,
-}
-
-/// A loaded library or program.
-#[derive(Clone, Debug)]
-pub struct Module {
-    pub base: u64,
-    pub path: String,
-    /// Where its segments are: start and size.
-    pub ranges: Vec<(u64, u64)>,
 }
 
 pub struct Remote {

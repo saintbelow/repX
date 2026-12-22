@@ -338,13 +338,15 @@ impl Workbench {
         let native = match self.a.image.program.format {
             Format::MachO | Format::MachOFat => cfg!(target_os = "macos"),
             Format::Elf => cfg!(target_os = "linux"),
+            Format::Pe => cfg!(all(windows, target_arch = "x86_64")),
             _ => false,
         };
         native && self.path.is_some() && self.a.image.entry.is_some()
     }
 
     /// Debugging: `act` is `emulate` (with `addr` and `args`), `launch`,
-    /// `connect` (with `to`), `stop`, or anything a session understands.
+    /// `connect` (with `to`), `attach` (with `pid`, on Windows), `stop`, or
+    /// anything a session understands.
     fn debug(&mut self, r: &Json) -> Reply {
         let args = || -> Result<Vec<u64>, String> {
             let list = r.get("args").and_then(Json::as_array).unwrap_or(&[]);
@@ -382,6 +384,18 @@ impl Workbench {
             "connect" => {
                 self.debug = None;
                 repx_debug::Session::connect(&self.a, text(r, "to").trim())?
+            }
+            #[cfg(not(target_family = "wasm"))]
+            "attach" => {
+                // A process id is decimal, as Task Manager shows it.
+                let pid = match r.get("pid") {
+                    Some(Json::U64(n)) => u32::try_from(*n).ok(),
+                    Some(v) => v.as_str().and_then(|s| s.trim().parse().ok()),
+                    None => None,
+                }
+                .ok_or("pid must be a process id")?;
+                self.debug = None;
+                repx_debug::Session::live(&self.a, repx_debug::target::attach(pid)?)?
             }
             "stop" => {
                 self.debug = None;

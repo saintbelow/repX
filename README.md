@@ -81,8 +81,10 @@ Native code is decoded for **x86, x86-64 and AArch64**.
   capabilities, packers, high entropy, embedded addresses and odd entry points.
   Each finding lists the evidence behind it.
 - **Debugs** a running program, one function emulated inside repX, or whatever
-  gdbserver and QEMU can reach. Copy a paused process into the emulator to run
-  ahead and step backwards; the process itself doesn't move.
+  gdbserver and QEMU can reach. On Windows it uses the system's own debugging
+  interface, for 64-bit and 32-bit programs, with the memory map, handles, the
+  SEH chain and hiding from the program. Copy a paused process into the emulator
+  to run ahead and step backwards; the process itself doesn't move.
 - **Compares builds** with `repx diff`: functions are paired by name, by
   identical code, then by likeness of instruction mix, calls and strings.
 - **Reads through your types.** Import a C header and pseudo-C shows
@@ -154,8 +156,9 @@ yourself with [`decompile_check.py`](tools/decompile_check.py),
 ## What it doesn't do
 
 - **Debug everywhere yet.** Live debugging is tested on macOS, on x86-64 Linux with
-  gdbserver, and with QEMU. Windows can emulate and connect, not launch. macOS
-  doesn't allow debugging its own programs.
+  gdbserver, with QEMU, and on x86-64 Windows, whose tests run only in CI. ARM64
+  Windows can emulate and connect, not launch. macOS doesn't allow debugging its
+  own programs.
 - **Decode** AVX-512, SVE, 32-bit ARM, MIPS, RISC-V or PowerPC instructions.
 - **Decompile** Java, Android or .NET bytecode.
 - **Unpack** packed programs. It tells you which packer was used.

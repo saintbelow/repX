@@ -39,6 +39,19 @@
 - In a browser, Back is Backspace, Alt ← and the mouse's back button, because a
   browser keeps Escape to leave full screen; in full screen Chrome and Edge leave
   Escape to repX. The desktop app keeps Escape for Back.
+- Debugging on Windows, through the system's own interface: `repx debug prog.exe`
+  starts a 64-bit or 32-bit program stopped at its entry point, and
+  `--attach PID` debugs one that is running, with nothing to install. Breakpoints
+  are int3 bytes, hidden from reads; steps use the trap flag; watchpoints and
+  hardware breakpoints use DR0 to DR3. Exceptions stop the program first-chance,
+  then go to its own handlers or are swallowed. New views: the memory map,
+  labelled with sections, stacks, TEBs, the PEB and heaps; handles with their
+  types and names; the SEH chain, from FS:[0] on x86 and from each frame's
+  unwind data on x64; the debug event log; and `hide`, which clears what
+  IsDebuggerPresent reads. Memory can be allocated, protected and freed, and
+  detaching leaves no breakpoint behind. CI runs it on windows-latest.
+- The debugger's session works through one interface, `repx_debug::Target`, that
+  the gdb remote client and the Windows debugger both implement.
 
 ### Fixed
 

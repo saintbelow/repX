@@ -141,6 +141,7 @@ interface and command output. `theme auto` goes back to following your system.
 | `debug <file> [-- ARGS]` | Starts the program, stopped at its entry point. |
 | `debug <file> --emulate FUNC [NUMBER]...` | Runs one function inside repX. Nothing executes for real. |
 | `debug <file> --connect HOST:PORT` | Uses gdbserver, QEMU or another server that is already running. |
+| `debug <file> --attach PID` | Debugs a program that is already running, on Windows. |
 
 At the prompt, `help` lists every command. Commands can also come from a file:
 `repx debug ./program < script`.
@@ -169,8 +170,32 @@ written back before the program runs again. System calls, vector instructions,
 signed pointers and, on x86, instructions that set flags go to the CPU.
 
 On macOS this needs Apple's command-line tools (`xcode-select --install`). On Linux
-it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program, and
-`REPX_TRACE=1` prints the conversation with it.
+it needs `gdbserver`. On Windows it needs nothing more. `REPX_DEBUGSERVER` names a
+different server program, and `REPX_TRACE=1` prints the conversation with it.
+
+### On Windows
+
+repX debugs through Windows' own interface, as x64dbg does: 64-bit programs, and
+32-bit ones under WOW64. The program gets repX's input and output. Watchpoints use
+the CPU's four debug registers, so at most four are set at once. An exception
+stops the program where it happens, before its own handlers see it; going on
+passes it to them. Text sent with `OutputDebugString` appears with the program's
+output. Ending the session ends a program repX started, and detaches from one it
+attached to.
+
+| At the prompt | What it shows or does |
+|---|---|
+| `regions` or `map` | The memory map: each region's protection and kind, labelled with modules and their sections, thread stacks and TEBs, the PEB and heaps. |
+| `seh` | Exception handlers. For a 32-bit program the SEH chain from FS:[0]; for x64, which keeps no chain in memory, each frame on the stack with its handler, found by unwinding with its module's `.pdata`. |
+| `handles` | The program's open handles, with type and name, from the system's handle table. |
+| `events` or `log` | Debug events: threads, libraries loaded and unloaded, exceptions, debug strings. |
+| `hide` | Clears the PEB's BeingDebugged and NtGlobalFlag's heap checks, so `IsDebuggerPresent` says no. `CheckRemoteDebuggerPresent` still sees repX, and heaps made earlier keep their checks. |
+| `swallow` | The exception the program stopped at won't reach its handlers. |
+| `detach` | Takes out every breakpoint and lets the program run on by itself. |
+
+The same views are requests to the workspace's debugger and to `repx debug`
+scripts, `{"act":"regions"}` and so on, and `alloc`, `protect` and `free` change
+the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 
 ## First look
 
