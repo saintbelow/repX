@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**342 ready, 406 planned so far, toward 10,000.**
+**353 ready, 404 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 5 | 16 | 1700 |
+| CPUs and instruction sets | 16 | 14 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **342** | **406** | **10,000** |
+| **All** | **353** | **404** | **10,000** |
 
 ## Commands and actions
 
@@ -574,10 +574,19 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decoders never panic on random bytes | ready |  |
 | WebAssembly instructions with depth and names | ready |  |
 | Raw code with a chosen architecture | ready |  |
+| SLEIGH specifications compiled into embedded tables | ready | Ghidra SLEIGH |
+| SLEIGH tables round-trip and refuse damaged data | ready |  |
+| SLEIGH decoders never panic on random bytes | ready |  |
+| Branches, calls and returns read from SLEIGH p-code | ready | Ghidra flow analysis |
+| Word-addressed code keeps byte addresses | ready |  |
+| Every CPU and its --arch name, with Ghidra ids | ready |  |
+| MIPS32 big-endian (MIPS:BE:32:default) | ready | IDA MIPS; Ghidra MIPS |
+| MIPS32 little-endian (MIPS:LE:32:default) | ready | IDA MIPS; Ghidra MIPS |
+| MIPS64 big-endian (MIPS:BE:64:default) | ready | IDA MIPS; Ghidra MIPS |
+| MIPS64 little-endian (MIPS:LE:64:default) | ready | IDA MIPS; Ghidra MIPS |
+| Delay slots stay with their branch | ready | Ghidra delay slots |
 | 32-bit ARM | phase 2 | IDA ARM; Ghidra ARM |
 | Thumb and Thumb-2 | phase 2 |  |
-| MIPS32 | phase 2 |  |
-| MIPS64 | phase 2 |  |
 | RISC-V RV32I and RV64I | phase 2 |  |
 | RISC-V M, A, F, D extensions | phase 2 |  |
 | RISC-V compressed instructions | phase 2 |  |

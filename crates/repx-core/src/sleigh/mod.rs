@@ -103,6 +103,14 @@ impl Language {
         })
     }
 
+    /// The language that decodes `arch`, if one is embedded.
+    pub fn of(arch: crate::Arch) -> Option<Language> {
+        if let crate::Arch::Sleigh(i) = arch {
+            return Language::by_index(i as usize);
+        }
+        Language::get(arch.sleigh_id()?)
+    }
+
     /// The compiled tables.
     pub fn sla(&self) -> &'static model::Sla {
         &self.l.sla

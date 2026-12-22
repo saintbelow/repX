@@ -468,6 +468,31 @@ fn raw_code_needs_an_architecture() {
 }
 
 #[test]
+fn cpus_lists_the_decoders_and_raw_code_takes_any_of_them() {
+    let s = stdout(&repx(&["cpus"]));
+    assert!(
+        s.contains("mipsel")
+            && s.contains("Ghidra MIPS:LE:32:default")
+            && s.contains("z180:LE:16:default"),
+        "{s}"
+    );
+    let d = scratch("rawmips");
+    let p = d.join("code.bin");
+    // jr ra; nop, as big-endian MIPS
+    std::fs::write(&p, [0x03, 0xe0, 0x00, 0x08, 0, 0, 0, 0]).unwrap();
+    let p = p.to_str().unwrap();
+    let s = stdout(&repx(&["disasm", p, "--arch", "mips", "--base", "0x1000"]));
+    assert!(s.contains("1000  jr ra") && s.contains("1004  nop"), "{s}");
+    // A Ghidra language id names a CPU too.
+    let s = stdout(&repx(&["disasm", p, "--arch", "MIPS:BE:32:default"]));
+    assert!(s.contains("jr ra"), "{s}");
+    assert!(!repx(&["disasm", p, "--arch", "no-such-cpu"])
+        .status
+        .success());
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
 fn gui_needs_its_token_and_its_own_origin() {
     use std::io::{BufRead, BufReader, Read, Write};
     let d = scratch("gui");
@@ -586,6 +611,7 @@ fn help_lists_every_command() {
         "callgraph",
         "xrefs",
         "diff",
+        "cpus",
         "sections",
         "symbols",
         "strings",

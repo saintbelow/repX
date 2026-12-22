@@ -606,7 +606,7 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
             let insn = bytes
                 .get((va - start) as usize..)
                 .and_then(|b| disasm::decode(arch, b, va));
-            let Some(i) = insn.filter(|_| seen.len() < MAX_INSNS) else {
+            let Some(mut i) = insn.filter(|_| seen.len() < MAX_INSNS) else {
                 f.bad.get_or_insert(va);
                 // Close the run so the block before it still exists.
                 if let Some((_, e)) = seen.range_mut(..va).next_back().filter(|_| va != start) {
@@ -728,7 +728,27 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
                     kind,
                 });
             }
-            let next = i.next();
+            let mut next = i.next();
+            // A delay slot runs before control leaves, so it belongs to this
+            // block and carries the branch's edges.
+            let slot = (ends && i.delay > 0)
+                .then(|| bytes.get((next - start) as usize..))
+                .flatten()
+                .and_then(|b| disasm::decode(arch, b, next))
+                .filter(|d| d.flow == Flow::Next && !seen.contains_key(&next));
+            if let Some(d) = slot {
+                seen.insert(va, (i.len, false, Vec::new()));
+                for s in &mut succ {
+                    if s.1 == EdgeKind::BranchNotTaken {
+                        s.0 = d.next();
+                    }
+                }
+                consts.step(image, &d);
+                recent.push(i.clone());
+                va = next;
+                next = d.next();
+                i = Insn { flow: i.flow, ..d };
+            }
             for (t, k) in &succ {
                 leaders.insert(*t);
                 if *k != EdgeKind::BranchNotTaken {

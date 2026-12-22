@@ -811,6 +811,9 @@ impl Machine {
     /// Run one instruction. On anything but [`Stop::Step`] and
     /// [`Stop::Returned`], nothing has changed and `pc` is still there.
     pub fn step(&mut self) -> Stop {
+        if !disasm::lifts(self.arch) {
+            return Stop::Unsupported(format!("{} code (not yet for this CPU)", self.arch));
+        }
         if let Some(name) = self.imports.get(&self.pc).cloned() {
             return self.import(&name);
         }

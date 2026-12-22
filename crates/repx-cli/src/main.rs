@@ -105,6 +105,7 @@ fn main() -> ExitCode {
         "local" => with_file(&args, 1, types_cmd::run_local),
         "data" => with_file(&args, 1, types_cmd::run_data),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
+        "cpus" => native_cmd::run_cpus(&args),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
                 run_callgraph(b, a)
@@ -1442,6 +1443,7 @@ READ CODE
   xrefs <file> <name>     everything that refers to a function, import or address
   search <file> bytes|text|value|insn QUERY   bytes take ?? for any byte
   diff <old> <new>        functions that changed between two builds
+  cpus [filter]           the CPUs repX decodes, with their --arch names
      --types HEADER                      read with these C declarations too
 
 TYPES        kept with the file's names and comments
@@ -1451,7 +1453,7 @@ TYPES        kept with the file's names and comments
   local <file> --func F VAR [--name N] [--type T]    name or type a variable
   data <file> NAME|0xADDR ['struct config']          type a global, read it
   layout <header.h> [NAME...] [--target T]           offsets and sizes
-     --arch x64|x86|arm64 --base ADDR    treat the file as raw code
+     --arch NAME --base ADDR             treat the file as raw code (names: cpus)
      --slice N                           pick from a universal Mach-O
 
 READ DATA

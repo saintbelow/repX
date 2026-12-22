@@ -2426,6 +2426,72 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "SLEIGH specifications compiled into embedded tables",
+"test": "sleigh_every_language_loads",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "SLEIGH tables round-trip and refuse damaged data",
+"test": "sleigh_tables_round_trip",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "SLEIGH decoders never panic on random bytes",
+"test": "sleigh_random_bytes_never_panic",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Branches, calls and returns read from SLEIGH p-code",
+"test": "sleigh_text_and_flow_follow_the_pcode",
+"m": "Ghidra flow analysis"
+},
+{
+"area": "cpus",
+"name": "Word-addressed code keeps byte addresses",
+"test": "sleigh_word_addressed_targets_are_bytes",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Every CPU and its --arch name, with Ghidra ids",
+"test": "cpus_lists_the_decoders_and_raw_code_takes_any_of_them",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "MIPS32 big-endian (MIPS:BE:32:default)",
+"test": "sleigh_mips_be32",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "MIPS32 little-endian (MIPS:LE:32:default)",
+"test": "sleigh_mips_le32",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "MIPS64 big-endian (MIPS:BE:64:default)",
+"test": "sleigh_mips_be64",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "MIPS64 little-endian (MIPS:LE:64:default)",
+"test": "sleigh_mips_le64",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "Delay slots stay with their branch",
+"test": "sleigh_mips_functions_and_delay_slots",
+"m": "Ghidra delay slots"
+},
+{
+"area": "cpus",
 "name": "32-bit ARM",
 "phase": 2,
 "m": "IDA ARM; Ghidra ARM"
@@ -2433,18 +2499,6 @@ export const FEATURES = [
 {
 "area": "cpus",
 "name": "Thumb and Thumb-2",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "MIPS32",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "MIPS64",
 "phase": 2,
 "m": ""
 },

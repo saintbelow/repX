@@ -1,0 +1,314 @@
+//! SLEIGH decoders against LLVM, one language variant at a time.
+//!
+//! `fixtures/cpus/make.sh` compiles `corpus.c` with clang for each target at
+//! -O2 and -O0 and keeps llvm-objdump's listing. Every instruction LLVM
+//! lists is decoded here from the object's own bytes: lengths must agree
+//! exactly, and mnemonics must agree once each CPU's alias table (Ghidra and
+//! LLVM spell some instructions differently) is applied. Full-text agreement
+//! is measured and printed (`cargo test --test cpus -- --nocapture`); it is
+//! held to a floor so it can't regress, but differences there are spelling
+//! (`r0,r1` against `r0, r1`, `#0x10` against `#16`, register aliases).
+
+use repx_core::sleigh::{Ctx, Language};
+use std::collections::HashMap;
+
+struct Case {
+    /// Fixture stem in `tests/fixtures/cpus/`.
+    file: &'static str,
+    lang: &'static str,
+    /// Bytes per listed address unit (BPF lists instruction numbers).
+    unit: u64,
+    /// `(LLVM, Ghidra)` mnemonic pairs that name the same instruction.
+    aliases: &'static [(&'static str, &'static str)],
+    /// Mnemonic spelling rules applied to both sides first.
+    norm: fn(&str) -> String,
+    /// LLVM's mnemonic, read from its text (most CPUs: the first word).
+    read: fn(&str) -> String,
+    /// Least full-text agreement, in percent.
+    text_floor: f64,
+}
+
+fn lower(m: &str) -> String {
+    m.to_ascii_lowercase()
+}
+
+fn first_word(text: &str) -> String {
+    text.split_whitespace().next().unwrap_or("").to_string()
+}
+
+#[derive(Default, Debug)]
+struct Score {
+    n: u64,
+    len: u64,
+    mnemonic: u64,
+    text: u64,
+    diffs: HashMap<String, (u64, String)>,
+}
+
+/// Canonical text for comparing operands: lower case, no spaces or `#`/`$`,
+/// numbers in decimal.
+fn canon(s: &str) -> String {
+    let s = s.to_ascii_lowercase().replace(['#', '$', ' ', '\t'], "");
+    let b = s.as_bytes();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < b.len() {
+        let neg = b[i] == b'-' && b.get(i + 1).is_some_and(u8::is_ascii_digit);
+        let start = if neg { i + 1 } else { i };
+        let prev_ident = i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_');
+        if !prev_ident && b.get(start).is_some_and(u8::is_ascii_digit) {
+            let (v, n) = if b[start..].starts_with(b"0x") {
+                let e = b[start + 2..]
+                    .iter()
+                    .position(|c| !c.is_ascii_hexdigit())
+                    .map_or(b.len(), |p| start + 2 + p);
+                (i128::from_str_radix(&s[start + 2..e], 16).unwrap_or(0), e)
+            } else {
+                let e = b[start..]
+                    .iter()
+                    .position(|c| !c.is_ascii_digit())
+                    .map_or(b.len(), |p| start + p);
+                (s[start..e].parse::<i128>().unwrap_or(0), e)
+            };
+            out.push_str(&(if neg { -v } else { v }).to_string());
+            i = n;
+            continue;
+        }
+        out.push(b[i] as char);
+        i += 1;
+    }
+    out
+}
+
+fn check(c: &Case, opt: &str) -> Score {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/cpus/");
+    let obj = std::fs::read(format!("{dir}{}-{opt}.o", c.file)).unwrap();
+    let dis = std::fs::read_to_string(format!("{dir}{}-{opt}.dis", c.file)).unwrap();
+    let p = repx_core::parse::parse(&obj).expect("object parses");
+    let lang = Language::get(c.lang).unwrap_or_else(|| panic!("{} isn't embedded", c.lang));
+    let mut s = Score::default();
+    let mut sec = None;
+    // Context set by earlier instructions (Thumb IT blocks).
+    let mut pending: HashMap<u64, Vec<(u16, u16, u64)>> = HashMap::new();
+    for line in dis.lines() {
+        if let Some(name) = line.strip_prefix("Disassembly of section ") {
+            sec = p
+                .sections
+                .iter()
+                .find(|x| x.name == name.trim_end_matches(':'));
+            pending.clear();
+            continue;
+        }
+        let Some(sec) = sec else { continue };
+        let Some((addr, rest)) = line.trim_start().split_once(':') else {
+            continue;
+        };
+        // BPF numbers its instructions in decimal.
+        let radix = if c.unit == 8 { 10 } else { 16 };
+        let Ok(addr) = u64::from_str_radix(addr, radix) else {
+            continue;
+        };
+        let rest = rest.trim_start_matches([' ', '\t']);
+        let Some((raw, text)) = rest.split_once('\t') else {
+            continue;
+        };
+        // Hexagon prints the bytes, then the word again before the text.
+        let text = if c.file == "hexagon" {
+            text.split_once(|ch: char| !ch.is_ascii_hexdigit())
+                .map_or("", |x| x.1)
+        } else {
+            text
+        };
+        // Drop symbolic targets (`0x10 <add3>`) and comments (`@ 0x290`).
+        let text = match text
+            .trim_end()
+            .strip_suffix('>')
+            .and_then(|t| t.rsplit_once(" <"))
+        {
+            Some((t, _)) => t,
+            None => text,
+        };
+        let text = text.split("\t@ ").next().unwrap();
+        let text = text.split("  @ ").next().unwrap().trim();
+        let want_len = raw.split_whitespace().map(str::len).sum::<usize>() / 2;
+        let first = text.split_whitespace().next().unwrap_or("");
+        // Data LLVM shows inside code, and bytes it can't decode.
+        if want_len == 0
+            || text.contains("<unknown>")
+            || matches!(first, ".word" | ".short" | ".byte" | ".long" | ".inst")
+        {
+            continue;
+        }
+        let va = addr * c.unit;
+        let off = (sec.offset + va) as usize;
+        let end = (sec.offset + sec.size) as usize;
+        let bytes = &obj[off..end];
+        let mut ctx: Ctx = lang.default_context();
+        for &(a, b, v) in pending.get(&va).into_iter().flatten() {
+            ctx.set(a, b, v);
+        }
+        s.n += 1;
+        let got = lang.decode_in(bytes, va, ctx);
+        let (glen, gtext) = match &got {
+            Some((i, commits)) => {
+                for cm in commits {
+                    pending
+                        .entry(cm.addr)
+                        .or_default()
+                        .push((cm.start, cm.end, cm.value));
+                }
+                (i.len as usize, i.to_string())
+            }
+            None => (0, "(none)".into()),
+        };
+        let gm = gtext.split_whitespace().next().unwrap_or("");
+        let first = (c.read)(text);
+        let (wm, gm) = ((c.norm)(&first), (c.norm)(gm));
+        let len_ok = glen == want_len;
+        let mn_ok = wm == gm || c.aliases.iter().any(|(l, g)| *l == wm && *g == gm);
+        let text_ok = canon(text) == canon(&gtext);
+        s.len += len_ok as u64;
+        s.mnemonic += mn_ok as u64;
+        s.text += text_ok as u64;
+        if !len_ok || !mn_ok {
+            let key = format!("{}{wm} -> {gm}", if len_ok { "" } else { "LEN " });
+            let e = s.diffs.entry(key).or_insert((
+                0,
+                format!(
+                    "{:02x?} llvm `{text}` repx `{gtext}`",
+                    &bytes[..want_len.min(bytes.len())]
+                ),
+            ));
+            e.0 += 1;
+        }
+    }
+    s
+}
+
+fn run(cases: &[Case]) {
+    let mut failed = Vec::new();
+    for c in cases {
+        for opt in ["O2", "O0"] {
+            let s = check(c, opt);
+            let pct = |x: u64| 100.0 * x as f64 / s.n.max(1) as f64;
+            println!(
+                "{:<26} {:<9} {opt}: {:>5} insns | length {:.2}% | mnemonic {:.2}% | text {:.2}%",
+                c.lang,
+                c.file,
+                s.n,
+                pct(s.len),
+                pct(s.mnemonic),
+                pct(s.text)
+            );
+            let mut d: Vec<_> = s.diffs.iter().collect();
+            d.sort_by_key(|x| std::cmp::Reverse(x.1 .0));
+            for (k, (n, ex)) in d.iter().take(12) {
+                println!("    {n:>4}  {k:<28} {ex}");
+            }
+            if s.n < 100 || s.len != s.n || s.mnemonic != s.n || pct(s.text) < c.text_floor {
+                failed.push(format!("{} {opt}", c.file));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "disagreements with LLVM: {failed:?}");
+}
+
+/// Check one language variant on its -O2 and -O0 fixtures.
+fn llvm(
+    file: &'static str,
+    lang: &'static str,
+    unit: u64,
+    aliases: &'static [(&'static str, &'static str)],
+    norm: fn(&str) -> String,
+    text_floor: f64,
+) {
+    llvm_reading(file, lang, unit, aliases, norm, first_word, text_floor);
+}
+
+/// The same, for a CPU whose LLVM syntax isn't mnemonic-first.
+fn llvm_reading(
+    file: &'static str,
+    lang: &'static str,
+    unit: u64,
+    aliases: &'static [(&'static str, &'static str)],
+    norm: fn(&str) -> String,
+    read: fn(&str) -> String,
+    text_floor: f64,
+) {
+    run(&[Case {
+        file,
+        lang,
+        unit,
+        aliases,
+        norm,
+        read,
+        text_floor,
+    }]);
+}
+
+// MIPS: LLVM prints the assembler's macros; Ghidra prints `li` for an
+// `addiu` from $zero and the base instruction otherwise.
+const MIPS: &[(&str, &str)] = &[
+    ("addiu", "li"),
+    ("move", "or"),
+    ("move", "addu"),
+    ("move", "daddu"),
+    ("beqz", "beq"),
+    ("bnez", "bne"),
+    ("negu", "subu"),
+    ("dnegu", "dsubu"),
+    ("not", "nor"),
+    ("b", "beq"),
+];
+#[test]
+fn sleigh_mips_be32() {
+    llvm("mips", "MIPS:BE:32:default", 1, MIPS, lower, 9.0);
+}
+#[test]
+fn sleigh_mips_le32() {
+    llvm("mipsel", "MIPS:LE:32:default", 1, MIPS, lower, 9.0);
+}
+#[test]
+fn sleigh_mips_be64() {
+    llvm("mips64", "MIPS:BE:64:default", 1, MIPS, lower, 14.0);
+}
+#[test]
+fn sleigh_mips_le64() {
+    llvm("mips64el", "MIPS:LE:64:default", 1, MIPS, lower, 14.0);
+}
+
+/// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.
+fn analyze(file: &str) -> repx_core::analysis::Analysis {
+    let path = format!("{}/tests/fixtures/cpus/{file}", env!("CARGO_MANIFEST_DIR"));
+    let bytes = std::fs::read(path).unwrap();
+    let image = repx_core::image::Image::load(&bytes).expect("an image");
+    repx_core::analysis::Analysis::run(image)
+}
+
+const CORPUS: &[&str] = &[
+    "add3", "loop_sum", "classify", "bits", "wide", "sdiv", "fmath", "fconv", "mem", "indirect",
+    "recurse", "calls",
+];
+
+#[test]
+fn sleigh_mips_functions_and_delay_slots() {
+    let a = analyze("mips-O2.o");
+    assert_eq!(a.image.arch(), repx_core::Arch::Mips);
+    for name in CORPUS {
+        let f = a.find(name).unwrap_or_else(|| panic!("no {name}"));
+        assert!(!f.blocks.is_empty() && f.bad.is_none(), "{name}");
+    }
+    // `jr ra` keeps its delay slot in the same block.
+    let f = a.find("add3").unwrap();
+    let last = f.blocks.last().unwrap();
+    let insns = a.insns(last);
+    let n = insns.len();
+    assert!(n >= 2, "{insns:?}");
+    assert_eq!(insns[n - 2].to_string(), "jr ra");
+    assert_eq!(last.end, insns[n - 1].next());
+    // No lifter for MIPS yet: the decompiler says so, the emulator stops.
+    let d = repx_core::decompile::decompile(&a, f);
+    assert!(d.lines.is_empty() && d.notes[0].contains("not yet for this CPU"));
+    let mut m = repx_core::emulate::Machine::call(&a.image, f.addr, &[1, 2, 3]);
+    assert!(matches!(m.step(), repx_core::emulate::Stop::Unsupported(s) if s.contains("not yet")));
+}

@@ -5,6 +5,11 @@
 //! cargo run --release -p repx-core --example disasm_check -- x86-64 ref.dis
 //! ```
 //!
+//! Any `--arch` name works (`mipsel`, `thumb`, `riscv64`, a Ghidra language
+//! id); words LLVM prints as numbers (ARM, Thumb halfwords) are read in that
+//! CPU's byte order. The per-CPU fixtures in `tests/cpus.rs` do the same
+//! with mnemonic aliases.
+//!
 //! Every reference line is decoded from its own bytes. Reports how many agree
 //! on length, on mnemonic, and on the full text, then the commonest
 //! differences. Exits non-zero if any instruction LLVM accepts has the wrong
@@ -19,12 +24,11 @@ fn norm(s: &str) -> String {
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let arch = match a.first().map(String::as_str) {
-        Some("x86-64") => Arch::X86_64,
-        Some("x86") => Arch::X86,
-        Some("aarch64") => Arch::AArch64,
-        _ => panic!("usage: disasm_check x86-64|x86|aarch64 FILE.dis"),
-    };
+    let arch = a
+        .first()
+        .and_then(|n| Arch::from_name(n))
+        .expect("usage: disasm_check ARCH FILE.dis (x86-64, aarch64, mipsel, thumb, ...)");
+    let big = arch.endianness() == repx_core::Endianness::Big;
     let text = std::fs::read_to_string(&a[1]).expect("read reference");
     let (mut n, mut len_ok, mut mn_ok, mut full) = (0u64, 0u64, 0u64, 0u64);
     let mut diffs: HashMap<String, (u64, String)> = HashMap::new();
@@ -39,13 +43,18 @@ fn main() {
         };
         let mut cols = rest.splitn(2, '\t');
         let raw = cols.next().unwrap_or("").trim();
-        let bytes: Vec<u8> = match u32::from_str_radix(raw, 16) {
-            Ok(w) if raw.len() == 8 => w.to_le_bytes().to_vec(),
-            _ => raw
-                .split_whitespace()
-                .map_while(|h| u8::from_str_radix(h, 16).ok())
-                .collect(),
-        };
+        // Bytes, or 32-bit words and 16-bit halfwords printed as numbers.
+        let mut bytes: Vec<u8> = Vec::new();
+        for g in raw.split_whitespace() {
+            match (g.len(), u32::from_str_radix(g, 16)) {
+                (8, Ok(w)) if big => bytes.extend(w.to_be_bytes()),
+                (8, Ok(w)) => bytes.extend(w.to_le_bytes()),
+                (4, Ok(h)) if big => bytes.extend((h as u16).to_be_bytes()),
+                (4, Ok(h)) => bytes.extend((h as u16).to_le_bytes()),
+                (2, Ok(b)) => bytes.push(b as u8),
+                _ => break,
+            }
+        }
         let Some(want) = cols.next() else { continue };
         if bytes.is_empty() {
             continue;
@@ -62,10 +71,18 @@ fn main() {
             continue;
         }
         let want = want.split(" <").next().unwrap();
-        let want = want
-            .split(if arch == Arch::AArch64 { ';' } else { '#' })
-            .next()
-            .unwrap();
+        // Comments: `#` for x86, `;` for AArch64, `@` for 32-bit ARM.
+        let comment = match arch {
+            Arch::X86 | Arch::X86_64 => "#",
+            Arch::AArch64 => ";",
+            Arch::Arm | Arch::ArmBe | Arch::Thumb | Arch::ThumbBe => "@",
+            _ => "\u{0}",
+        };
+        let want = want.split(comment).next().unwrap();
+        // Data LLVM shows among the code.
+        if want.starts_with(".word") || want.starts_with(".short") || want.starts_with(".byte") {
+            continue;
+        }
         let want = want.split("//").next().unwrap();
         let want = norm(want);
         // Mach-O dumps print NEON in Apple's dialect (`add.4s v0, v1, v2`),

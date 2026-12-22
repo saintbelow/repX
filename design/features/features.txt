@@ -162,10 +162,22 @@ cpus | AArch64 instructions agree with LLVM | test:aarch64_encodings | IDA ARM64
 cpus | Decoders never panic on random bytes | test:decoders_survive_random_bytes |
 cpus | WebAssembly instructions with depth and names | test:disassembles_with_depth_names_and_offsets |
 cpus | Raw code with a chosen architecture | test:raw_code_needs_an_architecture |
+# cpus: Ghidra's SLEIGH specifications, compiled by repX at build time.
+# One line per language variant (Ghidra language id), ready when its check
+# against LLVM or the processor manual passes.
+cpus | SLEIGH specifications compiled into embedded tables | test:sleigh_every_language_loads | Ghidra SLEIGH
+cpus | SLEIGH tables round-trip and refuse damaged data | test:sleigh_tables_round_trip |
+cpus | SLEIGH decoders never panic on random bytes | test:sleigh_random_bytes_never_panic |
+cpus | Branches, calls and returns read from SLEIGH p-code | test:sleigh_text_and_flow_follow_the_pcode | Ghidra flow analysis
+cpus | Word-addressed code keeps byte addresses | test:sleigh_word_addressed_targets_are_bytes |
+cpus | Every CPU and its --arch name, with Ghidra ids | test:cpus_lists_the_decoders_and_raw_code_takes_any_of_them |
+cpus | MIPS32 big-endian (MIPS:BE:32:default) | test:sleigh_mips_be32 | IDA MIPS; Ghidra MIPS
+cpus | MIPS32 little-endian (MIPS:LE:32:default) | test:sleigh_mips_le32 | IDA MIPS; Ghidra MIPS
+cpus | MIPS64 big-endian (MIPS:BE:64:default) | test:sleigh_mips_be64 | IDA MIPS; Ghidra MIPS
+cpus | MIPS64 little-endian (MIPS:LE:64:default) | test:sleigh_mips_le64 | IDA MIPS; Ghidra MIPS
+cpus | Delay slots stay with their branch | test:sleigh_mips_functions_and_delay_slots | Ghidra delay slots
 cpus | 32-bit ARM | phase 2 | IDA ARM; Ghidra ARM
 cpus | Thumb and Thumb-2 | phase 2 |
-cpus | MIPS32 | phase 2 |
-cpus | MIPS64 | phase 2 |
 cpus | RISC-V RV32I and RV64I | phase 2 |
 cpus | RISC-V M, A, F, D extensions | phase 2 |
 cpus | RISC-V compressed instructions | phase 2 |

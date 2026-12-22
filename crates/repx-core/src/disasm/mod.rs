@@ -1,6 +1,7 @@
 //! Native instruction decoding.
 //!
-//! [`x86`] decodes 16/32/64-bit x86 and [`a64`] decodes AArch64. Both produce
+//! [`x86`] decodes 16/32/64-bit x86 and [`a64`] decodes AArch64; every other
+//! CPU decodes through [`crate::sleigh`] from Ghidra's specifications. All produce
 //! the same structured [`Insn`] every other pass reads: a mnemonic, typed operands, and how control
 //! leaves the instruction. Text is only a rendering of that structure
 //! (`Display`, in LLVM's syntax), so analyses never parse strings.
@@ -335,6 +336,9 @@ pub struct Insn {
     pub flow: Flow,
     /// Where a direct jump, branch or call goes.
     pub target: Option<u64>,
+    /// Instructions in the delay slot (MIPS, SPARC, SuperH): they run
+    /// before control leaves.
+    pub delay: u8,
 }
 
 impl Insn {
@@ -387,11 +391,18 @@ pub fn decode(arch: Arch, bytes: &[u8], addr: u64) -> Option<Insn> {
         Arch::X86_64 => x86::decode(bytes, addr, 64),
         Arch::X86 => x86::decode(bytes, addr, 32),
         Arch::AArch64 => a64::decode(u32::from_le_bytes(*bytes.first_chunk()?), addr),
-        _ => None,
+        _ => crate::sleigh::Language::of(arch)?.decode(bytes, addr),
     }
 }
 
 /// Whether [`decode`] supports `arch`.
 pub fn supported(arch: Arch) -> bool {
+    matches!(arch, Arch::X86 | Arch::X86_64 | Arch::AArch64)
+        || crate::sleigh::Language::of(arch).is_some()
+}
+
+/// Whether `arch` has repX's own lifter, which the decompiler and emulator
+/// need. Other CPUs disassemble and analyze, but don't lift yet.
+pub fn lifts(arch: Arch) -> bool {
     matches!(arch, Arch::X86 | Arch::X86_64 | Arch::AArch64)
 }

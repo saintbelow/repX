@@ -403,6 +403,19 @@ struct Work<'a> {
 
 /// Decompile one function.
 pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
+    if !crate::disasm::lifts(a.image.arch()) {
+        return Decompiled {
+            name: f.name.clone(),
+            params: 0,
+            lines: vec![],
+            locals: vec![],
+            vars: vec![],
+            notes: vec![format!(
+                "not yet for this CPU: repX decompiles x86, x86-64 and AArch64; {} code has a listing, graph and cross-references",
+                a.image.arch()
+            )],
+        };
+    }
     let mut w = Work::new(a, f, 1);
     if f.blocks.is_empty() || f.blocks.len() > MAX_BLOCKS {
         let note = match f.blocks.len() {

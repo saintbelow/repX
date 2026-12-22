@@ -733,7 +733,7 @@ impl<'a> Parse<'a> {
 
     pub fn insn(&self) -> Insn {
         let (mnemonic, mut ops) = self.print();
-        let (flags, target, _) = self.flow();
+        let (flags, target, delay) = self.flow();
         let flow = to_flow(flags);
         let target = match flow {
             Flow::Jump | Flow::Branch | Flow::Call => target,
@@ -757,6 +757,7 @@ impl<'a> Parse<'a> {
             syntax: Syntax::Sleigh,
             flow,
             target,
+            delay: if flow == Flow::Next { 0 } else { delay.min(1) },
         }
     }
 }

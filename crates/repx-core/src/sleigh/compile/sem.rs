@@ -74,10 +74,7 @@ impl Compiler {
         Ok(sem)
     }
 
-    pub fn macro_body(
-        &mut self,
-        params: &[String],
-    ) -> Result<MacroBody, String> {
+    pub fn macro_body(&mut self, params: &[String]) -> Result<MacroBody, String> {
         let mut s = Scope {
             ops: params.to_vec(),
             is_macro: true,

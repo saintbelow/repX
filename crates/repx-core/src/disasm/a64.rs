@@ -167,6 +167,7 @@ pub fn decode(w: u32, addr: u64) -> Option<Insn> {
         syntax: Syntax::Arm,
         flow,
         target,
+        delay: 0,
     })
 }
 

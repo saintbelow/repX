@@ -107,6 +107,7 @@ impl Image {
             im.name();
         }
         im.regions.sort_by_key(|r| r.va);
+        im.arm_mode();
         im.seeds
             .retain(|&a| im.regions.iter().any(|r| r.code && r.contains(a)));
         im.seeds.sort_unstable();
@@ -118,9 +119,12 @@ impl Image {
     pub fn raw(bytes: &[u8], arch: Arch, base: u64) -> Image {
         let mut program = Program::from_detection(&crate::format::detect(&[]));
         program.arch = arch;
-        program.endianness = Endianness::Little;
-        program.word_size = match arch {
-            Arch::X86 | Arch::Arm => WordSize::Bits32,
+        program.endianness = match arch.endianness() {
+            Endianness::Big => Endianness::Big,
+            _ => Endianness::Little,
+        };
+        program.word_size = match arch.word_size() {
+            WordSize::Bits32 => WordSize::Bits32,
             _ => WordSize::Bits64,
         };
         Image {
@@ -144,6 +148,51 @@ impl Image {
 
     pub fn arch(&self) -> Arch {
         self.program.arch
+    }
+
+    /// 32-bit ARM code is ARM or Thumb. An odd entry point, a majority of
+    /// odd function symbols, or more `$t` than `$a` mapping symbols makes
+    /// the image Thumb; either way the low address bit, which only marks
+    /// the mode, is dropped from names and function starts. A binary that
+    /// mixes both modes decodes in its majority mode.
+    fn arm_mode(&mut self) {
+        let thumb = match self.program.arch {
+            Arch::Arm | Arch::ArmBe => false,
+            Arch::Thumb | Arch::ThumbBe => true,
+            _ => return,
+        };
+        let (mut odd, mut even, mut t, mut a) = (0usize, 0usize, 0usize, 0usize);
+        for s in self.program.symbols.iter().filter(|s| s.defined) {
+            match s.name.as_str() {
+                n if n == "$t" || n.starts_with("$t.") => t += 1,
+                n if n == "$a" || n.starts_with("$a.") => a += 1,
+                _ if s.kind == SymKind::Function => {
+                    if s.value & 1 == 1 {
+                        odd += 1
+                    } else {
+                        even += 1
+                    }
+                }
+                _ => {}
+            }
+        }
+        let entry_odd = self.entry.is_some_and(|e| e & 1 == 1);
+        if !thumb && (entry_odd || odd > even || (odd == even && t > a)) {
+            self.program.arch = match self.program.arch {
+                Arch::ArmBe => Arch::ThumbBe,
+                _ => Arch::Thumb,
+            };
+        }
+        for a in &mut self.seeds {
+            *a &= !1;
+        }
+        if let Some(e) = &mut self.entry {
+            *e &= !1;
+        }
+        let names = std::mem::take(&mut self.names);
+        for (va, n) in names {
+            self.names.entry(va & !1).or_insert(n);
+        }
     }
 
     pub fn ptr_size(&self) -> usize {
