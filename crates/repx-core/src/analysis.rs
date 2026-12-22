@@ -111,6 +111,8 @@ pub struct Analysis {
     pub functions: BTreeMap<u64, Function>,
     /// References grouped by what they point at.
     pub xrefs: HashMap<u64, Vec<Xref>>,
+    /// Types the analyst declared and applied.
+    pub types: crate::types::Typing,
 }
 
 /// Library functions that never return.
@@ -204,10 +206,12 @@ impl Analysis {
                 xrefs.entry(r.to).or_default().push(*r);
             }
         }
+        let target = crate::types::Target::of(image.arch(), image.program.format);
         Analysis {
             image,
             functions,
             xrefs,
+            types: crate::types::Typing::new(target),
         }
     }
 

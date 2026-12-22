@@ -8,12 +8,14 @@
 //! - [`read`]    — bounded, endian-aware primitive reads over raw bytes.
 //! - [`parse`]   — structural parsing into one normalized [`parse::Program`].
 //! - [`strings`] — printable-string extraction (ASCII + UTF-16LE).
+//! - [`search`]  — byte patterns with wildcards, text and numbers.
 //! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar.
 //! - [`image`]   — one virtual address space over any executable format.
 //! - [`analysis`] — functions, control flow, and cross-references.
 //! - [`lift`]    — machine code as expressions, independent of the CPU.
 //! - [`decompile`] — pseudo-C.
 //! - [`emulate`] — run code without running the program, forwards and back.
+//! - [`types`]   — C types from declarations, laid out per target.
 //! - [`json`]    — a tiny dependency-free JSON serializer for `--json` output.
 //! - [`ir`]      — the control-flow graph scaffold (`Cfg`, `to_dot`).
 //!
@@ -38,7 +40,9 @@ pub mod json;
 pub mod lift;
 pub mod parse;
 pub mod read;
+pub mod search;
 pub mod strings;
+pub mod types;
 pub mod wasm;
 
 pub use arch::{Arch, Endianness, WordSize};

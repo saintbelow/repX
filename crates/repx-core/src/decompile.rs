@@ -21,6 +21,7 @@ use crate::disasm::{Flow, Insn, Operand};
 use crate::format::Format;
 use crate::ir::EdgeKind;
 use crate::lift::{condition, Cc, Expr, Kind, Lifter, Loc, Op, Stmt, Target};
+use crate::types::{Prim, Proto, Step, Type, Types};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// One line of output, tied to the instruction it came from.
@@ -38,8 +39,21 @@ pub struct Decompiled {
     pub lines: Vec<Line>,
     /// Local variables as `(type, name)`.
     pub locals: Vec<(String, String)>,
+    /// Every variable shown, parameters included.
+    pub vars: Vec<VarInfo>,
     /// What limits how far this output can be trusted.
     pub notes: Vec<String>,
+}
+
+/// A variable as shown, for interfaces that rename or retype it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct VarInfo {
+    /// What the decompiler calls it before any renaming: the key in
+    /// [`Typing::locals`](crate::types::Typing::locals).
+    pub key: String,
+    pub name: String,
+    pub ty: String,
+    pub param: bool,
 }
 
 impl Decompiled {
@@ -354,6 +368,15 @@ struct Var {
     input: bool,
     /// Holds whatever was left in a register nobody set.
     undefined: bool,
+    /// Its declared or inferred C type.
+    ty: Option<Type>,
+    /// A name from a signature or the analyst.
+    given: Option<String>,
+    /// Its name before renaming.
+    key: String,
+    /// For a pointer into an array of structures: the structure, whose
+    /// size it steps by.
+    container: Option<Type>,
 }
 
 struct Work<'a> {
@@ -370,6 +393,12 @@ struct Work<'a> {
     depth: u8,
     params: usize,
     ret_size: u8,
+    /// The signature this function was given, or declared by name.
+    sig: Option<Proto>,
+    /// Some types are declared or applied.
+    typed: bool,
+    /// Typed globals: address, type, size.
+    globals: Vec<(u64, Type, u64)>,
 }
 
 /// Decompile one function.
@@ -385,15 +414,31 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
             params: 0,
             lines: vec![],
             locals: vec![],
+            vars: vec![],
             notes: vec![note],
         };
+    }
+    if w.typed {
+        w.globals = typed_globals(a);
     }
     w.build();
     w.resolve_memory();
     w.simplify_all();
     w.dead_code();
     w.params = w.live_params();
-    w.decide_returns();
+    let ret = w.sig.as_ref().map(|s| s.ret.clone());
+    match ret.as_ref().map(|t| w.lib().resolve(t).clone()) {
+        Some(Type::Prim(Prim::Void)) => w.clear_returns(),
+        Some(t) => {
+            if w.lib().is_float(&t) {
+                w.notes.push(
+                    "floating-point return values aren't modelled: `return` shows the integer register"
+                        .into(),
+                );
+            }
+        }
+        None => w.decide_returns(),
+    }
     w.dead_code();
     w.rename();
     w.drop_unset_arguments();
@@ -402,14 +447,40 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
     w.fold();
     w.shrink_inputs();
     w.short_circuit();
-    let (lines, locals) = w.print();
+    if let Some(t) = &ret {
+        if let Some(size) = w.lib().size_of(t) {
+            w.ret_size = (size as u8).clamp(1, w.lifter.word());
+        }
+    }
+    let (lines, locals, vars) = w.print();
     Decompiled {
         name: f.name.clone(),
         params: w.params,
         lines,
         locals,
+        vars,
         notes: w.notes,
     }
+}
+
+/// Globals with a type: given one by address, or a symbol whose name the
+/// library declares as a variable.
+fn typed_globals(a: &Analysis) -> Vec<(u64, Type, u64)> {
+    let t = &a.types;
+    let mut m: BTreeMap<u64, Type> = t.data.clone();
+    if t.lib.has_variables() {
+        for (addr, name) in &a.image.names {
+            if let Some(ty) = t.lib.variable(name) {
+                m.entry(*addr).or_insert_with(|| ty.clone());
+            }
+        }
+    }
+    m.into_iter()
+        .filter_map(|(at, ty)| {
+            let size = t.lib.size_of(&ty)?.max(1);
+            Some((at, ty, size))
+        })
+        .collect()
 }
 
 /// How many register arguments a function reads.
@@ -428,6 +499,12 @@ fn param_count(a: &Analysis, f: &Function, depth: u8) -> usize {
 impl<'a> Work<'a> {
     fn new(a: &'a Analysis, f: &'a Function, depth: u8) -> Self {
         let arch = a.image.arch();
+        let t = &a.types;
+        let sig = t
+            .signatures
+            .get(&f.addr)
+            .or_else(|| t.lib.function(&f.name))
+            .cloned();
         Work {
             a,
             f,
@@ -441,6 +518,9 @@ impl<'a> Work<'a> {
             depth,
             params: 0,
             ret_size: 4,
+            sig,
+            typed: !t.is_empty(),
+            globals: Vec::new(),
         }
     }
 
@@ -979,7 +1059,10 @@ impl<'a> Work<'a> {
             _ => None,
         };
         let word = self.lifter.word() as i64;
-        let known = name.and_then(arity);
+        let proto = self.proto(target);
+        let known = proto
+            .map(|p| self.proto_arity(p))
+            .or_else(|| name.and_then(arity));
         let slots = |n: usize, sizes: &mut BTreeMap<i64, u8>| -> Vec<Expr> {
             let Some(sp) = sp else { return vec![] };
             (0..n as i64)
@@ -1028,6 +1111,34 @@ impl<'a> Work<'a> {
         }
         let regs: Vec<Loc> = self.abi.args.iter().map(|&r| Loc::Gpr(r)).collect();
         let set_prefix = regs.iter().take_while(|l| was_set(**l)).count();
+        if let Some(p) = proto.filter(|p| self.in_registers(p)) {
+            // Each in the register its type travels in.
+            let win = self.abi.args.len() == 4;
+            let lib = self.lib();
+            let (mut out, mut gi, mut fi) = (Vec::new(), 0, 0);
+            for (i, prm) in p.params.iter().enumerate() {
+                if lib.is_float(&prm.ty) {
+                    out.push(Expr::Loc(Loc::Vec(if win { i } else { fi } as u8)));
+                    fi += 1;
+                } else {
+                    let Some(l) = regs.get(if win { i } else { gi }) else {
+                        break;
+                    };
+                    out.push(value(*l));
+                    gi += 1;
+                }
+            }
+            if p.variadic && p.params.last().is_some_and(|a| self.is_text(&a.ty)) {
+                let more = extra(out.last());
+                if self.abi.stack_varargs {
+                    out.extend(slots(more.unwrap_or(0), &mut self.slot_size));
+                } else {
+                    let n = more.map_or(gi, |m| gi + m).min(regs.len());
+                    out.extend(regs.iter().take(n).skip(gi).map(|l| value(*l)));
+                }
+            }
+            return out;
+        }
         let mut out: Vec<Expr>;
         match known {
             Some(k) if k >= 0 => out = regs.iter().take(k as usize).map(|l| value(*l)).collect(),
@@ -1356,10 +1467,15 @@ impl<'a> Work<'a> {
         let produces = at_return.iter().any(|r| r & WRITTEN != 0)
             || (!at_return.is_empty() && at_return.iter().all(|&r| r == CALLED));
         if !produces {
-            for s in self.nodes.iter_mut().flat_map(|n| &mut n.stmts) {
-                if let Kind::Return(e) = &mut s.kind {
-                    *e = None;
-                }
+            self.clear_returns();
+        }
+    }
+
+    /// The function returns nothing.
+    fn clear_returns(&mut self) {
+        for s in self.nodes.iter_mut().flat_map(|n| &mut n.stmts) {
+            if let Kind::Return(e) = &mut s.kind {
+                *e = None;
             }
         }
     }
@@ -1544,6 +1660,10 @@ impl<'a> Work<'a> {
                     float: matches!(l, Loc::Vec(_) | Loc::X87(_)),
                     input: entry,
                     undefined: clobbers.contains(&root) || (entry && l == w.lifter.ret()),
+                    ty: None,
+                    given: None,
+                    key: String::new(),
+                    container: None,
                 });
                 vars.len() as u32 - 1
             })
@@ -2183,51 +2303,93 @@ impl<'a> Work<'a> {
 
     // ---- 4. structure and text ----
 
-    fn print(&mut self) -> (Vec<Line>, Vec<(String, String)>) {
+    fn print(&mut self) -> (Vec<Line>, Vec<(String, String)>, Vec<VarInfo>) {
         let tree = Structure::new(self).build();
         let mut gotos = BTreeSet::new();
         let tree = settle(tree, &[], None, None, &mut gotos);
         let tree = tidy(tree, &gotos);
+        // Parameters, by their names before any renaming.
+        let sig = self.sig.clone();
+        let keys: Vec<Option<String>> = match &sig {
+            Some(p) => self.param_names(p),
+            None => (1..=self.params).map(|i| Some(format!("a{i}"))).collect(),
+        };
+        for v in &mut self.vars {
+            v.key = v.name.clone();
+        }
+        if self.typed {
+            self.apply_types();
+        }
+        let param_vars: Vec<Option<usize>> = keys
+            .iter()
+            .map(|k| {
+                k.as_ref()
+                    .and_then(|k| self.vars.iter().position(|v| &v.key == k))
+            })
+            .collect();
         let mut p = Printer {
             w: self,
             out: Vec::new(),
             labels: gotos,
         };
-        let returns =
-            p.w.nodes
-                .iter()
-                .flat_map(|n| &n.stmts)
-                .any(|s| matches!(s.kind, Kind::Return(Some(_))));
-        let params: Vec<String> = (1..=self.params)
-            .map(|i| {
-                let name = format!("a{i}");
-                let v = self.vars.iter().find(|v| v.name == name);
-                match v {
-                    Some(v) if v.pointer => format!("char *{name}"),
-                    v => format!(
-                        "{} {name}",
-                        int_type(v.map_or(self.lifter.word(), |v| v.size), true)
-                    ),
+        let header = match &sig {
+            Some(s) => {
+                let mut s = s.clone();
+                for (i, prm) in s.params.iter_mut().enumerate() {
+                    let shown = param_vars[i].map(|v| self.vars[v].name.clone());
+                    prm.name = Some(
+                        shown
+                            .or_else(|| prm.name.clone())
+                            .unwrap_or_else(|| format!("p{}", i + 1)),
+                    );
                 }
-            })
-            .collect();
-        let params = if params.is_empty() {
-            "void".into()
-        } else {
-            params.join(", ")
+                let d = self
+                    .lib()
+                    .declarator(&Type::Func(Box::new(s)), &self.f.name);
+                if self.f.noreturn {
+                    format!("noreturn {d}")
+                } else {
+                    d
+                }
+            }
+            None => {
+                let returns = self
+                    .nodes
+                    .iter()
+                    .flat_map(|n| &n.stmts)
+                    .any(|s| matches!(s.kind, Kind::Return(Some(_))));
+                let params: Vec<String> = param_vars
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        let v = v.map(|v| &self.vars[v]);
+                        let name = v.map_or_else(|| format!("a{}", i + 1), |v| v.name.clone());
+                        match v {
+                            Some(Var { ty: Some(t), .. }) => self.lib().declarator(t, &name),
+                            Some(v) if v.pointer => format!("char *{name}"),
+                            v => format!(
+                                "{} {name}",
+                                int_type(v.map_or(self.lifter.word(), |v| v.size), true)
+                            ),
+                        }
+                    })
+                    .collect();
+                let params = if params.is_empty() {
+                    "void".into()
+                } else {
+                    params.join(", ")
+                };
+                let ty = if returns {
+                    int_type(self.ret_size, true)
+                } else if self.f.noreturn {
+                    "noreturn void"
+                } else {
+                    "void"
+                };
+                format!("{ty} {}({params})", self.f.name)
+            }
         };
-        let ty = if returns {
-            int_type(self.ret_size, true)
-        } else if self.f.noreturn {
-            "noreturn void"
-        } else {
-            "void"
-        };
-        p.line(
-            Some(self.f.addr),
-            0,
-            format!("{ty} {}({params})", self.f.name),
-        );
+        p.line(Some(self.f.addr), 0, header);
         p.line(None, 0, "{".into());
         let mut shown: BTreeSet<u32> = BTreeSet::new();
         for s in self.nodes.iter().flat_map(|n| &n.stmts) {
@@ -2243,32 +2405,70 @@ impl<'a> Work<'a> {
             });
         }
         let mut locals: Vec<(String, String)> = Vec::new();
-        for v in shown.iter().map(|&v| &self.vars[v as usize]) {
-            let param = v
-                .name
-                .strip_prefix('a')
-                .and_then(|n| n.parse::<usize>().ok())
-                .is_some_and(|n| n <= self.params);
+        let mut typed: Vec<String> = Vec::new();
+        let mut typed_names: HashSet<String> = HashSet::new();
+        let mut vars: Vec<VarInfo> = Vec::new();
+        for &i in param_vars.iter().flatten() {
+            let v = &self.vars[i];
+            vars.push(VarInfo {
+                key: v.key.clone(),
+                name: v.name.clone(),
+                ty: self.declared(v),
+                param: true,
+            });
+        }
+        for (i, v) in shown.iter().map(|&i| (i as usize, &self.vars[i as usize])) {
+            // A parameter may be several variables, one per value it holds.
+            let param = param_vars.contains(&Some(i)) || keys.iter().flatten().any(|k| *k == v.key);
             if param || v.uses == 0 && !v.pinned || locals.iter().any(|l| l.1 == v.name) {
                 continue;
             }
             locals.push((self.declared(v), v.name.clone()));
+            if let Some(t) = &v.ty {
+                typed.push(self.lib().declarator(t, &v.name));
+                typed_names.insert(v.name.clone());
+            }
+            vars.push(VarInfo {
+                key: v.key.clone(),
+                name: v.name.clone(),
+                ty: self.declared(v),
+                param: false,
+            });
         }
         // Slots known only by address.
         for o in &self.escaped {
-            let name = slot_name(*o);
+            let name = self.slot(*o);
             if !locals.iter().any(|l| l.1 == name) {
-                locals.push(("u8".into(), name));
+                let ty = self
+                    .vars
+                    .iter()
+                    .find(|v| v.name == name)
+                    .and_then(|v| v.ty.clone());
+                match ty {
+                    Some(t) => {
+                        locals.push((self.lib().name(&t), name.clone()));
+                        typed.push(self.lib().declarator(&t, &name));
+                        typed_names.insert(name.clone());
+                    }
+                    None => locals.push(("u8".into(), name.clone())),
+                }
             }
         }
         let mut by_type: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for (t, n) in &locals {
+            if typed_names.contains(n) {
+                continue;
+            }
             let (t, star) = t.strip_suffix(" *").map_or((t.as_str(), ""), |t| (t, "*"));
             by_type.entry(t).or_default().push(format!("{star}{n}"));
         }
         if locals.len() > MAX_DECLARED {
             p.line(None, 1, format!("// {} local variables", locals.len()));
             by_type.clear();
+            typed.clear();
+        }
+        for d in &typed {
+            p.line(None, 1, format!("{d};"));
         }
         for (t, names) in &by_type {
             for chunk in names.chunks(12) {
@@ -2284,16 +2484,722 @@ impl<'a> Work<'a> {
             p.out.pop();
         }
         p.line(None, 0, "}".into());
-        (p.out, locals)
+        (p.out, locals, vars)
     }
 
     fn declared(&self, v: &Var) -> String {
         match (v.float, v.size) {
+            _ if v.ty.is_some() => {
+                v.ty.as_ref()
+                    .map_or_else(String::new, |t| self.lib().name(t))
+            }
             _ if v.pointer => "char *".into(),
             (true, 4) => "f32".into(),
             (true, 8) => "f64".into(),
             (_, s) => int_type(s, true).into(),
         }
+    }
+}
+
+// ---- types ----
+
+/// Where a typed memory access starts.
+#[derive(Clone, Copy)]
+enum Root<'e> {
+    Ptr(&'e Expr),
+    Global(u64),
+}
+
+/// One step into it.
+enum Path<'e> {
+    Field(String),
+    Index(u64),
+    /// `[index + n]`
+    At(&'e Expr, i64),
+}
+
+/// Pointer arithmetic as C writes it.
+struct Arith<'e> {
+    ptr: &'e Expr,
+    other: &'e Expr,
+    /// The offset in elements, when it is a whole number of them.
+    count: Option<Count<'e>>,
+    /// The result's type.
+    ty: Type,
+    /// The distance between two pointers.
+    distance: bool,
+}
+
+enum Count<'e> {
+    Const(i64),
+    /// `x * n` elements.
+    Scaled(&'e Expr, u64),
+}
+
+/// `e` as a multiple of something: `(i + i * 4) * 8` is `i` times 40.
+fn factor(e: &Expr) -> (&Expr, u64) {
+    let bare = |e: &Expr| -> Expr {
+        let mut e = e;
+        while let Expr::Cast(_, x) | Expr::Sext(_, _, x) = e {
+            e = x;
+        }
+        e.clone()
+    };
+    match e {
+        Expr::Bin(Op::Mul, x, k, _) => match **k {
+            Expr::Const(k) if k > 0 && k < 1 << 32 => {
+                let (b, f) = factor(x);
+                (b, f.saturating_mul(k))
+            }
+            _ => (e, 1),
+        },
+        Expr::Bin(Op::Shl, x, k, _) => match **k {
+            Expr::Const(k @ 1..=16) => {
+                let (b, f) = factor(x);
+                (b, f << k)
+            }
+            _ => (e, 1),
+        },
+        Expr::Bin(Op::Add, x, y, _) => {
+            let ((bx, fx), (by, fy)) = (factor(x), factor(y));
+            if bare(bx) == bare(by) {
+                (bx, fx + fy)
+            } else {
+                (e, 1)
+            }
+        }
+        _ => (e, 1),
+    }
+}
+
+/// A memory access read through types: `p->items[i].len`.
+struct Access<'e> {
+    root: Root<'e>,
+    /// `[index + n]` on the root pointer itself.
+    element: Option<(Option<&'e Expr>, i64)>,
+    steps: Vec<Path<'e>>,
+    /// The member's type; `None` when only part of the member is read.
+    ty: Option<Type>,
+    size: u8,
+    /// For an address: the array element it lies in.
+    container: Option<Type>,
+}
+
+impl<'a> Work<'a> {
+    fn lib(&self) -> &'a Types {
+        &self.a.types.lib
+    }
+
+    /// The prototype of what a call reaches: a signature, or one declared
+    /// under its name.
+    fn proto(&self, t: &Target) -> Option<&'a Proto> {
+        let Target::Addr(addr) = t else { return None };
+        let types = &self.a.types;
+        if let Some(p) = types.signatures.get(addr) {
+            return Some(p);
+        }
+        if types.lib.is_empty() {
+            return None;
+        }
+        let f = self.a.functions.get(addr);
+        let name = f
+            .and_then(|f| f.thunk.as_deref())
+            .or_else(|| self.a.image.imports.get(addr).map(String::as_str))
+            .or_else(|| f.map(|f| f.name.as_str()))?;
+        let name = name.split('@').next().unwrap_or(name);
+        types.lib.function(name)
+    }
+
+    /// Each parameter travels in one register.
+    fn in_registers(&self, p: &Proto) -> bool {
+        let lib = self.lib();
+        !self.abi.stack
+            && p.params.iter().all(|a| match lib.resolve(&a.ty) {
+                Type::Ptr(_) | Type::Enum(_) => true,
+                Type::Prim(x) => !matches!(
+                    x,
+                    Prim::Void | Prim::Int128 | Prim::UInt128 | Prim::LongDouble
+                ),
+                _ => false,
+            })
+    }
+
+    /// A pointer to characters: a format string, when it ends a variadic
+    /// prototype.
+    fn is_text(&self, t: &Type) -> bool {
+        let lib = self.lib();
+        lib.pointee(t).is_some_and(|t| {
+            matches!(
+                lib.resolve(&t),
+                Type::Prim(Prim::Char | Prim::SChar | Prim::UChar)
+            )
+        })
+    }
+
+    /// Argument count in the convention of [`arity`]: stack slots where
+    /// arguments are pushed.
+    fn proto_arity(&self, p: &Proto) -> i32 {
+        let lib = self.lib();
+        let n: usize = if self.abi.stack {
+            p.params
+                .iter()
+                .map(|a| lib.size_of(&a.ty).unwrap_or(4).div_ceil(4).max(1) as usize)
+                .sum()
+        } else {
+            p.params.len()
+        };
+        if p.variadic && p.params.last().is_some_and(|a| self.is_text(&a.ty)) {
+            -(n as i32)
+        } else {
+            n as i32
+        }
+    }
+
+    /// Where each parameter of `p` arrives, as the decompiler names it, as
+    /// far as that can be known.
+    fn param_names(&self, p: &Proto) -> Vec<Option<String>> {
+        let lib = self.lib();
+        let win = self.abi.args.len() == 4;
+        let (mut gi, mut fi, mut slot) = (0usize, 0usize, 4u64);
+        let mut out = Vec::new();
+        for (i, a) in p.params.iter().enumerate() {
+            let simple = match lib.resolve(&a.ty) {
+                Type::Ptr(_) | Type::Enum(_) => true,
+                Type::Prim(x) => !matches!(
+                    x,
+                    Prim::Void | Prim::Int128 | Prim::UInt128 | Prim::LongDouble
+                ),
+                _ => false,
+            };
+            if !simple {
+                // Structures by value: where the rest arrive isn't modelled.
+                out.resize(p.params.len(), None);
+                break;
+            }
+            if self.abi.stack {
+                out.push(Some(format!("a{}", slot / 4)));
+                slot += lib.size_of(&a.ty).unwrap_or(4).div_ceil(4).max(1) * 4;
+            } else if lib.is_float(&a.ty) {
+                let n = if win { i } else { fi };
+                fi += 1;
+                out.push((n < 8).then(|| format!("fa{}", n + 1)));
+            } else {
+                let n = if win { i } else { gi };
+                gi += 1;
+                out.push((n < self.abi.args.len()).then(|| format!("a{}", n + 1)));
+            }
+        }
+        out
+    }
+
+    /// The name shown for a stack slot.
+    fn slot(&self, o: i64) -> String {
+        let key = slot_name(o);
+        self.vars
+            .iter()
+            .find(|v| v.key == key)
+            .map_or(key, |v| v.name.clone())
+    }
+
+    /// Types from the signature, the analyst and what flows between
+    /// variables; then the names given.
+    fn apply_types(&mut self) {
+        if let Some(p) = self.sig.clone() {
+            for (key, prm) in self.param_names(&p).iter().zip(&p.params) {
+                let Some(key) = key else { continue };
+                for v in self.vars.iter_mut().filter(|v| &v.key == key) {
+                    v.ty = Some(prm.ty.clone());
+                    v.given = prm.name.clone();
+                }
+            }
+        }
+        if let Some(m) = self.a.types.locals.get(&self.f.addr) {
+            for v in &mut self.vars {
+                if let Some(l) = m.get(&v.key) {
+                    if l.ty.is_some() {
+                        v.ty = l.ty.clone();
+                    }
+                    if l.name.is_some() {
+                        v.given = l.name.clone();
+                    }
+                }
+            }
+        }
+        self.infer_types();
+        // A pointer set once to a member inside an array of structures.
+        let mut containers: HashMap<u32, Option<Type>> = HashMap::new();
+        for s in self.nodes.iter().flat_map(|n| &n.stmts) {
+            if let Kind::Set(Loc::Var(v), _, e) = &s.kind {
+                if matches!(e, Expr::Bin(Op::Add | Op::Sub, x, _, _) if **x == Expr::Loc(Loc::Var(*v)))
+                {
+                    continue;
+                }
+                let c = self.address_of(e).and_then(|a| a.container);
+                let slot = containers.entry(*v).or_insert_with(|| c.clone());
+                if *slot != c {
+                    *slot = None;
+                }
+            }
+        }
+        for (v, c) in containers {
+            self.vars[v as usize].container = c;
+        }
+        let lib = self.lib();
+        for v in &mut self.vars {
+            if v.ty.as_ref().is_some_and(|t| lib.is_pointer(t)) {
+                v.pointer = true;
+            }
+        }
+        let mut taken: HashSet<String> = self
+            .vars
+            .iter()
+            .filter(|v| v.given.is_none())
+            .map(|v| v.name.clone())
+            .collect();
+        // Variables that share a name (values of one parameter) share the
+        // new one too.
+        let mut chosen: HashMap<String, String> = HashMap::new();
+        for v in &mut self.vars {
+            let Some(g) = v.given.clone() else { continue };
+            if let Some(n) = chosen.get(&v.key) {
+                v.name = n.clone();
+                continue;
+            }
+            let mut n = g.clone();
+            let mut k = 2;
+            while taken.contains(&n) {
+                n = format!("{g}_{k}");
+                k += 1;
+            }
+            taken.insert(n.clone());
+            chosen.insert(v.key.clone(), n.clone());
+            v.name = n;
+        }
+    }
+
+    /// Give a variable the pointer or enum type of what is assigned to it,
+    /// or of the parameter it is passed as. Assignments whose type isn't
+    /// known yet don't count against it, so a type can flow around a loop
+    /// (`p = p->next`); a variable given two different types gets none.
+    fn infer_types(&mut self) {
+        let lib = self.lib();
+        let worth = |t: &Type| match lib.resolve(t) {
+            Type::Enum(_) => true,
+            Type::Ptr(p) => !matches!(lib.resolve(p), Type::Prim(Prim::Void | Prim::Char)),
+            _ => false,
+        };
+        let fixed: HashSet<u32> = (0..self.vars.len() as u32)
+            .filter(|&v| self.vars[v as usize].ty.is_some())
+            .collect();
+        let mut refused: HashSet<u32> = HashSet::new();
+        for _ in 0..6 {
+            // A variable's candidate type, or None when two disagree.
+            let mut found: HashMap<u32, Option<Type>> = HashMap::new();
+            let offer = |v: u32, t: Type, found: &mut HashMap<u32, Option<Type>>| {
+                let slot = found.entry(v).or_insert_with(|| Some(t.clone()));
+                if slot.as_ref().is_some_and(|s| *s != t) {
+                    *slot = None;
+                }
+            };
+            for s in self.nodes.iter().flat_map(|n| &n.stmts) {
+                if let Kind::Set(Loc::Var(v), _, e) = &s.kind {
+                    if !fixed.contains(v) && *e != Expr::zero() {
+                        if let Some(t) = self.etype(e) {
+                            if worth(&t) {
+                                offer(*v, t, &mut found);
+                            } else if self.vars[*v as usize].ty.is_some() {
+                                // Known now, and something else.
+                                found.insert(*v, None);
+                            }
+                        }
+                    }
+                }
+                each_expr(&s.kind, &mut |e| {
+                    e.walk(&mut |e| {
+                        let Expr::Call(t, args) = e else { return };
+                        let Some(p) = self.proto(t) else { return };
+                        for (a, prm) in args.iter().zip(&p.params) {
+                            if let Expr::Loc(Loc::Var(v)) = a {
+                                if !fixed.contains(v) && worth(&prm.ty) {
+                                    offer(*v, prm.ty.clone(), &mut found);
+                                }
+                            }
+                        }
+                    })
+                });
+            }
+            let mut changed = false;
+            for (v, t) in found {
+                let var = &mut self.vars[v as usize];
+                match t {
+                    _ if var.float || refused.contains(&v) => {}
+                    Some(t) if var.ty.as_ref() != Some(&t) => {
+                        var.ty = Some(t);
+                        changed = true;
+                    }
+                    None => {
+                        refused.insert(v);
+                        if var.ty.take().is_some() {
+                            changed = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+    }
+
+    /// The C type of an expression, where types say.
+    fn etype(&self, e: &Expr) -> Option<Type> {
+        match e {
+            Expr::Loc(Loc::Var(v)) => self.vars[*v as usize].ty.clone(),
+            Expr::Load(p, s) => self.access(p, *s)?.ty,
+            Expr::Call(t, _) => self
+                .proto(t)
+                .map(|p| p.ret.clone())
+                .filter(|t| !matches!(self.lib().resolve(t), Type::Prim(Prim::Void))),
+            Expr::Cast(s, x) if *s == self.lifter.word() => self.etype(x),
+            Expr::Const(c) => self
+                .globals
+                .iter()
+                .find(|g| g.0 == *c)
+                .map(|g| Type::ptr(g.1.clone())),
+            Expr::Bin(op @ (Op::Add | Op::Sub), x, y, size) => {
+                if let Some(a) = self.address_of(e) {
+                    return a.ty.map(|t| match self.lib().resolve(&t) {
+                        Type::Array(el, _) => Type::ptr((**el).clone()),
+                        _ => Type::ptr(t),
+                    });
+                }
+                self.arith(*op, x, y, *size).map(|a| a.ty)
+            }
+            _ => None,
+        }
+    }
+
+    /// `a + b` or `a - b` where a typed pointer is involved, the way C
+    /// reads it: counted in elements where the offset is a whole number of
+    /// them, otherwise in bytes through `char *`.
+    fn arith<'e>(&self, op: Op, a: &'e Expr, b: &'e Expr, size: u8) -> Option<Arith<'e>> {
+        if !self.typed {
+            return None;
+        }
+        let lib = self.lib();
+        let pointer = |e: &Expr| self.etype(e).filter(|t| lib.is_pointer(t));
+        let (ptr, other, t) = match (pointer(a), op) {
+            (Some(t), _) => (a, b, t),
+            (None, Op::Add) => (b, a, pointer(b)?),
+            _ => return None,
+        };
+        if op == Op::Sub && pointer(other).is_some() {
+            return Some(Arith {
+                ptr,
+                other,
+                count: None,
+                ty: Type::Prim(Prim::Long),
+                distance: true,
+            });
+        }
+        let es = lib
+            .pointee(&t)
+            .and_then(|p| lib.size_of(&p))
+            .unwrap_or(1)
+            .max(1);
+        let count = if es == 1 {
+            None
+        } else {
+            match other {
+                Expr::Const(c) => {
+                    let c = sext(*c, size, 8) as i64;
+                    let c = if op == Op::Sub { -c } else { c };
+                    (c % es as i64 == 0).then_some(Count::Const(c / es as i64))
+                }
+                _ => {
+                    let (x, f) = factor(other);
+                    (f % es == 0).then_some(Count::Scaled(x, f / es))
+                }
+            }
+        };
+        let ty = if es == 1 || count.is_some() {
+            t
+        } else {
+            Type::ptr(Type::Prim(Prim::Char))
+        };
+        Some(Arith {
+            ptr,
+            other,
+            count,
+            ty,
+            distance: false,
+        })
+    }
+
+    /// A typed pointer to something bigger than a byte, and that size: C
+    /// counts its arithmetic in elements. (For finding member accesses.)
+    fn stride(&self, e: &Expr) -> Option<(Type, u64)> {
+        if !self.typed {
+            return None;
+        }
+        let t = self.etype(e)?;
+        let lib = self.lib();
+        let es = lib.size_of(&lib.pointee(&t)?)?;
+        (es > 1).then_some((t, es))
+    }
+
+    /// An address as pointers, one scaled index and a constant.
+    #[allow(clippy::type_complexity)]
+    fn split<'e>(&self, p: &'e Expr) -> Option<(Vec<&'e Expr>, Option<(&'e Expr, u64)>, i64)> {
+        let word = self.lifter.word();
+        let (mut terms, mut index, mut k) = (Vec::new(), None, 0i64);
+        let mut todo = vec![(p, false)];
+        while let Some((e, neg)) = todo.pop() {
+            if todo.len() > 32 {
+                return None;
+            }
+            match e {
+                Expr::Bin(Op::Add, a, b, s) if *s == word => {
+                    todo.push((a, neg));
+                    todo.push((b, neg));
+                }
+                Expr::Bin(Op::Sub, a, b, s) if *s == word && matches!(**b, Expr::Const(_)) => {
+                    todo.push((a, neg));
+                    todo.push((b, !neg));
+                }
+                Expr::Const(c) => {
+                    let c = if word == 4 {
+                        *c as u32 as i32 as i64
+                    } else {
+                        *c as i64
+                    };
+                    k = if neg {
+                        k.wrapping_sub(c)
+                    } else {
+                        k.wrapping_add(c)
+                    };
+                }
+                _ if neg => return None,
+                Expr::Bin(Op::Mul | Op::Shl, _, c, _) if matches!(**c, Expr::Const(_)) => {
+                    if index.is_some() {
+                        return None;
+                    }
+                    let (x, f) = factor(e);
+                    if f <= 1 {
+                        return None;
+                    }
+                    index = Some((x, f));
+                }
+                e => terms.push(e),
+            }
+        }
+        Some((terms, index, k))
+    }
+
+    /// A load or store of `size` bytes at `p`, read through types.
+    fn access<'e>(&self, p: &'e Expr, size: u8) -> Option<Access<'e>> {
+        if !self.typed {
+            return None;
+        }
+        let lib = self.lib();
+        let (mut terms, mut index, k) = self.split(p)?;
+        let at = terms
+            .iter()
+            .position(|t| self.etype(t).is_some_and(|t| lib.is_pointer(&t)));
+        let (root, pointee) = match at {
+            Some(i) => {
+                let r = terms.remove(i);
+                (Root::Ptr(r), lib.pointee(&self.etype(r)?)?)
+            }
+            None if terms.is_empty() => {
+                let g = self
+                    .globals
+                    .iter()
+                    .find(|g| (g.0 as i64) <= k && k < g.0.saturating_add(g.2) as i64)?;
+                let (steps, ty) = self.path_in(&g.1, k - g.0 as i64, size as u64, index)?;
+                return Some(Access {
+                    root: Root::Global(g.0),
+                    element: None,
+                    steps,
+                    ty,
+                    size,
+                    container: None,
+                });
+            }
+            None => return None,
+        };
+        match (terms.as_slice(), index) {
+            ([], _) => {}
+            ([x], None) => index = Some((x, 1)),
+            _ => return None,
+        }
+        let es = lib.size_of(&pointee).filter(|&s| s > 0)? as i64;
+        let record = matches!(lib.resolve(&pointee), Type::Record(_));
+        let size64 = size as u64;
+        let (element, (steps, ty)) = match index {
+            Some((x, s)) if s as i64 == es => (
+                Some((Some(x), k.div_euclid(es))),
+                self.path_in(&pointee, k.rem_euclid(es), size64, None)?,
+            ),
+            Some(ix) => (None, self.path_in(&pointee, k, size64, Some(ix))?),
+            None if k >= es || (k < 0 && !record) => (
+                Some((None, k.div_euclid(es))),
+                self.path_in(&pointee, k.rem_euclid(es), size64, None)?,
+            ),
+            None => (None, self.path_in(&pointee, k, size64, None)?),
+        };
+        if element.is_none() && steps.is_empty() && ty.is_none() {
+            return None;
+        }
+        Some(Access {
+            root,
+            element,
+            steps,
+            ty,
+            size,
+            container: None,
+        })
+    }
+
+    /// The member of `t` that `size` bytes at `k` are, indexed by `index`
+    /// where an array of its scale contains `k`.
+    fn path_in<'e>(
+        &self,
+        t: &Type,
+        k: i64,
+        size: u64,
+        index: Option<(&'e Expr, u64)>,
+    ) -> Option<(Vec<Path<'e>>, Option<Type>)> {
+        let lib = self.lib();
+        let steps = |p: &[Step]| -> Vec<Path<'e>> {
+            p.iter()
+                .map(|s| match s {
+                    Step::Field(f) => Path::Field(f.clone()),
+                    Step::Index(i) => Path::Index(*i),
+                })
+                .collect()
+        };
+        if let Some((x, s)) = index {
+            let mut best: Option<(Vec<Path<'e>>, i64, Type)> = None;
+            if let Type::Array(e, _) = lib.resolve(t) {
+                if lib.size_of(e) == Some(s) {
+                    best = Some((vec![], 0, (**e).clone()));
+                }
+            }
+            if k >= 0 {
+                for m in lib.members_at(t, k as u64, s) {
+                    if let Type::Array(e, _) = lib.resolve(&m.ty) {
+                        if lib.size_of(e) == Some(s) {
+                            best = Some((steps(&m.path), m.offset as i64, (**e).clone()));
+                        }
+                    }
+                }
+            }
+            let (mut out, at, e) = best?;
+            let s = s as i64;
+            let (q, r) = ((k - at).div_euclid(s), (k - at).rem_euclid(s));
+            out.push(Path::At(x, q));
+            let (more, ty) = self.path_in(&e, r, size, None)?;
+            out.extend(more);
+            return Some((out, ty));
+        }
+        if k < 0 {
+            return None;
+        }
+        let k = k as u64;
+        if !matches!(lib.resolve(t), Type::Record(_) | Type::Array(..)) {
+            return (k == 0 && lib.size_of(t) == Some(size)).then(|| (vec![], Some(t.clone())));
+        }
+        let ms = lib.members_at(t, k, size);
+        if let Some(m) = ms.iter().rev().find(|m| m.offset == k && m.size == size) {
+            return Some((steps(&m.path), Some(m.ty.clone())));
+        }
+        let scalar = |t: &Type| !matches!(lib.resolve(t), Type::Record(_) | Type::Array(..));
+        if let Some(m) = ms
+            .iter()
+            .rev()
+            .find(|m| m.offset == k && m.size > size && scalar(&m.ty))
+        {
+            return Some((steps(&m.path), None));
+        }
+        // The whole object, read as a number.
+        (k == 0 && lib.size_of(t) == Some(size)).then(|| (vec![], None))
+    }
+
+    /// `e` as the address of a member: `&p->hdr`.
+    fn address_of<'e>(&self, e: &'e Expr) -> Option<Access<'e>> {
+        if !self.typed {
+            return None;
+        }
+        let lib = self.lib();
+        let (mut terms, index, k) = self.split(e)?;
+        if index.is_some() || k <= 0 {
+            return None;
+        }
+        let i = terms
+            .iter()
+            .position(|t| self.etype(t).is_some_and(|t| lib.is_pointer(&t)))?;
+        let r = terms.remove(i);
+        if !terms.is_empty() {
+            return None;
+        }
+        let t = lib.pointee(&self.etype(r)?)?;
+        if !matches!(lib.resolve(&t), Type::Record(_)) {
+            return None;
+        }
+        let members = lib.members_at(&t, k as u64, 1);
+        let at = members.iter().position(|m| m.offset == k as u64)?;
+        let container = members[..at]
+            .iter()
+            .rev()
+            .find(|m| matches!(m.path.last(), Some(Step::Index(_))))
+            .map(|m| m.ty.clone());
+        let m = members[at].clone();
+        let steps = m
+            .path
+            .iter()
+            .map(|s| match s {
+                Step::Field(f) => Path::Field(f.clone()),
+                Step::Index(i) => Path::Index(*i),
+            })
+            .collect();
+        Some(Access {
+            root: Root::Ptr(r),
+            element: None,
+            steps,
+            ty: Some(m.ty),
+            size: 0,
+            container,
+        })
+    }
+
+    /// The enumerator a constant is, for a value of type `t`.
+    fn enumerator(&self, t: &Type, v: u64, size: u8) -> Option<&'a str> {
+        let v = sext(v, size.min(8), 8) as i64;
+        self.lib().enumerator(t, v)
+    }
+
+    /// The type a typed expression prints as, in [`Printer::ty`]'s terms.
+    fn shape(&self, t: &Type) -> (u8, bool) {
+        let lib = self.lib();
+        match lib.resolve(t) {
+            // Signed or not depends on the compiler: taken as signed, so
+            // that widening it is always spelled out.
+            Type::Prim(Prim::Char) => (1, true),
+            Type::Prim(p) if !p.is_float() && *p != Prim::Void => {
+                (lib.size_of(t).unwrap_or(8).min(8) as u8, lib.is_signed(t))
+            }
+            Type::Enum(_) => (lib.size_of(t).unwrap_or(4).min(8) as u8, true),
+            _ => (0, true),
+        }
+    }
+
+    /// A global's name.
+    fn global(&self, at: u64) -> String {
+        self.a
+            .name_of(at)
+            .map_or_else(|| format!("g_{at:x}"), str::to_string)
     }
 }
 
@@ -2808,6 +3714,89 @@ impl Printer<'_, '_> {
         self.out.push(Line { addr, indent, text });
     }
 
+    /// A typed access as C: `p->items[i].len`, `g_cfg.port`.
+    fn render(&self, a: &Access) -> String {
+        let (mut s, mut pending) = match a.root {
+            Root::Ptr(e) => (self.expr(e, 13), true),
+            Root::Global(g) => (self.w.global(g), false),
+        };
+        if let Some((x, q)) = a.element {
+            s = format!("{s}[{}]", self.index(x, q));
+            pending = false;
+        }
+        for st in &a.steps {
+            match st {
+                Path::Field(f) if pending => s = format!("{s}->{f}"),
+                Path::Field(f) => s = format!("{s}.{f}"),
+                Path::Index(i) if pending => s = format!("(*{s})[{i}]"),
+                Path::Index(i) => s = format!("{s}[{i}]"),
+                Path::At(x, q) if pending => s = format!("(*{s})[{}]", self.index(Some(x), *q)),
+                Path::At(x, q) => s = format!("{s}[{}]", self.index(Some(x), *q)),
+            }
+            pending = false;
+        }
+        if pending {
+            s = format!("*{s}");
+        }
+        if a.ty.is_none() {
+            s = format!("*({} *)&{s}", int_type(a.size, false));
+        }
+        s
+    }
+
+    /// `p + 2` for a typed pointer, counted in elements as C counts it; in
+    /// bytes through `char *` when the offset isn't a whole element.
+    fn pointer_arithmetic(&self, op: Op, a: &Expr, b: &Expr, size: u8) -> Option<String> {
+        let ar = self.w.arith(op, a, b, size)?;
+        let sym = op.symbol();
+        if ar.distance {
+            return Some(format!(
+                "(char *){} - (char *){}",
+                self.expr(ar.ptr, 12),
+                self.expr(ar.other, 12)
+            ));
+        }
+        let es = {
+            let lib = self.w.lib();
+            let t = self.w.etype(ar.ptr)?;
+            lib.pointee(&t).and_then(|p| lib.size_of(&p)).unwrap_or(1)
+        };
+        if es <= 1 {
+            // Bytes already: print as it is.
+            return None;
+        }
+        let left = self.expr(ar.ptr, 10);
+        Some(match ar.count {
+            Some(Count::Const(q)) if q < 0 => format!("{left} - {}", number(q.unsigned_abs())),
+            Some(Count::Const(q)) => format!("{left} + {}", number(q as u64)),
+            Some(Count::Scaled(x, 1)) => format!("{left} {sym} {}", self.expr(x, 11)),
+            Some(Count::Scaled(x, n)) => {
+                format!("{left} {sym} {} * {}", self.expr(x, 12), number(n))
+            }
+            None => format!(
+                "(char *){} {sym} {}",
+                self.expr(ar.ptr, 12),
+                self.want(ar.other, size, None, 11)
+            ),
+        })
+    }
+
+    /// `i + 2` inside brackets.
+    fn index(&self, x: Option<&Expr>, q: i64) -> String {
+        let Some(x) = x else { return q.to_string() };
+        // A sign extension is what C does to an int index anyway.
+        let x = match x {
+            Expr::Sext(_, _, y) => &**y,
+            x => x,
+        };
+        let x = self.expr(x, 10);
+        match q {
+            0 => x,
+            q if q < 0 => format!("{x} - {}", q.unsigned_abs()),
+            q => format!("{x} + {q}"),
+        }
+    }
+
     fn block(&mut self, seq: &[Ast], d: u16) {
         for a in seq {
             match a {
@@ -2895,6 +3884,50 @@ impl Printer<'_, '_> {
                 if matches!(e, Expr::Call(..)) && var.uses == 0 {
                     return format!("{};", self.expr(e, 0));
                 }
+                if let (Some(t), Expr::Const(c)) = (&var.ty, e) {
+                    if let Some(n) = self.w.enumerator(t, *c, var.size) {
+                        return format!("{} = {n};", var.name);
+                    }
+                }
+                // A typed pointer steps in elements.
+                if let (Some((_, es)), Expr::Bin(op @ (Op::Add | Op::Sub), a, b, size)) =
+                    (self.w.stride(&Expr::Loc(Loc::Var(*v))), e)
+                {
+                    if **a == Expr::Loc(Loc::Var(*v)) {
+                        if let Expr::Const(c) = **b {
+                            let c = sext(c, *size, 8) as i64;
+                            let c = if *op == Op::Sub { -c } else { c };
+                            let lib = self.w.lib();
+                            if let Some(t) = var
+                                .container
+                                .as_ref()
+                                .filter(|t| lib.size_of(t).is_some_and(|n| n as i64 == c.abs()))
+                            {
+                                // A step of one structure, whatever its size.
+                                return format!(
+                                    "{} = ({})((char *){} {} sizeof({}));",
+                                    var.name,
+                                    var.ty
+                                        .as_ref()
+                                        .map_or_else(|| "char *".into(), |t| lib.name(t)),
+                                    var.name,
+                                    if c < 0 { "-" } else { "+" },
+                                    lib.name(t)
+                                );
+                            }
+                            if c % es as i64 == 0 {
+                                let q = c / es as i64;
+                                return match q {
+                                    1 => format!("{}++;", var.name),
+                                    -1 => format!("{}--;", var.name),
+                                    q if q < 0 => format!("{} -= {};", var.name, q.unsigned_abs()),
+                                    q => format!("{} += {q};", var.name),
+                                };
+                            }
+                        }
+                    }
+                    return format!("{} = {};", var.name, self.expr(e, 0));
+                }
                 // x = x + 1 becomes x += 1 when the widths agree.
                 if let Expr::Bin(op, a, b, size) = e {
                     let update = !op.is_compare()
@@ -2919,11 +3952,26 @@ impl Printer<'_, '_> {
             }
             Kind::Set(l, _, e) => format!("{l:?} = {};", self.expr(e, 0)),
             Kind::Store(a, s, v) => {
+                if let Some(acc) = self.w.access(a, *s) {
+                    let named = match (&acc.ty, v) {
+                        (Some(t), Expr::Const(c)) => self.w.enumerator(t, *c, *s),
+                        _ => None,
+                    };
+                    let value = named.map_or_else(|| self.assigned(v, *s), str::to_string);
+                    return format!("{} = {value};", self.render(&acc));
+                }
                 format!("{} = {};", self.deref(a, *s, true), self.assigned(v, *s))
             }
             Kind::Call { .. } => String::new(),
             Kind::Return(None) => "return;".into(),
-            Kind::Return(Some(e)) => format!("return {};", self.assigned(e, self.w.ret_size)),
+            Kind::Return(Some(e)) => {
+                let named = match (&self.w.sig, e) {
+                    (Some(p), Expr::Const(c)) => self.w.enumerator(&p.ret, *c, self.w.ret_size),
+                    _ => None,
+                };
+                let value = named.map_or_else(|| self.assigned(e, self.w.ret_size), str::to_string);
+                format!("return {value};")
+            }
             Kind::Branch(e) => format!("if ({}) …", self.expr(e, 0)),
             Kind::Switch(e) => format!("switch ({}) …", self.expr(e, 0)),
             Kind::Trap(t) => format!("__trap(); // {t}"),
@@ -2956,6 +4004,25 @@ impl Printer<'_, '_> {
 
     fn constant(&self, v: u64, size: u8) -> String {
         let im = &self.w.a.image;
+        if size >= self.w.lifter.word() && v >= 0x1000 && !self.w.globals.is_empty() {
+            if let Some(g) = self.w.globals.iter().find(|g| g.0 < v && v < g.0 + g.2) {
+                let lib = self.w.lib();
+                if let Some(m) = lib
+                    .members_at(&g.1, v - g.0, 1)
+                    .into_iter()
+                    .find(|m| m.offset == v - g.0)
+                {
+                    let mut s = self.w.global(g.0);
+                    for st in &m.path {
+                        match st {
+                            Step::Field(f) => s = format!("{s}.{f}"),
+                            Step::Index(i) => s = format!("{s}[{i}]"),
+                        }
+                    }
+                    return format!("&{s}");
+                }
+            }
+        }
         if size >= self.w.lifter.word() && v >= 0x1000 {
             if let Some(f) = self.w.a.functions.get(&v) {
                 return f.name.clone();
@@ -2983,6 +4050,37 @@ impl Printer<'_, '_> {
     fn ty(&self, e: &Expr) -> (u8, bool) {
         let word = self.w.lifter.word();
         let int = |s: u8| if s > 8 { 0 } else { s };
+        if self.w.typed {
+            if matches!(e, Expr::Bin(Op::Add | Op::Sub, ..))
+                && self.w.etype(e).is_some_and(|t| self.w.lib().is_pointer(&t))
+            {
+                return (0, true);
+            }
+            match e {
+                Expr::Loc(Loc::Var(v)) => {
+                    let var = &self.w.vars[*v as usize];
+                    if let Some(t) = &var.ty {
+                        let (size, signed) = self.w.shape(t);
+                        // The code reads no more of it than this.
+                        return (if size > var.size { var.size } else { size }, signed);
+                    }
+                }
+                Expr::Load(p, s) => {
+                    if let Some(t) = self.w.access(p, *s).and_then(|a| a.ty) {
+                        let (size, signed) = self.w.shape(&t);
+                        return (if size == 0 { 0 } else { *s }, signed);
+                    }
+                }
+                Expr::Call(t, _) => {
+                    if let Some(t) = self.w.proto(t).map(|p| &p.ret) {
+                        if !matches!(self.w.lib().resolve(t), Type::Prim(Prim::Void)) {
+                            return self.w.shape(t);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         match e {
             Expr::Loc(Loc::Var(v)) => {
                 let v = &self.w.vars[*v as usize];
@@ -3048,7 +4146,23 @@ impl Printer<'_, '_> {
         }
         let cast = |to: u8, signed: bool| {
             let inner = match e {
-                Expr::Load(p, s) if *s == to => return self.deref(p, *s, signed),
+                Expr::Load(p, s) if *s == to => {
+                    if let Some(acc) = self.w.access(p, *s) {
+                        let lib = self.w.lib();
+                        let same = acc.ty.as_ref().map_or(!signed, |t| {
+                            lib.is_pointer(t)
+                                || (lib.is_signed(t) == signed
+                                    && !matches!(lib.resolve(t), Type::Prim(Prim::Char)))
+                        });
+                        let text = self.render(&acc);
+                        return if same {
+                            text
+                        } else {
+                            wrap(format!("({}){text}", int_type(to, signed)))
+                        };
+                    }
+                    return self.deref(p, *s, signed);
+                }
                 Expr::Cast(s, x) if *s >= to => &**x,
                 e => e,
             };
@@ -3077,8 +4191,18 @@ impl Printer<'_, '_> {
             Expr::Const(v) => self.constant(*v, word),
             Expr::Loc(Loc::Var(v)) => self.w.vars[*v as usize].name.clone(),
             Expr::Loc(l) => format!("{l:?}"),
-            Expr::SlotAddr(o) => format!("&{}", slot_name(*o)),
-            Expr::Load(p, s) => self.deref(p, *s, false),
+            Expr::SlotAddr(o) => format!("&{}", self.w.slot(*o)),
+            Expr::Load(p, s) => match self.w.access(p, *s) {
+                Some(acc) => {
+                    let t = self.render(&acc);
+                    if t.starts_with('*') && prec > 12 {
+                        format!("({t})")
+                    } else {
+                        t
+                    }
+                }
+                None => self.deref(p, *s, false),
+            },
             Expr::Not(a) => wrap(12, format!("~{}", self.expr(a, 12))),
             Expr::LNot(a) => wrap(12, format!("!{}", self.expr(a, 12))),
             Expr::Neg(a) => wrap(12, format!("-{}", self.expr(a, 12))),
@@ -3106,7 +4230,18 @@ impl Printer<'_, '_> {
             }
             Expr::Bin(op, a, b, size) => self.binary(*op, a, b, *size, prec),
             Expr::Call(t, args) => {
-                let args: Vec<String> = args.iter().map(|a| self.expr(a, 1)).collect();
+                let params = self.w.proto(t).map(|p| &p.params[..]).unwrap_or(&[]);
+                let args: Vec<String> = args
+                    .iter()
+                    .enumerate()
+                    .map(|(i, a)| {
+                        let named = match (params.get(i), a) {
+                            (Some(p), Expr::Const(c)) => self.w.enumerator(&p.ty, *c, 4),
+                            _ => None,
+                        };
+                        named.map_or_else(|| self.expr(a, 1), str::to_string)
+                    })
+                    .collect();
                 let name = match &**t {
                     Target::Addr(a) => self
                         .w
@@ -3140,6 +4275,38 @@ impl Printer<'_, '_> {
     }
 
     fn binary(&self, op: Op, a: &Expr, b: &Expr, size: u8, prec: u8) -> String {
+        if op == Op::Add && self.w.typed {
+            let whole = Expr::bin(op, a.clone(), b.clone(), size);
+            if let Some(acc) = self.w.address_of(&whole) {
+                // An array member decays to a pointer to its first element.
+                let array = acc
+                    .ty
+                    .as_ref()
+                    .is_some_and(|t| matches!(self.w.lib().resolve(t), Type::Array(..)));
+                let t = self.render(&acc);
+                if array {
+                    return t;
+                }
+                let t = format!("&{t}");
+                return if prec > 12 { format!("({t})") } else { t };
+            }
+        }
+        if matches!(op, Op::Add | Op::Sub) && self.w.typed {
+            if let Some(text) = self.pointer_arithmetic(op, a, b, size) {
+                return if prec > 10 { format!("({text})") } else { text };
+            }
+        }
+        if let (true, Expr::Const(c), true) = (op.is_compare(), b, self.w.typed) {
+            if let Some(n) = self
+                .w
+                .etype(a)
+                .and_then(|t| self.w.enumerator(&t, *c, size))
+            {
+                let p = if matches!(op, Op::Eq | Op::Ne) { 7 } else { 8 };
+                let text = format!("{} {} {n}", self.expr(a, p), op.symbol());
+                return if p < prec { format!("({text})") } else { text };
+            }
+        }
         let p = match op {
             Op::LOr => 2,
             Op::LAnd => 3,
