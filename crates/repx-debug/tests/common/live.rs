@@ -423,7 +423,17 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
 
     // Pausing when a thread starts: gdbserver reports it; Apple's server
     // can't, and that is said.
-    let mut s = Session::launch(&a, exe, &["features".into()])?;
+    // Started where the system first stops it, before the entry point.
+    let mut s = Session::launch_with(&a, exe, &["features".into()], &[], false)?;
+    let entry = a.image.entry.ok_or("no entry point")?;
+    check(
+        s.pc() != entry && s.reason.contains("before the program's own code"),
+        format!("not at the entry: {}", s.reason),
+    )?;
+    ok(
+        &mut done,
+        "stopped before the entry point, where the system first stops".into(),
+    );
     let on = ask(&mut s, r#"{"act":"events","thread":true}"#);
     if cfg!(target_os = "macos") {
         let e = on.err().unwrap_or_default();
