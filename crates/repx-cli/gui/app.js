@@ -6,7 +6,7 @@ import { Band } from "./map.js";
 import { Debugger, shade } from "./debug.js";
 import { fluid } from "./fluid.js";
 import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
-import { keys, menuBar } from "./menubar.js";
+import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
 import { attachPicker, setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
@@ -531,18 +531,19 @@ const C = {
   motion: { name: "Liquid motion", icon: "liquid", on: moving, act: () => setMotion(!moving()) },
   effects: { name: "Scanlines and glow", icon: "effects", on: () => root.dataset.effects === "on", act: () => setEffects(root.dataset.effects !== "on") },
   system: { name: "Follow the system", icon: "system", act: () => setTheme(null) },
+  appearance: { name: "Appearance…", icon: "theme", act: () => $("themes").click() },
   shortcuts: { name: "Keyboard shortcuts", keys: "?", icon: "keyboard", act: () => shortcuts() },
   about: { name: "About repX", icon: "info", act: () => sheet("About repX", el("p", "", `repX ${version}: a disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files.`), el("p", "dim", "MIT-licensed. Analyse only what you own or may examine.")) },
 };
 const themeMenu = [C.system, ...THEMES.flatMap((t) => [null, ...t.palettes.map((p) => ({ name: `${t.label}: ${p.label}`, on: () => root.dataset.palette === p.id, act: () => setTheme(p.id) }))])];
 const MENUS = [
+  { name: "repX", app: true, items: [C.about, null, C.appearance, { name: "Theme", icon: "theme", sub: themeMenu }, null, C.sound, C.typing, C.motion, C.effects, null, C.shortcuts] },
   { name: "File", icon: "file", items: [C.open, C.save, null, C.hash] },
   { name: "Edit", icon: "rename", items: [C.rename, C.comment, null, C.bytes, C.invert, C.nop, C.undo, null, C.copyAddr, C.copyInsn, C.copyName] },
   { name: "Jump", icon: "go", items: [C.goto, C.back, null, C.entry, C.main, C.next, C.prev, null, C.refs] },
   { name: "Search", icon: "search", items: [C.find, C.filter, null, C.funcs, C.strs, C.imps] },
   { name: "View", icon: "window", items: [C.read, C.graph, C.hex, C.debug] },
   { name: "Debug", icon: "debug", items: [C.emulate, null, C.go, C.pause, C.step, C.over, C.out, C.stepBack, C.rewind, null, C.breakpoint, C.runTo, null, C.end] },
-  { name: "Options", icon: "options", items: [{ name: "Theme", icon: "theme", sub: themeMenu }, null, C.sound, C.typing, null, C.motion, C.effects] },
   { name: "Help", icon: "info", search: true, items: [C.shortcuts, C.about] },
 ];
 const COMMANDS = Object.values(C);
@@ -646,6 +647,21 @@ function codeMenu(at) {
     { icon: "copy", name: "Copy instruction", act: () => copy(`${r.m} ${r.o}`.trim()) },
   ], "Instruction");
 }
+/** The radial menu on code: the eight things done most to an instruction. */
+function marking(at) {
+  const r = row();
+  if (!r?.m) return codeMenu(at);
+  markingMenu(at, [
+    { icon: "rename", name: "Rename", off: !fn, act: () => promptRename(fn.addr) },
+    { icon: "comment", name: "Comment", act: () => promptComment(sel) },
+    { icon: "right", name: r.t ? "Follow" : "Go to", act: () => (r.t ? quiet(go(r.t)) : openFinder()) },
+    { icon: "xref", name: "References", act: () => quiet(references(r.t || sel)) },
+    { icon: "more", name: "More…", act: () => codeMenu(at) },
+    { icon: "breakpoint", name: dbg.stops.has(sel) ? "Clear breakpoint" : "Breakpoint", act: () => dbg.toggle(sel) },
+    { icon: "back", name: "Back", off: !trail.length, act: () => quiet(back()) },
+    { icon: "copy", name: "Copy address", act: () => copy(sel) },
+  ]);
+}
 const nameMenu = (at, addr, name) => menu(at, [
   { icon: "right", name: "Open", keys: "Enter", act: () => quiet(go(addr)) },
   { icon: "xref", name: "References", act: () => quiet(references(addr)) },
@@ -660,7 +676,8 @@ for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]
   e.preventDefault();
   // The menu key has no pointer position; open beside the row instead.
   const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : v.root.querySelector(".row.sel, .row.pc")?.getBoundingClientRect();
-  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); open_(at); } else { v.select(i >= 0 ? i : v.sel, false); nameMenu(at, r.addr, r.name); }
+  // With a pointer, code gets the ring of actions; the menu key gets the list.
+  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); (e.clientX || e.clientY ? marking : open_)(at); } else { v.select(i >= 0 ? i : v.sel, false); nameMenu(at, r.addr, r.name); }
 });
 peek("[data-go]", async (t) => {
   const p = await ask({ do: "peek", addr: t.dataset.go }, true), pic = { function: "function", import: "import", string: "string", code: "read", data: "bytes" }[p.kind];

@@ -23,8 +23,11 @@ repX becomes a full reverse-engineering platform.
 - A menu bar in the graphical workspace, with File, Edit, Jump, Search, View,
   Debug, Options and Help, and a toolbar. Each theme gives it a body: frosted glass
   for Modern, an Amiga Workbench strip for CRT, an engraved panel for Analog. The
-  Help menu searches every command. Resting on the name opens the dial: every menu
-  on a ring, with a needle and the commands fanned out around it.
+  Help menu searches every command, and the name is the application menu.
+- A radial menu on code: right-click opens eight actions in a ring at the pointer,
+  chosen by a flick in their direction.
+- A calmer workspace: panes meet edge to edge, the toolbar is bare glyphs, and the
+  accent colour marks only what is selected.
 - Sounds, made by the browser from `design/sounds.json`: a voice for each theme,
   on in CRT and Analog, off in Modern, with a mute switch. The website's design
   page plays every one.

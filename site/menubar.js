@@ -4,11 +4,11 @@
 // Workbench strip for CRT, an engraved panel for Analog. It behaves the same in
 // all of them: once a menu is open, sliding along the bar switches menus;
 // press, drag and release chooses; the right button works on the bar, as on an
-// Amiga; F10, or Alt with a letter, reaches it by keyboard.
+// Amiga; F10, or Alt with a letter, reaches it by keyboard. A menu marked `app`
+// is the name at the left, as the application menu is on a Mac.
 //
-// Hovering the name at the left opens the dial: the same menus on a ring, with
-// a needle that sweeps to the one pointed at and its commands fanned out
-// around it.
+// `markingMenu` is the radial menu: a ring of actions at the pointer, chosen
+// by a flick in their direction.
 import { icon } from "./liquid.js";
 import { play } from "./sound.js";
 
@@ -28,26 +28,25 @@ export function keys(k) {
  * `menus`: [{ name, icon, items, search }]. An item is null for a line, or
  * { name, keys, icon, act, off: () => bool, on: () => bool, sub: [items] }:
  * `on` makes a tick item, `off` greys it out, `sub` opens a submenu. A menu
- * with `search: true` starts with a field that searches every command.
+ * with `search: true` starts with a field that searches every command, and
+ * one with `app: true` is shown as the application's name.
  */
-export function menuBar(host, menus, { title = "repX", extras = [] } = {}) {
-  const bar = el("nav", "rx-menubar"), brand = el("button", "brand", el("b", "", title));
+export function menuBar(host, menus, { extras = [] } = {}) {
+  const bar = el("nav", "rx-menubar");
   bar.setAttribute("role", "menubar");
   bar.setAttribute("aria-label", "Menus");
-  brand.type = "button";
-  brand.dataset.sound = "";
-  brand.setAttribute("aria-haspopup", "menu");
-  brand.setAttribute("aria-expanded", "false");
-  brand.title = "Every menu on a dial";
   const drop = el("div", "rx-dropdown"), side = el("div", "rx-dropdown sub");
   for (const d of [drop, side]) { d.setAttribute("popover", "manual"); d.rows = []; d.hot = -1; document.body.append(d); }
   let open = -1, dragged = false, pressAt = 0, busy = false;
 
   const titles = menus.map((m, i) => {
-    const t = el("button", "title"), at = Math.max(0, m.name.search(/[A-Za-z]/));
+    const t = el("button", m.app ? "title brand" : "title"), at = Math.max(0, m.name.search(/[A-Za-z]/));
     // The menu's letter, for Alt, and always shown by the CRT theme.
-    m.letter = m.name[at].toLowerCase();
-    t.append(m.name.slice(0, at), el("u", "", m.name[at]), m.name.slice(at + 1));
+    if (m.app) t.append(el("b", "", m.name));
+    else {
+      m.letter = m.name[at].toLowerCase();
+      t.append(m.name.slice(0, at), el("u", "", m.name[at]), m.name.slice(at + 1));
+    }
     t.type = "button";
     t.dataset.sound = "";
     t.dataset.menu = m.name;
@@ -68,7 +67,7 @@ export function menuBar(host, menus, { title = "repX", extras = [] } = {}) {
     });
     return t;
   });
-  bar.append(brand, ...titles, el("span", "spacer"), ...extras);
+  bar.append(...titles, el("span", "spacer"), ...extras);
   host.prepend(bar);
   bar.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -145,7 +144,6 @@ export function menuBar(host, menus, { title = "repX", extras = [] } = {}) {
 
   function show(i, focus = false) {
     const m = menus[i];
-    dial.close();
     open = i;
     titles.forEach((t, k) => t.setAttribute("aria-expanded", String(k === i)));
     shut(side);
@@ -234,155 +232,100 @@ export function menuBar(host, menus, { title = "repX", extras = [] } = {}) {
   });
   addEventListener("keyup", (e) => { if (e.key === "Alt") bar.classList.remove("alt"); });
 
-  // A command with a submenu, or a menu's search, opens the menu from the bar.
-  const fromBar = (i, it) => {
-    show(i, !menus[i].search);
-    const k = drop.rows.findIndex((r) => r.it === it);
-    if (k >= 0) light(drop, k);
-  };
-  const dial = radial(brand, menus, fromBar, () => close());
-
   return { bar, close, refresh: () => { if (open >= 0) show(open); } };
 }
 
 /**
- * The dial: every menu on a ring around the name, a needle that sweeps to the
- * one pointed at, and its commands fanned out on an outer ring. It opens when
- * the pointer rests on the name, or by keyboard from it.
+ * The radial menu: up to eight actions on a ring at the pointer, starting at
+ * the top and going round clockwise. Pointing in an action's direction picks
+ * it, so with practice it is a flick: press, move, let go. A click works too,
+ * and Escape or a click elsewhere closes it. `items` are
+ * { name, icon, act, off }; a missing one leaves its place empty.
  */
-function radial(brand, menus, fromBar, closeBar) {
-  const SIZE = 380, INNER = 96, OUTER = 160, STEP = 15;
-  const pop = el("div", "rx-radial"), face = el("div", "face"), needle = el("i", "needle"), hub = el("div", "hub"), name = el("b"), note = el("span"), key = el("kbd");
-  pop.setAttribute("popover", "manual");
-  pop.setAttribute("role", "menu");
-  pop.setAttribute("aria-label", "Menus");
-  hub.append(name, note, key);
-  face.append(el("i", "track"), needle, hub);
-  pop.append(face);
-  document.body.append(pop);
-  let at = -1, item = -1, items = [], timer = 0, isOpen = false;
-  const place = (b, deg, r) => { const a = (deg * Math.PI) / 180; b.style.left = `${SIZE / 2 + r * Math.sin(a)}px`; b.style.top = `${SIZE / 2 - r * Math.cos(a)}px`; };
-  const angle = (i) => (360 * i) / menus.length;
-  const point = (deg, r) => { face.style.setProperty("--a", `${deg}deg`); face.style.setProperty("--len", `${r - 30}px`); };
-  const tell = (big, small = "", k = "") => { name.textContent = big; note.textContent = small; key.textContent = keys(k); key.hidden = !k; };
-
-  const sectors = menus.map((m, i) => {
-    const b = el("button", "sector", icon(m.icon || "more"), el("span", "", m.name));
+let ring = null;
+export function markingMenu(at, items) {
+  ring?.close();
+  // Keep the whole ring on screen; its middle stays where it opened if it can.
+  at = { x: Math.min(Math.max(at.x, 150), innerWidth - 150), y: Math.min(Math.max(at.y, 104), innerHeight - 104) };
+  const R = 86, DEAD = 20, box = el("div", "rx-marking"), hub = el("i", "hub"), line = el("i", "line");
+  box.setAttribute("popover", "manual");
+  box.setAttribute("role", "menu");
+  box.setAttribute("aria-label", "Actions");
+  box.style.left = `${at.x}px`;
+  box.style.top = `${at.y}px`;
+  box.append(line, hub);
+  const chips = items.slice(0, 8).map((it, k) => {
+    if (!it) return null;
+    const b = el("button", "chip", icon(it.icon), el("span", "", it.name));
     b.type = "button";
-    b.dataset.menu = m.name;
-    b.dataset.sound = "";
+    b.disabled = !!it.off;
     b.setAttribute("role", "menuitem");
-    b.setAttribute("aria-haspopup", "menu");
-    place(b, angle(i), INNER);
-    b.addEventListener("pointerenter", () => aim(i));
-    b.addEventListener("focus", () => aim(i));
-    b.addEventListener("click", () => { aim(i); items.find((x) => !x.disabled)?.focus(); });
-    face.append(b);
-    return b;
+    b.addEventListener("click", () => pick(k));
+    b.style.transitionDelay = `${k * 14}ms`;
+    box.append(b);
+    return { b, it, deg: k * 45 };
   });
-
-  // Point at a menu: the needle swings to it and its commands fan out.
-  function aim(i) {
-    if (i === at) return;
-    at = i;
-    item = -1;
-    sectors.forEach((s, k) => { s.classList.toggle("hot", k === i); s.setAttribute("aria-expanded", String(k === i)); });
-    point(angle(i), INNER);
-    const m = menus[i];
-    tell(m.name, "menu");
-    play("dial");
-    for (const b of items) b.remove();
-    const list = m.items.filter(Boolean);
-    if (m.search) list.unshift({ name: "Search the menus", icon: "search", search: true });
-    const span = STEP * (list.length - 1);
-    items = list.map((it, k) => {
-      const b = el("button", "item" + (it.on?.() ? " ticked" : ""), icon(it.icon || "right"));
-      const deg = angle(i) - span / 2 + STEP * k;
-      b.type = "button";
-      b.disabled = !!it.off?.();
-      b.setAttribute("role", it.on ? "menuitemcheckbox" : "menuitem");
-      b.setAttribute("aria-label", it.name.replace("…", ""));
-      if (it.on) b.setAttribute("aria-checked", String(!!it.on()));
-      if (it.sub || it.search) b.dataset.sound = "";
-      place(b, deg, OUTER);
-      b.style.transitionDelay = `${Math.abs(k - (list.length - 1) / 2) * 18}ms`;
-      const show = () => { item = k; point(deg, OUTER); tell(it.name.replace("…", ""), it.sub ? "more choices" : it.off?.() ? "not now" : m.name, it.keys); play("dial"); };
-      b.addEventListener("pointerenter", show);
-      b.addEventListener("focus", show);
-      b.addEventListener("click", () => {
-        close();
-        if (it.sub || it.search) fromBar(i, it);
-        else it.act();
-      });
-      face.append(b);
-      requestAnimationFrame(() => b.classList.add("in"));
-      return b;
-    });
+  document.body.append(box);
+  box.showPopover();
+  // Each chip sits outside the ring, its nearer edge on it, so none overlap.
+  for (const c of chips.filter(Boolean)) {
+    const a = (c.deg * Math.PI) / 180, sx = Math.sin(a), sy = -Math.cos(a), w = c.b.offsetWidth, h = c.b.offsetHeight;
+    c.b.style.left = `${sx * (R + (Math.abs(sx) * w) / 2) - w / 2}px`;
+    c.b.style.top = `${sy * (R + (Math.abs(sy) * h) / 2) - h / 2}px`;
   }
-
-  function openDial(focus = false) {
-    clearTimeout(timer);
-    if (isOpen) return;
-    isOpen = true;
-    closeBar();
-    at = -1;
-    tell("repX", "point at a menu");
-    point(0, INNER);
-    pop.showPopover();
-    const r = brand.getBoundingClientRect(), bar = brand.closest(".rx-menubar").getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - SIZE / 2, innerWidth - SIZE - 8))}px`;
-    pop.style.top = `${bar.bottom + 6}px`;
-    brand.setAttribute("aria-expanded", "true");
-    play("menu");
-    if (focus) sectors[0].focus();
+  requestAnimationFrame(() => box.classList.add("in"));
+  play("menu");
+  let hot = -1, moved = false, done = false;
+  const aim = (x, y) => {
+    const dx = x - at.x, dy = y - at.y, d = Math.hypot(dx, dy);
+    line.style.width = `${Math.min(d, R)}px`;
+    line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
+    let k = -1;
+    if (d > DEAD) {
+      moved = true;
+      k = Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360 / 45) % 8;
+      if (!chips[k] || chips[k].b.disabled) k = -1;
+    }
+    if (k === hot) return;
+    hot = k;
+    chips.forEach((c, n) => c?.b.classList.toggle("hot", n === k));
+    if (k >= 0) play("dial");
+  };
+  function pick(k) {
+    const c = chips[k];
+    if (!c || c.b.disabled || done) return;
+    done = true;
+    close();
+    c.it.act();
   }
-
-  function close() {
-    clearTimeout(timer);
-    if (!isOpen) return;
-    isOpen = false;
-    shut(pop);
-    brand.setAttribute("aria-expanded", "false");
-    for (const b of items) b.remove();
-    items = [];
-    at = -1;
-    sectors.forEach((s) => s.classList.remove("hot"));
-  }
-  const later = () => { clearTimeout(timer); timer = setTimeout(close, 280); };
-
-  // Resting on the name opens it; leaving both closes it, after a moment.
-  brand.addEventListener("pointerenter", () => { clearTimeout(timer); timer = setTimeout(openDial, 120); });
-  brand.addEventListener("pointerleave", () => { if (isOpen) later(); else clearTimeout(timer); });
-  brand.addEventListener("click", () => (isOpen ? close() : openDial()));
-  brand.addEventListener("keydown", (e) => { if (["Enter", " ", "ArrowDown"].includes(e.key)) { e.preventDefault(); openDial(true); } });
-  pop.addEventListener("pointerenter", () => clearTimeout(timer));
-  pop.addEventListener("pointerleave", later);
-  addEventListener("pointerdown", (e) => { if (isOpen && !e.target.closest?.(".rx-radial, .rx-menubar .brand")) close(); }, { capture: true });
-  addEventListener("blur", () => close());
-
-  // Round the ring with the arrows; Enter goes out to the commands and runs
-  // one; Escape comes back in, then closes. A letter picks a menu.
-  addEventListener("keydown", (e) => {
-    if (!isOpen || e.key === "Tab" || e.ctrlKey || e.metaKey) return;
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    const onItem = items.includes(document.activeElement);
-    if (step && onItem) {
-      const live = items.filter((b) => !b.disabled);
-      live[(live.indexOf(document.activeElement) + step + live.length) % live.length]?.focus();
-    } else if (step) {
-      sectors[((at < 0 ? -1 : at) + step + sectors.length) % sectors.length].focus();
-    } else if (e.key === "Escape") {
-      if (onItem) sectors[at].focus();
-      else { close(); brand.focus(); }
-    } else if (e.key === "Enter" || e.key === " ") {
-      (onItem ? document.activeElement : sectors[Math.max(0, at)]).click();
-    } else if (e.key.length === 1) {
-      const k = menus.findIndex((m) => m.letter === e.key.toLowerCase());
-      if (k >= 0) sectors[k].focus();
-    } else return;
+  const onMove = (e) => aim(e.clientX, e.clientY);
+  // Letting go after a flick chooses; letting go where it opened keeps it.
+  const onUp = () => { if (moved && hot >= 0) pick(hot); };
+  const onDown = (e) => { if (!e.target.closest?.(".rx-marking")) close(); };
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+    else if (e.key === "Enter" && hot >= 0) pick(hot);
+    else return;
     e.preventDefault();
     e.stopImmediatePropagation();
-  }, { capture: true });
-
-  return { close };
+  };
+  addEventListener("pointermove", onMove);
+  addEventListener("pointerup", onUp, { capture: true });
+  addEventListener("pointerdown", onDown, { capture: true });
+  addEventListener("keydown", onKey, { capture: true });
+  addEventListener("blur", close);
+  function close() {
+    if (ring !== api) return;
+    ring = null;
+    removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", onUp, { capture: true });
+    removeEventListener("pointerdown", onDown, { capture: true });
+    removeEventListener("keydown", onKey, { capture: true });
+    removeEventListener("blur", close);
+    if (box.matches(":popover-open")) box.hidePopover();
+    box.remove();
+  }
+  const api = { close };
+  ring = api;
+  return api;
 }

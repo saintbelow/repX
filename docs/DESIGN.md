@@ -112,13 +112,21 @@ for CRT, an engraved panel for Analog. Every theme works the same way:
 - The Help menu searches every command.
 - On a Mac, shortcuts are written as ⌘, ⇧ and ⌥.
 
-Resting the pointer on the name at the left opens **the dial**: every menu on a
-ring, a needle that swings to the one pointed at, and its commands fanned out on an
-outer ring, with the name and keys of whatever is pointed at in the middle. It is a
-glass disc in Modern, a glowing scope in CRT and an engraved instrument dial with a
-red needle in Analog, and it ticks as the needle moves where the theme has sound.
-By keyboard, Enter on the name opens it, arrows go round, Enter goes out to the
-commands and runs one, and Escape comes back.
+The name at the left is the application menu, as on a Mac: About, Appearance,
+Theme, Sound, motion and the keyboard shortcuts.
+
+`markingMenu(at, items)` is the radial menu. In the workspace, right-clicking code
+opens eight actions in a ring at the pointer, starting at the top and going round:
+Rename, Comment, Follow, References, More, Breakpoint, Back, Copy. Pointing in a
+direction picks it, so with practice it is a flick: press, move, let go. A quick
+click leaves the ring open to click in, More… opens the full list, and the keyboard's
+menu key opens the list directly. An action that can't be done keeps its place, so
+the directions never move.
+
+The workspace itself follows a few rules. Panes meet edge to edge, divided by
+hairlines, not floating as cards. The toolbar is bare glyphs that light up on hover.
+Segmented controls are compact with a neutral thumb. The accent colour marks what is
+selected or focused, and nothing else.
 
 In the workspace, every command is written once in `app.js`, and the menu bar, the
 toolbar and the finder are all made from that list.
