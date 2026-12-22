@@ -5513,7 +5513,7 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Pause when a thread starts, on gdbserver",
-"phase": 2,
+"test": "ci:live-debugging",
 "m": "x64dbg Events ▸ Thread start"
 },
 {
@@ -5723,13 +5723,13 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "SEH chain",
-"phase": 2,
+"test": "ci:live-debugging-windows-32",
 "m": "x64dbg SEH"
 },
 {
 "area": "debugger",
 "name": "Launching on Windows",
-"phase": 2,
+"test": "a_windows_program_launches_stops_and_exits",
 "m": "x64dbg"
 },
 {
@@ -5747,25 +5747,25 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Windows: breakpoints as int3, hidden from reads and stepped over",
-"phase": 2,
+"test": "int3_breakpoints_stop_are_hidden_and_stepped_over",
 "m": "x64dbg INT3 breakpoints"
 },
 {
 "area": "debugger",
 "name": "Windows: one step with the trap flag, other threads held",
-"phase": 2,
+"test": "the_trap_flag_steps_one_instruction",
 "m": "x64dbg Step into"
 },
 {
 "area": "debugger",
 "name": "Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too",
-"phase": 2,
+"test": "debug_registers_stop_on_execution_and_writes",
 "m": "x64dbg Hardware breakpoints"
 },
 {
 "area": "debugger",
 "name": "Windows: exceptions stop first-chance, then go to the program or are swallowed",
-"phase": 2,
+"test": "exceptions_are_passed_on_or_swallowed",
 "m": "x64dbg Run (pass exceptions); Run (swallow exception)"
 },
 {
@@ -5777,31 +5777,31 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Windows: debug strings in the output, and a log of debug events",
-"phase": 2,
+"test": "debug_strings_and_events_are_kept",
 "m": "x64dbg Log"
 },
 {
 "area": "debugger",
 "name": "Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps",
-"phase": 2,
+"test": "the_memory_map_is_labelled",
 "m": "x64dbg Memory Map"
 },
 {
 "area": "debugger",
 "name": "Windows: allocate, protect and free the program's memory",
-"phase": 2,
+"test": "memory_is_allocated_protected_and_freed",
 "m": "x64dbg Allocate memory"
 },
 {
 "area": "debugger",
 "name": "Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag",
-"phase": 2,
+"test": "hiding_the_debugger_clears_the_peb",
 "m": "x64dbg Hide debugger (PEB)"
 },
 {
 "area": "debugger",
 "name": "Windows: x64 exception handlers of each frame, found with .pdata",
-"phase": 2,
+"test": "seh_on_x64_lists_each_frames_handler",
 "m": ""
 },
 {
@@ -5831,19 +5831,19 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Windows: attach, pause and detach, leaving nothing behind",
-"phase": 2,
+"test": "attaching_pausing_and_detaching",
 "m": "x64dbg Attach; Detach"
 },
 {
 "area": "debugger",
 "name": "Windows: 32-bit programs under WOW64",
-"phase": 2,
+"test": "ci:live-debugging-windows-32",
 "m": "x32dbg"
 },
 {
 "area": "debugger",
 "name": "Windows: steps worked out here match the CPU",
-"phase": 2,
+"test": "ci:live-debugging-windows",
 "m": ""
 },
 {

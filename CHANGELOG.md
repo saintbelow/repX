@@ -147,6 +147,10 @@
 
 ### Fixed
 
+- Windows: a hardware breakpoint's stop was passed to the program, which died of
+  it, because registers read for an earlier debug event were reused.
+- With gdbserver, a signal the server passes itself now shows in the log.
+
 - A list item's menu opened in the window's corner: the ⋯ was measured after the
   list had drawn its rows again. It now opens beside the item.
 - The start screen could show New project and the recent projects twice.

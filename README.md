@@ -14,7 +14,7 @@ The workspace docks, toolbars and keys work the way IDA, Ghidra and x64dbg do.
 [![CI](https://github.com/saintbelow/repX/actions/workflows/ci.yml/badge.svg)](https://github.com/saintbelow/repX/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7d9dff)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-3ddc97)](Cargo.toml)
-[![Features](https://img.shields.io/badge/features-805%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
+[![Features](https://img.shields.io/badge/features-820%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
 [![CPUs](https://img.shields.io/badge/CPUs-51-3ddc97)](#what-it-reads)
 [![Platforms](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)](#install)
 
@@ -225,7 +225,7 @@ flowchart LR
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
 
 [FEATURES.md](docs/FEATURES.md) lists every feature, each proven by a test, with what it
-matches in IDA, Ghidra and x64dbg: 805 ready now, toward 10,000.
+matches in IDA, Ghidra and x64dbg: 820 ready now, toward 10,000.
 
 <details>
 <summary><b>Debugger speed</b>: repX against LLDB on the same program</summary>
@@ -260,10 +260,11 @@ and x64dbg were not measured.
 | File structures | llvm-readelf, llvm-dwarfdump, Apple's dyld_info and codesign | relocations, unwind rows, fixups and code hashes agree |
 | Hostile files | every truncation and thousands of mutations of each format's fixture | no parser panics or hangs |
 | The graphical workspace | headless Chrome, driving every command through its menus and keys | 58 scenarios; no error in the page's console |
-| The desktop app | its window: AppKit and WebKit on macOS; Chrome in app mode on Linux, in CI | the workspace starts in it |
+| The desktop app | its window: AppKit and WebKit on macOS, Chrome in app mode on Linux | the workspace starts in it |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
-| Debugger features | the real CPU, on a program written to exercise them | 20 of 20, from conditional breakpoints to attaching |
+| Debugger features | the real CPU, on macOS and Linux, on a program written to exercise them | 20 of 20, from conditional breakpoints to attaching |
+| Windows debugging | the real CPU on Windows, 64-bit and 32-bit programs | breakpoints, steps, debug registers, exceptions, memory, hiding, attaching |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
 | Archive readers | Python and LLVM | byte for byte |
 
@@ -278,9 +279,9 @@ run. Run the checks yourself with [`decompile_check.py`](tools/decompile_check.p
 ## What it doesn't do
 
 - **Debug everywhere yet.** Live debugging is tested on macOS, on x86-64 Linux with
-  gdbserver, and with QEMU; x86-64 Windows is built and has CI jobs that haven't run yet.
-  ARM64 Windows can emulate and connect, not launch. macOS doesn't allow debugging its
-  own programs.
+  gdbserver, with QEMU, and on x86-64 Windows for 64-bit and 32-bit programs. ARM64
+  Windows can emulate and connect, not launch. macOS doesn't allow debugging its own
+  programs.
 - **Decode** AVX-512, AMX or SVE, or lift the SLEIGH CPUs to pseudo-C and emulate them.
 - **Decompile** Java, Android or .NET bytecode; it disassembles it.
 - **Unpack** packed programs. It tells you which packer was used.
