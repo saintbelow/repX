@@ -1,0 +1,654 @@
+
+Disassembly of section .text:
+
+0000000000000000 <add3>:
+       0: d0 ff bd 67  	daddiu	$sp, $sp, -0x30 <calls+0xfffffffffffff798>
+       4: 28 00 bf ff  	sd	$ra, 0x28($sp)
+       8: 20 00 be ff  	sd	$fp, 0x20($sp)
+       c: 25 f0 a0 03  	move	$fp, $sp
+      10: 18 00 c4 ff  	sd	$4, 0x18($fp)
+      14: 10 00 c5 ff  	sd	$5, 0x10($fp)
+      18: 08 00 c6 ff  	sd	$6, 0x8($fp)
+      1c: 18 00 c1 df  	ld	$1, 0x18($fp)
+      20: 10 00 c2 df  	ld	$2, 0x10($fp)
+      24: 08 00 c3 df  	ld	$3, 0x8($fp)
+      28: 1c 00 43 00  	dmult	$2, $3
+      2c: 12 10 00 00  	mflo	$2
+      30: 2d 10 22 00  	daddu	$2, $1, $2
+      34: 25 e8 c0 03  	move	$sp, $fp
+      38: 20 00 be df  	ld	$fp, 0x20($sp)
+      3c: 28 00 bf df  	ld	$ra, 0x28($sp)
+      40: 30 00 bd 67  	daddiu	$sp, $sp, 0x30 <add3+0x30>
+      44: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000050 <loop_sum>:
+      50: d0 ff bd 67  	daddiu	$sp, $sp, -0x30 <calls+0xfffffffffffff798>
+      54: 28 00 bf ff  	sd	$ra, 0x28($sp)
+      58: 20 00 be ff  	sd	$fp, 0x20($sp)
+      5c: 25 f0 a0 03  	move	$fp, $sp
+      60: 25 08 a0 00  	move	$1, $5
+      64: 18 00 c4 ff  	sd	$4, 0x18($fp)
+      68: 14 00 c1 af  	sw	$1, 0x14($fp)
+      6c: 00 00 01 64  	daddiu	$1, $zero, 0x0 <add3>
+      70: 08 00 c0 ff  	sd	$zero, 0x8($fp)
+      74: 04 00 c0 af  	sw	$zero, 0x4($fp)
+      78: 01 00 00 10  	b	0x80 <loop_sum+0x30>
+      7c: 00 00 00 00  	nop <add3>
+      80: 04 00 c1 8f  	lw	$1, 0x4($fp)
+      84: 14 00 c2 8f  	lw	$2, 0x14($fp)
+      88: 2a 08 22 00  	slt	$1, $1, $2
+      8c: 16 00 20 10  	beqz	$1, 0xe8 <loop_sum+0x98>
+      90: 00 00 00 00  	nop <add3>
+      94: 01 00 00 10  	b	0x9c <loop_sum+0x4c>
+      98: 00 00 00 00  	nop <add3>
+      9c: 18 00 c1 df  	ld	$1, 0x18($fp)
+      a0: 04 00 c2 8f  	lw	$2, 0x4($fp)
+      a4: 00 18 02 00  	sll	$3, $2, 0x0 <add3>
+      a8: b8 18 03 00  	dsll	$3, $3, 0x2 <add3+0x2>
+      ac: 2d 08 23 00  	daddu	$1, $1, $3
+      b0: 00 00 21 8c  	lw	$1, 0x0($1)
+      b4: 03 00 42 38  	xori	$2, $2, 0x3 <add3+0x3>
+      b8: 02 08 22 70  	mul	$1, $1, $2
+      bc: 25 10 20 00  	move	$2, $1
+      c0: 08 00 c1 df  	ld	$1, 0x8($fp)
+      c4: 2d 08 22 00  	daddu	$1, $1, $2
+      c8: 08 00 c1 ff  	sd	$1, 0x8($fp)
+      cc: 01 00 00 10  	b	0xd4 <loop_sum+0x84>
+      d0: 00 00 00 00  	nop <add3>
+      d4: 04 00 c1 8f  	lw	$1, 0x4($fp)
+      d8: 01 00 21 24  	addiu	$1, $1, 0x1 <add3+0x1>
+      dc: 04 00 c1 af  	sw	$1, 0x4($fp)
+      e0: e7 ff 00 10  	b	0x80 <loop_sum+0x30>
+      e4: 00 00 00 00  	nop <add3>
+      e8: 08 00 c2 df  	ld	$2, 0x8($fp)
+      ec: 25 e8 c0 03  	move	$sp, $fp
+      f0: 20 00 be df  	ld	$fp, 0x20($sp)
+      f4: 28 00 bf df  	ld	$ra, 0x28($sp)
+      f8: 30 00 bd 67  	daddiu	$sp, $sp, 0x30 <add3+0x30>
+      fc: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000108 <classify>:
+     108: d0 ff bd 67  	daddiu	$sp, $sp, -0x30 <calls+0xfffffffffffff798>
+     10c: 28 00 bf ff  	sd	$ra, 0x28($sp)
+     110: 20 00 be ff  	sd	$fp, 0x20($sp)
+     114: 25 f0 a0 03  	move	$fp, $sp
+     118: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     11c: 2d 08 39 00  	daddu	$1, $1, $25
+     120: 00 00 21 64  	daddiu	$1, $1, 0x0 <add3>
+     124: 08 00 c1 ff  	sd	$1, 0x8($fp)
+     128: 25 08 80 00  	move	$1, $4
+     12c: 18 00 c1 af  	sw	$1, 0x18($fp)
+     130: 18 00 c1 9f  	lwu	$1, 0x18($fp)
+     134: 10 00 c1 ff  	sd	$1, 0x10($fp)
+     138: 08 00 21 2c  	sltiu	$1, $1, 0x8 <add3+0x8>
+     13c: 2a 00 20 10  	beqz	$1, 0x1e8 <classify+0xe0>
+     140: 00 00 00 00  	nop <add3>
+     144: 08 00 c1 df  	ld	$1, 0x8($fp)
+     148: 10 00 c2 df  	ld	$2, 0x10($fp)
+     14c: f8 10 02 00  	dsll	$2, $2, 0x3 <add3+0x3>
+     150: 00 00 23 dc  	ld	$3, 0x0($1)
+     154: 2d 10 43 00  	daddu	$2, $2, $3
+     158: 00 00 42 dc  	ld	$2, 0x0($2)
+     15c: 2d 08 22 00  	daddu	$1, $1, $2
+     160: 08 00 20 00  	jr	$1
+     164: 00 00 00 00  	nop <add3>
+     168: 0b 00 01 24  	addiu	$1, $zero, 0xb <add3+0xb>
+     16c: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     170: 21 00 00 10  	b	0x1f8 <classify+0xf0>
+     174: 00 00 00 00  	nop <add3>
+     178: 17 00 01 24  	addiu	$1, $zero, 0x17 <add3+0x17>
+     17c: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     180: 1d 00 00 10  	b	0x1f8 <classify+0xf0>
+     184: 00 00 00 00  	nop <add3>
+     188: 25 00 01 24  	addiu	$1, $zero, 0x25 <add3+0x25>
+     18c: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     190: 19 00 00 10  	b	0x1f8 <classify+0xf0>
+     194: 00 00 00 00  	nop <add3>
+     198: 29 00 01 24  	addiu	$1, $zero, 0x29 <add3+0x29>
+     19c: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     1a0: 15 00 00 10  	b	0x1f8 <classify+0xf0>
+     1a4: 00 00 00 00  	nop <add3>
+     1a8: 3b 00 01 24  	addiu	$1, $zero, 0x3b <add3+0x3b>
+     1ac: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     1b0: 11 00 00 10  	b	0x1f8 <classify+0xf0>
+     1b4: 00 00 00 00  	nop <add3>
+     1b8: 3d 00 01 24  	addiu	$1, $zero, 0x3d <add3+0x3d>
+     1bc: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     1c0: 0d 00 00 10  	b	0x1f8 <classify+0xf0>
+     1c4: 00 00 00 00  	nop <add3>
+     1c8: 4f 00 01 24  	addiu	$1, $zero, 0x4f <add3+0x4f>
+     1cc: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     1d0: 09 00 00 10  	b	0x1f8 <classify+0xf0>
+     1d4: 00 00 00 00  	nop <add3>
+     1d8: 53 00 01 24  	addiu	$1, $zero, 0x53 <loop_sum+0x3>
+     1dc: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     1e0: 05 00 00 10  	b	0x1f8 <classify+0xf0>
+     1e4: 00 00 00 00  	nop <add3>
+     1e8: ff ff 01 24  	addiu	$1, $zero, -0x1 <calls+0xfffffffffffff7c7>
+     1ec: 1c 00 c1 af  	sw	$1, 0x1c($fp)
+     1f0: 01 00 00 10  	b	0x1f8 <classify+0xf0>
+     1f4: 00 00 00 00  	nop <add3>
+     1f8: 1c 00 c2 8f  	lw	$2, 0x1c($fp)
+     1fc: 25 e8 c0 03  	move	$sp, $fp
+     200: 20 00 be df  	ld	$fp, 0x20($sp)
+     204: 28 00 bf df  	ld	$ra, 0x28($sp)
+     208: 30 00 bd 67  	daddiu	$sp, $sp, 0x30 <add3+0x30>
+     20c: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000218 <bits>:
+     218: e0 ff bd 67  	daddiu	$sp, $sp, -0x20 <calls+0xfffffffffffff7a8>
+     21c: 18 00 bf ff  	sd	$ra, 0x18($sp)
+     220: 10 00 be ff  	sd	$fp, 0x10($sp)
+     224: 25 f0 a0 03  	move	$fp, $sp
+     228: 25 08 a0 00  	move	$1, $5
+     22c: 25 10 80 00  	move	$2, $4
+     230: 0c 00 c2 af  	sw	$2, 0xc($fp)
+     234: 08 00 c1 af  	sw	$1, 0x8($fp)
+     238: 0c 00 c1 8f  	lw	$1, 0xc($fp)
+     23c: c0 08 01 00  	sll	$1, $1, 0x3 <add3+0x3>
+     240: 08 00 c2 8f  	lw	$2, 0x8($fp)
+     244: 42 11 02 00  	srl	$2, $2, 0x5 <add3+0x5>
+     248: 25 08 22 00  	or	$1, $1, $2
+     24c: 04 00 c1 af  	sw	$1, 0x4($fp)
+     250: 0c 00 c1 8f  	lw	$1, 0xc($fp)
+     254: 27 08 20 00  	not	$1, $1
+     258: ff 00 02 3c  	lui	$2, 0xff <loop_sum+0xaf>
+     25c: ff 00 42 34  	ori	$2, $2, 0xff <loop_sum+0xaf>
+     260: 24 10 22 00  	and	$2, $1, $2
+     264: 04 00 c1 8f  	lw	$1, 0x4($fp)
+     268: 26 08 22 00  	xor	$1, $1, $2
+     26c: 04 00 c1 af  	sw	$1, 0x4($fp)
+     270: 04 00 c1 8f  	lw	$1, 0x4($fp)
+     274: c2 09 21 00  	rotr	$1, $1, 0x7 <add3+0x7>
+     278: 04 00 c1 af  	sw	$1, 0x4($fp)
+     27c: 0c 00 c2 8f  	lw	$2, 0xc($fp)
+     280: 03 f8 41 7c  	dext	$1, $2, 0x0, 0x20 <add3+0x20>
+     284: 7a 18 01 00  	dsrl	$3, $1, 0x1 <add3+0x1>
+     288: 55 55 04 3c  	lui	$4, 0x5555 <calls+0x4d1d>
+     28c: 55 55 84 34  	ori	$4, $4, 0x5555 <calls+0x4d1d>
+     290: 24 18 64 00  	and	$3, $3, $4
+     294: 2f 18 23 00  	dsubu	$3, $1, $3
+     298: 33 33 01 3c  	lui	$1, 0x3333 <calls+0x2afb>
+     29c: 33 33 21 64  	daddiu	$1, $1, 0x3333 <calls+0x2afb>
+     2a0: 38 0c 01 00  	dsll	$1, $1, 0x10 <add3+0x10>
+     2a4: 33 33 21 64  	daddiu	$1, $1, 0x3333 <calls+0x2afb>
+     2a8: 38 0c 01 00  	dsll	$1, $1, 0x10 <add3+0x10>
+     2ac: 33 33 24 64  	daddiu	$4, $1, 0x3333 <calls+0x2afb>
+     2b0: 24 08 64 00  	and	$1, $3, $4
+     2b4: ba 18 03 00  	dsrl	$3, $3, 0x2 <add3+0x2>
+     2b8: 24 18 64 00  	and	$3, $3, $4
+     2bc: 2d 08 23 00  	daddu	$1, $1, $3
+     2c0: 3a 19 01 00  	dsrl	$3, $1, 0x4 <add3+0x4>
+     2c4: 2d 08 23 00  	daddu	$1, $1, $3
+     2c8: 0f 0f 03 3c  	lui	$3, 0xf0f <calls+0x6d7>
+     2cc: 0f 0f 63 64  	daddiu	$3, $3, 0xf0f <calls+0x6d7>
+     2d0: 38 1c 03 00  	dsll	$3, $3, 0x10 <add3+0x10>
+     2d4: 0f 0f 63 64  	daddiu	$3, $3, 0xf0f <calls+0x6d7>
+     2d8: 38 1c 03 00  	dsll	$3, $3, 0x10 <add3+0x10>
+     2dc: 0f 0f 63 64  	daddiu	$3, $3, 0xf0f <calls+0x6d7>
+     2e0: 24 08 23 00  	and	$1, $1, $3
+     2e4: 01 01 03 3c  	lui	$3, 0x101 <loop_sum+0xb1>
+     2e8: 01 01 63 64  	daddiu	$3, $3, 0x101 <loop_sum+0xb1>
+     2ec: 38 1c 03 00  	dsll	$3, $3, 0x10 <add3+0x10>
+     2f0: 01 01 63 64  	daddiu	$3, $3, 0x101 <loop_sum+0xb1>
+     2f4: 38 1c 03 00  	dsll	$3, $3, 0x10 <add3+0x10>
+     2f8: 01 01 63 64  	daddiu	$3, $3, 0x101 <loop_sum+0xb1>
+     2fc: 1c 00 23 00  	dmult	$1, $3
+     300: 12 08 00 00  	mflo	$1
+     304: 3e 0e 01 00  	dsrl32	$1, $1, 0x18 <add3+0x18>
+     308: 00 08 01 00  	sll	$1, $1, 0x0 <add3>
+     30c: 08 00 c3 8f  	lw	$3, 0x8($fp)
+     310: 01 00 63 34  	ori	$3, $3, 0x1 <add3+0x1>
+     314: 03 f8 63 7c  	dext	$3, $3, 0x0, 0x20 <add3+0x20>
+     318: 24 18 63 70  	dclz	$3, $3
+     31c: 00 18 03 00  	sll	$3, $3, 0x0 <add3>
+     320: 21 08 23 00  	addu	$1, $1, $3
+     324: 00 01 42 34  	ori	$2, $2, 0x100 <loop_sum+0xb0>
+     328: 03 f8 43 7c  	dext	$3, $2, 0x0, 0x20 <add3+0x20>
+     32c: ff ff 02 64  	daddiu	$2, $zero, -0x1 <calls+0xfffffffffffff7c7>
+     330: 26 10 62 00  	xor	$2, $3, $2
+     334: ff ff 63 64  	daddiu	$3, $3, -0x1 <calls+0xfffffffffffff7c7>
+     338: 24 10 43 00  	and	$2, $2, $3
+     33c: 24 18 43 70  	dclz	$3, $2
+     340: 40 00 02 64  	daddiu	$2, $zero, 0x40 <add3+0x40>
+     344: 2f 10 43 00  	dsubu	$2, $2, $3
+     348: 00 10 02 00  	sll	$2, $2, 0x0 <add3>
+     34c: 21 10 22 00  	addu	$2, $1, $2
+     350: 04 00 c1 8f  	lw	$1, 0x4($fp)
+     354: 21 08 22 00  	addu	$1, $1, $2
+     358: 04 00 c1 af  	sw	$1, 0x4($fp)
+     35c: 04 00 c1 8f  	lw	$1, 0x4($fp)
+     360: 08 00 c2 8f  	lw	$2, 0x8($fp)
+     364: 00 00 03 24  	addiu	$3, $zero, 0x0 <add3>
+     368: 23 10 02 00  	negu	$2, $2
+     36c: 24 08 22 00  	and	$1, $1, $2
+     370: 00 10 01 00  	sll	$2, $1, 0x0 <add3>
+     374: 25 e8 c0 03  	move	$sp, $fp
+     378: 10 00 be df  	ld	$fp, 0x10($sp)
+     37c: 18 00 bf df  	ld	$ra, 0x18($sp)
+     380: 20 00 bd 67  	daddiu	$sp, $sp, 0x20 <add3+0x20>
+     384: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000390 <wide>:
+     390: d0 ff bd 67  	daddiu	$sp, $sp, -0x30 <calls+0xfffffffffffff798>
+     394: 28 00 bf ff  	sd	$ra, 0x28($sp)
+     398: 20 00 be ff  	sd	$fp, 0x20($sp)
+     39c: 25 f0 a0 03  	move	$fp, $sp
+     3a0: 18 00 c4 ff  	sd	$4, 0x18($fp)
+     3a4: 10 00 c5 ff  	sd	$5, 0x10($fp)
+     3a8: 18 00 c3 df  	ld	$3, 0x18($fp)
+     3ac: 10 00 c2 df  	ld	$2, 0x10($fp)
+     3b0: 1c 00 62 00  	dmult	$3, $2
+     3b4: 12 08 00 00  	mflo	$1
+     3b8: 7a 1b 03 00  	dsrl	$3, $3, 0xd <add3+0xd>
+     3bc: 2d 08 23 00  	daddu	$1, $1, $3
+     3c0: f8 11 02 00  	dsll	$2, $2, 0x7 <add3+0x7>
+     3c4: 2f 08 22 00  	dsubu	$1, $1, $2
+     3c8: 08 00 c1 ff  	sd	$1, 0x8($fp)
+     3cc: 08 00 c2 df  	ld	$2, 0x8($fp)
+     3d0: 10 00 c1 df  	ld	$1, 0x10($fp)
+     3d4: 01 00 21 34  	ori	$1, $1, 0x1 <add3+0x1>
+     3d8: 1f 00 41 00  	ddivu	$zero, $2, $1
+     3dc: f4 01 20 00  	teq	$1, $zero, 0x7 <add3+0x7>
+     3e0: 12 08 00 00  	mflo	$1
+     3e4: 1c 03 03 3c  	lui	$3, 0x31c <bits+0x104>
+     3e8: 51 d1 63 64  	daddiu	$3, $3, -0x2eaf <calls+0xffffffffffffc919>
+     3ec: 78 1c 03 00  	dsll	$3, $3, 0x11 <add3+0x11>
+     3f0: 5b 4e 63 64  	daddiu	$3, $3, 0x4e5b <calls+0x4623>
+     3f4: 78 1c 03 00  	dsll	$3, $3, 0x11 <add3+0x11>
+     3f8: 69 9c 63 64  	daddiu	$3, $3, -0x6397 <calls+0xffffffffffff9431>
+     3fc: 1d 00 43 00  	dmultu	$2, $3
+     400: 10 20 00 00  	mfhi	$4
+     404: 2f 18 44 00  	dsubu	$3, $2, $4
+     408: 7a 18 03 00  	dsrl	$3, $3, 0x1 <add3+0x1>
+     40c: 2d 18 64 00  	daddu	$3, $3, $4
+     410: fa 1c 03 00  	dsrl	$3, $3, 0x13 <add3+0x13>
+     414: 0f 00 04 3c  	lui	$4, 0xf <add3+0xf>
+     418: 43 42 84 34  	ori	$4, $4, 0x4243 <calls+0x3a0b>
+     41c: 1c 00 64 00  	dmult	$3, $4
+     420: 12 18 00 00  	mflo	$3
+     424: 2f 10 43 00  	dsubu	$2, $2, $3
+     428: 2d 10 22 00  	daddu	$2, $1, $2
+     42c: 25 e8 c0 03  	move	$sp, $fp
+     430: 20 00 be df  	ld	$fp, 0x20($sp)
+     434: 28 00 bf df  	ld	$ra, 0x28($sp)
+     438: 30 00 bd 67  	daddiu	$sp, $sp, 0x30 <add3+0x30>
+     43c: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000448 <sdiv>:
+     448: e0 ff bd 67  	daddiu	$sp, $sp, -0x20 <calls+0xfffffffffffff7a8>
+     44c: 18 00 bf ff  	sd	$ra, 0x18($sp)
+     450: 10 00 be ff  	sd	$fp, 0x10($sp)
+     454: 25 f0 a0 03  	move	$fp, $sp
+     458: 25 08 a0 00  	move	$1, $5
+     45c: 25 10 80 00  	move	$2, $4
+     460: 0c 00 c2 af  	sw	$2, 0xc($fp)
+     464: 08 00 c1 af  	sw	$1, 0x8($fp)
+     468: 08 00 c1 8f  	lw	$1, 0x8($fp)
+     46c: 0d 00 20 10  	beqz	$1, 0x4a4 <sdiv+0x5c>
+     470: 00 00 00 00  	nop <add3>
+     474: 01 00 00 10  	b	0x47c <sdiv+0x34>
+     478: 00 00 00 00  	nop <add3>
+     47c: 0c 00 c2 8f  	lw	$2, 0xc($fp)
+     480: 08 00 c1 8f  	lw	$1, 0x8($fp)
+     484: 1a 00 41 00  	div	$zero, $2, $1
+     488: f4 01 20 00  	teq	$1, $zero, 0x7 <add3+0x7>
+     48c: 10 10 00 00  	mfhi	$2
+     490: 12 08 00 00  	mflo	$1
+     494: 21 08 22 00  	addu	$1, $1, $2
+     498: 04 00 c1 af  	sw	$1, 0x4($fp)
+     49c: 05 00 00 10  	b	0x4b4 <sdiv+0x6c>
+     4a0: 00 00 00 00  	nop <add3>
+     4a4: 00 00 01 24  	addiu	$1, $zero, 0x0 <add3>
+     4a8: 04 00 c1 af  	sw	$1, 0x4($fp)
+     4ac: 01 00 00 10  	b	0x4b4 <sdiv+0x6c>
+     4b0: 00 00 00 00  	nop <add3>
+     4b4: 04 00 c1 8f  	lw	$1, 0x4($fp)
+     4b8: 00 10 01 00  	sll	$2, $1, 0x0 <add3>
+     4bc: 25 e8 c0 03  	move	$sp, $fp
+     4c0: 10 00 be df  	ld	$fp, 0x10($sp)
+     4c4: 18 00 bf df  	ld	$ra, 0x18($sp)
+     4c8: 20 00 bd 67  	daddiu	$sp, $sp, 0x20 <add3+0x20>
+     4cc: 08 00 e0 03  	jr	$ra
+		...
+
+00000000000004d8 <fmath>:
+     4d8: c0 ff bd 67  	daddiu	$sp, $sp, -0x40 <calls+0xfffffffffffff788>
+     4dc: 38 00 bf ff  	sd	$ra, 0x38($sp)
+     4e0: 30 00 be ff  	sd	$fp, 0x30($sp)
+     4e4: 28 00 bc ff  	sd	$gp, 0x28($sp)
+     4e8: 25 f0 a0 03  	move	$fp, $sp
+     4ec: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     4f0: 2d 08 39 00  	daddu	$1, $1, $25
+     4f4: 00 00 21 64  	daddiu	$1, $1, 0x0 <add3>
+     4f8: 08 00 c1 ff  	sd	$1, 0x8($fp)
+     4fc: 25 10 c0 00  	move	$2, $6
+     500: 20 00 cc f7  	sdc1	$f12, 0x20($fp)
+     504: 1c 00 cd e7  	swc1	$f13, 0x1c($fp)
+     508: 18 00 c2 af  	sw	$2, 0x18($fp)
+     50c: 20 00 c1 d7  	ldc1	$f1, 0x20($fp)
+     510: 1c 00 c0 c7  	lwc1	$f0, 0x1c($fp)
+     514: a1 00 00 46  	cvt.d.s	$f2, $f0
+     518: 18 00 c2 8f  	lw	$2, 0x18($fp)
+     51c: 00 00 82 44  	mtc1	$2, $f0
+     520: 21 00 80 46  	cvt.d.w	$f0, $f0
+     524: 00 00 22 dc  	ld	$2, 0x0($1)
+     528: 00 00 43 d4  	ldc1	$f3, 0x0($2)
+     52c: 03 00 23 46  	div.d	$f0, $f0, $f3
+     530: 21 08 02 4c  	madd.d	$f0, $f0, $f1, $f2
+     534: 10 00 c0 f7  	sdc1	$f0, 0x10($fp)
+     538: 10 00 c0 d7  	ldc1	$f0, 0x10($fp)
+     53c: 00 00 21 dc  	ld	$1, 0x0($1)
+     540: 00 00 21 d4  	ldc1	$f1, 0x0($1)
+     544: 37 00 21 46  	c.ule.d	$f0, $f1
+     548: 10 00 01 45  	bc1t	0x58c <fmath+0xb4>
+     54c: 00 00 00 00  	nop <add3>
+     550: 01 00 00 10  	b	0x558 <fmath+0x80>
+     554: 00 00 00 00  	nop <add3>
+     558: 08 00 c1 df  	ld	$1, 0x8($fp)
+     55c: 10 00 c0 d7  	ldc1	$f0, 0x10($fp)
+     560: 20 00 c1 d7  	ldc1	$f1, 0x20($fp)
+     564: 1c 00 c2 c7  	lwc1	$f2, 0x1c($fp)
+     568: 00 00 21 dc  	ld	$1, 0x0($1)
+     56c: 00 00 23 c4  	lwc1	$f3, 0x0($1)
+     570: 80 10 03 46  	add.s	$f2, $f2, $f3
+     574: a1 10 00 46  	cvt.d.s	$f2, $f2
+     578: 43 08 22 46  	div.d	$f1, $f1, $f2
+     57c: 01 00 21 46  	sub.d	$f0, $f0, $f1
+     580: 10 00 c0 f7  	sdc1	$f0, 0x10($fp)
+     584: 01 00 00 10  	b	0x58c <fmath+0xb4>
+     588: 00 00 00 00  	nop <add3>
+     58c: 08 00 dc df  	ld	$gp, 0x8($fp)
+     590: 10 00 cc d7  	ldc1	$f12, 0x10($fp)
+     594: 00 00 99 df  	ld	$25, 0x0($gp)
+     598: 09 f8 20 03  	jalr	$25
+     59c: 00 00 00 00  	nop <add3>
+     5a0: 08 00 c1 df  	ld	$1, 0x8($fp)
+     5a4: 00 00 21 dc  	ld	$1, 0x0($1)
+     5a8: 00 00 21 d4  	ldc1	$f1, 0x0($1)
+     5ac: 02 00 21 46  	mul.d	$f0, $f0, $f1
+     5b0: 25 e8 c0 03  	move	$sp, $fp
+     5b4: 28 00 bc df  	ld	$gp, 0x28($sp)
+     5b8: 30 00 be df  	ld	$fp, 0x30($sp)
+     5bc: 38 00 bf df  	ld	$ra, 0x38($sp)
+     5c0: 40 00 bd 67  	daddiu	$sp, $sp, 0x40 <add3+0x40>
+     5c4: 08 00 e0 03  	jr	$ra
+		...
+
+00000000000005d0 <fconv>:
+     5d0: e0 ff bd 67  	daddiu	$sp, $sp, -0x20 <calls+0xfffffffffffff7a8>
+     5d4: 18 00 bf ff  	sd	$ra, 0x18($sp)
+     5d8: 10 00 be ff  	sd	$fp, 0x10($sp)
+     5dc: 25 f0 a0 03  	move	$fp, $sp
+     5e0: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     5e4: 2d 08 39 00  	daddu	$1, $1, $25
+     5e8: 00 00 21 64  	daddiu	$1, $1, 0x0 <add3>
+     5ec: 25 10 a0 00  	move	$2, $5
+     5f0: 25 18 80 00  	move	$3, $4
+     5f4: 0c 00 c3 af  	sw	$3, 0xc($fp)
+     5f8: 08 00 c2 af  	sw	$2, 0x8($fp)
+     5fc: 0c 00 c2 8f  	lw	$2, 0xc($fp)
+     600: 00 08 82 44  	mtc1	$2, $f1
+     604: 60 08 80 46  	cvt.s.w	$f1, $f1
+     608: 08 00 c2 8f  	lw	$2, 0x8($fp)
+     60c: 30 43 03 3c  	lui	$3, 0x4330 <calls+0x3af8>
+     610: 04 00 c3 af  	sw	$3, 0x4($fp)
+     614: 00 00 c2 af  	sw	$2, 0x0($fp)
+     618: 00 00 c0 d7  	ldc1	$f0, 0x0($fp)
+     61c: 00 00 22 dc  	ld	$2, 0x0($1)
+     620: 00 00 42 d4  	ldc1	$f2, 0x0($2)
+     624: 01 00 22 46  	sub.d	$f0, $f0, $f2
+     628: 20 00 20 46  	cvt.s.d	$f0, $f0
+     62c: 00 00 21 dc  	ld	$1, 0x0($1)
+     630: 00 00 22 c4  	lwc1	$f2, 0x0($1)
+     634: 28 08 02 4c  	msub.s	$f0, $f0, $f1, $f2
+     638: 25 e8 c0 03  	move	$sp, $fp
+     63c: 10 00 be df  	ld	$fp, 0x10($sp)
+     640: 18 00 bf df  	ld	$ra, 0x18($sp)
+     644: 20 00 bd 67  	daddiu	$sp, $sp, 0x20 <add3+0x20>
+     648: 08 00 e0 03  	jr	$ra
+     64c: 00 00 00 00  	nop <add3>
+
+0000000000000650 <mem>:
+     650: e0 ff bd 67  	daddiu	$sp, $sp, -0x20 <calls+0xfffffffffffff7a8>
+     654: 18 00 bf ff  	sd	$ra, 0x18($sp)
+     658: 10 00 be ff  	sd	$fp, 0x10($sp)
+     65c: 25 f0 a0 03  	move	$fp, $sp
+     660: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     664: 2d 08 39 00  	daddu	$1, $1, $25
+     668: 00 00 22 64  	daddiu	$2, $1, 0x0 <add3>
+     66c: 25 08 c0 00  	move	$1, $6
+     670: 25 18 a0 00  	move	$3, $5
+     674: 08 00 c4 ff  	sd	$4, 0x8($fp)
+     678: 06 00 c3 a7  	sh	$3, 0x6($fp)
+     67c: 00 00 c1 af  	sw	$1, 0x0($fp)
+     680: 06 00 c1 93  	lbu	$1, 0x6($fp)
+     684: 08 00 c3 df  	ld	$3, 0x8($fp)
+     688: 00 00 61 a0  	sb	$1, 0x0($3)
+     68c: 06 00 c1 97  	lhu	$1, 0x6($fp)
+     690: 08 00 c3 df  	ld	$3, 0x8($fp)
+     694: 02 00 61 a4  	sh	$1, 0x2($3)
+     698: 00 00 c1 8f  	lw	$1, 0x0($fp)
+     69c: 08 00 c3 df  	ld	$3, 0x8($fp)
+     6a0: 04 00 61 ac  	sw	$1, 0x4($3)
+     6a4: 08 00 c1 df  	ld	$1, 0x8($fp)
+     6a8: 01 00 21 90  	lbu	$1, 0x1($1)
+     6ac: 08 00 c3 df  	ld	$3, 0x8($fp)
+     6b0: 03 00 63 90  	lbu	$3, 0x3($3)
+     6b4: 21 08 23 00  	addu	$1, $1, $3
+     6b8: 08 00 c3 df  	ld	$3, 0x8($fp)
+     6bc: 08 00 61 a0  	sb	$1, 0x8($3)
+     6c0: 08 00 c1 df  	ld	$1, 0x8($fp)
+     6c4: 09 00 21 90  	lbu	$1, 0x9($1)
+     6c8: b8 08 01 00  	dsll	$1, $1, 0x2 <add3+0x2>
+     6cc: 00 00 c3 8f  	lw	$3, 0x0($fp)
+     6d0: 0f 00 63 30  	andi	$3, $3, 0xf <add3+0xf>
+     6d4: 03 f8 63 7c  	dext	$3, $3, 0x0, 0x20 <add3+0x20>
+     6d8: 00 00 42 dc  	ld	$2, 0x0($2)
+     6dc: 00 00 42 64  	daddiu	$2, $2, 0x0 <add3>
+     6e0: f8 18 03 00  	dsll	$3, $3, 0x3 <add3+0x3>
+     6e4: 2d 10 43 00  	daddu	$2, $2, $3
+     6e8: 00 00 41 fc  	sd	$1, 0x0($2)
+     6ec: 25 e8 c0 03  	move	$sp, $fp
+     6f0: 10 00 be df  	ld	$fp, 0x10($sp)
+     6f4: 18 00 bf df  	ld	$ra, 0x18($sp)
+     6f8: 20 00 bd 67  	daddiu	$sp, $sp, 0x20 <add3+0x20>
+     6fc: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000708 <indirect>:
+     708: d0 ff bd 67  	daddiu	$sp, $sp, -0x30 <calls+0xfffffffffffff798>
+     70c: 28 00 bf ff  	sd	$ra, 0x28($sp)
+     710: 20 00 be ff  	sd	$fp, 0x20($sp)
+     714: 18 00 bc ff  	sd	$gp, 0x18($sp)
+     718: 25 f0 a0 03  	move	$fp, $sp
+     71c: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     720: 2d 08 39 00  	daddu	$1, $1, $25
+     724: 00 00 3c 64  	daddiu	$gp, $1, 0x0 <add3>
+     728: 10 00 c4 ff  	sd	$4, 0x10($fp)
+     72c: 08 00 c5 ff  	sd	$5, 0x8($fp)
+     730: 10 00 d9 df  	ld	$25, 0x10($fp)
+     734: 08 00 c4 df  	ld	$4, 0x8($fp)
+     738: 01 00 85 64  	daddiu	$5, $4, 0x1 <add3+0x1>
+     73c: 02 00 86 64  	daddiu	$6, $4, 0x2 <add3+0x2>
+     740: 09 f8 20 03  	jalr	$25
+     744: 00 00 00 00  	nop <add3>
+     748: 00 00 c2 ff  	sd	$2, 0x0($fp)
+     74c: 08 00 c4 df  	ld	$4, 0x8($fp)
+     750: 00 00 99 df  	ld	$25, 0x0($gp)
+     754: 02 00 05 64  	daddiu	$5, $zero, 0x2 <add3+0x2>
+     758: 03 00 06 64  	daddiu	$6, $zero, 0x3 <add3+0x3>
+     75c: 09 f8 20 03  	jalr	$25
+     760: 00 00 00 00  	nop <add3>
+     764: 25 08 40 00  	move	$1, $2
+     768: 00 00 c2 df  	ld	$2, 0x0($fp)
+     76c: 2d 10 41 00  	daddu	$2, $2, $1
+     770: 25 e8 c0 03  	move	$sp, $fp
+     774: 18 00 bc df  	ld	$gp, 0x18($sp)
+     778: 20 00 be df  	ld	$fp, 0x20($sp)
+     77c: 28 00 bf df  	ld	$ra, 0x28($sp)
+     780: 30 00 bd 67  	daddiu	$sp, $sp, 0x30 <add3+0x30>
+     784: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000790 <recurse>:
+     790: c0 ff bd 67  	daddiu	$sp, $sp, -0x40 <calls+0xfffffffffffff788>
+     794: 38 00 bf ff  	sd	$ra, 0x38($sp)
+     798: 30 00 be ff  	sd	$fp, 0x30($sp)
+     79c: 28 00 bc ff  	sd	$gp, 0x28($sp)
+     7a0: 25 f0 a0 03  	move	$fp, $sp
+     7a4: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     7a8: 2d 08 39 00  	daddu	$1, $1, $25
+     7ac: 00 00 21 64  	daddiu	$1, $1, 0x0 <add3>
+     7b0: 18 00 c1 ff  	sd	$1, 0x18($fp)
+     7b4: 20 00 c4 ff  	sd	$4, 0x20($fp)
+     7b8: 20 00 c1 df  	ld	$1, 0x20($fp)
+     7bc: 02 00 21 28  	slti	$1, $1, 0x2 <add3+0x2>
+     7c0: 07 00 20 10  	beqz	$1, 0x7e0 <recurse+0x50>
+     7c4: 00 00 00 00  	nop <add3>
+     7c8: 01 00 00 10  	b	0x7d0 <recurse+0x40>
+     7cc: 00 00 00 00  	nop <add3>
+     7d0: 01 00 01 64  	daddiu	$1, $zero, 0x1 <add3+0x1>
+     7d4: 10 00 c1 ff  	sd	$1, 0x10($fp)
+     7d8: 0e 00 00 10  	b	0x814 <recurse+0x84>
+     7dc: 00 00 00 00  	nop <add3>
+     7e0: 18 00 dc df  	ld	$gp, 0x18($fp)
+     7e4: 20 00 c1 df  	ld	$1, 0x20($fp)
+     7e8: 08 00 c1 ff  	sd	$1, 0x8($fp)
+     7ec: ff ff 24 64  	daddiu	$4, $1, -0x1 <calls+0xfffffffffffff7c7>
+     7f0: 00 00 99 df  	ld	$25, 0x0($gp)
+     7f4: 09 f8 20 03  	jalr	$25
+     7f8: 00 00 00 00  	nop <add3>
+     7fc: 08 00 c1 df  	ld	$1, 0x8($fp)
+     800: 1c 00 22 00  	dmult	$1, $2
+     804: 12 08 00 00  	mflo	$1
+     808: 10 00 c1 ff  	sd	$1, 0x10($fp)
+     80c: 01 00 00 10  	b	0x814 <recurse+0x84>
+     810: 00 00 00 00  	nop <add3>
+     814: 10 00 c2 df  	ld	$2, 0x10($fp)
+     818: 25 e8 c0 03  	move	$sp, $fp
+     81c: 28 00 bc df  	ld	$gp, 0x28($sp)
+     820: 30 00 be df  	ld	$fp, 0x30($sp)
+     824: 38 00 bf df  	ld	$ra, 0x38($sp)
+     828: 40 00 bd 67  	daddiu	$sp, $sp, 0x40 <add3+0x40>
+     82c: 08 00 e0 03  	jr	$ra
+		...
+
+0000000000000838 <calls>:
+     838: c0 ff bd 67  	daddiu	$sp, $sp, -0x40 <calls+0xfffffffffffff788>
+     83c: 38 00 bf ff  	sd	$ra, 0x38($sp)
+     840: 30 00 be ff  	sd	$fp, 0x30($sp)
+     844: 28 00 bc ff  	sd	$gp, 0x28($sp)
+     848: 25 f0 a0 03  	move	$fp, $sp
+     84c: 00 00 01 3c  	lui	$1, 0x0 <add3>
+     850: 2d 08 39 00  	daddu	$1, $1, $25
+     854: 00 00 21 64  	daddiu	$1, $1, 0x0 <add3>
+     858: 18 00 c1 ff  	sd	$1, 0x18($fp)
+     85c: 24 00 c0 af  	sw	$zero, 0x24($fp)
+     860: 01 00 00 10  	b	0x868 <calls+0x30>
+     864: 00 00 00 00  	nop <add3>
+     868: 24 00 c1 8f  	lw	$1, 0x24($fp)
+     86c: 08 00 21 28  	slti	$1, $1, 0x8 <add3+0x8>
+     870: 21 00 20 10  	beqz	$1, 0x8f8 <calls+0xc0>
+     874: 00 00 00 00  	nop <add3>
+     878: 01 00 00 10  	b	0x880 <calls+0x48>
+     87c: 00 00 00 00  	nop <add3>
+     880: 18 00 dc df  	ld	$gp, 0x18($fp)
+     884: 24 00 c4 8f  	lw	$4, 0x24($fp)
+     888: 00 00 99 df  	ld	$25, 0x0($gp)
+     88c: 09 f8 20 03  	jalr	$25
+     890: 00 00 00 00  	nop <add3>
+     894: 18 00 dc df  	ld	$gp, 0x18($fp)
+     898: 00 20 02 00  	sll	$4, $2, 0x0 <add3>
+     89c: 00 00 99 df  	ld	$25, 0x0($gp)
+     8a0: 09 f8 20 03  	jalr	$25
+     8a4: 00 00 00 00  	nop <add3>
+     8a8: 18 00 dc df  	ld	$gp, 0x18($fp)
+     8ac: 24 00 c5 8f  	lw	$5, 0x24($fp)
+     8b0: 00 00 81 df  	ld	$1, 0x0($gp)
+     8b4: 00 00 24 64  	daddiu	$4, $1, 0x0 <add3>
+     8b8: 00 00 99 df  	ld	$25, 0x0($gp)
+     8bc: 09 f8 20 03  	jalr	$25
+     8c0: 00 00 00 00  	nop <add3>
+     8c4: 18 00 c1 df  	ld	$1, 0x18($fp)
+     8c8: 00 18 02 00  	sll	$3, $2, 0x0 <add3>
+     8cc: 00 00 22 dc  	ld	$2, 0x0($1)
+     8d0: 00 00 41 8c  	lw	$1, 0x0($2)
+     8d4: 21 08 23 00  	addu	$1, $1, $3
+     8d8: 00 00 41 ac  	sw	$1, 0x0($2)
+     8dc: 01 00 00 10  	b	0x8e4 <calls+0xac>
+     8e0: 00 00 00 00  	nop <add3>
+     8e4: 24 00 c1 8f  	lw	$1, 0x24($fp)
+     8e8: 01 00 21 24  	addiu	$1, $1, 0x1 <add3+0x1>
+     8ec: 24 00 c1 af  	sw	$1, 0x24($fp)
+     8f0: dd ff 00 10  	b	0x868 <calls+0x30>
+     8f4: 00 00 00 00  	nop <add3>
+     8f8: 18 00 dc df  	ld	$gp, 0x18($fp)
+     8fc: 00 00 81 df  	ld	$1, 0x0($gp)
+     900: 08 00 c1 ff  	sd	$1, 0x8($fp)
+     904: 00 00 25 8c  	lw	$5, 0x0($1)
+     908: 00 00 84 df  	ld	$4, 0x0($gp)
+     90c: 00 00 99 df  	ld	$25, 0x0($gp)
+     910: 09 f8 20 03  	jalr	$25
+     914: 00 00 00 00  	nop <add3>
+     918: 18 00 dc df  	ld	$gp, 0x18($fp)
+     91c: 25 20 40 00  	move	$4, $2
+     920: 00 00 99 df  	ld	$25, 0x0($gp)
+     924: 09 f8 20 03  	jalr	$25
+     928: 00 00 00 00  	nop <add3>
+     92c: 18 00 dc df  	ld	$gp, 0x18($fp)
+     930: 08 00 c1 df  	ld	$1, 0x8($fp)
+     934: 00 00 24 8c  	lw	$4, 0x0($1)
+     938: 00 00 99 df  	ld	$25, 0x0($gp)
+     93c: 4d 00 05 64  	daddiu	$5, $zero, 0x4d <add3+0x4d>
+     940: 09 f8 20 03  	jalr	$25
+     944: 00 00 00 00  	nop <add3>
+     948: 18 00 dc df  	ld	$gp, 0x18($fp)
+     94c: 25 20 40 00  	move	$4, $2
+     950: 00 00 99 df  	ld	$25, 0x0($gp)
+     954: 18 00 dc df  	ld	$gp, 0x18($fp)
+     958: 09 f8 20 03  	jalr	$25
+     95c: 00 00 00 00  	nop <add3>
+     960: 08 00 c1 df  	ld	$1, 0x8($fp)
+     964: 00 00 21 8c  	lw	$1, 0x0($1)
+     968: 07 00 21 30  	andi	$1, $1, 0x7 <add3+0x7>
+     96c: 00 20 01 00  	sll	$4, $1, 0x0 <add3>
+     970: 00 00 99 df  	ld	$25, 0x0($gp)
+     974: 09 f8 20 03  	jalr	$25
+     978: 00 00 00 00  	nop <add3>
+     97c: 18 00 dc df  	ld	$gp, 0x18($fp)
+     980: 25 20 40 00  	move	$4, $2
+     984: 00 00 99 df  	ld	$25, 0x0($gp)
+     988: 18 00 dc df  	ld	$gp, 0x18($fp)
+     98c: 09 f8 20 03  	jalr	$25
+     990: 00 00 00 00  	nop <add3>
+     994: 08 00 c1 df  	ld	$1, 0x8($fp)
+     998: 00 00 21 8c  	lw	$1, 0x0($1)
+     99c: 14 00 c1 af  	sw	$1, 0x14($fp)
+     9a0: 00 20 01 00  	sll	$4, $1, 0x0 <add3>
+     9a4: 00 00 99 df  	ld	$25, 0x0($gp)
+     9a8: 09 00 05 64  	daddiu	$5, $zero, 0x9 <add3+0x9>
+     9ac: 09 f8 20 03  	jalr	$25
+     9b0: 00 00 00 00  	nop <add3>
+     9b4: 18 00 dc df  	ld	$gp, 0x18($fp)
+     9b8: 25 08 40 00  	move	$1, $2
+     9bc: 14 00 c2 8f  	lw	$2, 0x14($fp)
+     9c0: 00 30 01 00  	sll	$6, $1, 0x0 <add3>
+     9c4: 25 08 40 00  	move	$1, $2
+     9c8: ff ff 25 30  	andi	$5, $1, 0xffff <calls+0xf7c7>
+     9cc: 00 00 84 df  	ld	$4, 0x0($gp)
+     9d0: 00 00 99 df  	ld	$25, 0x0($gp)
+     9d4: 09 f8 20 03  	jalr	$25
+     9d8: 00 00 00 00  	nop <add3>
+     9dc: 25 e8 c0 03  	move	$sp, $fp
+     9e0: 28 00 bc df  	ld	$gp, 0x28($sp)
+     9e4: 30 00 be df  	ld	$fp, 0x30($sp)
+     9e8: 38 00 bf df  	ld	$ra, 0x38($sp)
+     9ec: 40 00 bd 67  	daddiu	$sp, $sp, 0x40 <add3+0x40>
+     9f0: 08 00 e0 03  	jr	$ra
+     9f4: 00 00 00 00  	nop <add3>

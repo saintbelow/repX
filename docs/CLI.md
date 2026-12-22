@@ -285,18 +285,37 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `xrefs <file> <name>` | Everything that refers to a function, import or `0x` address. |
 | `search <file> bytes\|text\|value\|insn QUERY` | Finds a byte pattern (`'48 8b ?? 05'`, `4?` leaves half a byte open), ASCII or UTF-16 text, a number where code uses it or data holds it, or instruction text. `--len N` for more. |
 | `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
+| `cpus [filter]` | Every CPU repX decodes, with its `--arch` name and the decoder behind it. `--json` too. |
 
 `F` is a name or an address inside the function. Without `--func`, repX uses the
 entry point.
 
 | Option | Use |
 |---|---|
-| `--arch x64\|x86\|arm64` | Treat the file as raw code. |
+| `--arch NAME` | Treat the file as raw code for this CPU: `x64`, `x86`, `arm64`, `arm`, `armbe`, `thumb`, `mips`, `mipsel`, `mips64`, `riscv32`, `riscv64`, `ppc`, `ppc64le`, `sparc`, `sparc64`, `avr`, `msp430`, `hexagon`, `xtensa`, `sh4`, `m68k`, `8051`, `z80`, `6502`, `bpf`, `loongarch64`, ..., or any Ghidra language id that `cpus` lists, such as `z180:LE:16:default`. |
 | `--base ADDRESS` | Where raw code is loaded. |
 | `--slice N` | Choose from a universal Mach-O. |
 | `--len N` | List more lines. |
 
 WebAssembly modules work with `disasm` and `callgraph`.
+
+### CPUs
+
+x86, x86-64 and AArch64 have repX's own decoders, and only they have a lifter:
+`decompile` and the emulator say "not yet for this CPU" for anything else.
+Every other CPU decodes through Ghidra's SLEIGH processor specifications, which
+repX compiles into tables when it is built: 32-bit ARM and Thumb-2, MIPS32 and
+MIPS64, RISC-V RV32GC and RV64GC, PowerPC and Power ISA 64, SPARC V9, AVR8,
+MSP430 and MSP430X, Hexagon, Xtensa, SuperH (SH-1, SH-2, SH-2A, SH-4), the
+68000 family and ColdFire, 8051, 80390 and 80251, Z80 and Z180, 6502 and 65C02,
+eBPF and classic BPF, and LoongArch, in both byte orders where they have two.
+`disasm`, `funcs`, `cfg`, `callgraph`, `xrefs` and the workspace work on all of
+them. Instructions print as Ghidra prints them (`addu v0, at, a0`,
+`ldr r3,[r11,#-0x8]`), and branches, calls and returns come from the
+instruction's p-code, with MIPS, SPARC and SuperH delay slots kept in the block
+of their branch. A 32-bit ARM file is analyzed as Thumb when its entry point or
+most of its function symbols are odd; a file that mixes ARM and Thumb code is
+read in its majority mode.
 
 ## Data
 

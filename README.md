@@ -69,7 +69,12 @@ repx decompile 'app.apk!lib/arm64-v8a/libfoo.so' --func JNI_OnLoad
 | Raw code | shellcode, memory dumps | with `--arch` and `--base` |
 | Java class, DEX | | identified only |
 
-Native code is decoded for **x86, x86-64 and AArch64**.
+Native code is decoded for **x86, x86-64 and AArch64** by repX's own decoders,
+and through Ghidra's SLEIGH specifications for **32-bit ARM and Thumb-2, MIPS,
+RISC-V, PowerPC, SPARC, AVR, MSP430, Hexagon, Xtensa, SuperH, 68000 and
+ColdFire, 8051, Z80, 6502, eBPF and LoongArch** (`repx cpus` lists all 51
+with their `--arch` names). Each is checked against LLVM or its processor
+manual; only x86, x86-64 and AArch64 decompile and emulate.
 
 ## What it does
 
@@ -190,3 +195,7 @@ permission to examine. See [SECURITY.md](SECURITY.md).
 
 [MIT](LICENSE). Written by Rishi Saha. Contributions are welcome; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The processor specifications in [`third_party/ghidra/`](third_party/ghidra/README.md)
+(Ghidra's `*.slaspec`, `*.sinc`, `*.ldefs`, `*.pspec` and `*.cspec` files) come
+from Ghidra and are under the Apache License 2.0; see [NOTICE](NOTICE).

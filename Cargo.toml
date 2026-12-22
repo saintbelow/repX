@@ -35,6 +35,13 @@ rust-version = "1.80"
 [profile.dev]
 opt-level = 1
 
+# repx-core's build script compiles the vendored SLEIGH specifications.
+[profile.dev.build-override]
+opt-level = 2
+
+[profile.release.build-override]
+opt-level = 2
+
 [profile.release]
 opt-level = 3
 lto = true

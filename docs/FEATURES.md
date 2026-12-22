@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**500 ready, 326 planned so far, toward 10,000.**
+**556 ready, 315 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 236 | 140 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 5 | 16 | 1700 |
+| CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 89 | 17 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **500** | **326** | **10,000** |
+| **All** | **556** | **315** | **10,000** |
 
 ## Commands and actions
 
@@ -581,22 +581,67 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decoders never panic on random bytes | ready |  |
 | WebAssembly instructions with depth and names | ready |  |
 | Raw code with a chosen architecture | ready |  |
-| 32-bit ARM | phase 2 | IDA ARM; Ghidra ARM |
-| Thumb and Thumb-2 | phase 2 |  |
-| MIPS32 | phase 2 |  |
-| MIPS64 | phase 2 |  |
-| RISC-V RV32I and RV64I | phase 2 |  |
-| RISC-V M, A, F, D extensions | phase 2 |  |
-| RISC-V compressed instructions | phase 2 |  |
+| SLEIGH specifications compiled into embedded tables | ready | Ghidra SLEIGH |
+| SLEIGH tables round-trip and refuse damaged data | ready |  |
+| SLEIGH decoders never panic on random bytes | ready |  |
+| Branches, calls and returns read from SLEIGH p-code | ready | Ghidra flow analysis |
+| Word-addressed code keeps byte addresses | ready |  |
+| Addresses wrap at the code space size, as in Ghidra | ready |  |
+| Every CPU and its --arch name, with Ghidra ids | ready |  |
+| MIPS32 big-endian (MIPS:BE:32:default) | ready | IDA MIPS; Ghidra MIPS |
+| MIPS32 little-endian (MIPS:LE:32:default) | ready | IDA MIPS; Ghidra MIPS |
+| MIPS64 big-endian (MIPS:BE:64:default) | ready | IDA MIPS; Ghidra MIPS |
+| MIPS64 little-endian (MIPS:LE:64:default) | ready | IDA MIPS; Ghidra MIPS |
+| Delay slots stay with their branch | ready | Ghidra delay slots |
+| 32-bit ARM, little-endian (ARM:LE:32:v8) | ready | IDA ARM; Ghidra ARM |
+| 32-bit ARM, big-endian (ARM:BE:32:v8) | ready | IDA ARM; Ghidra ARM |
+| Thumb-2, little-endian (ARM:LE:32:v8T) | ready | IDA ARM; Ghidra ARM |
+| Thumb-2, big-endian (ARM:BE:32:v8T) | ready | IDA ARM; Ghidra ARM |
+| ARM or Thumb chosen for an image from its symbols | ready |  |
+| RISC-V RV32GC (RISCV:LE:32:default) | ready | IDA RISC-V; Ghidra RISCV |
+| RISC-V RV64GC (RISCV:LE:64:default) | ready | IDA RISC-V; Ghidra RISCV |
+| RISC-V functions found and ended by their returns | ready |  |
+| PowerPC 32-bit big-endian (PowerPC:BE:32:default) | ready | IDA PowerPC; Ghidra PowerPC |
+| PowerPC 32-bit little-endian (PowerPC:LE:32:default) | ready | IDA PowerPC; Ghidra PowerPC |
+| Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT) | ready | IDA PowerPC; Ghidra PowerPC |
+| Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | ready | IDA PowerPC; Ghidra PowerPC |
+| SPARC V9, 32-bit addresses (sparc:BE:32:default) | ready | IDA SPARC; Ghidra Sparc |
+| SPARC V9, 64-bit (sparc:BE:64:default) | ready | IDA SPARC; Ghidra Sparc |
+| AVR8 (avr8:LE:16:default) | ready | IDA AVR; Ghidra Atmel |
+| AVR8 with EIND, 22-bit code (avr8:LE:16:extended) | ready | IDA AVR; Ghidra Atmel |
+| AVR XMEGA (avr8:LE:24:xmega) | ready | IDA AVR; Ghidra Atmel |
+| TI MSP430 (TI_MSP430:LE:16:default) | ready | IDA MSP430; Ghidra TI_MSP430 |
+| TI MSP430X (TI_MSP430X:LE:32:default) | ready | IDA MSP430; Ghidra TI_MSP430 |
+| Qualcomm Hexagon V69 (Hexagon:LE:32:default) | ready | IDA Hexagon; Ghidra Hexagon |
+| eBPF little-endian (eBPF:LE:64:default) | ready | IDA eBPF; Ghidra eBPF |
+| eBPF big-endian (eBPF:BE:64:default) | ready | IDA eBPF; Ghidra eBPF |
+| LoongArch32 (Loongarch:LE:32:ilp32d) | ready | Ghidra Loongarch |
+| LoongArch64 (Loongarch:LE:64:lp64d) | ready | IDA LoongArch; Ghidra Loongarch |
+| Intel 8051 (8051:BE:16:default) | ready | IDA 8051; Ghidra 8051 |
+| Dallas 80390 in flat mode (80390:BE:24:default) | ready | Ghidra 8051 |
+| Intel 80251 binary mode, 8051 set (80251:BE:24:default) | ready | Ghidra 8051 |
+| MOS 6502 (6502:LE:16:default) | ready | IDA M6502; Ghidra 6502 |
+| WDC 65C02 (65C02:LE:16:default) | ready | IDA M65C02; Ghidra 6502 |
+| Zilog Z80 (z80:LE:16:default) | ready | IDA Z80; Ghidra Z80 |
+| Zilog Z180 (z180:LE:16:default) | ready | IDA Z180; Ghidra Z80 |
+| SuperH SH-4/SH-4A big-endian (SuperH4:BE:32:default) | ready | IDA SuperH; Ghidra SuperH4 |
+| SuperH SH-4/SH-4A little-endian (SuperH4:LE:32:default) | ready | IDA SuperH; Ghidra SuperH4 |
+| SuperH SH-2 (SuperH:BE:32:SH-2) | ready | IDA SuperH; Ghidra SuperH |
+| SuperH SH-1 (SuperH:BE:32:SH-1) | ready | IDA SuperH; Ghidra SuperH |
+| SuperH SH-2A (SuperH:BE:32:SH-2A) | ready | IDA SuperH; Ghidra SuperH |
+| Motorola 68040 (68000:BE:32:default) | ready | IDA 680x0; Ghidra 68000 |
+| Motorola 68030 (68000:BE:32:MC68030) | ready | IDA 680x0; Ghidra 68000 |
+| Motorola 68020 (68000:BE:32:MC68020) | ready | IDA 680x0; Ghidra 68000 |
+| Motorola CPU32 (68000:BE:32:CPU32) | ready | IDA 680x0; Ghidra 68000 |
+| Freescale ColdFire (68000:BE:32:Coldfire) | ready | IDA ColdFire; Ghidra 68000 |
+| Tensilica Xtensa little-endian (Xtensa:LE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
+| Tensilica Xtensa big-endian (Xtensa:BE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
+| Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | ready | Ghidra BPF |
 | RISC-V vector extension | phase 2 |  |
-| PowerPC 32 and 64 | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
-| 8051 | phase 2 |  |
-| AVR | phase 2 |  |
-| Xtensa | phase 2 |  |
 
 ## Analysis
 

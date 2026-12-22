@@ -1669,6 +1669,7 @@ impl Dec<'_> {
             syntax: super::Syntax::Intel,
             flow,
             target,
+            delay: 0,
         }
     }
 }

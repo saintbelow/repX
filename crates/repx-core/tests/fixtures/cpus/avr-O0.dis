@@ -1,0 +1,1846 @@
+
+Disassembly of section .text:
+
+00000000 <add3>:
+       0: cf 93        	push	r28
+       2: df 93        	push	r29
+       4: cd b7        	in	r28, 0x3d
+       6: de b7        	in	r29, 0x3e
+       8: 60 97        	sbiw	r28, 0x10
+       a: 0f b6        	in	r0, 0x3f
+       c: f8 94        	cli
+       e: de bf        	out	0x3e, r29
+      10: 0f be        	out	0x3f, r0
+      12: cd bf        	out	0x3d, r28
+      14: 98 8b        	std	Y+16, r25
+      16: 8f 87        	std	Y+15, r24
+      18: 7e 87        	std	Y+14, r23
+      1a: 6d 87        	std	Y+13, r22
+      1c: 5c 87        	std	Y+12, r21
+      1e: 4b 87        	std	Y+11, r20
+      20: 3a 87        	std	Y+10, r19
+      22: 29 87        	std	Y+9, r18
+      24: 18 87        	std	Y+8, r17
+      26: 0f 83        	std	Y+7, r16
+      28: fe 82        	std	Y+6, r15
+      2a: ed 82        	std	Y+5, r14
+      2c: 8d 85        	ldd	r24, Y+13
+      2e: 9e 85        	ldd	r25, Y+14
+      30: 9a 83        	std	Y+2, r25
+      32: 89 83        	std	Y+1, r24
+      34: 8f 85        	ldd	r24, Y+15
+      36: 98 89        	ldd	r25, Y+16
+      38: 9c 83        	std	Y+4, r25
+      3a: 8b 83        	std	Y+3, r24
+      3c: 69 85        	ldd	r22, Y+9
+      3e: 7a 85        	ldd	r23, Y+10
+      40: 8b 85        	ldd	r24, Y+11
+      42: 9c 85        	ldd	r25, Y+12
+      44: 2d 81        	ldd	r18, Y+5
+      46: 3e 81        	ldd	r19, Y+6
+      48: 4f 81        	ldd	r20, Y+7
+      4a: 58 85        	ldd	r21, Y+8
+      4c: 0e 94 00 00  	call	0x0
+      50: ab 01        	movw	r20, r22
+      52: 69 81        	ldd	r22, Y+1
+      54: 7a 81        	ldd	r23, Y+2
+      56: 9c 01        	movw	r18, r24
+      58: 8b 81        	ldd	r24, Y+3
+      5a: 9c 81        	ldd	r25, Y+4
+      5c: 64 0f        	add	r22, r20
+      5e: 75 1f        	adc	r23, r21
+      60: 82 1f        	adc	r24, r18
+      62: 93 1f        	adc	r25, r19
+      64: 60 96        	adiw	r28, 0x10
+      66: 0f b6        	in	r0, 0x3f
+      68: f8 94        	cli
+      6a: de bf        	out	0x3e, r29
+      6c: 0f be        	out	0x3f, r0
+      6e: cd bf        	out	0x3d, r28
+      70: df 91        	pop	r29
+      72: cf 91        	pop	r28
+      74: 08 95        	ret
+
+00000076 <loop_sum>:
+      76: cf 93        	push	r28
+      78: df 93        	push	r29
+      7a: cd b7        	in	r28, 0x3d
+      7c: de b7        	in	r29, 0x3e
+      7e: 2a 97        	sbiw	r28, 0xa
+      80: 0f b6        	in	r0, 0x3f
+      82: f8 94        	cli
+      84: de bf        	out	0x3e, r29
+      86: 0f be        	out	0x3f, r0
+      88: cd bf        	out	0x3d, r28
+      8a: 9a 87        	std	Y+10, r25
+      8c: 89 87        	std	Y+9, r24
+      8e: 78 87        	std	Y+8, r23
+      90: 6f 83        	std	Y+7, r22
+      92: 80 e0        	ldi	r24, 0x0
+      94: 90 e0        	ldi	r25, 0x0
+      96: 9e 83        	std	Y+6, r25
+      98: 8d 83        	std	Y+5, r24
+      9a: 9c 83        	std	Y+4, r25
+      9c: 8b 83        	std	Y+3, r24
+      9e: 9a 83        	std	Y+2, r25
+      a0: 89 83        	std	Y+1, r24
+      a2: ff cf        	rjmp	.-2
+      a4: 89 81        	ldd	r24, Y+1
+      a6: 9a 81        	ldd	r25, Y+2
+      a8: 2f 81        	ldd	r18, Y+7
+      aa: 38 85        	ldd	r19, Y+8
+      ac: 82 17        	cp	r24, r18
+      ae: 93 07        	cpc	r25, r19
+      b0: fc f3        	brlt	.-2
+      b2: ff cf        	rjmp	.-2
+      b4: e9 85        	ldd	r30, Y+9
+      b6: fa 85        	ldd	r31, Y+10
+      b8: 29 81        	ldd	r18, Y+1
+      ba: 3a 81        	ldd	r19, Y+2
+      bc: c9 01        	movw	r24, r18
+      be: 88 0f        	lsl	r24
+      c0: 99 1f        	rol	r25
+      c2: e8 0f        	add	r30, r24
+      c4: f9 1f        	adc	r31, r25
+      c6: 40 81        	ldd	r20, Z+0
+      c8: 51 81        	ldd	r21, Z+1
+      ca: 83 e0        	ldi	r24, 0x3
+      cc: 90 e0        	ldi	r25, 0x0
+      ce: 28 27        	eor	r18, r24
+      d0: 39 27        	eor	r19, r25
+      d2: 93 2f        	mov	r25, r19
+      d4: 84 2f        	mov	r24, r20
+      d6: 89 02        	muls	r24, r25
+      d8: 90 2d        	mov	r25, r0
+      da: 11 24        	clr	r1
+      dc: 32 2f        	mov	r19, r18
+      de: 83 9f        	mul	r24, r19
+      e0: 20 2d        	mov	r18, r0
+      e2: 81 2d        	mov	r24, r1
+      e4: 11 24        	clr	r1
+      e6: 89 0f        	add	r24, r25
+      e8: 95 2f        	mov	r25, r21
+      ea: 93 02        	muls	r25, r19
+      ec: 90 2d        	mov	r25, r0
+      ee: 11 24        	clr	r1
+      f0: 89 0f        	add	r24, r25
+      f2: 99 27        	clr	r25
+      f4: 98 2f        	mov	r25, r24
+      f6: 88 27        	clr	r24
+      f8: 62 2f        	mov	r22, r18
+      fa: 77 27        	clr	r23
+      fc: 68 2b        	or	r22, r24
+      fe: 79 2b        	or	r23, r25
+     100: ab 01        	movw	r20, r22
+     102: 55 0f        	lsl	r21
+     104: 55 0b        	sbc	r21, r21
+     106: 45 2f        	mov	r20, r21
+     108: 8b 81        	ldd	r24, Y+3
+     10a: 9c 81        	ldd	r25, Y+4
+     10c: 2d 81        	ldd	r18, Y+5
+     10e: 3e 81        	ldd	r19, Y+6
+     110: 86 0f        	add	r24, r22
+     112: 97 1f        	adc	r25, r23
+     114: 24 1f        	adc	r18, r20
+     116: 35 1f        	adc	r19, r21
+     118: 3e 83        	std	Y+6, r19
+     11a: 2d 83        	std	Y+5, r18
+     11c: 9c 83        	std	Y+4, r25
+     11e: 8b 83        	std	Y+3, r24
+     120: ff cf        	rjmp	.-2
+     122: 89 81        	ldd	r24, Y+1
+     124: 9a 81        	ldd	r25, Y+2
+     126: 01 96        	adiw	r24, 0x1
+     128: 9a 83        	std	Y+2, r25
+     12a: 89 83        	std	Y+1, r24
+     12c: ff cf        	rjmp	.-2
+     12e: 6b 81        	ldd	r22, Y+3
+     130: 7c 81        	ldd	r23, Y+4
+     132: 8d 81        	ldd	r24, Y+5
+     134: 9e 81        	ldd	r25, Y+6
+     136: 2a 96        	adiw	r28, 0xa
+     138: 0f b6        	in	r0, 0x3f
+     13a: f8 94        	cli
+     13c: de bf        	out	0x3e, r29
+     13e: 0f be        	out	0x3f, r0
+     140: cd bf        	out	0x3d, r28
+     142: df 91        	pop	r29
+     144: cf 91        	pop	r28
+     146: 08 95        	ret
+
+00000148 <classify>:
+     148: cf 93        	push	r28
+     14a: df 93        	push	r29
+     14c: cd b7        	in	r28, 0x3d
+     14e: de b7        	in	r29, 0x3e
+     150: 26 97        	sbiw	r28, 0x6
+     152: 0f b6        	in	r0, 0x3f
+     154: f8 94        	cli
+     156: de bf        	out	0x3e, r29
+     158: 0f be        	out	0x3f, r0
+     15a: cd bf        	out	0x3d, r28
+     15c: 9c 83        	std	Y+4, r25
+     15e: 8b 83        	std	Y+3, r24
+     160: 2b 81        	ldd	r18, Y+3
+     162: 3c 81        	ldd	r19, Y+4
+     164: 3a 83        	std	Y+2, r19
+     166: 29 83        	std	Y+1, r18
+     168: 92 2f        	mov	r25, r18
+     16a: 83 2f        	mov	r24, r19
+     16c: 91 15        	cp	r25, r1
+     16e: 81 05        	cpc	r24, r1
+     170: f9 f7        	brne	.-2
+     172: ff cf        	rjmp	.-2
+     174: 29 81        	ldd	r18, Y+1
+     176: 3a 81        	ldd	r19, Y+2
+     178: 92 2f        	mov	r25, r18
+     17a: 83 2f        	mov	r24, r19
+     17c: 91 30        	cpi	r25, 0x1
+     17e: 81 05        	cpc	r24, r1
+     180: f9 f7        	brne	.-2
+     182: ff cf        	rjmp	.-2
+     184: 29 81        	ldd	r18, Y+1
+     186: 3a 81        	ldd	r19, Y+2
+     188: 92 2f        	mov	r25, r18
+     18a: 83 2f        	mov	r24, r19
+     18c: 92 30        	cpi	r25, 0x2
+     18e: 81 05        	cpc	r24, r1
+     190: f9 f7        	brne	.-2
+     192: ff cf        	rjmp	.-2
+     194: 29 81        	ldd	r18, Y+1
+     196: 3a 81        	ldd	r19, Y+2
+     198: 92 2f        	mov	r25, r18
+     19a: 83 2f        	mov	r24, r19
+     19c: 93 30        	cpi	r25, 0x3
+     19e: 81 05        	cpc	r24, r1
+     1a0: f9 f7        	brne	.-2
+     1a2: ff cf        	rjmp	.-2
+     1a4: 29 81        	ldd	r18, Y+1
+     1a6: 3a 81        	ldd	r19, Y+2
+     1a8: 92 2f        	mov	r25, r18
+     1aa: 83 2f        	mov	r24, r19
+     1ac: 94 30        	cpi	r25, 0x4
+     1ae: 81 05        	cpc	r24, r1
+     1b0: f9 f7        	brne	.-2
+     1b2: ff cf        	rjmp	.-2
+     1b4: 29 81        	ldd	r18, Y+1
+     1b6: 3a 81        	ldd	r19, Y+2
+     1b8: 92 2f        	mov	r25, r18
+     1ba: 83 2f        	mov	r24, r19
+     1bc: 95 30        	cpi	r25, 0x5
+     1be: 81 05        	cpc	r24, r1
+     1c0: f9 f7        	brne	.-2
+     1c2: ff cf        	rjmp	.-2
+     1c4: 29 81        	ldd	r18, Y+1
+     1c6: 3a 81        	ldd	r19, Y+2
+     1c8: 92 2f        	mov	r25, r18
+     1ca: 83 2f        	mov	r24, r19
+     1cc: 96 30        	cpi	r25, 0x6
+     1ce: 81 05        	cpc	r24, r1
+     1d0: f9 f7        	brne	.-2
+     1d2: ff cf        	rjmp	.-2
+     1d4: 29 81        	ldd	r18, Y+1
+     1d6: 3a 81        	ldd	r19, Y+2
+     1d8: 92 2f        	mov	r25, r18
+     1da: 83 2f        	mov	r24, r19
+     1dc: 97 30        	cpi	r25, 0x7
+     1de: 81 05        	cpc	r24, r1
+     1e0: f9 f7        	brne	.-2
+     1e2: ff cf        	rjmp	.-2
+     1e4: ff cf        	rjmp	.-2
+     1e6: 8b e0        	ldi	r24, 0xb
+     1e8: 90 e0        	ldi	r25, 0x0
+     1ea: 9e 83        	std	Y+6, r25
+     1ec: 8d 83        	std	Y+5, r24
+     1ee: ff cf        	rjmp	.-2
+     1f0: 87 e1        	ldi	r24, 0x17
+     1f2: 90 e0        	ldi	r25, 0x0
+     1f4: 9e 83        	std	Y+6, r25
+     1f6: 8d 83        	std	Y+5, r24
+     1f8: ff cf        	rjmp	.-2
+     1fa: 85 e2        	ldi	r24, 0x25
+     1fc: 90 e0        	ldi	r25, 0x0
+     1fe: 9e 83        	std	Y+6, r25
+     200: 8d 83        	std	Y+5, r24
+     202: ff cf        	rjmp	.-2
+     204: 89 e2        	ldi	r24, 0x29
+     206: 90 e0        	ldi	r25, 0x0
+     208: 9e 83        	std	Y+6, r25
+     20a: 8d 83        	std	Y+5, r24
+     20c: ff cf        	rjmp	.-2
+     20e: 8b e3        	ldi	r24, 0x3b
+     210: 90 e0        	ldi	r25, 0x0
+     212: 9e 83        	std	Y+6, r25
+     214: 8d 83        	std	Y+5, r24
+     216: ff cf        	rjmp	.-2
+     218: 8d e3        	ldi	r24, 0x3d
+     21a: 90 e0        	ldi	r25, 0x0
+     21c: 9e 83        	std	Y+6, r25
+     21e: 8d 83        	std	Y+5, r24
+     220: ff cf        	rjmp	.-2
+     222: 8f e4        	ldi	r24, 0x4f
+     224: 90 e0        	ldi	r25, 0x0
+     226: 9e 83        	std	Y+6, r25
+     228: 8d 83        	std	Y+5, r24
+     22a: ff cf        	rjmp	.-2
+     22c: 83 e5        	ldi	r24, 0x53
+     22e: 90 e0        	ldi	r25, 0x0
+     230: 9e 83        	std	Y+6, r25
+     232: 8d 83        	std	Y+5, r24
+     234: ff cf        	rjmp	.-2
+     236: 8f ef        	ldi	r24, 0xff
+     238: 9f ef        	ldi	r25, 0xff
+     23a: 9e 83        	std	Y+6, r25
+     23c: 8d 83        	std	Y+5, r24
+     23e: ff cf        	rjmp	.-2
+     240: 8d 81        	ldd	r24, Y+5
+     242: 9e 81        	ldd	r25, Y+6
+     244: 26 96        	adiw	r28, 0x6
+     246: 0f b6        	in	r0, 0x3f
+     248: f8 94        	cli
+     24a: de bf        	out	0x3e, r29
+     24c: 0f be        	out	0x3f, r0
+     24e: cd bf        	out	0x3d, r28
+     250: df 91        	pop	r29
+     252: cf 91        	pop	r28
+     254: 08 95        	ret
+
+00000256 <bits>:
+     256: cf 93        	push	r28
+     258: df 93        	push	r29
+     25a: cd b7        	in	r28, 0x3d
+     25c: de b7        	in	r29, 0x3e
+     25e: 6c 97        	sbiw	r28, 0x1c
+     260: 0f b6        	in	r0, 0x3f
+     262: f8 94        	cli
+     264: de bf        	out	0x3e, r29
+     266: 0f be        	out	0x3f, r0
+     268: cd bf        	out	0x3d, r28
+     26a: 9c 8f        	std	Y+28, r25
+     26c: 8b 8f        	std	Y+27, r24
+     26e: 7a 8f        	std	Y+26, r23
+     270: 69 8f        	std	Y+25, r22
+     272: 58 8f        	std	Y+24, r21
+     274: 4f 8b        	std	Y+23, r20
+     276: 3e 8b        	std	Y+22, r19
+     278: 2d 8b        	std	Y+21, r18
+     27a: 2b 8d        	ldd	r18, Y+27
+     27c: 3c 8d        	ldd	r19, Y+28
+     27e: 89 8d        	ldd	r24, Y+25
+     280: 9a 8d        	ldd	r25, Y+26
+     282: 48 2f        	mov	r20, r24
+     284: 44 0f        	lsl	r20
+     286: 99 1f        	rol	r25
+     288: 82 2f        	mov	r24, r18
+     28a: 88 1f        	rol	r24
+     28c: 33 1f        	rol	r19
+     28e: 44 0f        	lsl	r20
+     290: 99 1f        	rol	r25
+     292: 88 1f        	rol	r24
+     294: 33 1f        	rol	r19
+     296: 44 0f        	lsl	r20
+     298: 99 1f        	rol	r25
+     29a: 88 1f        	rol	r24
+     29c: 33 1f        	rol	r19
+     29e: 28 2f        	mov	r18, r24
+     2a0: 84 2f        	mov	r24, r20
+     2a2: ef 89        	ldd	r30, Y+23
+     2a4: f8 8d        	ldd	r31, Y+24
+     2a6: 4d 89        	ldd	r20, Y+21
+     2a8: 5e 89        	ldd	r21, Y+22
+     2aa: 64 2f        	mov	r22, r20
+     2ac: 62 95        	swap	r22
+     2ae: 6f 70        	andi	r22, 0xf
+     2b0: 52 95        	swap	r21
+     2b2: 65 27        	eor	r22, r21
+     2b4: 5f 70        	andi	r21, 0xf
+     2b6: 65 27        	eor	r22, r21
+     2b8: 4e 2f        	mov	r20, r30
+     2ba: 42 95        	swap	r20
+     2bc: 54 27        	eor	r21, r20
+     2be: 4f 70        	andi	r20, 0xf
+     2c0: 54 27        	eor	r21, r20
+     2c2: ef 2f        	mov	r30, r31
+     2c4: e2 95        	swap	r30
+     2c6: 4e 27        	eor	r20, r30
+     2c8: ef 70        	andi	r30, 0xf
+     2ca: 4e 27        	eor	r20, r30
+     2cc: e6 95        	lsr	r30
+     2ce: 47 95        	ror	r20
+     2d0: 57 95        	ror	r21
+     2d2: 67 95        	ror	r22
+     2d4: 75 2f        	mov	r23, r21
+     2d6: 5e 2f        	mov	r21, r30
+     2d8: 86 2b        	or	r24, r22
+     2da: 97 2b        	or	r25, r23
+     2dc: 24 2b        	or	r18, r20
+     2de: 35 2b        	or	r19, r21
+     2e0: 3c 8b        	std	Y+20, r19
+     2e2: 2b 8b        	std	Y+19, r18
+     2e4: 9a 8b        	std	Y+18, r25
+     2e6: 89 8b        	std	Y+17, r24
+     2e8: 89 8d        	ldd	r24, Y+25
+     2ea: 99 27        	clr	r25
+     2ec: 2b 8d        	ldd	r18, Y+27
+     2ee: 33 27        	clr	r19
+     2f0: 4b 89        	ldd	r20, Y+19
+     2f2: 5c 89        	ldd	r21, Y+20
+     2f4: 24 27        	eor	r18, r20
+     2f6: 35 27        	eor	r19, r21
+     2f8: 49 89        	ldd	r20, Y+17
+     2fa: 5a 89        	ldd	r21, Y+18
+     2fc: 84 27        	eor	r24, r20
+     2fe: 95 27        	eor	r25, r21
+     300: 4f ef        	ldi	r20, 0xff
+     302: 50 e0        	ldi	r21, 0x0
+     304: 84 27        	eor	r24, r20
+     306: 95 27        	eor	r25, r21
+     308: 24 27        	eor	r18, r20
+     30a: 35 27        	eor	r19, r21
+     30c: 3c 8b        	std	Y+20, r19
+     30e: 2b 8b        	std	Y+19, r18
+     310: 9a 8b        	std	Y+18, r25
+     312: 89 8b        	std	Y+17, r24
+     314: 29 89        	ldd	r18, Y+17
+     316: 3a 89        	ldd	r19, Y+18
+     318: 4b 89        	ldd	r20, Y+19
+     31a: 5c 89        	ldd	r21, Y+20
+     31c: ca 01        	movw	r24, r20
+     31e: 98 2f        	mov	r25, r24
+     320: 88 27        	clr	r24
+     322: 99 0f        	lsl	r25
+     324: b9 01        	movw	r22, r18
+     326: 72 95        	swap	r23
+     328: 62 95        	swap	r22
+     32a: 6f 70        	andi	r22, 0xf
+     32c: 67 27        	eor	r22, r23
+     32e: 7f 70        	andi	r23, 0xf
+     330: 67 27        	eor	r22, r23
+     332: 76 95        	lsr	r23
+     334: 67 95        	ror	r22
+     336: 76 95        	lsr	r23
+     338: 67 95        	ror	r22
+     33a: 76 95        	lsr	r23
+     33c: 67 95        	ror	r22
+     33e: 86 2b        	or	r24, r22
+     340: 97 2b        	or	r25, r23
+     342: 32 2f        	mov	r19, r18
+     344: 22 27        	clr	r18
+     346: 33 0f        	lsl	r19
+     348: 52 95        	swap	r21
+     34a: 42 95        	swap	r20
+     34c: 4f 70        	andi	r20, 0xf
+     34e: 45 27        	eor	r20, r21
+     350: 5f 70        	andi	r21, 0xf
+     352: 45 27        	eor	r20, r21
+     354: 56 95        	lsr	r21
+     356: 47 95        	ror	r20
+     358: 56 95        	lsr	r21
+     35a: 47 95        	ror	r20
+     35c: 56 95        	lsr	r21
+     35e: 47 95        	ror	r20
+     360: 24 2b        	or	r18, r20
+     362: 35 2b        	or	r19, r21
+     364: 3c 8b        	std	Y+20, r19
+     366: 2b 8b        	std	Y+19, r18
+     368: 9a 8b        	std	Y+18, r25
+     36a: 89 8b        	std	Y+17, r24
+     36c: 29 8d        	ldd	r18, Y+25
+     36e: 3a 8d        	ldd	r19, Y+26
+     370: 38 87        	std	Y+8, r19
+     372: 2f 83        	std	Y+7, r18
+     374: 8b 8d        	ldd	r24, Y+27
+     376: 9c 8d        	ldd	r25, Y+28
+     378: 9a 87        	std	Y+10, r25
+     37a: 89 87        	std	Y+9, r24
+     37c: fc 01        	movw	r30, r24
+     37e: f6 95        	lsr	r31
+     380: e7 95        	ror	r30
+     382: e5 75        	andi	r30, 0x55
+     384: f5 75        	andi	r31, 0x55
+     386: 8e 1b        	sub	r24, r30
+     388: 9f 0b        	sbc	r25, r31
+     38a: fc 01        	movw	r30, r24
+     38c: e3 73        	andi	r30, 0x33
+     38e: f3 73        	andi	r31, 0x33
+     390: 96 95        	lsr	r25
+     392: 87 95        	ror	r24
+     394: 96 95        	lsr	r25
+     396: 87 95        	ror	r24
+     398: 83 73        	andi	r24, 0x33
+     39a: 93 73        	andi	r25, 0x33
+     39c: e8 0f        	add	r30, r24
+     39e: f9 1f        	adc	r31, r25
+     3a0: cf 01        	movw	r24, r30
+     3a2: 92 95        	swap	r25
+     3a4: 82 95        	swap	r24
+     3a6: 8f 70        	andi	r24, 0xf
+     3a8: 89 27        	eor	r24, r25
+     3aa: 9f 70        	andi	r25, 0xf
+     3ac: 89 27        	eor	r24, r25
+     3ae: e8 0f        	add	r30, r24
+     3b0: f9 1f        	adc	r31, r25
+     3b2: ef 70        	andi	r30, 0xf
+     3b4: ff 70        	andi	r31, 0xf
+     3b6: cf 01        	movw	r24, r30
+     3b8: 89 2f        	mov	r24, r25
+     3ba: 99 27        	clr	r25
+     3bc: e8 0f        	add	r30, r24
+     3be: f9 1f        	adc	r31, r25
+     3c0: f0 70        	andi	r31, 0x0
+     3c2: c9 01        	movw	r24, r18
+     3c4: 96 95        	lsr	r25
+     3c6: 87 95        	ror	r24
+     3c8: 85 75        	andi	r24, 0x55
+     3ca: 95 75        	andi	r25, 0x55
+     3cc: 28 1b        	sub	r18, r24
+     3ce: 39 0b        	sbc	r19, r25
+     3d0: c9 01        	movw	r24, r18
+     3d2: 83 73        	andi	r24, 0x33
+     3d4: 93 73        	andi	r25, 0x33
+     3d6: 36 95        	lsr	r19
+     3d8: 27 95        	ror	r18
+     3da: 36 95        	lsr	r19
+     3dc: 27 95        	ror	r18
+     3de: 23 73        	andi	r18, 0x33
+     3e0: 33 73        	andi	r19, 0x33
+     3e2: 82 0f        	add	r24, r18
+     3e4: 93 1f        	adc	r25, r19
+     3e6: 9c 01        	movw	r18, r24
+     3e8: 32 95        	swap	r19
+     3ea: 22 95        	swap	r18
+     3ec: 2f 70        	andi	r18, 0xf
+     3ee: 23 27        	eor	r18, r19
+     3f0: 3f 70        	andi	r19, 0xf
+     3f2: 23 27        	eor	r18, r19
+     3f4: 82 0f        	add	r24, r18
+     3f6: 93 1f        	adc	r25, r19
+     3f8: 8f 70        	andi	r24, 0xf
+     3fa: 9f 70        	andi	r25, 0xf
+     3fc: 9c 01        	movw	r18, r24
+     3fe: 23 2f        	mov	r18, r19
+     400: 33 27        	clr	r19
+     402: 82 0f        	add	r24, r18
+     404: 93 1f        	adc	r25, r19
+     406: 90 70        	andi	r25, 0x0
+     408: 8e 0f        	add	r24, r30
+     40a: 9f 1f        	adc	r25, r31
+     40c: 9c 87        	std	Y+12, r25
+     40e: 8b 87        	std	Y+11, r24
+     410: 4f 89        	ldd	r20, Y+23
+     412: 58 8d        	ldd	r21, Y+24
+     414: 6d 89        	ldd	r22, Y+21
+     416: 7e 89        	ldd	r23, Y+22
+     418: 61 60        	ori	r22, 0x1
+     41a: ca 01        	movw	r24, r20
+     41c: 96 95        	lsr	r25
+     41e: 87 95        	ror	r24
+     420: 9a 01        	movw	r18, r20
+     422: 28 2b        	or	r18, r24
+     424: 39 2b        	or	r19, r25
+     426: c9 01        	movw	r24, r18
+     428: 96 95        	lsr	r25
+     42a: 87 95        	ror	r24
+     42c: 96 95        	lsr	r25
+     42e: 87 95        	ror	r24
+     430: 28 2b        	or	r18, r24
+     432: 39 2b        	or	r19, r25
+     434: c9 01        	movw	r24, r18
+     436: 92 95        	swap	r25
+     438: 82 95        	swap	r24
+     43a: 8f 70        	andi	r24, 0xf
+     43c: 89 27        	eor	r24, r25
+     43e: 9f 70        	andi	r25, 0xf
+     440: 89 27        	eor	r24, r25
+     442: 28 2b        	or	r18, r24
+     444: 39 2b        	or	r19, r25
+     446: c9 01        	movw	r24, r18
+     448: 89 2f        	mov	r24, r25
+     44a: 99 27        	clr	r25
+     44c: 28 2b        	or	r18, r24
+     44e: 39 2b        	or	r19, r25
+     450: 20 95        	com	r18
+     452: 30 95        	com	r19
+     454: c9 01        	movw	r24, r18
+     456: 96 95        	lsr	r25
+     458: 87 95        	ror	r24
+     45a: 85 75        	andi	r24, 0x55
+     45c: 95 75        	andi	r25, 0x55
+     45e: 28 1b        	sub	r18, r24
+     460: 39 0b        	sbc	r19, r25
+     462: c9 01        	movw	r24, r18
+     464: 83 73        	andi	r24, 0x33
+     466: 93 73        	andi	r25, 0x33
+     468: 36 95        	lsr	r19
+     46a: 27 95        	ror	r18
+     46c: 36 95        	lsr	r19
+     46e: 27 95        	ror	r18
+     470: 23 73        	andi	r18, 0x33
+     472: 33 73        	andi	r19, 0x33
+     474: 82 0f        	add	r24, r18
+     476: 93 1f        	adc	r25, r19
+     478: 9c 01        	movw	r18, r24
+     47a: 32 95        	swap	r19
+     47c: 22 95        	swap	r18
+     47e: 2f 70        	andi	r18, 0xf
+     480: 23 27        	eor	r18, r19
+     482: 3f 70        	andi	r19, 0xf
+     484: 23 27        	eor	r18, r19
+     486: 82 0f        	add	r24, r18
+     488: 93 1f        	adc	r25, r19
+     48a: 8f 70        	andi	r24, 0xf
+     48c: 9f 70        	andi	r25, 0xf
+     48e: 9c 01        	movw	r18, r24
+     490: 23 2f        	mov	r18, r19
+     492: 33 27        	clr	r19
+     494: 82 0f        	add	r24, r18
+     496: 93 1f        	adc	r25, r19
+     498: 90 70        	andi	r25, 0x0
+     49a: 9b 01        	movw	r18, r22
+     49c: 36 95        	lsr	r19
+     49e: 27 95        	ror	r18
+     4a0: 62 2b        	or	r22, r18
+     4a2: 73 2b        	or	r23, r19
+     4a4: 9b 01        	movw	r18, r22
+     4a6: 36 95        	lsr	r19
+     4a8: 27 95        	ror	r18
+     4aa: 36 95        	lsr	r19
+     4ac: 27 95        	ror	r18
+     4ae: 62 2b        	or	r22, r18
+     4b0: 73 2b        	or	r23, r19
+     4b2: 9b 01        	movw	r18, r22
+     4b4: 32 95        	swap	r19
+     4b6: 22 95        	swap	r18
+     4b8: 2f 70        	andi	r18, 0xf
+     4ba: 23 27        	eor	r18, r19
+     4bc: 3f 70        	andi	r19, 0xf
+     4be: 23 27        	eor	r18, r19
+     4c0: 62 2b        	or	r22, r18
+     4c2: 73 2b        	or	r23, r19
+     4c4: 9b 01        	movw	r18, r22
+     4c6: 23 2f        	mov	r18, r19
+     4c8: 33 27        	clr	r19
+     4ca: 62 2b        	or	r22, r18
+     4cc: 73 2b        	or	r23, r19
+     4ce: 60 95        	com	r22
+     4d0: 70 95        	com	r23
+     4d2: 9b 01        	movw	r18, r22
+     4d4: 36 95        	lsr	r19
+     4d6: 27 95        	ror	r18
+     4d8: 25 75        	andi	r18, 0x55
+     4da: 35 75        	andi	r19, 0x55
+     4dc: 62 1b        	sub	r22, r18
+     4de: 73 0b        	sbc	r23, r19
+     4e0: 9b 01        	movw	r18, r22
+     4e2: 23 73        	andi	r18, 0x33
+     4e4: 33 73        	andi	r19, 0x33
+     4e6: 76 95        	lsr	r23
+     4e8: 67 95        	ror	r22
+     4ea: 76 95        	lsr	r23
+     4ec: 67 95        	ror	r22
+     4ee: 63 73        	andi	r22, 0x33
+     4f0: 73 73        	andi	r23, 0x33
+     4f2: 26 0f        	add	r18, r22
+     4f4: 37 1f        	adc	r19, r23
+     4f6: b9 01        	movw	r22, r18
+     4f8: 72 95        	swap	r23
+     4fa: 62 95        	swap	r22
+     4fc: 6f 70        	andi	r22, 0xf
+     4fe: 67 27        	eor	r22, r23
+     500: 7f 70        	andi	r23, 0xf
+     502: 67 27        	eor	r22, r23
+     504: 26 0f        	add	r18, r22
+     506: 37 1f        	adc	r19, r23
+     508: 2f 70        	andi	r18, 0xf
+     50a: 3f 70        	andi	r19, 0xf
+     50c: b9 01        	movw	r22, r18
+     50e: 67 2f        	mov	r22, r23
+     510: 77 27        	clr	r23
+     512: 26 0f        	add	r18, r22
+     514: 37 1f        	adc	r19, r23
+     516: 20 61        	ori	r18, 0x10
+     518: 30 70        	andi	r19, 0x0
+     51a: 3e 87        	std	Y+14, r19
+     51c: 2d 87        	std	Y+13, r18
+     51e: 34 2f        	mov	r19, r20
+     520: 25 2f        	mov	r18, r21
+     522: 31 15        	cp	r19, r1
+     524: 21 05        	cpc	r18, r1
+     526: 98 8b        	std	Y+16, r25
+     528: 8f 87        	std	Y+15, r24
+     52a: f9 f7        	brne	.-2
+     52c: ff cf        	rjmp	.-2
+     52e: 2f 81        	ldd	r18, Y+7
+     530: 38 85        	ldd	r19, Y+8
+     532: a9 85        	ldd	r26, Y+9
+     534: ba 85        	ldd	r27, Y+10
+     536: 8b 85        	ldd	r24, Y+11
+     538: 9c 85        	ldd	r25, Y+12
+     53a: 4f 85        	ldd	r20, Y+15
+     53c: 58 89        	ldd	r21, Y+16
+     53e: 84 0f        	add	r24, r20
+     540: 95 1f        	adc	r25, r21
+     542: 9a 83        	std	Y+2, r25
+     544: 89 83        	std	Y+1, r24
+     546: f9 01        	movw	r30, r18
+     548: f1 60        	ori	r31, 0x1
+     54a: cd 01        	movw	r24, r26
+     54c: 01 97        	sbiw	r24, 0x1
+     54e: a0 95        	com	r26
+     550: b0 95        	com	r27
+     552: a8 23        	and	r26, r24
+     554: b9 23        	and	r27, r25
+     556: cd 01        	movw	r24, r26
+     558: 96 95        	lsr	r25
+     55a: 87 95        	ror	r24
+     55c: 85 75        	andi	r24, 0x55
+     55e: 95 75        	andi	r25, 0x55
+     560: a8 1b        	sub	r26, r24
+     562: b9 0b        	sbc	r27, r25
+     564: cd 01        	movw	r24, r26
+     566: 83 73        	andi	r24, 0x33
+     568: 93 73        	andi	r25, 0x33
+     56a: b6 95        	lsr	r27
+     56c: a7 95        	ror	r26
+     56e: b6 95        	lsr	r27
+     570: a7 95        	ror	r26
+     572: a3 73        	andi	r26, 0x33
+     574: b3 73        	andi	r27, 0x33
+     576: 8a 0f        	add	r24, r26
+     578: 9b 1f        	adc	r25, r27
+     57a: dc 01        	movw	r26, r24
+     57c: b2 95        	swap	r27
+     57e: a2 95        	swap	r26
+     580: af 70        	andi	r26, 0xf
+     582: ab 27        	eor	r26, r27
+     584: bf 70        	andi	r27, 0xf
+     586: ab 27        	eor	r26, r27
+     588: 8a 0f        	add	r24, r26
+     58a: 9b 1f        	adc	r25, r27
+     58c: 8f 70        	andi	r24, 0xf
+     58e: 9f 70        	andi	r25, 0xf
+     590: dc 01        	movw	r26, r24
+     592: ab 2f        	mov	r26, r27
+     594: bb 27        	clr	r27
+     596: 8a 0f        	add	r24, r26
+     598: 9b 1f        	adc	r25, r27
+     59a: 90 70        	andi	r25, 0x0
+     59c: 40 96        	adiw	r24, 0x10
+     59e: 9c 83        	std	Y+4, r25
+     5a0: 8b 83        	std	Y+3, r24
+     5a2: cf 01        	movw	r24, r30
+     5a4: 01 97        	sbiw	r24, 0x1
+     5a6: df 01        	movw	r26, r30
+     5a8: a0 95        	com	r26
+     5aa: b0 95        	com	r27
+     5ac: a8 23        	and	r26, r24
+     5ae: b9 23        	and	r27, r25
+     5b0: cd 01        	movw	r24, r26
+     5b2: 96 95        	lsr	r25
+     5b4: 87 95        	ror	r24
+     5b6: 85 75        	andi	r24, 0x55
+     5b8: 95 75        	andi	r25, 0x55
+     5ba: a8 1b        	sub	r26, r24
+     5bc: b9 0b        	sbc	r27, r25
+     5be: cd 01        	movw	r24, r26
+     5c0: 83 73        	andi	r24, 0x33
+     5c2: 93 73        	andi	r25, 0x33
+     5c4: b6 95        	lsr	r27
+     5c6: a7 95        	ror	r26
+     5c8: b6 95        	lsr	r27
+     5ca: a7 95        	ror	r26
+     5cc: a3 73        	andi	r26, 0x33
+     5ce: b3 73        	andi	r27, 0x33
+     5d0: 8a 0f        	add	r24, r26
+     5d2: 9b 1f        	adc	r25, r27
+     5d4: dc 01        	movw	r26, r24
+     5d6: b2 95        	swap	r27
+     5d8: a2 95        	swap	r26
+     5da: af 70        	andi	r26, 0xf
+     5dc: ab 27        	eor	r26, r27
+     5de: bf 70        	andi	r27, 0xf
+     5e0: ab 27        	eor	r26, r27
+     5e2: 8a 0f        	add	r24, r26
+     5e4: 9b 1f        	adc	r25, r27
+     5e6: 8f 70        	andi	r24, 0xf
+     5e8: 9f 70        	andi	r25, 0xf
+     5ea: dc 01        	movw	r26, r24
+     5ec: ab 2f        	mov	r26, r27
+     5ee: bb 27        	clr	r27
+     5f0: 8a 0f        	add	r24, r26
+     5f2: 9b 1f        	adc	r25, r27
+     5f4: 90 70        	andi	r25, 0x0
+     5f6: 32 2f        	mov	r19, r18
+     5f8: 2f 2f        	mov	r18, r31
+     5fa: 31 15        	cp	r19, r1
+     5fc: 21 05        	cpc	r18, r1
+     5fe: 9e 83        	std	Y+6, r25
+     600: 8d 83        	std	Y+5, r24
+     602: f9 f7        	brne	.-2
+     604: ff cf        	rjmp	.-2
+     606: 69 81        	ldd	r22, Y+1
+     608: 7a 81        	ldd	r23, Y+2
+     60a: 8d 81        	ldd	r24, Y+5
+     60c: 9e 81        	ldd	r25, Y+6
+     60e: 68 0f        	add	r22, r24
+     610: 79 1f        	adc	r23, r25
+     612: 89 89        	ldd	r24, Y+17
+     614: 9a 89        	ldd	r25, Y+18
+     616: 4b 89        	ldd	r20, Y+19
+     618: 5c 89        	ldd	r21, Y+20
+     61a: 20 e0        	ldi	r18, 0x0
+     61c: 30 e0        	ldi	r19, 0x0
+     61e: 86 0f        	add	r24, r22
+     620: 97 1f        	adc	r25, r23
+     622: 42 1f        	adc	r20, r18
+     624: 53 1f        	adc	r21, r19
+     626: 5c 8b        	std	Y+20, r21
+     628: 4b 8b        	std	Y+19, r20
+     62a: 9a 8b        	std	Y+18, r25
+     62c: 89 8b        	std	Y+17, r24
+     62e: 8b 89        	ldd	r24, Y+19
+     630: 9c 89        	ldd	r25, Y+20
+     632: 69 89        	ldd	r22, Y+17
+     634: 7a 89        	ldd	r23, Y+18
+     636: ad 89        	ldd	r26, Y+21
+     638: be 89        	ldd	r27, Y+22
+     63a: ef 89        	ldd	r30, Y+23
+     63c: f8 8d        	ldd	r31, Y+24
+     63e: a9 01        	movw	r20, r18
+     640: 4a 1b        	sub	r20, r26
+     642: 5b 0b        	sbc	r21, r27
+     644: 2e 0b        	sbc	r18, r30
+     646: 3f 0b        	sbc	r19, r31
+     648: 64 23        	and	r22, r20
+     64a: 75 23        	and	r23, r21
+     64c: 82 23        	and	r24, r18
+     64e: 93 23        	and	r25, r19
+     650: 6c 96        	adiw	r28, 0x1c
+     652: 0f b6        	in	r0, 0x3f
+     654: f8 94        	cli
+     656: de bf        	out	0x3e, r29
+     658: 0f be        	out	0x3f, r0
+     65a: cd bf        	out	0x3d, r28
+     65c: df 91        	pop	r29
+     65e: cf 91        	pop	r28
+     660: 08 95        	ret
+     662: 8b 81        	ldd	r24, Y+3
+     664: 9c 81        	ldd	r25, Y+4
+     666: 9e 83        	std	Y+6, r25
+     668: 8d 83        	std	Y+5, r24
+     66a: ff cf        	rjmp	.-2
+     66c: 8d 85        	ldd	r24, Y+13
+     66e: 9e 85        	ldd	r25, Y+14
+     670: 98 8b        	std	Y+16, r25
+     672: 8f 87        	std	Y+15, r24
+     674: ff cf        	rjmp	.-2
+
+00000676 <wide>:
+     676: 2f 92        	push	r2
+     678: 3f 92        	push	r3
+     67a: 4f 92        	push	r4
+     67c: 5f 92        	push	r5
+     67e: 6f 92        	push	r6
+     680: 7f 92        	push	r7
+     682: 8f 92        	push	r8
+     684: 9f 92        	push	r9
+     686: af 92        	push	r10
+     688: bf 92        	push	r11
+     68a: cf 92        	push	r12
+     68c: df 92        	push	r13
+     68e: ef 92        	push	r14
+     690: ff 92        	push	r15
+     692: 0f 93        	push	r16
+     694: 1f 93        	push	r17
+     696: cf 93        	push	r28
+     698: df 93        	push	r29
+     69a: cd b7        	in	r28, 0x3d
+     69c: de b7        	in	r29, 0x3e
+     69e: e9 97        	sbiw	r28, 0x39
+     6a0: 0f b6        	in	r0, 0x3f
+     6a2: f8 94        	cli
+     6a4: de bf        	out	0x3e, r29
+     6a6: 0f be        	out	0x3f, r0
+     6a8: cd bf        	out	0x3d, r28
+     6aa: 99 af        	std	Y+57, r25
+     6ac: 88 af        	std	Y+56, r24
+     6ae: 7f ab        	std	Y+55, r23
+     6b0: 6e ab        	std	Y+54, r22
+     6b2: 5d ab        	std	Y+53, r21
+     6b4: 4c ab        	std	Y+52, r20
+     6b6: 3b ab        	std	Y+51, r19
+     6b8: 2a ab        	std	Y+50, r18
+     6ba: 19 ab        	std	Y+49, r17
+     6bc: 08 ab        	std	Y+48, r16
+     6be: ff a6        	std	Y+47, r15
+     6c0: ee a6        	std	Y+46, r14
+     6c2: dd a6        	std	Y+45, r13
+     6c4: cc a6        	std	Y+44, r12
+     6c6: bb a6        	std	Y+43, r11
+     6c8: aa a6        	std	Y+42, r10
+     6ca: 8a a8        	ldd	r8, Y+50
+     6cc: 9b a8        	ldd	r9, Y+51
+     6ce: 4c a9        	ldd	r20, Y+52
+     6d0: 5d a9        	ldd	r21, Y+53
+     6d2: 5e 83        	std	Y+6, r21
+     6d4: 4d 83        	std	Y+5, r20
+     6d6: 6e a9        	ldd	r22, Y+54
+     6d8: 7f a9        	ldd	r23, Y+55
+     6da: 7c 83        	std	Y+4, r23
+     6dc: 6b 83        	std	Y+3, r22
+     6de: 88 ad        	ldd	r24, Y+56
+     6e0: 99 ad        	ldd	r25, Y+57
+     6e2: 9c 87        	std	Y+12, r25
+     6e4: 8b 87        	std	Y+11, r24
+     6e6: aa a4        	ldd	r10, Y+42
+     6e8: bb a4        	ldd	r11, Y+43
+     6ea: b8 86        	std	Y+8, r11
+     6ec: af 82        	std	Y+7, r10
+     6ee: cc a4        	ldd	r12, Y+44
+     6f0: dd a4        	ldd	r13, Y+45
+     6f2: da 82        	std	Y+2, r13
+     6f4: c9 82        	std	Y+1, r12
+     6f6: 6e a4        	ldd	r6, Y+46
+     6f8: 7f a4        	ldd	r7, Y+47
+     6fa: 08 a9        	ldd	r16, Y+48
+     6fc: 19 a9        	ldd	r17, Y+49
+     6fe: 1a 87        	std	Y+10, r17
+     700: 09 87        	std	Y+9, r16
+     702: 94 01        	movw	r18, r8
+     704: 73 01        	movw	r14, r6
+     706: 0e 94 00 00  	call	0x0
+     70a: 09 81        	ldd	r16, Y+1
+     70c: 1a 81        	ldd	r17, Y+2
+     70e: eb 80        	ldd	r14, Y+3
+     710: fc 80        	ldd	r15, Y+4
+     712: cd 80        	ldd	r12, Y+5
+     714: de 80        	ldd	r13, Y+6
+     716: af 80        	ldd	r10, Y+7
+     718: b8 84        	ldd	r11, Y+8
+     71a: e9 85        	ldd	r30, Y+9
+     71c: fa 85        	ldd	r31, Y+10
+     71e: 39 8b        	std	Y+17, r19
+     720: 28 8b        	std	Y+16, r18
+     722: 9a 01        	movw	r18, r20
+     724: ab 01        	movw	r20, r22
+     726: bc 01        	movw	r22, r24
+     728: 9b 85        	ldd	r25, Y+11
+     72a: ac 85        	ldd	r26, Y+12
+     72c: 81 2d        	mov	r24, r1
+     72e: be 2d        	mov	r27, r14
+     730: bb 0f        	lsl	r27
+     732: 5f 2c        	mov	r5, r15
+     734: 55 1c        	rol	r5
+     736: bb 0f        	lsl	r27
+     738: 55 1c        	rol	r5
+     73a: bb 0f        	lsl	r27
+     73c: 55 1c        	rol	r5
+     73e: 4b 2e        	mov	r4, r27
+     740: 38 2e        	mov	r3, r24
+     742: 28 2e        	mov	r2, r24
+     744: 81 2d        	mov	r24, r1
+     746: 8f 87        	std	Y+15, r24
+     748: b9 2d        	mov	r27, r9
+     74a: b2 95        	swap	r27
+     74c: bf 70        	andi	r27, 0xf
+     74e: 8c 2d        	mov	r24, r12
+     750: 82 95        	swap	r24
+     752: b8 27        	eor	r27, r24
+     754: 8f 70        	andi	r24, 0xf
+     756: b8 27        	eor	r27, r24
+     758: bd 87        	std	Y+13, r27
+     75a: bd 2d        	mov	r27, r13
+     75c: b2 95        	swap	r27
+     75e: 8b 27        	eor	r24, r27
+     760: bf 70        	andi	r27, 0xf
+     762: 8b 27        	eor	r24, r27
+     764: b6 95        	lsr	r27
+     766: 87 95        	ror	r24
+     768: 8e 87        	std	Y+14, r24
+     76a: 8d 85        	ldd	r24, Y+13
+     76c: 87 95        	ror	r24
+     76e: 88 2e        	mov	r8, r24
+     770: 8e 85        	ldd	r24, Y+14
+     772: 98 2e        	mov	r9, r24
+     774: 8f 85        	ldd	r24, Y+15
+     776: cb 2e        	mov	r12, r27
+     778: d8 2e        	mov	r13, r24
+     77a: 82 28        	or	r8, r2
+     77c: 93 28        	or	r9, r3
+     77e: c4 28        	or	r12, r4
+     780: d5 28        	or	r13, r5
+     782: 51 2c        	mov	r5, r1
+     784: 8f 2d        	mov	r24, r15
+     786: 82 95        	swap	r24
+     788: 8f 70        	andi	r24, 0xf
+     78a: b9 2f        	mov	r27, r25
+     78c: b2 95        	swap	r27
+     78e: 8b 27        	eor	r24, r27
+     790: bf 70        	andi	r27, 0xf
+     792: 8b 27        	eor	r24, r27
+     794: a2 95        	swap	r26
+     796: ba 27        	eor	r27, r26
+     798: af 70        	andi	r26, 0xf
+     79a: ba 27        	eor	r27, r26
+     79c: a6 95        	lsr	r26
+     79e: b7 95        	ror	r27
+     7a0: 87 95        	ror	r24
+     7a2: e8 2e        	mov	r14, r24
+     7a4: 88 89        	ldd	r24, Y+16
+     7a6: 99 89        	ldd	r25, Y+17
+     7a8: fb 2e        	mov	r15, r27
+     7aa: b5 2d        	mov	r27, r5
+     7ac: 88 0d        	add	r24, r8
+     7ae: 99 1d        	adc	r25, r9
+     7b0: 2c 1d        	adc	r18, r12
+     7b2: 3d 1d        	adc	r19, r13
+     7b4: 4e 1d        	adc	r20, r14
+     7b6: 5f 1d        	adc	r21, r15
+     7b8: 6a 1f        	adc	r22, r26
+     7ba: 7b 1f        	adc	r23, r27
+     7bc: a1 2d        	mov	r26, r1
+     7be: c1 2e        	mov	r12, r17
+     7c0: c6 94        	lsr	r12
+     7c2: da 2e        	mov	r13, r26
+     7c4: ea 2e        	mov	r14, r26
+     7c6: fa 2e        	mov	r15, r26
+     7c8: 91 2c        	mov	r9, r1
+     7ca: af 2f        	mov	r26, r31
+     7cc: a6 95        	lsr	r26
+     7ce: fe 2f        	mov	r31, r30
+     7d0: f7 95        	ror	r31
+     7d2: a7 2d        	mov	r26, r7
+     7d4: a7 95        	ror	r26
+     7d6: b6 2d        	mov	r27, r6
+     7d8: b7 95        	ror	r27
+     7da: 97 94        	ror	r9
+     7dc: ea 2f        	mov	r30, r26
+     7de: a9 2d        	mov	r26, r9
+     7e0: ac 29        	or	r26, r12
+     7e2: bd 29        	or	r27, r13
+     7e4: ee 29        	or	r30, r14
+     7e6: ff 29        	or	r31, r15
+     7e8: d1 2c        	mov	r13, r1
+     7ea: f1 2e        	mov	r15, r17
+     7ec: f6 94        	lsr	r15
+     7ee: 10 2f        	mov	r17, r16
+     7f0: 17 95        	ror	r17
+     7f2: eb 2c        	mov	r14, r11
+     7f4: e7 94        	ror	r14
+     7f6: fa 2c        	mov	r15, r10
+     7f8: f7 94        	ror	r15
+     7fa: d7 94        	ror	r13
+     7fc: 0e 2d        	mov	r16, r14
+     7fe: ed 2c        	mov	r14, r13
+     800: 8e 19        	sub	r24, r14
+     802: 9f 09        	sbc	r25, r15
+     804: 20 0b        	sbc	r18, r16
+     806: 31 0b        	sbc	r19, r17
+     808: 4a 0b        	sbc	r20, r26
+     80a: 5b 0b        	sbc	r21, r27
+     80c: 6e 0b        	sbc	r22, r30
+     80e: 7f 0b        	sbc	r23, r31
+     810: 79 a7        	std	Y+41, r23
+     812: 68 a7        	std	Y+40, r22
+     814: 5f a3        	std	Y+39, r21
+     816: 4e a3        	std	Y+38, r20
+     818: 3d a3        	std	Y+37, r19
+     81a: 2c a3        	std	Y+36, r18
+     81c: 9b a3        	std	Y+35, r25
+     81e: 8a a3        	std	Y+34, r24
+     820: 2a a1        	ldd	r18, Y+34
+     822: 3b a1        	ldd	r19, Y+35
+     824: 3b 8b        	std	Y+19, r19
+     826: 2a 8b        	std	Y+18, r18
+     828: 4c a1        	ldd	r20, Y+36
+     82a: 5d a1        	ldd	r21, Y+37
+     82c: 5d 8b        	std	Y+21, r21
+     82e: 4c 8b        	std	Y+20, r20
+     830: 6e a1        	ldd	r22, Y+38
+     832: 7f a1        	ldd	r23, Y+39
+     834: 7f 8b        	std	Y+23, r23
+     836: 6e 8b        	std	Y+22, r22
+     838: 88 a5        	ldd	r24, Y+40
+     83a: 99 a5        	ldd	r25, Y+41
+     83c: 99 8f        	std	Y+25, r25
+     83e: 88 8f        	std	Y+24, r24
+     840: cc a4        	ldd	r12, Y+44
+     842: dd a4        	ldd	r13, Y+45
+     844: ee a4        	ldd	r14, Y+46
+     846: ff a4        	ldd	r15, Y+47
+     848: 08 a9        	ldd	r16, Y+48
+     84a: 19 a9        	ldd	r17, Y+49
+     84c: ea a5        	ldd	r30, Y+42
+     84e: fb a5        	ldd	r31, Y+43
+     850: e1 60        	ori	r30, 0x1
+     852: 5f 01        	movw	r10, r30
+     854: 0e 94 00 00  	call	0x0
+     858: f9 01        	movw	r30, r18
+     85a: 2a 89        	ldd	r18, Y+18
+     85c: 3b 89        	ldd	r19, Y+19
+     85e: fb 8f        	std	Y+27, r31
+     860: ea 8f        	std	Y+26, r30
+     862: fa 01        	movw	r30, r20
+     864: 4c 89        	ldd	r20, Y+20
+     866: 5d 89        	ldd	r21, Y+21
+     868: fd 8f        	std	Y+29, r31
+     86a: ec 8f        	std	Y+28, r30
+     86c: fb 01        	movw	r30, r22
+     86e: 6e 89        	ldd	r22, Y+22
+     870: 7f 89        	ldd	r23, Y+23
+     872: ff 8f        	std	Y+31, r31
+     874: ee 8f        	std	Y+30, r30
+     876: fc 01        	movw	r30, r24
+     878: 88 8d        	ldd	r24, Y+24
+     87a: 99 8d        	ldd	r25, Y+25
+     87c: f9 a3        	std	Y+33, r31
+     87e: e8 a3        	std	Y+32, r30
+     880: a3 e4        	ldi	r26, 0x43
+     882: b2 e4        	ldi	r27, 0x42
+     884: ef e0        	ldi	r30, 0xf
+     886: f0 e0        	ldi	r31, 0x0
+     888: 00 e0        	ldi	r16, 0x0
+     88a: 10 e0        	ldi	r17, 0x0
+     88c: 5d 01        	movw	r10, r26
+     88e: 6f 01        	movw	r12, r30
+     890: 78 01        	movw	r14, r16
+     892: 0e 94 00 00  	call	0x0
+     896: 79 01        	movw	r14, r18
+     898: 2a 8d        	ldd	r18, Y+26
+     89a: 3b 8d        	ldd	r19, Y+27
+     89c: 8a 01        	movw	r16, r20
+     89e: 4c 8d        	ldd	r20, Y+28
+     8a0: 5d 8d        	ldd	r21, Y+29
+     8a2: db 01        	movw	r26, r22
+     8a4: 6e 8d        	ldd	r22, Y+30
+     8a6: 7f 8d        	ldd	r23, Y+31
+     8a8: fc 01        	movw	r30, r24
+     8aa: 88 a1        	ldd	r24, Y+32
+     8ac: 99 a1        	ldd	r25, Y+33
+     8ae: 2e 0d        	add	r18, r14
+     8b0: 3f 1d        	adc	r19, r15
+     8b2: 40 1f        	adc	r20, r16
+     8b4: 51 1f        	adc	r21, r17
+     8b6: 6a 1f        	adc	r22, r26
+     8b8: 7b 1f        	adc	r23, r27
+     8ba: 8e 1f        	adc	r24, r30
+     8bc: 9f 1f        	adc	r25, r31
+     8be: e9 96        	adiw	r28, 0x39
+     8c0: 0f b6        	in	r0, 0x3f
+     8c2: f8 94        	cli
+     8c4: de bf        	out	0x3e, r29
+     8c6: 0f be        	out	0x3f, r0
+     8c8: cd bf        	out	0x3d, r28
+     8ca: df 91        	pop	r29
+     8cc: cf 91        	pop	r28
+     8ce: 1f 91        	pop	r17
+     8d0: 0f 91        	pop	r16
+     8d2: ff 90        	pop	r15
+     8d4: ef 90        	pop	r14
+     8d6: df 90        	pop	r13
+     8d8: cf 90        	pop	r12
+     8da: bf 90        	pop	r11
+     8dc: af 90        	pop	r10
+     8de: 9f 90        	pop	r9
+     8e0: 8f 90        	pop	r8
+     8e2: 7f 90        	pop	r7
+     8e4: 6f 90        	pop	r6
+     8e6: 5f 90        	pop	r5
+     8e8: 4f 90        	pop	r4
+     8ea: 3f 90        	pop	r3
+     8ec: 2f 90        	pop	r2
+     8ee: 08 95        	ret
+
+000008f0 <sdiv>:
+     8f0: cf 93        	push	r28
+     8f2: df 93        	push	r29
+     8f4: cd b7        	in	r28, 0x3d
+     8f6: de b7        	in	r29, 0x3e
+     8f8: 28 97        	sbiw	r28, 0x8
+     8fa: 0f b6        	in	r0, 0x3f
+     8fc: f8 94        	cli
+     8fe: de bf        	out	0x3e, r29
+     900: 0f be        	out	0x3f, r0
+     902: cd bf        	out	0x3d, r28
+     904: 98 87        	std	Y+8, r25
+     906: 8f 83        	std	Y+7, r24
+     908: 7e 83        	std	Y+6, r23
+     90a: 6d 83        	std	Y+5, r22
+     90c: 2d 81        	ldd	r18, Y+5
+     90e: 3e 81        	ldd	r19, Y+6
+     910: 92 2f        	mov	r25, r18
+     912: 83 2f        	mov	r24, r19
+     914: 91 15        	cp	r25, r1
+     916: 81 05        	cpc	r24, r1
+     918: f9 f3        	breq	.-2
+     91a: ff cf        	rjmp	.-2
+     91c: 8f 81        	ldd	r24, Y+7
+     91e: 98 85        	ldd	r25, Y+8
+     920: 6d 81        	ldd	r22, Y+5
+     922: 7e 81        	ldd	r23, Y+6
+     924: 0e 94 00 00  	call	0x0
+     928: 7a 83        	std	Y+2, r23
+     92a: 69 83        	std	Y+1, r22
+     92c: 9c 01        	movw	r18, r24
+     92e: 89 81        	ldd	r24, Y+1
+     930: 9a 81        	ldd	r25, Y+2
+     932: 82 0f        	add	r24, r18
+     934: 93 1f        	adc	r25, r19
+     936: 9c 83        	std	Y+4, r25
+     938: 8b 83        	std	Y+3, r24
+     93a: ff cf        	rjmp	.-2
+     93c: 80 e0        	ldi	r24, 0x0
+     93e: 90 e0        	ldi	r25, 0x0
+     940: 9c 83        	std	Y+4, r25
+     942: 8b 83        	std	Y+3, r24
+     944: ff cf        	rjmp	.-2
+     946: 8b 81        	ldd	r24, Y+3
+     948: 9c 81        	ldd	r25, Y+4
+     94a: 28 96        	adiw	r28, 0x8
+     94c: 0f b6        	in	r0, 0x3f
+     94e: f8 94        	cli
+     950: de bf        	out	0x3e, r29
+     952: 0f be        	out	0x3f, r0
+     954: cd bf        	out	0x3d, r28
+     956: df 91        	pop	r29
+     958: cf 91        	pop	r28
+     95a: 08 95        	ret
+
+0000095c <fmath>:
+     95c: cf 93        	push	r28
+     95e: df 93        	push	r29
+     960: cd b7        	in	r28, 0x3d
+     962: de b7        	in	r29, 0x3e
+     964: a4 97        	sbiw	r28, 0x24
+     966: 0f b6        	in	r0, 0x3f
+     968: f8 94        	cli
+     96a: de bf        	out	0x3e, r29
+     96c: 0f be        	out	0x3f, r0
+     96e: cd bf        	out	0x3d, r28
+     970: 9c a3        	std	Y+36, r25
+     972: 8b a3        	std	Y+35, r24
+     974: 7a a3        	std	Y+34, r23
+     976: 69 a3        	std	Y+33, r22
+     978: 58 a3        	std	Y+32, r21
+     97a: 4f 8f        	std	Y+31, r20
+     97c: 3e 8f        	std	Y+30, r19
+     97e: 2d 8f        	std	Y+29, r18
+     980: 1c 8f        	std	Y+28, r17
+     982: 0b 8f        	std	Y+27, r16
+     984: 89 a1        	ldd	r24, Y+33
+     986: 9a a1        	ldd	r25, Y+34
+     988: 9e 87        	std	Y+14, r25
+     98a: 8d 87        	std	Y+13, r24
+     98c: 8b a1        	ldd	r24, Y+35
+     98e: 9c a1        	ldd	r25, Y+36
+     990: 98 8b        	std	Y+16, r25
+     992: 8f 87        	std	Y+15, r24
+     994: 8d 8d        	ldd	r24, Y+29
+     996: 9e 8d        	ldd	r25, Y+30
+     998: 9a 87        	std	Y+10, r25
+     99a: 89 87        	std	Y+9, r24
+     99c: 8f 8d        	ldd	r24, Y+31
+     99e: 98 a1        	ldd	r25, Y+32
+     9a0: 9c 87        	std	Y+12, r25
+     9a2: 8b 87        	std	Y+11, r24
+     9a4: 6b 8d        	ldd	r22, Y+27
+     9a6: 7c 8d        	ldd	r23, Y+28
+     9a8: cb 01        	movw	r24, r22
+     9aa: 99 0f        	lsl	r25
+     9ac: 99 0b        	sbc	r25, r25
+     9ae: 89 2f        	mov	r24, r25
+     9b0: 0e 94 00 00  	call	0x0
+     9b4: 20 e0        	ldi	r18, 0x0
+     9b6: 30 e0        	ldi	r19, 0x0
+     9b8: 3e 8b        	std	Y+22, r19
+     9ba: 2d 8b        	std	Y+21, r18
+     9bc: 40 e4        	ldi	r20, 0x40
+     9be: 50 e4        	ldi	r21, 0x40
+     9c0: 0e 94 00 00  	call	0x0
+     9c4: 29 85        	ldd	r18, Y+9
+     9c6: 3a 85        	ldd	r19, Y+10
+     9c8: 4b 85        	ldd	r20, Y+11
+     9ca: 5c 85        	ldd	r21, Y+12
+     9cc: fb 01        	movw	r30, r22
+     9ce: 6d 85        	ldd	r22, Y+13
+     9d0: 7e 85        	ldd	r23, Y+14
+     9d2: fa 8b        	std	Y+18, r31
+     9d4: e9 8b        	std	Y+17, r30
+     9d6: fc 01        	movw	r30, r24
+     9d8: 8f 85        	ldd	r24, Y+15
+     9da: 98 89        	ldd	r25, Y+16
+     9dc: fc 8b        	std	Y+20, r31
+     9de: eb 8b        	std	Y+19, r30
+     9e0: 0e 94 00 00  	call	0x0
+     9e4: 29 89        	ldd	r18, Y+17
+     9e6: 3a 89        	ldd	r19, Y+18
+     9e8: 4b 89        	ldd	r20, Y+19
+     9ea: 5c 89        	ldd	r21, Y+20
+     9ec: 0e 94 00 00  	call	0x0
+     9f0: 2d 89        	ldd	r18, Y+21
+     9f2: 3e 89        	ldd	r19, Y+22
+     9f4: 9a 8f        	std	Y+26, r25
+     9f6: 89 8f        	std	Y+25, r24
+     9f8: 78 8f        	std	Y+24, r23
+     9fa: 6f 8b        	std	Y+23, r22
+     9fc: 6f 89        	ldd	r22, Y+23
+     9fe: 78 8d        	ldd	r23, Y+24
+     a00: 89 8d        	ldd	r24, Y+25
+     a02: 9a 8d        	ldd	r25, Y+26
+     a04: 48 ec        	ldi	r20, 0xc8
+     a06: 52 e4        	ldi	r21, 0x42
+     a08: 0e 94 00 00  	call	0x0
+     a0c: 98 2f        	mov	r25, r24
+     a0e: 81 2d        	mov	r24, r1
+     a10: 89 17        	cp	r24, r25
+     a12: fc f3        	brlt	.-2
+     a14: ff cf        	rjmp	.-2
+     a16: 8f 89        	ldd	r24, Y+23
+     a18: 98 8d        	ldd	r25, Y+24
+     a1a: 9e 83        	std	Y+6, r25
+     a1c: 8d 83        	std	Y+5, r24
+     a1e: 89 8d        	ldd	r24, Y+25
+     a20: 9a 8d        	ldd	r25, Y+26
+     a22: 98 87        	std	Y+8, r25
+     a24: 8f 83        	std	Y+7, r24
+     a26: 89 a1        	ldd	r24, Y+33
+     a28: 9a a1        	ldd	r25, Y+34
+     a2a: 9a 83        	std	Y+2, r25
+     a2c: 89 83        	std	Y+1, r24
+     a2e: 8b a1        	ldd	r24, Y+35
+     a30: 9c a1        	ldd	r25, Y+36
+     a32: 9c 83        	std	Y+4, r25
+     a34: 8b 83        	std	Y+3, r24
+     a36: 6d 8d        	ldd	r22, Y+29
+     a38: 7e 8d        	ldd	r23, Y+30
+     a3a: 8f 8d        	ldd	r24, Y+31
+     a3c: 98 a1        	ldd	r25, Y+32
+     a3e: 20 e0        	ldi	r18, 0x0
+     a40: 30 e0        	ldi	r19, 0x0
+     a42: 40 e8        	ldi	r20, 0x80
+     a44: 5f e3        	ldi	r21, 0x3f
+     a46: 0e 94 00 00  	call	0x0
+     a4a: 9b 01        	movw	r18, r22
+     a4c: 69 81        	ldd	r22, Y+1
+     a4e: 7a 81        	ldd	r23, Y+2
+     a50: ac 01        	movw	r20, r24
+     a52: 8b 81        	ldd	r24, Y+3
+     a54: 9c 81        	ldd	r25, Y+4
+     a56: 0e 94 00 00  	call	0x0
+     a5a: 9b 01        	movw	r18, r22
+     a5c: 6d 81        	ldd	r22, Y+5
+     a5e: 7e 81        	ldd	r23, Y+6
+     a60: ac 01        	movw	r20, r24
+     a62: 8f 81        	ldd	r24, Y+7
+     a64: 98 85        	ldd	r25, Y+8
+     a66: 0e 94 00 00  	call	0x0
+     a6a: 9a 8f        	std	Y+26, r25
+     a6c: 89 8f        	std	Y+25, r24
+     a6e: 78 8f        	std	Y+24, r23
+     a70: 6f 8b        	std	Y+23, r22
+     a72: ff cf        	rjmp	.-2
+     a74: 89 8d        	ldd	r24, Y+25
+     a76: 9a 8d        	ldd	r25, Y+26
+     a78: 6f 89        	ldd	r22, Y+23
+     a7a: 78 8d        	ldd	r23, Y+24
+     a7c: 0e 94 00 00  	call	0x0
+     a80: 20 e0        	ldi	r18, 0x0
+     a82: 30 e0        	ldi	r19, 0x0
+     a84: 40 e0        	ldi	r20, 0x0
+     a86: 5f e3        	ldi	r21, 0x3f
+     a88: 0e 94 00 00  	call	0x0
+     a8c: a4 96        	adiw	r28, 0x24
+     a8e: 0f b6        	in	r0, 0x3f
+     a90: f8 94        	cli
+     a92: de bf        	out	0x3e, r29
+     a94: 0f be        	out	0x3f, r0
+     a96: cd bf        	out	0x3d, r28
+     a98: df 91        	pop	r29
+     a9a: cf 91        	pop	r28
+     a9c: 08 95        	ret
+
+00000a9e <fconv>:
+     a9e: cf 93        	push	r28
+     aa0: df 93        	push	r29
+     aa2: cd b7        	in	r28, 0x3d
+     aa4: de b7        	in	r29, 0x3e
+     aa6: 2e 97        	sbiw	r28, 0xe
+     aa8: 0f b6        	in	r0, 0x3f
+     aaa: f8 94        	cli
+     aac: de bf        	out	0x3e, r29
+     aae: 0f be        	out	0x3f, r0
+     ab0: cd bf        	out	0x3d, r28
+     ab2: 9e 87        	std	Y+14, r25
+     ab4: 8d 87        	std	Y+13, r24
+     ab6: 7c 87        	std	Y+12, r23
+     ab8: 6b 87        	std	Y+11, r22
+     aba: 6d 85        	ldd	r22, Y+13
+     abc: 7e 85        	ldd	r23, Y+14
+     abe: cb 01        	movw	r24, r22
+     ac0: 99 0f        	lsl	r25
+     ac2: 99 0b        	sbc	r25, r25
+     ac4: 89 2f        	mov	r24, r25
+     ac6: 0e 94 00 00  	call	0x0
+     aca: 7c 83        	std	Y+4, r23
+     acc: 6b 83        	std	Y+3, r22
+     ace: 9e 83        	std	Y+6, r25
+     ad0: 8d 83        	std	Y+5, r24
+     ad2: 6b 85        	ldd	r22, Y+11
+     ad4: 7c 85        	ldd	r23, Y+12
+     ad6: 80 e0        	ldi	r24, 0x0
+     ad8: 90 e0        	ldi	r25, 0x0
+     ada: 9a 83        	std	Y+2, r25
+     adc: 89 83        	std	Y+1, r24
+     ade: 0e 94 00 00  	call	0x0
+     ae2: 29 81        	ldd	r18, Y+1
+     ae4: 3a 81        	ldd	r19, Y+2
+     ae6: ab 01        	movw	r20, r22
+     ae8: 6b 81        	ldd	r22, Y+3
+     aea: 7c 81        	ldd	r23, Y+4
+     aec: 58 87        	std	Y+8, r21
+     aee: 4f 83        	std	Y+7, r20
+     af0: ac 01        	movw	r20, r24
+     af2: 8d 81        	ldd	r24, Y+5
+     af4: 9e 81        	ldd	r25, Y+6
+     af6: 5a 87        	std	Y+10, r21
+     af8: 49 87        	std	Y+9, r20
+     afa: 40 ec        	ldi	r20, 0xc0
+     afc: 5f e3        	ldi	r21, 0x3f
+     afe: 0e 94 00 00  	call	0x0
+     b02: 2f 81        	ldd	r18, Y+7
+     b04: 38 85        	ldd	r19, Y+8
+     b06: 49 85        	ldd	r20, Y+9
+     b08: 5a 85        	ldd	r21, Y+10
+     b0a: 0e 94 00 00  	call	0x0
+     b0e: 2e 96        	adiw	r28, 0xe
+     b10: 0f b6        	in	r0, 0x3f
+     b12: f8 94        	cli
+     b14: de bf        	out	0x3e, r29
+     b16: 0f be        	out	0x3f, r0
+     b18: cd bf        	out	0x3d, r28
+     b1a: df 91        	pop	r29
+     b1c: cf 91        	pop	r28
+     b1e: 08 95        	ret
+
+00000b20 <mem>:
+     b20: cf 93        	push	r28
+     b22: df 93        	push	r29
+     b24: cd b7        	in	r28, 0x3d
+     b26: de b7        	in	r29, 0x3e
+     b28: 2c 97        	sbiw	r28, 0xc
+     b2a: 0f b6        	in	r0, 0x3f
+     b2c: f8 94        	cli
+     b2e: de bf        	out	0x3e, r29
+     b30: 0f be        	out	0x3f, r0
+     b32: cd bf        	out	0x3d, r28
+     b34: 9c 87        	std	Y+12, r25
+     b36: 8b 87        	std	Y+11, r24
+     b38: 7a 87        	std	Y+10, r23
+     b3a: 69 87        	std	Y+9, r22
+     b3c: 58 87        	std	Y+8, r21
+     b3e: 4f 83        	std	Y+7, r20
+     b40: 3e 83        	std	Y+6, r19
+     b42: 2d 83        	std	Y+5, r18
+     b44: 89 85        	ldd	r24, Y+9
+     b46: ab 85        	ldd	r26, Y+11
+     b48: bc 85        	ldd	r27, Y+12
+     b4a: 8c 93        	st	X, r24
+     b4c: 89 85        	ldd	r24, Y+9
+     b4e: 9a 85        	ldd	r25, Y+10
+     b50: eb 85        	ldd	r30, Y+11
+     b52: fc 85        	ldd	r31, Y+12
+     b54: 93 83        	std	Z+3, r25
+     b56: 82 83        	std	Z+2, r24
+     b58: 8d 81        	ldd	r24, Y+5
+     b5a: 9e 81        	ldd	r25, Y+6
+     b5c: 2f 81        	ldd	r18, Y+7
+     b5e: 38 85        	ldd	r19, Y+8
+     b60: eb 85        	ldd	r30, Y+11
+     b62: fc 85        	ldd	r31, Y+12
+     b64: fa 83        	std	Y+2, r31
+     b66: e9 83        	std	Y+1, r30
+     b68: 37 83        	std	Z+7, r19
+     b6a: 26 83        	std	Z+6, r18
+     b6c: e9 81        	ldd	r30, Y+1
+     b6e: fa 81        	ldd	r31, Y+2
+     b70: 95 83        	std	Z+5, r25
+     b72: 84 83        	std	Z+4, r24
+     b74: eb 85        	ldd	r30, Y+11
+     b76: fc 85        	ldd	r31, Y+12
+     b78: 81 81        	ldd	r24, Z+1
+     b7a: 99 27        	clr	r25
+     b7c: eb 85        	ldd	r30, Y+11
+     b7e: fc 85        	ldd	r31, Y+12
+     b80: 23 81        	ldd	r18, Z+3
+     b82: 33 27        	clr	r19
+     b84: 82 0f        	add	r24, r18
+     b86: 93 1f        	adc	r25, r19
+     b88: eb 85        	ldd	r30, Y+11
+     b8a: fc 85        	ldd	r31, Y+12
+     b8c: 80 87        	std	Z+8, r24
+     b8e: eb 85        	ldd	r30, Y+11
+     b90: fc 85        	ldd	r31, Y+12
+     b92: 81 85        	ldd	r24, Z+9
+     b94: 99 27        	clr	r25
+     b96: 20 e0        	ldi	r18, 0x0
+     b98: 30 e0        	ldi	r19, 0x0
+     b9a: 48 2f        	mov	r20, r24
+     b9c: 44 0f        	lsl	r20
+     b9e: 99 1f        	rol	r25
+     ba0: 82 2f        	mov	r24, r18
+     ba2: 88 1f        	rol	r24
+     ba4: 33 1f        	rol	r19
+     ba6: 44 0f        	lsl	r20
+     ba8: 99 1f        	rol	r25
+     baa: 88 1f        	rol	r24
+     bac: 33 1f        	rol	r19
+     bae: 28 2f        	mov	r18, r24
+     bb0: 84 2f        	mov	r24, r20
+     bb2: ed 81        	ldd	r30, Y+5
+     bb4: fe 81        	ldd	r31, Y+6
+     bb6: ef 70        	andi	r30, 0xf
+     bb8: f0 70        	andi	r31, 0x0
+     bba: ee 0f        	lsl	r30
+     bbc: ff 1f        	rol	r31
+     bbe: ee 0f        	lsl	r30
+     bc0: ff 1f        	rol	r31
+     bc2: af 01        	movw	r20, r30
+     bc4: 40 50        	subi	r20, 0x0
+     bc6: 50 40        	sbci	r21, 0x0
+     bc8: 5c 83        	std	Y+4, r21
+     bca: 4b 83        	std	Y+3, r20
+     bcc: e0 50        	subi	r30, 0x0
+     bce: f0 40        	sbci	r31, 0x0
+     bd0: 31 83        	std	Z+1, r19
+     bd2: 20 83        	std	Z+0, r18
+     bd4: eb 81        	ldd	r30, Y+3
+     bd6: fc 81        	ldd	r31, Y+4
+     bd8: 91 83        	std	Z+1, r25
+     bda: 80 83        	std	Z+0, r24
+     bdc: 2c 96        	adiw	r28, 0xc
+     bde: 0f b6        	in	r0, 0x3f
+     be0: f8 94        	cli
+     be2: de bf        	out	0x3e, r29
+     be4: 0f be        	out	0x3f, r0
+     be6: cd bf        	out	0x3d, r28
+     be8: df 91        	pop	r29
+     bea: cf 91        	pop	r28
+     bec: 08 95        	ret
+
+00000bee <indirect>:
+     bee: ef 92        	push	r14
+     bf0: ff 92        	push	r15
+     bf2: 0f 93        	push	r16
+     bf4: 1f 93        	push	r17
+     bf6: cf 93        	push	r28
+     bf8: df 93        	push	r29
+     bfa: cd b7        	in	r28, 0x3d
+     bfc: de b7        	in	r29, 0x3e
+     bfe: 2a 97        	sbiw	r28, 0xa
+     c00: 0f b6        	in	r0, 0x3f
+     c02: f8 94        	cli
+     c04: de bf        	out	0x3e, r29
+     c06: 0f be        	out	0x3f, r0
+     c08: cd bf        	out	0x3d, r28
+     c0a: 9a 87        	std	Y+10, r25
+     c0c: 89 87        	std	Y+9, r24
+     c0e: 78 87        	std	Y+8, r23
+     c10: 6f 83        	std	Y+7, r22
+     c12: 5e 83        	std	Y+6, r21
+     c14: 4d 83        	std	Y+5, r20
+     c16: e9 85        	ldd	r30, Y+9
+     c18: fa 85        	ldd	r31, Y+10
+     c1a: 6d 81        	ldd	r22, Y+5
+     c1c: 7e 81        	ldd	r23, Y+6
+     c1e: 8f 81        	ldd	r24, Y+7
+     c20: 98 85        	ldd	r25, Y+8
+     c22: 9b 01        	movw	r18, r22
+     c24: 2f 5f        	subi	r18, 0xff
+     c26: 3f 4f        	sbci	r19, 0xff
+     c28: ac 01        	movw	r20, r24
+     c2a: 4f 4f        	sbci	r20, 0xff
+     c2c: 5f 4f        	sbci	r21, 0xff
+     c2e: db 01        	movw	r26, r22
+     c30: ae 5f        	subi	r26, 0xfe
+     c32: bf 4f        	sbci	r27, 0xff
+     c34: 8c 01        	movw	r16, r24
+     c36: 0f 4f        	sbci	r16, 0xff
+     c38: 1f 4f        	sbci	r17, 0xff
+     c3a: 7d 01        	movw	r14, r26
+     c3c: 09 95        	icall
+     c3e: 7a 83        	std	Y+2, r23
+     c40: 69 83        	std	Y+1, r22
+     c42: 9c 83        	std	Y+4, r25
+     c44: 8b 83        	std	Y+3, r24
+     c46: 8f 81        	ldd	r24, Y+7
+     c48: 98 85        	ldd	r25, Y+8
+     c4a: 6d 81        	ldd	r22, Y+5
+     c4c: 7e 81        	ldd	r23, Y+6
+     c4e: 22 e0        	ldi	r18, 0x2
+     c50: 30 e0        	ldi	r19, 0x0
+     c52: e3 e0        	ldi	r30, 0x3
+     c54: f0 e0        	ldi	r31, 0x0
+     c56: 00 e0        	ldi	r16, 0x0
+     c58: 10 e0        	ldi	r17, 0x0
+     c5a: a8 01        	movw	r20, r16
+     c5c: 7f 01        	movw	r14, r30
+     c5e: 0e 94 00 00  	call	0x0
+     c62: ab 01        	movw	r20, r22
+     c64: 69 81        	ldd	r22, Y+1
+     c66: 7a 81        	ldd	r23, Y+2
+     c68: 9c 01        	movw	r18, r24
+     c6a: 8b 81        	ldd	r24, Y+3
+     c6c: 9c 81        	ldd	r25, Y+4
+     c6e: 64 0f        	add	r22, r20
+     c70: 75 1f        	adc	r23, r21
+     c72: 82 1f        	adc	r24, r18
+     c74: 93 1f        	adc	r25, r19
+     c76: 2a 96        	adiw	r28, 0xa
+     c78: 0f b6        	in	r0, 0x3f
+     c7a: f8 94        	cli
+     c7c: de bf        	out	0x3e, r29
+     c7e: 0f be        	out	0x3f, r0
+     c80: cd bf        	out	0x3d, r28
+     c82: df 91        	pop	r29
+     c84: cf 91        	pop	r28
+     c86: 1f 91        	pop	r17
+     c88: 0f 91        	pop	r16
+     c8a: ff 90        	pop	r15
+     c8c: ef 90        	pop	r14
+     c8e: 08 95        	ret
+
+00000c90 <recurse>:
+     c90: cf 93        	push	r28
+     c92: df 93        	push	r29
+     c94: cd b7        	in	r28, 0x3d
+     c96: de b7        	in	r29, 0x3e
+     c98: 2e 97        	sbiw	r28, 0xe
+     c9a: 0f b6        	in	r0, 0x3f
+     c9c: f8 94        	cli
+     c9e: de bf        	out	0x3e, r29
+     ca0: 0f be        	out	0x3f, r0
+     ca2: cd bf        	out	0x3d, r28
+     ca4: 9e 87        	std	Y+14, r25
+     ca6: 8d 87        	std	Y+13, r24
+     ca8: 7c 87        	std	Y+12, r23
+     caa: 6b 87        	std	Y+11, r22
+     cac: 2d 85        	ldd	r18, Y+13
+     cae: 3e 85        	ldd	r19, Y+14
+     cb0: 8b 85        	ldd	r24, Y+11
+     cb2: 9c 85        	ldd	r25, Y+12
+     cb4: 68 2f        	mov	r22, r24
+     cb6: 40 e0        	ldi	r20, 0x0
+     cb8: 50 e0        	ldi	r21, 0x0
+     cba: 81 2d        	mov	r24, r1
+     cbc: 89 87        	std	Y+9, r24
+     cbe: 81 e0        	ldi	r24, 0x1
+     cc0: 62 30        	cpi	r22, 0x2
+     cc2: 91 05        	cpc	r25, r1
+     cc4: 24 07        	cpc	r18, r20
+     cc6: 35 07        	cpc	r19, r21
+     cc8: 8a 87        	std	Y+10, r24
+     cca: fc f7        	brge	.-2
+     ccc: ff cf        	rjmp	.-2
+     cce: 8a 85        	ldd	r24, Y+10
+     cd0: 81 70        	andi	r24, 0x1
+     cd2: 80 30        	cpi	r24, 0x0
+     cd4: f9 f7        	brne	.-2
+     cd6: ff cf        	rjmp	.-2
+     cd8: ff cf        	rjmp	.-2
+     cda: 89 85        	ldd	r24, Y+9
+     cdc: 8a 87        	std	Y+10, r24
+     cde: ff cf        	rjmp	.-2
+     ce0: 80 e0        	ldi	r24, 0x0
+     ce2: 90 e0        	ldi	r25, 0x0
+     ce4: 61 e0        	ldi	r22, 0x1
+     ce6: 70 e0        	ldi	r23, 0x0
+     ce8: 7e 83        	std	Y+6, r23
+     cea: 6d 83        	std	Y+5, r22
+     cec: 98 87        	std	Y+8, r25
+     cee: 8f 83        	std	Y+7, r24
+     cf0: ff cf        	rjmp	.-2
+     cf2: 6b 85        	ldd	r22, Y+11
+     cf4: 7c 85        	ldd	r23, Y+12
+     cf6: 7a 83        	std	Y+2, r23
+     cf8: 69 83        	std	Y+1, r22
+     cfa: 8d 85        	ldd	r24, Y+13
+     cfc: 9e 85        	ldd	r25, Y+14
+     cfe: 9c 83        	std	Y+4, r25
+     d00: 8b 83        	std	Y+3, r24
+     d02: 61 50        	subi	r22, 0x1
+     d04: 70 40        	sbci	r23, 0x0
+     d06: 80 40        	sbci	r24, 0x0
+     d08: 90 40        	sbci	r25, 0x0
+     d0a: 0e 94 00 00  	call	0x0
+     d0e: 9b 01        	movw	r18, r22
+     d10: 69 81        	ldd	r22, Y+1
+     d12: 7a 81        	ldd	r23, Y+2
+     d14: ac 01        	movw	r20, r24
+     d16: 8b 81        	ldd	r24, Y+3
+     d18: 9c 81        	ldd	r25, Y+4
+     d1a: 0e 94 00 00  	call	0x0
+     d1e: 7e 83        	std	Y+6, r23
+     d20: 6d 83        	std	Y+5, r22
+     d22: 98 87        	std	Y+8, r25
+     d24: 8f 83        	std	Y+7, r24
+     d26: ff cf        	rjmp	.-2
+     d28: 6d 81        	ldd	r22, Y+5
+     d2a: 7e 81        	ldd	r23, Y+6
+     d2c: 8f 81        	ldd	r24, Y+7
+     d2e: 98 85        	ldd	r25, Y+8
+     d30: 2e 96        	adiw	r28, 0xe
+     d32: 0f b6        	in	r0, 0x3f
+     d34: f8 94        	cli
+     d36: de bf        	out	0x3e, r29
+     d38: 0f be        	out	0x3f, r0
+     d3a: cd bf        	out	0x3d, r28
+     d3c: df 91        	pop	r29
+     d3e: cf 91        	pop	r28
+     d40: 08 95        	ret
+
+00000d42 <calls>:
+     d42: af 92        	push	r10
+     d44: bf 92        	push	r11
+     d46: cf 92        	push	r12
+     d48: df 92        	push	r13
+     d4a: ef 92        	push	r14
+     d4c: ff 92        	push	r15
+     d4e: 0f 93        	push	r16
+     d50: 1f 93        	push	r17
+     d52: cf 93        	push	r28
+     d54: df 93        	push	r29
+     d56: cd b7        	in	r28, 0x3d
+     d58: de b7        	in	r29, 0x3e
+     d5a: 2a 97        	sbiw	r28, 0xa
+     d5c: 0f b6        	in	r0, 0x3f
+     d5e: f8 94        	cli
+     d60: de bf        	out	0x3e, r29
+     d62: 0f be        	out	0x3f, r0
+     d64: cd bf        	out	0x3d, r28
+     d66: 80 e0        	ldi	r24, 0x0
+     d68: 90 e0        	ldi	r25, 0x0
+     d6a: 9a 87        	std	Y+10, r25
+     d6c: 89 87        	std	Y+9, r24
+     d6e: ff cf        	rjmp	.-2
+     d70: 29 85        	ldd	r18, Y+9
+     d72: 3a 85        	ldd	r19, Y+10
+     d74: 92 2f        	mov	r25, r18
+     d76: 83 2f        	mov	r24, r19
+     d78: 98 30        	cpi	r25, 0x8
+     d7a: 81 05        	cpc	r24, r1
+     d7c: fc f3        	brlt	.-2
+     d7e: ff cf        	rjmp	.-2
+     d80: 89 85        	ldd	r24, Y+9
+     d82: 9a 85        	ldd	r25, Y+10
+     d84: 0e 94 00 00  	call	0x0
+     d88: bc 01        	movw	r22, r24
+     d8a: cb 01        	movw	r24, r22
+     d8c: 99 0f        	lsl	r25
+     d8e: 99 0b        	sbc	r25, r25
+     d90: 89 2f        	mov	r24, r25
+     d92: 0e 94 00 00  	call	0x0
+     d96: 69 85        	ldd	r22, Y+9
+     d98: 7a 85        	ldd	r23, Y+10
+     d9a: 80 e0        	ldi	r24, 0x0
+     d9c: 90 e0        	ldi	r25, 0x0
+     d9e: 0e 94 00 00  	call	0x0
+     da2: 80 91 00 00  	lds	r24, 0x0
+     da6: 90 91 00 00  	lds	r25, 0x0
+     daa: 86 0f        	add	r24, r22
+     dac: 97 1f        	adc	r25, r23
+     dae: 90 93 00 00  	sts	0x0, r25
+     db2: 80 93 00 00  	sts	0x0, r24
+     db6: ff cf        	rjmp	.-2
+     db8: 89 85        	ldd	r24, Y+9
+     dba: 9a 85        	ldd	r25, Y+10
+     dbc: 01 96        	adiw	r24, 0x1
+     dbe: 9a 87        	std	Y+10, r25
+     dc0: 89 87        	std	Y+9, r24
+     dc2: ff cf        	rjmp	.-2
+     dc4: 40 91 00 00  	lds	r20, 0x0
+     dc8: 50 91 00 00  	lds	r21, 0x0
+     dcc: ba 01        	movw	r22, r20
+     dce: 77 0f        	lsl	r23
+     dd0: 77 0b        	sbc	r23, r23
+     dd2: 67 2f        	mov	r22, r23
+     dd4: 80 e0        	ldi	r24, 0x0
+     dd6: 90 e0        	ldi	r25, 0x0
+     dd8: 0e 94 00 00  	call	0x0
+     ddc: 0e 94 00 00  	call	0x0
+     de0: 20 91 00 00  	lds	r18, 0x0
+     de4: 30 91 00 00  	lds	r19, 0x0
+     de8: a9 01        	movw	r20, r18
+     dea: 55 0f        	lsl	r21
+     dec: 55 0b        	sbc	r21, r21
+     dee: 45 2f        	mov	r20, r21
+     df0: 85 2f        	mov	r24, r21
+     df2: 88 0f        	lsl	r24
+     df4: e8 0b        	sbc	r30, r24
+     df6: 6e 2f        	mov	r22, r30
+     df8: 7e 2f        	mov	r23, r30
+     dfa: 8e 2f        	mov	r24, r30
+     dfc: 9e 2f        	mov	r25, r30
+     dfe: ed e4        	ldi	r30, 0x4d
+     e00: f0 e0        	ldi	r31, 0x0
+     e02: 00 e0        	ldi	r16, 0x0
+     e04: 10 e0        	ldi	r17, 0x0
+     e06: 1e 83        	std	Y+6, r17
+     e08: 0d 83        	std	Y+5, r16
+     e0a: 5f 01        	movw	r10, r30
+     e0c: 68 01        	movw	r12, r16
+     e0e: 78 01        	movw	r14, r16
+     e10: 0e 94 00 00  	call	0x0
+     e14: 3a 83        	std	Y+2, r19
+     e16: 29 83        	std	Y+1, r18
+     e18: 5c 83        	std	Y+4, r21
+     e1a: 4b 83        	std	Y+3, r20
+     e1c: 69 81        	ldd	r22, Y+1
+     e1e: 7a 81        	ldd	r23, Y+2
+     e20: 8b 81        	ldd	r24, Y+3
+     e22: 9c 81        	ldd	r25, Y+4
+     e24: 0e 94 00 00  	call	0x0
+     e28: 8d 81        	ldd	r24, Y+5
+     e2a: 9e 81        	ldd	r25, Y+6
+     e2c: 60 91 00 00  	lds	r22, 0x0
+     e30: 70 91 00 00  	lds	r23, 0x0
+     e34: 67 70        	andi	r22, 0x7
+     e36: 70 70        	andi	r23, 0x0
+     e38: 0e 94 00 00  	call	0x0
+     e3c: 0e 94 00 00  	call	0x0
+     e40: 4d 81        	ldd	r20, Y+5
+     e42: 5e 81        	ldd	r21, Y+6
+     e44: 60 91 00 00  	lds	r22, 0x0
+     e48: 70 91 00 00  	lds	r23, 0x0
+     e4c: 78 87        	std	Y+8, r23
+     e4e: 6f 83        	std	Y+7, r22
+     e50: cb 01        	movw	r24, r22
+     e52: 99 0f        	lsl	r25
+     e54: 99 0b        	sbc	r25, r25
+     e56: 89 2f        	mov	r24, r25
+     e58: 29 e0        	ldi	r18, 0x9
+     e5a: 30 e0        	ldi	r19, 0x0
+     e5c: 0e 94 00 00  	call	0x0
+     e60: 9b 01        	movw	r18, r22
+     e62: 6f 81        	ldd	r22, Y+7
+     e64: 78 85        	ldd	r23, Y+8
+     e66: ac 01        	movw	r20, r24
+     e68: 80 e0        	ldi	r24, 0x0
+     e6a: 90 e0        	ldi	r25, 0x0
+     e6c: 0e 94 00 00  	call	0x0
+     e70: 2a 96        	adiw	r28, 0xa
+     e72: 0f b6        	in	r0, 0x3f
+     e74: f8 94        	cli
+     e76: de bf        	out	0x3e, r29
+     e78: 0f be        	out	0x3f, r0
+     e7a: cd bf        	out	0x3d, r28
+     e7c: df 91        	pop	r29
+     e7e: cf 91        	pop	r28
+     e80: 1f 91        	pop	r17
+     e82: 0f 91        	pop	r16
+     e84: ff 90        	pop	r15
+     e86: ef 90        	pop	r14
+     e88: df 90        	pop	r13
+     e8a: cf 90        	pop	r12
+     e8c: bf 90        	pop	r11
+     e8e: af 90        	pop	r10
+     e90: 08 95        	ret

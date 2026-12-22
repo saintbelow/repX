@@ -9,5 +9,5 @@ description = "repX's workbench: one open file behind JSON requests, with determ
 
 # Zero third-party dependencies, like the rest of the native toolchain.
 [dependencies]
-repx-core = { path = "../repx-core" }
+repx-core = { path = "../repx-core", default-features = false }
 repx-debug = { path = "../repx-debug" }

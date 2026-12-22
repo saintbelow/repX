@@ -20,7 +20,8 @@ fn arch(machine: u16) -> Option<Arch> {
         0x8664 => Arch::X86_64,
         0x014c => Arch::X86,
         0xaa64 => Arch::AArch64,
-        0x01c0 | 0x01c2 | 0x01c4 => Arch::Arm,
+        0x01c0 => Arch::Arm,
+        0x01c2 | 0x01c4 => Arch::Thumb,
         _ => return None,
     })
 }
@@ -211,7 +212,7 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
             r.section > 0,
         ));
     }
-    p.word_size = if matches!(l.arch, Arch::X86 | Arch::Arm) {
+    p.word_size = if matches!(l.arch, Arch::X86 | Arch::Arm | Arch::Thumb) {
         WordSize::Bits32
     } else {
         WordSize::Bits64

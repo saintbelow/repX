@@ -42,7 +42,7 @@ const CASES: &[Case] = &[
     },
     Case {
         bytes: include_bytes!("fixtures/hello_armeb.o"),
-        arch: Arch::Arm,
+        arch: Arch::ArmBe,
         word: WordSize::Bits32,
         end: Endianness::Big,
     },

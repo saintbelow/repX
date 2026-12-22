@@ -13,12 +13,73 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
 }
 
 pub fn arch_name(a: &str) -> Result<Arch, String> {
-    Ok(match a {
-        "x64" | "x86-64" | "x86_64" | "amd64" => Arch::X86_64,
-        "x86" | "i386" | "ia32" => Arch::X86,
-        "arm64" | "aarch64" => Arch::AArch64,
-        _ => return Err(format!("--arch {a}: expected x64, x86 or arm64")),
+    Arch::from_name(a).ok_or_else(|| {
+        format!("--arch {a}: expected x64, x86, arm64, arm, thumb, mips, mipsel, mips64, riscv64, ppc, ppc64le, sparc, avr, msp430, sh4, m68k, z80, 6502, 8051, bpf, loongarch64, ... or a Ghidra language id (`repx cpus` lists them)")
     })
+}
+
+/// `repx cpus [filter]`: every CPU repX decodes, its `--arch` name and the
+/// decoder behind it.
+pub fn run_cpus(args: &Args) -> ExitCode {
+    let filter = args.at(1).map(str::to_ascii_lowercase);
+    let keep = |s: &str| {
+        filter
+            .as_ref()
+            .map_or(true, |f| s.to_ascii_lowercase().contains(f))
+    };
+    let mut rows: Vec<(String, String, String)> = vec![
+        ("x86-64".into(), "repX".into(), "x86-64".into()),
+        ("x86".into(), "repX".into(), "32-bit x86".into()),
+        (
+            "aarch64".into(),
+            "repX".into(),
+            "ARMv8-A and later, 64-bit".into(),
+        ),
+    ];
+    for (arch, id) in repx_core::arch::SLEIGH_ARCHES {
+        let desc = repx_core::sleigh::languages()
+            .iter()
+            .find(|l| l.id == *id)
+            .map_or("", |l| l.desc);
+        rows.push((arch.to_string(), format!("Ghidra {id}"), desc.into()));
+    }
+    for l in repx_core::sleigh::languages() {
+        if !repx_core::arch::SLEIGH_ARCHES
+            .iter()
+            .any(|(_, id)| *id == l.id)
+        {
+            rows.push((l.id.into(), "Ghidra".into(), l.desc.into()));
+        }
+    }
+    rows.retain(|r| keep(&r.0) || keep(&r.1) || keep(&r.2));
+    if args.json {
+        let list = rows
+            .iter()
+            .map(|(a, d, t)| {
+                Json::Object(vec![
+                    ("arch".into(), Json::str(a.clone())),
+                    ("decoder".into(), Json::str(d.clone())),
+                    ("description".into(), Json::str(t.clone())),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(list));
+        return ExitCode::SUCCESS;
+    }
+    for (a, d, t) in &rows {
+        println!("  {a:<28} {d:<34} {t}");
+    }
+    println!(
+        "{}",
+        design::paint(
+            "muted",
+            &format!(
+                "{} CPUs; pass the first column to --arch for raw code",
+                rows.len()
+            )
+        )
+    );
+    ExitCode::SUCCESS
 }
 
 /// Load and analyze, honoring `--slice`, or `--arch`/`--base` for raw code.
@@ -35,14 +96,14 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
                 if let Some(hint) = crate::archive_cmd::hint(bytes, args) {
                     return Err(fail(hint));
                 }
-                return Err(fail(format!("{fmt} has no native code to analyze; for raw code pass --arch x64|x86|arm64 [--base ADDR]")));
+                return Err(fail(format!("{fmt} has no native code to analyze; for raw code pass --arch NAME [--base ADDR] (`repx cpus` lists the names)")));
             };
             im
         }
     };
     if !repx_core::disasm::supported(image.arch()) {
         return Err(fail(format!(
-            "no decoder for {} yet (x86, x86-64 and aarch64 today)",
+            "no decoder for {} yet (`repx cpus` lists the CPUs repX decodes)",
             image.arch()
         )));
     }

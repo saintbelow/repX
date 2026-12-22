@@ -3037,55 +3037,343 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
-"name": "32-bit ARM",
-"phase": 2,
+"name": "SLEIGH specifications compiled into embedded tables",
+"test": "sleigh_every_language_loads",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "SLEIGH tables round-trip and refuse damaged data",
+"test": "sleigh_tables_round_trip",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "SLEIGH decoders never panic on random bytes",
+"test": "sleigh_random_bytes_never_panic",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Branches, calls and returns read from SLEIGH p-code",
+"test": "sleigh_text_and_flow_follow_the_pcode",
+"m": "Ghidra flow analysis"
+},
+{
+"area": "cpus",
+"name": "Word-addressed code keeps byte addresses",
+"test": "sleigh_word_addressed_targets_are_bytes",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Addresses wrap at the code space size, as in Ghidra",
+"test": "sleigh_addresses_wrap_at_the_code_space",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Every CPU and its --arch name, with Ghidra ids",
+"test": "cpus_lists_the_decoders_and_raw_code_takes_any_of_them",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "MIPS32 big-endian (MIPS:BE:32:default)",
+"test": "sleigh_mips_be32",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "MIPS32 little-endian (MIPS:LE:32:default)",
+"test": "sleigh_mips_le32",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "MIPS64 big-endian (MIPS:BE:64:default)",
+"test": "sleigh_mips_be64",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "MIPS64 little-endian (MIPS:LE:64:default)",
+"test": "sleigh_mips_le64",
+"m": "IDA MIPS; Ghidra MIPS"
+},
+{
+"area": "cpus",
+"name": "Delay slots stay with their branch",
+"test": "sleigh_mips_functions_and_delay_slots",
+"m": "Ghidra delay slots"
+},
+{
+"area": "cpus",
+"name": "32-bit ARM, little-endian (ARM:LE:32:v8)",
+"test": "sleigh_arm_le",
 "m": "IDA ARM; Ghidra ARM"
 },
 {
 "area": "cpus",
-"name": "Thumb and Thumb-2",
-"phase": 2,
+"name": "32-bit ARM, big-endian (ARM:BE:32:v8)",
+"test": "sleigh_arm_be",
+"m": "IDA ARM; Ghidra ARM"
+},
+{
+"area": "cpus",
+"name": "Thumb-2, little-endian (ARM:LE:32:v8T)",
+"test": "sleigh_thumb_le",
+"m": "IDA ARM; Ghidra ARM"
+},
+{
+"area": "cpus",
+"name": "Thumb-2, big-endian (ARM:BE:32:v8T)",
+"test": "sleigh_thumb_be",
+"m": "IDA ARM; Ghidra ARM"
+},
+{
+"area": "cpus",
+"name": "ARM or Thumb chosen for an image from its symbols",
+"test": "sleigh_arm_images_pick_arm_or_thumb",
 "m": ""
 },
 {
 "area": "cpus",
-"name": "MIPS32",
-"phase": 2,
+"name": "RISC-V RV32GC (RISCV:LE:32:default)",
+"test": "sleigh_riscv32",
+"m": "IDA RISC-V; Ghidra RISCV"
+},
+{
+"area": "cpus",
+"name": "RISC-V RV64GC (RISCV:LE:64:default)",
+"test": "sleigh_riscv64",
+"m": "IDA RISC-V; Ghidra RISCV"
+},
+{
+"area": "cpus",
+"name": "RISC-V functions found and ended by their returns",
+"test": "sleigh_riscv_functions_are_found",
 "m": ""
 },
 {
 "area": "cpus",
-"name": "MIPS64",
-"phase": 2,
-"m": ""
+"name": "PowerPC 32-bit big-endian (PowerPC:BE:32:default)",
+"test": "sleigh_ppc_be32",
+"m": "IDA PowerPC; Ghidra PowerPC"
 },
 {
 "area": "cpus",
-"name": "RISC-V RV32I and RV64I",
-"phase": 2,
-"m": ""
+"name": "PowerPC 32-bit little-endian (PowerPC:LE:32:default)",
+"test": "sleigh_ppc_le32",
+"m": "IDA PowerPC; Ghidra PowerPC"
 },
 {
 "area": "cpus",
-"name": "RISC-V M, A, F, D extensions",
-"phase": 2,
-"m": ""
+"name": "Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT)",
+"test": "sleigh_ppc_be64",
+"m": "IDA PowerPC; Ghidra PowerPC"
 },
 {
 "area": "cpus",
-"name": "RISC-V compressed instructions",
-"phase": 2,
-"m": ""
+"name": "Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT)",
+"test": "sleigh_ppc_le64",
+"m": "IDA PowerPC; Ghidra PowerPC"
+},
+{
+"area": "cpus",
+"name": "SPARC V9, 32-bit addresses (sparc:BE:32:default)",
+"test": "sleigh_sparc32",
+"m": "IDA SPARC; Ghidra Sparc"
+},
+{
+"area": "cpus",
+"name": "SPARC V9, 64-bit (sparc:BE:64:default)",
+"test": "sleigh_sparc64",
+"m": "IDA SPARC; Ghidra Sparc"
+},
+{
+"area": "cpus",
+"name": "AVR8 (avr8:LE:16:default)",
+"test": "sleigh_avr",
+"m": "IDA AVR; Ghidra Atmel"
+},
+{
+"area": "cpus",
+"name": "AVR8 with EIND, 22-bit code (avr8:LE:16:extended)",
+"test": "sleigh_avr_extended",
+"m": "IDA AVR; Ghidra Atmel"
+},
+{
+"area": "cpus",
+"name": "AVR XMEGA (avr8:LE:24:xmega)",
+"test": "sleigh_avr_xmega",
+"m": "IDA AVR; Ghidra Atmel"
+},
+{
+"area": "cpus",
+"name": "TI MSP430 (TI_MSP430:LE:16:default)",
+"test": "sleigh_msp430",
+"m": "IDA MSP430; Ghidra TI_MSP430"
+},
+{
+"area": "cpus",
+"name": "TI MSP430X (TI_MSP430X:LE:32:default)",
+"test": "sleigh_msp430x",
+"m": "IDA MSP430; Ghidra TI_MSP430"
+},
+{
+"area": "cpus",
+"name": "Qualcomm Hexagon V69 (Hexagon:LE:32:default)",
+"test": "sleigh_hexagon",
+"m": "IDA Hexagon; Ghidra Hexagon"
+},
+{
+"area": "cpus",
+"name": "eBPF little-endian (eBPF:LE:64:default)",
+"test": "sleigh_ebpf_le",
+"m": "IDA eBPF; Ghidra eBPF"
+},
+{
+"area": "cpus",
+"name": "eBPF big-endian (eBPF:BE:64:default)",
+"test": "sleigh_ebpf_be",
+"m": "IDA eBPF; Ghidra eBPF"
+},
+{
+"area": "cpus",
+"name": "LoongArch32 (Loongarch:LE:32:ilp32d)",
+"test": "sleigh_loongarch32",
+"m": "Ghidra Loongarch"
+},
+{
+"area": "cpus",
+"name": "LoongArch64 (Loongarch:LE:64:lp64d)",
+"test": "sleigh_loongarch64",
+"m": "IDA LoongArch; Ghidra Loongarch"
+},
+{
+"area": "cpus",
+"name": "Intel 8051 (8051:BE:16:default)",
+"test": "sleigh_8051_opcode_map",
+"m": "IDA 8051; Ghidra 8051"
+},
+{
+"area": "cpus",
+"name": "Dallas 80390 in flat mode (80390:BE:24:default)",
+"test": "sleigh_80390_flat_mode",
+"m": "Ghidra 8051"
+},
+{
+"area": "cpus",
+"name": "Intel 80251 binary mode, 8051 set (80251:BE:24:default)",
+"test": "sleigh_80251_binary_mode",
+"m": "Ghidra 8051"
+},
+{
+"area": "cpus",
+"name": "MOS 6502 (6502:LE:16:default)",
+"test": "sleigh_6502_opcode_map",
+"m": "IDA M6502; Ghidra 6502"
+},
+{
+"area": "cpus",
+"name": "WDC 65C02 (65C02:LE:16:default)",
+"test": "sleigh_65c02_additions",
+"m": "IDA M65C02; Ghidra 6502"
+},
+{
+"area": "cpus",
+"name": "Zilog Z80 (z80:LE:16:default)",
+"test": "sleigh_z80_opcode_map",
+"m": "IDA Z80; Ghidra Z80"
+},
+{
+"area": "cpus",
+"name": "Zilog Z180 (z180:LE:16:default)",
+"test": "sleigh_z180_additions",
+"m": "IDA Z180; Ghidra Z80"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-4/SH-4A big-endian (SuperH4:BE:32:default)",
+"test": "sleigh_superh4_be",
+"m": "IDA SuperH; Ghidra SuperH4"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-4/SH-4A little-endian (SuperH4:LE:32:default)",
+"test": "sleigh_superh4_le",
+"m": "IDA SuperH; Ghidra SuperH4"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-2 (SuperH:BE:32:SH-2)",
+"test": "sleigh_superh_sh2",
+"m": "IDA SuperH; Ghidra SuperH"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-1 (SuperH:BE:32:SH-1)",
+"test": "sleigh_superh_sh1",
+"m": "IDA SuperH; Ghidra SuperH"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-2A (SuperH:BE:32:SH-2A)",
+"test": "sleigh_superh_sh2a",
+"m": "IDA SuperH; Ghidra SuperH"
+},
+{
+"area": "cpus",
+"name": "Motorola 68040 (68000:BE:32:default)",
+"test": "sleigh_68040",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Motorola 68030 (68000:BE:32:MC68030)",
+"test": "sleigh_68030",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Motorola 68020 (68000:BE:32:MC68020)",
+"test": "sleigh_68020",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Motorola CPU32 (68000:BE:32:CPU32)",
+"test": "sleigh_cpu32",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Freescale ColdFire (68000:BE:32:Coldfire)",
+"test": "sleigh_coldfire",
+"m": "IDA ColdFire; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Tensilica Xtensa little-endian (Xtensa:LE:32:default)",
+"test": "sleigh_xtensa_le",
+"m": "IDA Xtensa; Ghidra Xtensa"
+},
+{
+"area": "cpus",
+"name": "Tensilica Xtensa big-endian (Xtensa:BE:32:default)",
+"test": "sleigh_xtensa_be",
+"m": "IDA Xtensa; Ghidra Xtensa"
+},
+{
+"area": "cpus",
+"name": "Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default)",
+"test": "sleigh_classic_bpf",
+"m": "Ghidra BPF"
 },
 {
 "area": "cpus",
 "name": "RISC-V vector extension",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "PowerPC 32 and 64",
 "phase": 2,
 "m": ""
 },
@@ -3110,24 +3398,6 @@ export const FEATURES = [
 {
 "area": "cpus",
 "name": "AArch64 SME",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "8051",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "AVR",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "Xtensa",
 "phase": 2,
 "m": ""
 },
