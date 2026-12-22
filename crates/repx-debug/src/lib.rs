@@ -16,5 +16,13 @@
 #[cfg(not(target_family = "wasm"))]
 pub mod remote;
 pub mod session;
+#[cfg(not(target_family = "wasm"))]
+pub mod target;
+/// Windows' own debugging interface. The layouts and decoders build
+/// everywhere, so they are tested everywhere; the process needs Windows.
+#[cfg(not(target_family = "wasm"))]
+pub mod windows;
 
 pub use session::{Session, Status};
+#[cfg(not(target_family = "wasm"))]
+pub use target::Target;
