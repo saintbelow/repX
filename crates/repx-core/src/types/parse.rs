@@ -586,11 +586,14 @@ enum Lib<'t> {
 struct Attrs {
     packed: bool,
     aligned: u32,
+    /// Clang's `flag_enum`: the members are bits, combined with `|`.
+    flags: bool,
 }
 
 impl Attrs {
     fn merge(&mut self, o: Attrs) {
         self.packed |= o.packed;
+        self.flags |= o.flags;
         self.aligned = self.aligned.max(o.aligned);
     }
 }
@@ -1050,6 +1053,7 @@ impl<'t> Parser<'t> {
                         let bare = name.trim_matches('_');
                         match bare {
                             "packed" => a.packed = true,
+                            "flag_enum" => a.flags = true,
                             "aligned" => {
                                 if self.eat("(") {
                                     a.aligned = a.aligned.max(self.alignment()?);
@@ -1436,6 +1440,7 @@ impl<'t> Parser<'t> {
         }
         let e = &mut lib.enums[i];
         (e.values, e.packed, e.base) = (values, attrs.packed, base);
+        e.flags = attrs.flags;
         lib.note(Decl::Enum(i));
         Ok(Type::Enum(i))
     }

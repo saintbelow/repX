@@ -156,15 +156,51 @@ struct Explored {
     callees: Vec<u64>,
 }
 
+/// What the analyst says about functions, which analysis takes as given:
+/// functions that never return, and functions that do although they look
+/// as if they don't.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Hints {
+    pub noreturn: BTreeSet<u64>,
+    pub returns: BTreeSet<u64>,
+}
+
+/// Functions known never to return, and those the analyst says do.
+#[derive(Clone, Copy)]
+struct Ends<'a> {
+    found: &'a HashSet<u64>,
+    returns: &'a BTreeSet<u64>,
+}
+
+impl Ends<'_> {
+    /// Whether a call to `t` never comes back.
+    fn never(&self, image: &Image, t: u64) -> bool {
+        if self.returns.contains(&t) {
+            return false;
+        }
+        let name = image.imports.get(&t).or_else(|| image.names.get(&t));
+        self.found.contains(&t) || name.is_some_and(|n| NORETURN.contains(&n.as_str()))
+    }
+}
+
 impl Analysis {
     pub fn run(image: Image) -> Analysis {
+        Self::run_with(image, &Hints::default())
+    }
+
+    /// [`run`](Self::run), taking the analyst's word on what returns.
+    pub fn run_with(image: Image, hints: &Hints) -> Analysis {
         let mut known: BTreeSet<u64> = image.seeds.iter().copied().collect();
         let mut functions: BTreeMap<u64, Function> = BTreeMap::new();
-        let mut noreturn: HashSet<u64> = HashSet::new();
+        let mut noreturn: HashSet<u64> = hints.noreturn.iter().copied().collect();
         let mut round: Vec<u64> = known.iter().copied().collect();
         if disasm::supported(image.arch()) {
             while !round.is_empty() {
-                let results = explore_all(&image, &round, &known, &noreturn);
+                let ends = Ends {
+                    found: &noreturn,
+                    returns: &hints.returns,
+                };
+                let results = explore_all(&image, &round, &known, ends);
                 let mut next = BTreeSet::new();
                 for e in results {
                     next.extend(e.callees.iter().filter(|a| !known.contains(a)));
@@ -195,9 +231,20 @@ impl Analysis {
                     })
                     .map(|f| f.addr)
                     .collect();
-                for e in explore_all(&image, &redo, &known, &noreturn) {
+                let ends = Ends {
+                    found: &noreturn,
+                    returns: &hints.returns,
+                };
+                for e in explore_all(&image, &redo, &known, ends) {
                     functions.insert(e.function.addr, e.function);
                 }
+            }
+        }
+        for (a, f) in functions.iter_mut() {
+            if hints.noreturn.contains(a) {
+                f.noreturn = true;
+            } else if hints.returns.contains(a) {
+                f.noreturn = false;
             }
         }
         let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
@@ -213,6 +260,40 @@ impl Analysis {
             xrefs,
             types: crate::types::Typing::new(target),
         }
+    }
+
+    /// Explore one function again, as Ghidra's Analyze Function does, with
+    /// what is known of the rest: whether its blocks or references changed.
+    pub fn reexplore(&mut self, addr: u64) -> bool {
+        let known: BTreeSet<u64> = self.functions.keys().copied().collect();
+        let noreturn: HashSet<u64> = self
+            .functions
+            .values()
+            .filter(|f| f.noreturn && f.addr != addr)
+            .map(|f| f.addr)
+            .collect();
+        let returns = BTreeSet::new();
+        let ends = Ends {
+            found: &noreturn,
+            returns: &returns,
+        };
+        let f = explore(&self.image, addr, &known, ends).function;
+        let changed = self.functions.get(&addr).map_or(true, |o| {
+            o.refs != f.refs
+                || o.blocks
+                    .iter()
+                    .map(|b| (b.start, b.end))
+                    .ne(f.blocks.iter().map(|b| (b.start, b.end)))
+        });
+        self.functions.insert(addr, f);
+        let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
+        for f in self.functions.values() {
+            for r in &f.refs {
+                xrefs.entry(r.to).or_default().push(*r);
+            }
+        }
+        self.xrefs = xrefs;
+        changed
     }
 
     /// The function whose blocks include `va`.
@@ -398,7 +479,7 @@ fn explore_all(
     image: &Image,
     addrs: &[u64],
     known: &BTreeSet<u64>,
-    noreturn: &HashSet<u64>,
+    noreturn: Ends,
 ) -> Vec<Explored> {
     let n = if cfg!(target_family = "wasm") {
         1
@@ -570,7 +651,7 @@ impl Consts {
     }
 }
 
-fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u64>) -> Explored {
+fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> Explored {
     let arch = image.arch();
     let mut f = Function {
         addr,
@@ -642,9 +723,7 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
                             if image.is_code(t) && !image.imports.contains_key(&t) {
                                 callees.push(t);
                             }
-                            let name = image.imports.get(&t).or_else(|| image.names.get(&t));
-                            ends = noreturn.contains(&t)
-                                || name.is_some_and(|n| NORETURN.contains(&n.as_str()));
+                            ends = noreturn.never(image, t);
                         }
                         None => f.indirect_calls += 1,
                     }
@@ -673,9 +752,7 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: &HashSet<u
                             to: t,
                             kind: RefKind::TailCall,
                         });
-                        let name = image.imports.get(&t).or_else(|| image.names.get(&t));
-                        returns |= !(noreturn.contains(&t)
-                            || name.is_some_and(|n| NORETURN.contains(&n.as_str())));
+                        returns |= !noreturn.never(image, t);
                     }
                     Some(t) if image.is_code(t) => succ.push((t, EdgeKind::Jump)),
                     Some(_) => {}

@@ -43,6 +43,27 @@ pub struct Decompiled {
     pub vars: Vec<VarInfo>,
     /// What limits how far this output can be trusted.
     pub notes: Vec<String>,
+    /// Each field of a structure the lines use, for cross-references.
+    pub fields: Vec<FieldUse>,
+}
+
+/// What printing makes: lines, locals as (type, name), every variable, and
+/// the fields used.
+type Printed = (
+    Vec<Line>,
+    Vec<(String, String)>,
+    Vec<VarInfo>,
+    Vec<FieldUse>,
+);
+
+/// A field of a structure or union, used on a line of output.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldUse {
+    /// Index into [`Decompiled::lines`].
+    pub line: usize,
+    /// The structure's or union's tag.
+    pub record: String,
+    pub field: String,
 }
 
 /// A variable as shown, for interfaces that rename or retype it.
@@ -377,6 +398,26 @@ struct Var {
     /// For a pointer into an array of structures: the structure, whose
     /// size it steps by.
     container: Option<Type>,
+    /// A stack slot inside a structure or array the analyst put on the
+    /// stack: shown as its member, and not declared on its own.
+    member: bool,
+    /// How its value is read and written, when that isn't its name: the
+    /// first member of a structure on the stack.
+    shown: Option<String>,
+}
+
+impl Var {
+    fn shown(&self) -> &str {
+        self.shown.as_deref().unwrap_or(&self.name)
+    }
+}
+
+/// The offset of a stack slot from its variable's key.
+fn slot_of(key: &str) -> Option<i64> {
+    if let Some(h) = key.strip_prefix("var_") {
+        return i64::from_str_radix(h, 16).ok().map(|v| -v);
+    }
+    i64::from_str_radix(key.strip_prefix("arg_")?, 16).ok()
 }
 
 struct Work<'a> {
@@ -416,6 +457,7 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
             locals: vec![],
             vars: vec![],
             notes: vec![note],
+            fields: vec![],
         };
     }
     if w.typed {
@@ -429,14 +471,7 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
     let ret = w.sig.as_ref().map(|s| s.ret.clone());
     match ret.as_ref().map(|t| w.lib().resolve(t).clone()) {
         Some(Type::Prim(Prim::Void)) => w.clear_returns(),
-        Some(t) => {
-            if w.lib().is_float(&t) {
-                w.notes.push(
-                    "floating-point return values aren't modelled: `return` shows the integer register"
-                        .into(),
-                );
-            }
-        }
+        Some(_) => {}
         None => w.decide_returns(),
     }
     w.dead_code();
@@ -452,7 +487,7 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
             w.ret_size = (size as u8).clamp(1, w.lifter.word());
         }
     }
-    let (lines, locals, vars) = w.print();
+    let (lines, locals, vars, fields) = w.print();
     Decompiled {
         name: f.name.clone(),
         params: w.params,
@@ -460,6 +495,7 @@ pub fn decompile(a: &Analysis, f: &Function) -> Decompiled {
         locals,
         vars,
         notes: w.notes,
+        fields,
     }
 }
 
@@ -917,11 +953,24 @@ impl<'a> Work<'a> {
                         } else {
                             args.into_iter().map(|e| self.place(e, &before)).collect()
                         };
+                        // A floating-point result comes back in a vector
+                        // register (x87's st(0) on 32-bit x86).
+                        let float = self.proto(&target).and_then(|p| self.float_ret(p));
                         let call = Expr::Call(Box::new(target), args);
                         let _ = tail;
-                        Kind::Set(self.lifter.ret(), self.lifter.word(), call)
+                        match float {
+                            Some((l, size)) => Kind::Set(l, size, call),
+                            None => Kind::Set(self.lifter.ret(), self.lifter.word(), call),
+                        }
                     }
-                    Kind::Return(_) => Kind::Return(Some(Expr::Loc(self.lifter.ret()))),
+                    Kind::Return(_) => {
+                        let l = self
+                            .sig
+                            .as_ref()
+                            .and_then(|p| self.float_ret(p))
+                            .map_or_else(|| self.lifter.ret(), |r| r.0);
+                        Kind::Return(Some(Expr::Loc(l)))
+                    }
                     Kind::Branch(e) => Kind::Branch(self.place(e, &before)),
                     Kind::Switch(e) => Kind::Switch(self.place(e, &before)),
                     k @ Kind::Trap(_) => k,
@@ -1519,6 +1568,14 @@ impl<'a> Work<'a> {
             .iter()
             .map(|l| (*l, fresh(*l, true, &mut origin)))
             .collect();
+        // Definitions the analyst split off: by the address that makes them.
+        let split_at: BTreeSet<u64> = self
+            .a
+            .types
+            .splits
+            .get(&self.f.addr)
+            .cloned()
+            .unwrap_or_default();
         let mut def_of: HashMap<(usize, usize), usize> = HashMap::new();
         let mut clobber: HashMap<(usize, usize, Loc), usize> = HashMap::new();
         for &n in &order {
@@ -1569,6 +1626,21 @@ impl<'a> Work<'a> {
                 break;
             }
         }
+        let split_defs: HashMap<usize, u64> = def_of
+            .iter()
+            .filter_map(|(&(n, k), &d)| {
+                let a = self.nodes[n].stmts[k].addr;
+                split_at.contains(&a).then_some((d, a))
+            })
+            .collect();
+        for a in &split_at {
+            if !split_defs.values().any(|x| x == a) {
+                self.notes.push(format!(
+                    "nothing is set at 0x{a:x}, so there is no value there to split off: can't split"
+                ));
+            }
+        }
+        let mut refused: BTreeSet<u64> = BTreeSet::new();
         // A read joins every definition that reaches it.
         for &n in &order {
             let mut r = reach[n].clone();
@@ -1576,6 +1648,13 @@ impl<'a> Work<'a> {
                 each_expr(&s.kind, &mut |e| {
                     e.walk(&mut |e| {
                         if let Expr::Loc(l) = e {
+                            if r[l].len() > 1 {
+                                for d in &r[l] {
+                                    if let Some(a) = split_defs.get(d) {
+                                        refused.insert(*a);
+                                    }
+                                }
+                            }
                             let mut ds = r[l].iter();
                             if let Some(&first) = ds.next() {
                                 for &d in ds {
@@ -1592,9 +1671,20 @@ impl<'a> Work<'a> {
         // A slot whose address escapes is memory: every access is the same
         // variable. Others behave like registers.
         let mut first_slot: HashMap<i64, usize> = HashMap::new();
+        for a in &refused {
+            self.notes.push(format!(
+                "the value set at 0x{a:x} can't be split off: a later read sees it and another value too"
+            ));
+        }
+        let kept_apart: HashSet<usize> = split_defs
+            .iter()
+            .filter(|(_, a)| !refused.contains(a))
+            .map(|(d, _)| *d)
+            .collect();
         for (d, &(l, _)) in origin.iter().enumerate() {
             if let Loc::Slot(o) = l {
-                if !self.pinned(&l) {
+                // Split by hand: the analyst's word that it is apart.
+                if !self.pinned(&l) || kept_apart.contains(&d) {
                     continue;
                 }
                 let a = *first_slot.entry(o).or_insert(d);
@@ -1604,6 +1694,7 @@ impl<'a> Work<'a> {
         }
 
         let clobbers: HashSet<usize> = clobber.values().map(|&d| find(&mut parent, d)).collect();
+        let apart: HashSet<usize> = kept_apart.iter().map(|&d| find(&mut parent, d)).collect();
         let mut ids: HashMap<usize, u32> = HashMap::new();
         let mut names = 0;
         let mut used: HashSet<String> = HashSet::new();
@@ -1619,7 +1710,10 @@ impl<'a> Work<'a> {
                 };
                 let name = match (l, param) {
                     (_, Some(i)) => format!("a{}", i + 1),
-                    (Loc::Slot(o), _) if w.pinned(&l) || !used.contains(&slot_name(o)) => {
+                    (Loc::Slot(o), _)
+                        if (w.pinned(&l) && !apart.contains(&root))
+                            || !used.contains(&slot_name(o)) =>
+                    {
                         used.insert(slot_name(o));
                         slot_name(o)
                     }
@@ -1664,6 +1758,8 @@ impl<'a> Work<'a> {
                     given: None,
                     key: String::new(),
                     container: None,
+                    member: false,
+                    shown: None,
                 });
                 vars.len() as u32 - 1
             })
@@ -2303,7 +2399,7 @@ impl<'a> Work<'a> {
 
     // ---- 4. structure and text ----
 
-    fn print(&mut self) -> (Vec<Line>, Vec<(String, String)>, Vec<VarInfo>) {
+    fn print(&mut self) -> Printed {
         let tree = Structure::new(self).build();
         let mut gotos = BTreeSet::new();
         let tree = settle(tree, &[], None, None, &mut gotos);
@@ -2331,6 +2427,8 @@ impl<'a> Work<'a> {
             w: self,
             out: Vec::new(),
             labels: gotos,
+            used: Default::default(),
+            fields: Vec::new(),
         };
         let header = match &sig {
             Some(s) => {
@@ -2420,7 +2518,8 @@ impl<'a> Work<'a> {
         for (i, v) in shown.iter().map(|&i| (i as usize, &self.vars[i as usize])) {
             // A parameter may be several variables, one per value it holds.
             let param = param_vars.contains(&Some(i)) || keys.iter().flatten().any(|k| *k == v.key);
-            if param || v.uses == 0 && !v.pinned || locals.iter().any(|l| l.1 == v.name) {
+            if param || v.member || v.uses == 0 && !v.pinned || locals.iter().any(|l| l.1 == v.name)
+            {
                 continue;
             }
             locals.push((self.declared(v), v.name.clone()));
@@ -2484,7 +2583,7 @@ impl<'a> Work<'a> {
             p.out.pop();
         }
         p.line(None, 0, "}".into());
-        (p.out, locals, vars)
+        (p.out, locals, vars, p.fields)
     }
 
     fn declared(&self, v: &Var) -> String {
@@ -2583,6 +2682,8 @@ struct Access<'e> {
     size: u8,
     /// For an address: the array element it lies in.
     container: Option<Type>,
+    /// The type the first step is taken in.
+    base: Option<Type>,
 }
 
 impl<'a> Work<'a> {
@@ -2608,6 +2709,20 @@ impl<'a> Work<'a> {
             .or_else(|| f.map(|f| f.name.as_str()))?;
         let name = name.split('@').next().unwrap_or(name);
         types.lib.function(name)
+    }
+
+    /// Where a prototype's floating-point result comes back, and its size.
+    fn float_ret(&self, p: &Proto) -> Option<(Loc, u8)> {
+        let lib = self.lib();
+        if !lib.is_float(&p.ret) {
+            return None;
+        }
+        let size = lib.size_of(&p.ret).unwrap_or(8).min(16) as u8;
+        Some(if self.lifter.arch == Arch::X86 {
+            (Loc::X87(0), size)
+        } else {
+            (Loc::Vec(0), size)
+        })
     }
 
     /// Each parameter travels in one register.
@@ -2774,6 +2889,107 @@ impl<'a> Work<'a> {
             taken.insert(n.clone());
             chosen.insert(v.key.clone(), n.clone());
             v.name = n;
+        }
+        self.map_variables();
+        self.stack_members();
+    }
+
+    /// Variables the analyst says are one with another: shown by its name
+    /// and type, and declared once.
+    fn map_variables(&mut self) {
+        let Some(m) = self.a.types.locals.get(&self.f.addr) else {
+            return;
+        };
+        let pairs: Vec<(String, String)> = m
+            .iter()
+            .filter_map(|(k, l)| Some((k.clone(), l.map.clone()?)))
+            .collect();
+        for (from, to) in pairs {
+            let Some(target) = self.vars.iter().find(|v| v.key == to) else {
+                self.notes.push(format!(
+                    "{from} is mapped to {to}, which isn't here any more"
+                ));
+                continue;
+            };
+            let (name, ty, pointer) = (target.name.clone(), target.ty.clone(), target.pointer);
+            for v in self.vars.iter_mut().filter(|v| v.key == from) {
+                v.name = name.clone();
+                if ty.is_some() {
+                    v.ty = ty.clone();
+                }
+                v.pointer |= pointer;
+            }
+        }
+    }
+
+    /// A structure or array the analyst put on the stack, by typing the
+    /// slot it starts at: the slots inside it are its members.
+    fn stack_members(&mut self) {
+        let lib = self.lib();
+        let wide: Vec<(i64, u64, Type, String)> = self
+            .vars
+            .iter()
+            .filter_map(|v| {
+                let o = slot_of(&v.key)?;
+                let t = v.ty.clone()?;
+                if !matches!(lib.resolve(&t), Type::Record(_) | Type::Array(..)) {
+                    return None;
+                }
+                let size = lib.size_of(&t)?;
+                (size > u64::from(v.size)).then(|| (o, size, t, v.name.clone()))
+            })
+            .collect();
+        for (base, size, t, name) in wide {
+            if let Some(v) = self
+                .vars
+                .iter_mut()
+                .find(|v| v.name == name && slot_of(&v.key) == Some(base))
+            {
+                let ms = lib.members_at(&t, 0, u64::from(v.size.max(1)));
+                if let Some(m) = ms
+                    .iter()
+                    .rev()
+                    .find(|m| m.offset == 0 && lib.size_of(&m.ty) == Some(u64::from(v.size)))
+                {
+                    let mut path = name.clone();
+                    for st in &m.path {
+                        match st {
+                            Step::Field(f) => path.push_str(&format!(".{f}")),
+                            Step::Index(i) => path.push_str(&format!("[{i}]")),
+                        }
+                    }
+                    v.shown = Some(path);
+                }
+            }
+            for v in &mut self.vars {
+                let Some(o) = slot_of(&v.key) else { continue };
+                if o <= base || o >= base + size as i64 {
+                    continue;
+                }
+                let off = (o - base) as u64;
+                let ms = lib.members_at(&t, off, u64::from(v.size.max(1)));
+                let Some(m) = ms
+                    .iter()
+                    .rev()
+                    .find(|m| m.offset == off)
+                    .or_else(|| ms.last())
+                else {
+                    continue;
+                };
+                let mut path = name.clone();
+                for st in &m.path {
+                    match st {
+                        Step::Field(f) => path.push_str(&format!(".{f}")),
+                        Step::Index(i) => path.push_str(&format!("[{i}]")),
+                    }
+                }
+                if m.offset < off {
+                    path = format!("*(u8 *)((char *)&{path} + {})", off - m.offset);
+                }
+                v.name = path;
+                v.ty = Some(m.ty.clone());
+                v.member = true;
+            }
         }
     }
 
@@ -3025,6 +3241,7 @@ impl<'a> Work<'a> {
                     ty,
                     size,
                     container: None,
+                    base: Some(g.1.clone()),
                 });
             }
             None => return None,
@@ -3059,6 +3276,7 @@ impl<'a> Work<'a> {
             ty,
             size,
             container: None,
+            base: Some(pointee),
         })
     }
 
@@ -3171,13 +3389,17 @@ impl<'a> Work<'a> {
             ty: Some(m.ty),
             size: 0,
             container,
+            base: Some(t),
         })
     }
 
     /// The enumerator a constant is, for a value of type `t`.
-    fn enumerator(&self, t: &Type, v: u64, size: u8) -> Option<&'a str> {
+    fn enumerator(&self, t: &Type, v: u64, size: u8) -> Option<String> {
         let v = sext(v, size.min(8), 8) as i64;
-        self.lib().enumerator(t, v)
+        // Members of a bit-field enum, combined, bind looser than `==`.
+        self.lib()
+            .enum_text(t, v)
+            .map(|n| if n.contains(' ') { format!("({n})") } else { n })
     }
 
     /// The type a typed expression prints as, in [`Printer::ty`]'s terms.
@@ -3707,15 +3929,56 @@ struct Printer<'w, 'a> {
     w: &'w Work<'a>,
     out: Vec<Line>,
     labels: BTreeSet<usize>,
+    /// Fields rendered since the last line: (structure, field).
+    used: std::cell::RefCell<Vec<(String, String)>>,
+    fields: Vec<FieldUse>,
 }
 
 impl Printer<'_, '_> {
     fn line(&mut self, addr: Option<u64>, indent: u16, text: String) {
+        let line = self.out.len();
+        let mut seen = BTreeSet::new();
+        for (record, field) in self.used.borrow_mut().drain(..) {
+            if text.contains(&*field) && seen.insert((record.clone(), field.clone())) {
+                self.fields.push(FieldUse {
+                    line,
+                    record,
+                    field,
+                });
+            }
+        }
         self.out.push(Line { addr, indent, text });
+    }
+
+    /// Note the fields an access goes through, from the type it starts in.
+    fn note_fields(&self, a: &Access) {
+        let lib = self.w.lib();
+        let Some(mut cur) = a.base.clone() else {
+            return;
+        };
+        for st in &a.steps {
+            let t = lib.resolve(&cur).clone();
+            match (st, t) {
+                (Path::Field(f), Type::Record(i)) => {
+                    let rec = &lib.records[i];
+                    if let Some(tag) = rec.name.clone().or_else(|| rec.alias.clone()) {
+                        self.used.borrow_mut().push((tag, f.clone()));
+                    }
+                    let Some(field) = rec.fields.iter().find(|x| x.name.as_deref() == Some(f))
+                    else {
+                        return;
+                    };
+                    cur = field.ty.clone();
+                }
+                (Path::Index(_) | Path::At(..), Type::Array(e, _)) => cur = *e,
+                _ => return,
+            }
+        }
     }
 
     /// A typed access as C: `p->items[i].len`, `g_cfg.port`.
     fn render(&self, a: &Access) -> String {
+        self.note_fields(a);
         let (mut s, mut pending) = match a.root {
             Root::Ptr(e) => (self.expr(e, 13), true),
             Root::Global(g) => (self.w.global(g), false),
@@ -3886,7 +4149,7 @@ impl Printer<'_, '_> {
                 }
                 if let (Some(t), Expr::Const(c)) = (&var.ty, e) {
                     if let Some(n) = self.w.enumerator(t, *c, var.size) {
-                        return format!("{} = {n};", var.name);
+                        return format!("{} = {n};", var.shown());
                     }
                 }
                 // A typed pointer steps in elements.
@@ -3906,11 +4169,11 @@ impl Printer<'_, '_> {
                                 // A step of one structure, whatever its size.
                                 return format!(
                                     "{} = ({})((char *){} {} sizeof({}));",
-                                    var.name,
+                                    var.shown(),
                                     var.ty
                                         .as_ref()
                                         .map_or_else(|| "char *".into(), |t| lib.name(t)),
-                                    var.name,
+                                    var.shown(),
                                     if c < 0 { "-" } else { "+" },
                                     lib.name(t)
                                 );
@@ -3918,15 +4181,17 @@ impl Printer<'_, '_> {
                             if c % es as i64 == 0 {
                                 let q = c / es as i64;
                                 return match q {
-                                    1 => format!("{}++;", var.name),
-                                    -1 => format!("{}--;", var.name),
-                                    q if q < 0 => format!("{} -= {};", var.name, q.unsigned_abs()),
-                                    q => format!("{} += {q};", var.name),
+                                    1 => format!("{}++;", var.shown()),
+                                    -1 => format!("{}--;", var.shown()),
+                                    q if q < 0 => {
+                                        format!("{} -= {};", var.shown(), q.unsigned_abs())
+                                    }
+                                    q => format!("{} += {q};", var.shown()),
                                 };
                             }
                         }
                     }
-                    return format!("{} = {};", var.name, self.expr(e, 0));
+                    return format!("{} = {};", var.shown(), self.expr(e, 0));
                 }
                 // x = x + 1 becomes x += 1 when the widths agree.
                 if let Expr::Bin(op, a, b, size) = e {
@@ -3936,19 +4201,19 @@ impl Printer<'_, '_> {
                     {
                         if let (Op::Add, Expr::Const(c)) = (op, &**b) {
                             if let Some(n) = small_negative(*c, var.size) {
-                                return format!("{} -= {};", var.name, number(n));
+                                return format!("{} -= {};", var.shown(), number(n));
                             }
                         }
                         let sign = matches!(op, Op::SDiv | Op::SRem).then_some(true);
                         return format!(
                             "{} {}= {};",
-                            var.name,
+                            var.shown(),
                             op.symbol(),
                             self.want(b, *size, sign, 0)
                         );
                     }
                 }
-                format!("{} = {};", var.name, self.assigned(e, var.size))
+                format!("{} = {};", var.shown(), self.assigned(e, var.size))
             }
             Kind::Set(l, _, e) => format!("{l:?} = {};", self.expr(e, 0)),
             Kind::Store(a, s, v) => {
@@ -3957,7 +4222,7 @@ impl Printer<'_, '_> {
                         (Some(t), Expr::Const(c)) => self.w.enumerator(t, *c, *s),
                         _ => None,
                     };
-                    let value = named.map_or_else(|| self.assigned(v, *s), str::to_string);
+                    let value = named.unwrap_or_else(|| self.assigned(v, *s));
                     return format!("{} = {value};", self.render(&acc));
                 }
                 format!("{} = {};", self.deref(a, *s, true), self.assigned(v, *s))
@@ -3969,7 +4234,7 @@ impl Printer<'_, '_> {
                     (Some(p), Expr::Const(c)) => self.w.enumerator(&p.ret, *c, self.w.ret_size),
                     _ => None,
                 };
-                let value = named.map_or_else(|| self.assigned(e, self.w.ret_size), str::to_string);
+                let value = named.unwrap_or_else(|| self.assigned(e, self.w.ret_size));
                 format!("return {value};")
             }
             Kind::Branch(e) => format!("if ({}) …", self.expr(e, 0)),
@@ -4189,7 +4454,7 @@ impl Printer<'_, '_> {
         let wrap = |p: u8, s: String| if p < prec { format!("({s})") } else { s };
         match e {
             Expr::Const(v) => self.constant(*v, word),
-            Expr::Loc(Loc::Var(v)) => self.w.vars[*v as usize].name.clone(),
+            Expr::Loc(Loc::Var(v)) => self.w.vars[*v as usize].shown().to_string(),
             Expr::Loc(l) => format!("{l:?}"),
             Expr::SlotAddr(o) => format!("&{}", self.w.slot(*o)),
             Expr::Load(p, s) => match self.w.access(p, *s) {
@@ -4239,7 +4504,7 @@ impl Printer<'_, '_> {
                             (Some(p), Expr::Const(c)) => self.w.enumerator(&p.ty, *c, 4),
                             _ => None,
                         };
-                        named.map_or_else(|| self.expr(a, 1), str::to_string)
+                        named.unwrap_or_else(|| self.expr(a, 1))
                     })
                     .collect();
                 let name = match &**t {
@@ -4420,6 +4685,8 @@ pub fn calls(a: &Analysis, f: &Function) -> Vec<(u64, String, Vec<String>)> {
         w: &w,
         out: Vec::new(),
         labels: BTreeSet::new(),
+        used: Default::default(),
+        fields: Vec::new(),
     };
     let mut out = Vec::new();
     for s in w.nodes.iter().flat_map(|n| &n.stmts) {

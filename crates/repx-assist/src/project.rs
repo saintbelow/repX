@@ -33,13 +33,61 @@ pub struct Project {
     /// Instruction address -> how its constant is shown: hex, dec, signed,
     /// oct, bin, char, `enum:T` or `offset:T` (see [`crate::operand`]).
     pub formats: BTreeMap<u64, String>,
+    // ---- phase 1: more of what IDA and Ghidra keep ----
+    /// Comments of other kinds, by kind: `repeatable` (shown wherever the
+    /// address is used), `pre` and `post` (lines before and after),
+    /// `plate` (a box above), `function` (by function) and `pseudo` (a block
+    /// comment above a line of pseudo-C).
+    pub notes: BTreeMap<String, BTreeMap<u64, String>>,
+    /// Instruction or data address -> a colour, `#rrggbb`.
+    pub colors: BTreeMap<u64, String>,
+    /// Function address -> a colour, `#rrggbb`.
+    pub fcolors: BTreeMap<u64, String>,
+    /// Ranges folded away in the listing: start -> end (exclusive).
+    pub hidden: BTreeMap<u64, u64>,
+    /// Functions the analyst deleted.
+    pub deleted: BTreeSet<u64>,
+    /// Function -> where the analyst says it ends.
+    pub bounds: BTreeMap<u64, u64>,
+    /// Function -> code elsewhere that belongs to it: start -> end.
+    pub tails: BTreeMap<u64, BTreeMap<u64, u64>>,
+    /// Function -> whether it returns, where the analyst says.
+    pub noreturn: BTreeMap<u64, bool>,
+    /// Instruction -> how much it moves the stack pointer, where the
+    /// analyst corrects the analysis.
+    pub sp: BTreeMap<u64, i64>,
+    /// Function -> register -> the name it is shown by there.
+    pub regs: BTreeMap<u64, BTreeMap<String, String>>,
+    /// Instruction -> operand text the analyst wrote instead.
+    pub manual: BTreeMap<u64, String>,
+    /// Named constants: name -> value. Formats `equ:NAME` show them.
+    pub equates: BTreeMap<String, u64>,
+    /// Starts of code the analyst made outside any function.
+    pub code: BTreeSet<u64>,
+    /// Alignment directives: address -> alignment.
+    pub aligns: BTreeMap<u64, u64>,
+    /// Typed data that is a Pascal string: a length, then the characters.
+    pub pascal: BTreeSet<u64>,
+    /// Function -> its tags.
+    pub tags: BTreeMap<u64, BTreeSet<String>>,
+    /// Free text about the whole file.
+    pub notepad: String,
+    /// Pseudo-C line address -> a number as written there -> how to show it.
+    pub pnums: BTreeMap<u64, BTreeMap<String, String>>,
+    /// Function -> definitions of a variable the analyst split off, by the
+    /// address of the instruction that makes them.
+    pub splits: BTreeMap<u64, BTreeSet<u64>>,
+    /// Type libraries in use, or `None` for those the file's format uses.
+    pub libs: Option<BTreeSet<String>>,
 }
 
-/// A variable's given name and type; empty means unchanged.
+/// A variable's given name and type; empty means unchanged. `map` names
+/// another variable of the function that this one is really the same as.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Given {
     pub name: String,
     pub ty: String,
+    pub map: String,
 }
 
 /// Names become part of listings and pseudo-C, so keep them to one word.
@@ -103,8 +151,12 @@ impl Project {
                     let g = Given {
                         name: text("name"),
                         ty: text("type"),
+                        map: text("map"),
                     };
-                    if valid_name(k) && (g.name.is_empty() || valid_name(&g.name)) {
+                    if valid_name(k)
+                        && (g.name.is_empty() || valid_name(&g.name))
+                        && (g.map.is_empty() || valid_name(&g.map))
+                    {
                         locals.entry(a).or_default().insert(k.clone(), g);
                     }
                 }
@@ -128,13 +180,119 @@ impl Project {
                 f.retain(|_, h| crate::operand::known(h));
                 f
             },
-            entries: j
-                .get("functions")
-                .and_then(Json::as_array)
-                .unwrap_or(&[])
-                .iter()
-                .filter_map(|v| u64::from_str_radix(v.as_str()?.strip_prefix("0x")?, 16).ok())
-                .collect(),
+            entries: set(j.get("functions")),
+            notes: {
+                let mut n = BTreeMap::new();
+                if let Some(Json::Object(kinds)) = j.get("notes") {
+                    for (k, v) in kinds {
+                        let m = addr_map(Some(v));
+                        if NOTE_KINDS.contains(&k.as_str()) && !m.is_empty() {
+                            n.insert(k.clone(), m);
+                        }
+                    }
+                }
+                n
+            },
+            colors: colors(map("colors")),
+            fcolors: colors(map("fcolors")),
+            hidden: span_map(j.get("hidden")),
+            deleted: set(j.get("deleted")),
+            bounds: span_map(j.get("bounds")),
+            tails: nested(j.get("tails"), |v| {
+                let m = span_map(Some(v));
+                (!m.is_empty()).then_some(m)
+            }),
+            noreturn: {
+                let mut m = BTreeMap::new();
+                if let Some(Json::Object(f)) = j.get("noreturn") {
+                    for (a, v) in f {
+                        if let (Some(a), Some(b)) = (hex_key(a), v.as_bool()) {
+                            m.insert(a, b);
+                        }
+                    }
+                }
+                m
+            },
+            sp: {
+                let mut m = BTreeMap::new();
+                if let Some(Json::Object(f)) = j.get("sp") {
+                    for (a, v) in f {
+                        let d = match v {
+                            Json::I64(d) => Some(*d),
+                            Json::U64(d) => i64::try_from(*d).ok(),
+                            _ => None,
+                        };
+                        if let (Some(a), Some(d)) = (hex_key(a), d) {
+                            if d.unsigned_abs() <= MAX_SP_DELTA {
+                                m.insert(a, d);
+                            }
+                        }
+                    }
+                }
+                m
+            },
+            regs: nested(j.get("regs"), |v| {
+                let Json::Object(r) = v else { return None };
+                let m: BTreeMap<String, String> = r
+                    .iter()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                    .filter(|(k, v)| valid_name(k) && valid_name(v))
+                    .collect();
+                (!m.is_empty()).then_some(m)
+            }),
+            manual: map("manual"),
+            equates: {
+                let mut m = BTreeMap::new();
+                if let Some(Json::Object(f)) = j.get("equates") {
+                    for (k, v) in f {
+                        if let (true, Some(v)) = (valid_name(k), v.as_u64()) {
+                            m.insert(k.clone(), v);
+                        }
+                    }
+                }
+                m
+            },
+            code: set(j.get("code")),
+            aligns: {
+                let mut m = span_map(j.get("aligns"));
+                m.retain(|_, a| a.is_power_of_two() && *a <= 4096);
+                m
+            },
+            pascal: set(j.get("pascal")),
+            tags: nested(j.get("tags"), |v| {
+                let t: BTreeSet<String> = v
+                    .as_array()?
+                    .iter()
+                    .filter_map(|t| Some(t.as_str()?.to_string()))
+                    .filter(|t| valid_tag(t))
+                    .collect();
+                (!t.is_empty()).then_some(t)
+            }),
+            notepad: j
+                .get("notepad")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+            pnums: nested(j.get("pnums"), |v| {
+                let Json::Object(r) = v else { return None };
+                let m: BTreeMap<String, String> = r
+                    .iter()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                    .filter(|(k, v)| !k.is_empty() && k.len() < 40 && crate::operand::known(v))
+                    .collect();
+                (!m.is_empty()).then_some(m)
+            }),
+            splits: nested(j.get("splits"), |v| {
+                let s = set(Some(v));
+                (!s.is_empty()).then_some(s)
+            }),
+            libs: j.get("libs").and_then(Json::as_array).map(|l| {
+                l.iter()
+                    .filter_map(|v| v.as_str())
+                    .filter(|v| repx_core::types::library::library(v).is_some())
+                    .map(str::to_string)
+                    .collect()
+            }),
         })
     }
 
@@ -153,11 +311,14 @@ impl Project {
                     let vars = vars
                         .iter()
                         .map(|(k, g)| {
-                            let v = Json::Object(vec![
+                            let mut v = vec![
                                 ("name".into(), Json::str(g.name.clone())),
                                 ("type".into(), Json::str(g.ty.clone())),
-                            ]);
-                            (k.clone(), v)
+                            ];
+                            if !g.map.is_empty() {
+                                v.push(("map".into(), Json::str(g.map.clone())));
+                            }
+                            (k.clone(), Json::Object(v))
                         })
                         .collect();
                     (format!("0x{a:x}"), Json::Object(vars))
@@ -174,16 +335,149 @@ impl Project {
             ("data".into(), map(&self.data)),
             ("bookmarks".into(), map(&self.bookmarks)),
             ("formats".into(), map(&self.formats)),
+            ("functions".into(), set_json(&self.entries)),
             (
-                "functions".into(),
-                Json::Array(
-                    self.entries
+                "notes".into(),
+                Json::Object(
+                    self.notes
                         .iter()
-                        .map(|a| Json::str(format!("0x{a:x}")))
+                        .map(|(k, m)| (k.clone(), map(m)))
                         .collect(),
                 ),
             ),
+            ("colors".into(), map(&self.colors)),
+            ("fcolors".into(), map(&self.fcolors)),
+            ("hidden".into(), span_json(&self.hidden)),
+            ("deleted".into(), set_json(&self.deleted)),
+            ("bounds".into(), span_json(&self.bounds)),
+            (
+                "tails".into(),
+                Json::Object(
+                    self.tails
+                        .iter()
+                        .map(|(a, t)| (format!("0x{a:x}"), span_json(t)))
+                        .collect(),
+                ),
+            ),
+            (
+                "noreturn".into(),
+                Json::Object(
+                    self.noreturn
+                        .iter()
+                        .map(|(a, b)| (format!("0x{a:x}"), Json::Bool(*b)))
+                        .collect(),
+                ),
+            ),
+            (
+                "sp".into(),
+                Json::Object(
+                    self.sp
+                        .iter()
+                        .map(|(a, d)| (format!("0x{a:x}"), Json::I64(*d)))
+                        .collect(),
+                ),
+            ),
+            (
+                "regs".into(),
+                Json::Object(
+                    self.regs
+                        .iter()
+                        .map(|(a, r)| {
+                            let r = r
+                                .iter()
+                                .map(|(k, v)| (k.clone(), Json::str(v.clone())))
+                                .collect();
+                            (format!("0x{a:x}"), Json::Object(r))
+                        })
+                        .collect(),
+                ),
+            ),
+            ("manual".into(), map(&self.manual)),
+            (
+                "equates".into(),
+                Json::Object(
+                    self.equates
+                        .iter()
+                        .map(|(k, v)| (k.clone(), Json::U64(*v)))
+                        .collect(),
+                ),
+            ),
+            ("code".into(), set_json(&self.code)),
+            ("aligns".into(), span_json(&self.aligns)),
+            ("pascal".into(), set_json(&self.pascal)),
+            (
+                "tags".into(),
+                Json::Object(
+                    self.tags
+                        .iter()
+                        .map(|(a, t)| {
+                            let t = t.iter().map(|x| Json::str(x.clone())).collect();
+                            (format!("0x{a:x}"), Json::Array(t))
+                        })
+                        .collect(),
+                ),
+            ),
+            ("notepad".into(), Json::str(self.notepad.clone())),
+            (
+                "pnums".into(),
+                Json::Object(
+                    self.pnums
+                        .iter()
+                        .map(|(a, r)| {
+                            let r = r
+                                .iter()
+                                .map(|(k, v)| (k.clone(), Json::str(v.clone())))
+                                .collect();
+                            (format!("0x{a:x}"), Json::Object(r))
+                        })
+                        .collect(),
+                ),
+            ),
+            (
+                "splits".into(),
+                Json::Object(
+                    self.splits
+                        .iter()
+                        .map(|(a, s)| (format!("0x{a:x}"), set_json(s)))
+                        .collect(),
+                ),
+            ),
+            (
+                "libs".into(),
+                self.libs.as_ref().map_or(Json::Null, |l| {
+                    Json::Array(l.iter().map(|x| Json::str(x.clone())).collect())
+                }),
+            ),
         ])
+    }
+
+    /// Whether the two differ in what decides where functions are, so the
+    /// program must be analysed again between them.
+    pub fn shapes_differ(&self, o: &Project) -> bool {
+        self.entries != o.entries
+            || self.deleted != o.deleted
+            || self.bounds != o.bounds
+            || self.tails != o.tails
+            || self.noreturn != o.noreturn
+            || self.code != o.code
+    }
+
+    /// What analysis must take as given.
+    pub fn hints(&self) -> repx_core::analysis::Hints {
+        repx_core::analysis::Hints {
+            noreturn: self
+                .noreturn
+                .iter()
+                .filter(|(_, n)| **n)
+                .map(|(a, _)| *a)
+                .collect(),
+            returns: self
+                .noreturn
+                .iter()
+                .filter(|(_, n)| !**n)
+                .map(|(a, _)| *a)
+                .collect(),
+        }
     }
 
     pub fn path(&self) -> &std::path::Path {
@@ -283,6 +577,24 @@ impl Project {
     /// left out.
     pub fn apply_types(&self, a: &mut Analysis) {
         let mut t = Typing::new(a.types.lib.target);
+        // The libraries' declarations first, so the analyst's own replace
+        // any of the same name.
+        let ids: Vec<&str> = match &self.libs {
+            Some(l) => l.iter().map(String::as_str).collect(),
+            None => repx_core::types::library::automatic(a.image.program.format),
+        };
+        let mut called: BTreeSet<String> = a.image.imports.values().cloned().collect();
+        called.extend(
+            a.functions
+                .values()
+                .filter(|f| f.named)
+                .map(|f| f.name.clone()),
+        );
+        let mine = Types::new(t.lib.target);
+        let mut user = mine.clone();
+        user.declare(&self.types);
+        called.retain(|n| user.function(n).is_none());
+        t.library = repx_core::types::library::apply(&mut t.lib, &ids, &called);
         t.lib.declare(&self.types);
         for (addr, text) in &self.signatures {
             if let Ok(p) = prototype(&t.lib, text) {
@@ -295,11 +607,12 @@ impl Project {
                     .then(|| t.lib.parse_type(&g.ty).ok())
                     .flatten();
                 let name = (!g.name.is_empty()).then(|| g.name.clone());
-                if ty.is_some() || name.is_some() {
+                let map = (!g.map.is_empty()).then(|| g.map.clone());
+                if ty.is_some() || name.is_some() || map.is_some() {
                     t.locals
                         .entry(*f)
                         .or_default()
-                        .insert(k.clone(), Local { name, ty });
+                        .insert(k.clone(), Local { name, ty, map });
                 }
             }
         }
@@ -308,23 +621,33 @@ impl Project {
                 t.data.insert(*addr, ty);
             }
         }
+        t.splits = self.splits.clone();
         a.types = t;
+    }
+
+    /// The analyst's own declarations, without the libraries'.
+    fn own_types(&self, a: &Analysis) -> Types {
+        let mut u = Types::new(a.types.lib.target);
+        u.declare(&self.types);
+        u
     }
 
     /// Declare C types; what can't be read is reported and left out.
     pub fn declare(&mut self, a: &mut Analysis, c: &str) -> Declared {
-        let d = a.types.lib.declare(c);
-        self.types = a.types.lib.to_c();
+        let mut u = self.own_types(a);
+        let d = u.declare(c);
+        self.types = u.to_c();
         self.apply_types(a);
         d
     }
 
     /// Remove a declared type, function prototype or variable by name.
     pub fn undeclare(&mut self, a: &mut Analysis, name: &str) -> Result<(), String> {
-        if !a.types.lib.remove(name) {
+        let mut u = self.own_types(a);
+        if !u.remove(name) {
             return Err(format!("nothing called {name} is declared"));
         }
-        self.types = a.types.lib.to_c();
+        self.types = u.to_c();
         self.apply_types(a);
         Ok(())
     }
@@ -371,7 +694,8 @@ impl Project {
             a.types.lib.name(&t)
         };
         let vars = self.locals.entry(func).or_default();
-        if name.is_empty() && ty.is_empty() {
+        let map = vars.get(key).map(|g| g.map.clone()).unwrap_or_default();
+        if name.is_empty() && ty.is_empty() && map.is_empty() {
             vars.remove(key);
         } else {
             vars.insert(
@@ -379,6 +703,7 @@ impl Project {
                 Given {
                     name: name.to_string(),
                     ty,
+                    map,
                 },
             );
         }
@@ -404,6 +729,89 @@ impl Project {
         self.apply_types(a);
         Ok(())
     }
+}
+
+/// The kinds of comment kept in [`Project::notes`].
+pub const NOTE_KINDS: [&str; 6] = ["repeatable", "pre", "post", "plate", "function", "pseudo"];
+
+/// The most a stack pointer change may be said to be.
+pub const MAX_SP_DELTA: u64 = 1 << 24;
+
+/// A tag is a short word or two: letters, digits, spaces, `_ - . :`.
+pub fn valid_tag(t: &str) -> bool {
+    !t.trim().is_empty()
+        && t.len() <= 40
+        && t.chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-' | '.' | ':'))
+}
+
+/// `#rrggbb`.
+pub fn valid_color(c: &str) -> bool {
+    c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit())
+}
+
+fn colors(mut m: BTreeMap<u64, String>) -> BTreeMap<u64, String> {
+    m.retain(|_, c| valid_color(c));
+    m
+}
+
+fn hex_key(a: &str) -> Option<u64> {
+    u64::from_str_radix(a.strip_prefix("0x")?, 16).ok()
+}
+
+fn addr_map(v: Option<&Json>) -> BTreeMap<u64, String> {
+    let Some(Json::Object(f)) = v else {
+        return BTreeMap::new();
+    };
+    f.iter()
+        .filter_map(|(a, v)| Some((hex_key(a)?, v.as_str()?.to_string())))
+        .collect()
+}
+
+fn set(v: Option<&Json>) -> BTreeSet<u64> {
+    v.and_then(Json::as_array)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|v| hex_key(v.as_str()?))
+        .collect()
+}
+
+fn set_json(s: &BTreeSet<u64>) -> Json {
+    Json::Array(s.iter().map(|a| Json::str(format!("0x{a:x}"))).collect())
+}
+
+/// `{"0x10": "0x20"}`: an address to an address or a number.
+fn span_map(v: Option<&Json>) -> BTreeMap<u64, u64> {
+    let Some(Json::Object(f)) = v else {
+        return BTreeMap::new();
+    };
+    f.iter()
+        .filter_map(|(a, v)| {
+            let to = match v {
+                Json::U64(n) => *n,
+                v => hex_key(v.as_str()?)?,
+            };
+            Some((hex_key(a)?, to))
+        })
+        .collect()
+}
+
+fn span_json(m: &BTreeMap<u64, u64>) -> Json {
+    Json::Object(
+        m.iter()
+            .map(|(a, b)| (format!("0x{a:x}"), Json::str(format!("0x{b:x}"))))
+            .collect(),
+    )
+}
+
+/// `{"0x10": …}` read with `f`, keeping what it accepts.
+fn nested<T>(v: Option<&Json>, f: impl Fn(&Json) -> Option<T>) -> BTreeMap<u64, T> {
+    let Some(Json::Object(m)) = v else {
+        return BTreeMap::new();
+    };
+    m.iter()
+        .filter_map(|(a, v)| Some((hex_key(a)?, f(v)?)))
+        .collect()
 }
 
 /// A function type from `int f(int)` or `int (int)`.
