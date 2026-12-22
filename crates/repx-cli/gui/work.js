@@ -349,7 +349,13 @@ export class Work {
       const hexv = v.value < 0 ? "-0x" + (-v.value).toString(16) : "0x" + v.value.toString(16);
       table.append(el("tr", "", el("td", "mono", clean(v.name)), el("td", "mono dim", String(v.value)), el("td", "mono dim", hexv), el("td", "", b)));
     });
-    return el("div", "rec-body", table, el("div", "rec-foot", el("span", "dim", `${t.values.length} member${t.values.length === 1 ? "" : "s"}, ${t.size} bytes`), this.ui.button("Add a member…", () => this.ui.prompt(`A member for ${t.name}: a name, and = a value if it isn't the next one`, "", (v) => {
+    // A bit-field enum, as IDA's: a value shows as the members whose bits it has.
+    const flags = el("input");
+    flags.type = "checkbox";
+    flags.checked = !!t.flags;
+    flags.className = "enum-flags";
+    flags.addEventListener("change", () => this.retype(t.name, { op: "flags", on: flags.checked }, flags.checked ? `${t.name} is a bit field` : `${t.name} is a plain enum`));
+    return el("div", "rec-body", table, el("label", "pv-check", flags, "Bit field: values are members combined with |"), el("div", "rec-foot", el("span", "dim", `${t.values.length} member${t.values.length === 1 ? "" : "s"}, ${t.size} bytes`), this.ui.button("Add a member…", () => this.ui.prompt(`A member for ${t.name}: a name, and = a value if it isn't the next one`, "", (v) => {
       const [m, val] = v.split("=").map((x) => x.trim());
       return this.retype(t.name, { op: "add", member: m, value: val || "" }, `${m} added`);
     }), "plus")));
@@ -357,17 +363,24 @@ export class Work {
 
   // ---- search ----
 
-  search(what) {
-    const label = { bytes: "Bytes, in hex: ?? matches any byte, 4? any low half", text: "Text, in ASCII or UTF-16", value: "A number, in hex (0x…) or decimal: where code uses it and where data holds it", insn: "Instruction text, such as `call` or `xor eax`", pseudo: "Text in the pseudo-C of every function" }[what];
+  search(what, more = {}) {
+    const label = { bytes: "Bytes, in hex: ?? matches any byte, 4? any low half", text: "Text, in ASCII or UTF-16", value: "A number, in hex (0x…) or decimal: where code uses it and where data holds it", insn: "Instruction text, such as `call` or `xor eax`", pseudo: "Text in the pseudo-C of every function", regex: `A regular expression, matched in ${more.in === "insn" ? "the listing" : more.in === "pseudo" ? "the pseudo-C" : more.in === "names" ? "names" : "strings"}: . [a-z] \\d \\w \\b ^ $ ( ) | * + ? {n,m}`, all: "Text anywhere in the listing: every occurrence", direct: "An address: where it is stored as a pointer, and code that uses it" }[what];
     const old = this.last?.[what] || "";
     this.ui.prompt(label, old, async (q) => {
       this.last = { ...this.last, [what]: q };
-      const r = await this.ui.ask({ do: "search", what, q, limit: 1000 });
-      this.results = { what, q, ...r, at: 0 };
-      this.ui.show("results");
-      this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found`);
-      if (r.rows.length) await this.ui.go(r.rows[0].addr).catch(() => {});
+      await this.find(what, { q, ...more }, q);
     });
+  }
+
+  /** Search without asking: the request's own `q` or other fields. */
+  async find(what, request = {}, q = "") {
+    const within = this.ui.within?.() || {};
+    const r = await this.ui.ask({ do: "search", what, limit: 1000, ...request, ...within });
+    this.results = { what, q: q || request.q || "", ...r, at: 0 };
+    this.ui.show("results");
+    if (r.rows.length) await this.ui.go(r.rows[0].addr).catch(() => {});
+    this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found${within.from ? " in the selection" : ""}`);
+    return r;
   }
 
   async step(d) {
@@ -381,7 +394,7 @@ export class Work {
   showResults() {
     const box = this.ui.pane("results"), r = this.results;
     if (!r) return box.replaceChildren(el("p", "dim", "Search for bytes (Alt B), text (Alt T), a number (Alt I) or instruction text from the Search menu."));
-    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from" }[r.what];
+    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from", regex: "pattern", scalars: "scalars", tables: "address tables", direct: "references to", encoded: "encoded strings", like: "instructions like", notfunc: "code outside functions", suspicious: "suspicious operands", errors: "error operands", all: "everywhere", fields: "the field" }[r.what] || r.what;
     const rows = r.rows.slice(0, 1000).map((h, i) => {
       const b = this.ui.jump(h.addr, h.where, i === r.at ? "here" : "");
       b.addEventListener("click", () => { r.at = i; });

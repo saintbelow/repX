@@ -36,19 +36,9 @@ windows | Bookmarks list | gui:lists | Ghidra Bookmarks
 windows | Comments list | gui:lists | Ghidra Comments
 windows | Project files list | gui:lists |
 windows | Lists filter as you type | gui:lists | IDA quick filter
-windows | Patched bytes window | phase 1 | IDA Patched bytes; x64dbg Patches
-windows | Structures window | phase 1 | IDA Structures
-windows | Enums window | phase 1 | IDA Enums
-windows | Names window with columns | phase 1 | IDA Names
-windows | Problems window | phase 1 | IDA Problems
-windows | Program tree | phase 1 | Ghidra Program Trees
-windows | Equates window | phase 1 | Ghidra Equates
 windows | Relocations window | phase 1 | Ghidra Relocation Table
-windows | Proximity browser | phase 1 | IDA Proximity
-windows | Call graph | phase 1 | Ghidra Function Call Graph
-windows | Notepad | phase 1 | IDA Notepad; x64dbg Notes
-windows | Columns chosen per list | phase 1 |
-windows | Sort any list by any column | phase 1 |
+windows | Columns chosen per list | gui:lists.columns
+windows | Sort any list by any column | gui:lists.columns
 windows | Memory map | phase 2 | x64dbg Memory Map
 windows | Handles | phase 2 | x64dbg Handles
 windows | SEH chain | phase 2 | x64dbg SEH
@@ -265,12 +255,11 @@ analysis | Swift demangling | phase 4 |
 analysis | C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler
 analysis | Delphi metadata | phase 4 | IDR
 analysis | Calling convention detection | phase 4 |
-analysis | Stack frame analysis | phase 1 | IDA stack view
+analysis | Stack frame analysis | test:stack_frames_and_the_stack_pointer | IDA stack view
 analysis | No-return functions from callees | phase 4 |
 analysis | Switch tables of every compiler | phase 4 |
 analysis | Tail calls | phase 4 |
 analysis | Thunks and trampolines | phase 4 |
-analysis | String references from code | phase 1 | x64dbg String references
 analysis | Constants and magic numbers | phase 4 |
 analysis | Pointer tables in data | phase 4 |
 analysis | Firmware base address discovery | phase 6 |
@@ -281,8 +270,8 @@ decompiler | Parameter names and types from prototypes | test:signatures_name_an
 decompiler | Members, arrays, enums and typed globals | test:members_arrays_enums_and_globals |
 decompiler | Typed pointer arithmetic in elements | test:pointer_steps_count_elements |
 decompiler | Output unchanged without types | test:without_types_nothing_changes |
-decompiler | Structures on the stack | phase 1 | IDA stack variables
-decompiler | Floating-point return values | phase 1 |
+decompiler | Structures on the stack | test:structures_on_the_stack | IDA stack variables
+decompiler | Floating-point return values | test:floating_point_return_values
 decompiler | for loops | phase 4 |
 decompiler | Bit-field reads and writes | phase 4 |
 decompiler | Unions picked by use | phase 4 |
@@ -291,9 +280,7 @@ decompiler | C++ this and virtual calls | phase 4 |
 decompiler | Inline memcpy and memset as calls | phase 4 |
 decompiler | Ternary expressions | phase 4 |
 decompiler | Fewer gotos | phase 4 |
-decompiler | Split and merge variables by hand | phase 1 | IDA Split variable
-decompiler | Collapse and expand blocks | phase 1 | IDA Collapse item
-decompiler | Number display per operand | phase 1 | IDA Number base
+decompiler | Split and merge variables by hand | test:variables_split_and_mapped_by_hand | IDA Split variable
 
 # ---- types ----
 types | Layouts for nine targets | test:layouts_follow_the_target | IDA Local types; Ghidra Data Type Manager
@@ -310,25 +297,9 @@ types | Values as C initializers | test:values_read_as_initializers |
 types | Target macros for #if | test:headers_see_the_target |
 types | Types kept in the project | test:types_persist_and_reapply |
 types | Signatures, variables and globals by request | test:types_signatures_and_variables |
-types | Structure editor | phase 1 | IDA Structures; Ghidra Structure Editor
-types | Enum editor | phase 1 | IDA Enums
-types | Built-in type libraries: C library | phase 1 | IDA til files
-types | Built-in type libraries: POSIX | phase 1 |
-types | Built-in type libraries: Win32 | phase 1 |
-types | Make code | phase 1 | IDA C
-types | Make data (byte, word, dword, qword) | phase 1 | IDA D
-types | Make string (C, UTF-16, Pascal) | phase 1 | IDA A
-types | Make array | phase 1 | IDA *
-types | Undefine | phase 1 | IDA U
-types | Operand as hexadecimal | phase 1 | IDA Q
-types | Operand as decimal | phase 1 | IDA H
-types | Operand as octal | phase 1 |
-types | Operand as binary | phase 1 | IDA B
-types | Operand as character | phase 1 | IDA R
-types | Operand as enum member | phase 1 | IDA M
-types | Operand as offset | phase 1 | IDA O
-types | Operand as stack variable | phase 1 | IDA K
-types | Equates | phase 1 | Ghidra Equates
+types | Built-in type libraries: C library | test:type_libraries_declare_only_what_is_called | IDA til files
+types | Built-in type libraries: POSIX | test:calls_decompile_typed_from_type_libraries
+types | Built-in type libraries: Win32 | test:type_libraries_give_win32_prototypes
 
 # ---- debugger ----
 debugger | Emulation that steps both ways | test:emulation_steps_both_ways_and_stops_where_told | x64dbg trace; rr
@@ -462,8 +433,6 @@ debugger | Windows: steps worked out here match the CPU | phase 2 |
 search | Byte patterns with wildcards | test:patterns | IDA binary search; x64dbg find pattern
 search | Text in ASCII and UTF-16, and numbers in data | test:text_values_and_regions | IDA text search
 search | Bytes, text, numbers and instruction text by request | test:search_finds_bytes_text_values_and_instructions |
-search | Regular expressions | phase 1 |
-search | Search within a selection | phase 1 |
 search | Search all files of a project | phase 5 |
 
 # ---- interop ----
@@ -513,11 +482,11 @@ ui | The desktop window owns Escape and full screen, and asks before closing | c
 ui | Save dialogs and file choosers of the desktop window | ci:desktop |
 ui | repX.app for macOS, with its icon, signed ad hoc | test:app_icon_plist_and_menu_entry_are_well_formed |
 ui | A menu entry and icon for Linux desktops | test:app_icon_plist_and_menu_entry_are_well_formed |
-ui | Layouts saved by name | phase 1 | IDA Save desktop
-ui | Two listings of one file side by side | phase 1 | IDA new IDA View
-ui | Synchronised views across panels | phase 1 | IDA Synchronize with
-ui | Font choice | phase 1 |
-ui | Screen-reader labels for every tool | phase 1 |
+ui | Layouts saved by name | gui:layouts | IDA Save desktop
+ui | Two listings of one file side by side | gui:jumps | IDA new IDA View
+ui | Synchronised views across panels | gui:listing.options | IDA Synchronize with
+ui | Font choice | gui:layouts
+ui | Screen-reader labels for every tool | gui:a11y
 
 # ---- repX's own ----
 repx | Fork a live process into the emulator, rejoin untouched | test:emulation_steps_both_ways_and_stops_where_told |

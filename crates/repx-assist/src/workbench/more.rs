@@ -32,11 +32,12 @@ fn change(a: &Project, b: &Project) -> String {
         .or_else(|| (a.types != b.types).then(|| "Types declared or removed".to_string()))
         .or_else(|| (a.locals != b.locals).then(|| "A variable named or typed".to_string()))
         .or_else(|| (a.entries != b.entries).then(|| "A function made".to_string()))
+        .or_else(|| super::edit::change(a, b))
         .unwrap_or_else(|| "Names and types taken from a file".to_string())
 }
 
 /// A number as `0x…` hex or decimal.
-fn number(s: &str) -> Option<u64> {
+pub(super) fn number(s: &str) -> Option<u64> {
     let s = s.trim();
     let (neg, s) = s.strip_prefix('-').map_or((false, s), |r| (true, r));
     let v = match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
@@ -77,7 +78,7 @@ impl Workbench {
         let now = std::mem::replace(&mut self.project, earlier);
         to.push(now.clone());
         self.project.path_from(&now);
-        if self.project.entries != now.entries {
+        if self.project.shapes_differ(&now) {
             self.reanalyze(self.a.image.clone());
         } else {
             self.project.reapply(&mut self.a, &now);
@@ -98,7 +99,8 @@ impl Workbench {
                 image.seeds.push(e);
             }
         }
-        self.a = Analysis::run(image);
+        self.a = Analysis::run_with(image, &self.project.hints());
+        crate::shape::shape(&mut self.a, &self.project);
         self.project.apply(&mut self.a);
     }
 
@@ -286,7 +288,7 @@ impl Workbench {
 
     /// Where an address is, for lists: `main+0x14`, or its region.
     pub(super) fn place(&self, at: u64) -> String {
-        if let Some(f) = self.a.function_at(at) {
+        if let Some(f) = self.owner(at) {
             return if f.addr == at {
                 f.name.clone()
             } else {
@@ -370,18 +372,21 @@ impl Workbench {
                     .collect()
             }
             "names" | "data" => self.named_list(what, keep),
-            _ => return None,
+            _ => return self.views_list(what, keep),
         })
     }
 
     /// `{"do":"search","what":"bytes|text|value|insn","q":"…"}`.
     pub(super) fn search(&self, r: &Json) -> Reply {
         let q = text(r, "q");
-        let limit = r
+        let wanted = r
             .get("limit")
             .and_then(Json::as_u64)
             .unwrap_or(500)
             .min(5000) as usize;
+        // Within a selection, look further, then keep what lies inside.
+        let ranged = r.get("from").is_some() || r.get("to").is_some();
+        let limit = if ranged { 100_000 } else { wanted };
         let im = &self.a.image;
         let preview = |a: u64, n: usize| -> String {
             let b = im.bytes(a);
@@ -486,13 +491,22 @@ impl Workbench {
                 out
             }
             "pseudo" => self.search_pseudo(q, limit),
-            w => {
-                return Err(format!(
-                    "can't search for {w:?}: bytes, text, value, insn or pseudo"
-                ))
-            }
+            w => self.search_more(w, r, limit)?,
         };
-        let full = rows.len() >= limit;
+        // Within a selection, as Ghidra's Search ▸ Selection does.
+        let within = |k: &str| r.get(k).map(|_| addr(r, k)).transpose();
+        let rows = match (within("from")?, within("to")?) {
+            (None, None) => rows,
+            (from, to) => rows
+                .into_iter()
+                .filter(|h| {
+                    let a = addr(h, "addr").unwrap_or(0);
+                    from.map_or(true, |f| a >= f) && to.map_or(true, |t| a < t)
+                })
+                .collect(),
+        };
+        let full = rows.len() >= wanted;
+        let rows: Vec<Json> = rows.into_iter().take(wanted).collect();
         Ok(obj(vec![
             ("rows", Json::Array(rows)),
             ("more", Json::Bool(full)),
@@ -549,8 +563,16 @@ impl Workbench {
 
     pub(super) fn types(&self) -> Json {
         let lib = &self.a.types.lib;
-        let names = lib
+        let from_libraries = &self.a.types.library.names;
+        let (mine, theirs): (Vec<_>, Vec<_>) = lib
             .names()
+            .into_iter()
+            .partition(|(_, n)| !from_libraries.contains(n));
+        let library = theirs
+            .into_iter()
+            .map(|(k, n)| obj(vec![("kind", Json::str(k)), ("name", Json::str(n))]))
+            .collect();
+        let names = mine
             .into_iter()
             .map(|(k, n)| {
                 let ty = match k {
@@ -586,8 +608,9 @@ impl Workbench {
             .collect();
         obj(vec![
             ("target", Json::str(lib.target.name)),
-            ("c", Json::str(lib.to_c())),
+            ("c", Json::str(self.project.types.clone())),
             ("declared", Json::Array(names)),
+            ("library", Json::Array(library)),
             ("signatures", Json::Array(sigs)),
             ("globals", Json::Array(data)),
         ])
@@ -818,6 +841,7 @@ impl Workbench {
                 self.project.to_json().to_string_pretty(2),
             ),
             w @ ("calls-dot" | "calls-graphml" | "cfg-dot") => self.export_graph(w, r)?,
+            "dif" => (format!("{stem}.dif"), self.dif()),
             w => {
                 return Err(format!(
                     "can't export {w:?}: c, asm, map, names, calls-dot, calls-graphml or cfg-dot"
@@ -838,7 +862,7 @@ impl Workbench {
             let mut p = theirs;
             p.path_from(&before);
             w.project = p;
-            if w.project.entries != before.entries {
+            if w.project.shapes_differ(&before) {
                 w.reanalyze(w.a.image.clone());
             } else {
                 w.project.reapply(&mut w.a, &before);
@@ -874,8 +898,19 @@ impl Workbench {
         let ops = shown.split_once(' ').map_or("", |x| x.1).to_string();
         let now = if how.is_empty() {
             ops
+        } else if how == "stack" {
+            // K: the frame slot the memory operand is.
+            let f = f.clone();
+            let name = self
+                .stack_names(&f)
+                .remove(&at)
+                .ok_or("this instruction uses no variable on the stack")?;
+            match ops.find(']') {
+                Some(c) => format!("{} {{{name}}}{}", &ops[..c], &ops[c..]),
+                None => ops,
+            }
         } else {
-            crate::operand::show(&ops, &how, &self.a.types.lib)?
+            self.with_ctx(|c| crate::operand::show_in(&ops, &how, c))?
         };
         self.edit(|w| {
             if how.is_empty() {
@@ -894,6 +929,9 @@ impl Workbench {
         let at = addr(r, "addr")?;
         if self.a.image.region(at).is_none() {
             return Err(format!("nothing is mapped at 0x{at:x}"));
+        }
+        if text(r, "kind") == "pascal" {
+            return self.make_pascal(at);
         }
         let wide = matches!(r.get("wide"), Some(Json::Bool(true)));
         let unit = if wide { 2 } else { 1 };
@@ -1038,6 +1076,7 @@ impl Workbench {
                     .collect();
                 Ok(obj(vec![
                     ("kind", Json::str("enum")),
+                    ("flags", Json::Bool(e.flags)),
                     ("name", Json::str(lib.name(&t))),
                     ("size", Json::U64(lib.size_of(&t).unwrap_or(0))),
                     ("values", Json::Array(values)),
@@ -1219,6 +1258,7 @@ fn enum_c(lib: &Types, i: usize, r: &Json) -> Result<String, String> {
         .clone()
         .ok_or("an enum without a tag is edited as C, with Declare types")?;
     let mut values = e.values.clone();
+    let mut flags = e.flags;
     let n = values.len();
     let value = |r: &Json| -> Result<i64, String> {
         let t = text(r, "value").trim();
@@ -1259,6 +1299,8 @@ fn enum_c(lib: &Types, i: usize, r: &Json) -> Result<String, String> {
             }
             values.remove(k);
         }
+        // A bit-field enum, or a plain one again.
+        "flags" => flags = r.get("on").and_then(Json::as_bool).unwrap_or(true),
         op => return Err(format!("{op:?} isn't an edit of an enum")),
     }
     let base = e
@@ -1270,10 +1312,11 @@ fn enum_c(lib: &Types, i: usize, r: &Json) -> Result<String, String> {
         .map(|(m, v)| format!("    {m} = {v}"))
         .collect::<Vec<_>>()
         .join(",\n");
-    let packed = if e.packed {
-        " __attribute__((packed))"
-    } else {
-        ""
+    let packed = match (e.packed, flags) {
+        (true, true) => " __attribute__((packed)) __attribute__((flag_enum))",
+        (true, false) => " __attribute__((packed))",
+        (false, true) => " __attribute__((flag_enum))",
+        (false, false) => "",
     };
     Ok(format!("enum {tag}{base} {{\n{body}\n}}{packed};\n"))
 }

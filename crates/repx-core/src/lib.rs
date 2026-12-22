@@ -42,6 +42,7 @@ pub mod json;
 pub mod lift;
 pub mod parse;
 pub mod read;
+pub mod regex;
 pub mod search;
 pub mod sleigh;
 pub mod strings;

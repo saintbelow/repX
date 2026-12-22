@@ -17,7 +17,10 @@ use repx_core::ir::EdgeKind;
 use repx_core::{decompile, Arch, Format, Json};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod edit;
 mod more;
+mod shown;
+mod views;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -139,12 +142,15 @@ impl Workbench {
             return Err(format!("no decoder for {} yet", image.arch()));
         }
         let seeds = image.seeds.clone();
+        let mut a = Analysis::run(image);
+        // Type libraries apply from the start, as IDA's do.
+        Project::default().apply(&mut a);
         Ok(Workbench {
             seeds,
             title: title.into(),
             file: bytes.to_vec(),
             hash,
-            a: Analysis::run(image),
+            a,
             project: Project::default(),
             patches: vec![],
             slices,
@@ -161,7 +167,7 @@ impl Workbench {
         self.project = project;
         self.past.clear();
         self.future.clear();
-        if self.project.entries.is_empty() {
+        if !self.project.shapes_differ(&Project::default()) {
             self.project.apply(&mut self.a);
         } else {
             self.reanalyze(self.a.image.clone());
@@ -231,7 +237,9 @@ impl Workbench {
             "patches" => Ok(self.patch_list()),
             "debug" => self.debug(r),
             "" => Err("the request has no \"do\"".into()),
-            other => Err(format!("unknown request {other:?}")),
+            other => self
+                .more_call(other, r)
+                .unwrap_or_else(|| Err(format!("unknown request {other:?}"))),
         };
         let edited = self.edited;
         self.edited |= was;
@@ -479,23 +487,51 @@ impl Workbench {
         let limit = r.get("limit").and_then(Json::as_u64).unwrap_or(20_000) as usize;
         let refs = |x: u64| num(self.a.xrefs_to(x).len());
         let rows: Vec<Json> = match text(r, "what") {
-            "functions" => self
-                .a
-                .functions
-                .values()
-                .filter(|f| keep(&f.name))
-                .map(|f| {
-                    obj(vec![
-                        ("addr", hex(f.addr)),
-                        ("name", Json::str(f.name.clone())),
-                        ("size", Json::U64(f.size())),
-                        ("blocks", num(f.blocks.len())),
-                        ("refs", refs(f.addr)),
-                        ("named", Json::Bool(f.named)),
-                        ("thunk", Json::Bool(f.thunk.is_some())),
-                    ])
-                })
-                .collect(),
+            "functions" => {
+                let cols: Vec<&str> = r
+                    .get("columns")
+                    .and_then(Json::as_array)
+                    .unwrap_or(&[])
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .collect();
+                let tags = |f: &Function| {
+                    self.project
+                        .tags
+                        .get(&f.addr)
+                        .map(|t| t.iter().cloned().collect::<Vec<_>>().join(", "))
+                };
+                self.a
+                    .functions
+                    .values()
+                    .filter(|f| keep(&f.name) || tags(f).is_some_and(|t| keep(&t)))
+                    .enumerate()
+                    .map(|(n, f)| {
+                        let mut v = vec![
+                            ("addr", hex(f.addr)),
+                            ("name", Json::str(f.name.clone())),
+                            ("size", Json::U64(f.size())),
+                            ("blocks", num(f.blocks.len())),
+                            ("refs", refs(f.addr)),
+                            ("named", Json::Bool(f.named)),
+                            ("thunk", Json::Bool(f.thunk.is_some())),
+                        ];
+                        if let Some(c) = self.project.fcolors.get(&f.addr) {
+                            v.push(("color", Json::str(c.clone())));
+                        }
+                        if let Some(t) = tags(f) {
+                            v.push(("tags", Json::str(t)));
+                        }
+                        v.extend(self.function_columns(f, &cols, n));
+                        obj(v)
+                    })
+                    .collect()
+            }
+            "strings"
+                if r.get("min").is_some() || r.get("all").is_some() || r.get("wide").is_some() =>
+            {
+                self.strings_list(r, &keep)
+            }
             "strings" => {
                 let mut v: Vec<(u64, String)> = self
                     .a
@@ -545,69 +581,26 @@ impl Workbench {
         ]))
     }
 
-    fn insn(&self, f: &Function, i: &Insn) -> Json {
-        let shown = i.to_string();
-        let (m, ops) = shown.split_once(' ').unwrap_or((&shown, ""));
-        let flow = match i.flow {
-            Flow::Next => "",
-            Flow::Jump => "jump",
-            Flow::Branch => "branch",
-            Flow::Call => "call",
-            Flow::Return => "return",
-            Flow::Stop => "stop",
-        };
-        let target = i
-            .target
-            .or_else(|| f.refs.iter().find(|r| r.from == i.addr).map(|r| r.to));
-        let raw = self
-            .a
-            .image
-            .bytes(i.addr)
-            .get(..i.len as usize)
-            .unwrap_or(&[]);
-        // The constant as the analyst chose to see it.
-        let how = self.project.formats.get(&i.addr);
-        let ops = how
-            .and_then(|h| crate::operand::show(ops, h, &self.a.types.lib).ok())
-            .unwrap_or_else(|| ops.to_string());
-        let mut v = vec![
-            ("a", hex(i.addr)),
-            ("b", Json::str(bytes_hex(raw))),
-            ("m", Json::str(m)),
-            ("o", Json::str(ops)),
-        ];
-        if let Some(h) = how {
-            v.push(("k", Json::str(h.clone())));
-        }
-        if !flow.is_empty() {
-            v.push(("f", Json::str(flow)));
-        }
-        if let Some(t) = target {
-            v.push(("t", hex(t)));
-        }
-        if let Some(c) = self.a.comment(f, i) {
-            v.push(("c", Json::str(c)));
-        }
-        if let Some(c) = self.project.comments.get(&i.addr) {
-            v.push(("n", Json::str(c.clone())));
-        }
-        obj(v)
-    }
-
     /// Everything the code views need for the function containing an address.
     fn function(&mut self, r: &Json) -> Reply {
         let at = addr(r, "addr")?;
+        if self.owner(at).is_none() && !self.a.functions.contains_key(&at) {
+            if let Some(j) = self.loose_function(at, r) {
+                return Ok(j);
+            }
+        }
         let f = self
             .a
             .functions
             .get(&at)
-            .or_else(|| self.a.function_at(at))
+            .or_else(|| self.owner(at))
             .ok_or_else(|| format!("no function contains 0x{at:x}"))?;
         let f_addr = f.addr;
         let Some(f) = self.a.functions.get(&f_addr) else {
             return Err("gone".into());
         };
         let d = decompile::decompile(&self.a, f);
+        let cx = self.shown(f, r);
         let blocks = f
             .blocks
             .iter()
@@ -629,7 +622,13 @@ impl Workbench {
                     ("a", hex(b.start)),
                     (
                         "insns",
-                        Json::Array(self.a.insns(b).iter().map(|i| self.insn(f, i)).collect()),
+                        Json::Array(
+                            self.a
+                                .insns(b)
+                                .iter()
+                                .map(|i| self.insn(f, i, &cx))
+                                .collect(),
+                        ),
                     ),
                     ("succ", Json::Array(succ)),
                 ])
@@ -641,8 +640,8 @@ impl Workbench {
             .filter(|r| matches!(r.kind, RefKind::Call | RefKind::TailCall))
             .map(|r| (r.from, r.to))
             .collect();
-        let pseudo = d
-            .lines
+        let pseudo = self
+            .pseudo_lines(f, &d)
             .iter()
             .map(|l| {
                 let mut v = vec![
@@ -664,7 +663,7 @@ impl Workbench {
             .iter()
             .filter_map(|r| Some((self.a.name_of(r.to)?.to_string(), hex(r.to))))
             .collect();
-        Ok(obj(vec![
+        let mut j = obj(vec![
             ("addr", hex(f.addr)),
             ("name", Json::str(f.name.clone())),
             ("named", Json::Bool(f.named)),
@@ -712,7 +711,15 @@ impl Workbench {
                         .collect(),
                 ),
             ),
-        ]))
+        ]);
+        if let Json::Object(v) = &mut j {
+            v.extend(
+                self.function_extra(f)
+                    .into_iter()
+                    .map(|(k, x)| (k.to_string(), x)),
+            );
+        }
+        Ok(j)
     }
 
     /// What is at an address or name: where a "go to" should lead.
@@ -747,7 +754,10 @@ impl Workbench {
         let kind = if self.a.image.imports.contains_key(&at) && !self.a.functions.contains_key(&at)
         {
             "import"
-        } else if self.a.functions.contains_key(&at) || self.a.function_at(at).is_some() {
+        } else if self.a.functions.contains_key(&at)
+            || self.owner(at).is_some()
+            || self.loose_function(at, &Json::Null).is_some()
+        {
             "code"
         } else if self.a.image.region(at).is_some() {
             "data"

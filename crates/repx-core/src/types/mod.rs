@@ -11,6 +11,7 @@
 //! `#pragma pack` work, `#include` is not followed and function-like macros
 //! are not expanded. For a system header, import the output of `cc -E`.
 
+pub mod library;
 mod parse;
 
 use crate::arch::Arch;
@@ -245,6 +246,10 @@ pub struct EnumDef {
     pub name: Option<String>,
     pub values: Vec<(String, i64)>,
     pub packed: bool,
+    /// A bit-field enum, as IDA calls it: its members are bits or masks,
+    /// and a value is shown as the members that make it up, `READ | WRITE`.
+    /// Declared with clang's `__attribute__((flag_enum))`.
+    pub flags: bool,
     /// C23's `enum e : type`.
     pub base: Option<Prim>,
     pub alias: Option<String>,
@@ -1023,6 +1028,45 @@ impl Types {
         }
     }
 
+    /// A value of an enum as C writes it: its member, or for a bit-field
+    /// enum the members whose bits make it up, `READ | WRITE`, with any
+    /// bits no member names left as a number.
+    pub fn enum_text(&self, ty: &Type, v: i64) -> Option<String> {
+        if let Some(n) = self.enumerator(ty, v) {
+            return Some(n.to_string());
+        }
+        let Type::Enum(i) = self.resolve(ty) else {
+            return None;
+        };
+        self.flags_of(*i, v as u64)
+    }
+
+    /// A bit-field enum's members that make up `v`: masks with more bits
+    /// first, each taken only where all its bits are set.
+    pub fn flags_of(&self, i: usize, v: u64) -> Option<String> {
+        let e = self.enums.get(i).filter(|e| e.flags)?;
+        if v == 0 {
+            return None;
+        }
+        let mut members: Vec<&(String, i64)> = e.values.iter().filter(|m| m.1 > 0).collect();
+        members.sort_by_key(|m| (std::cmp::Reverse((m.1 as u64).count_ones()), m.1));
+        let (mut left, mut parts) = (v, Vec::new());
+        for (n, x) in members {
+            let x = *x as u64;
+            if x & left == x {
+                parts.push(n.clone());
+                left &= !x;
+            }
+        }
+        if parts.is_empty() {
+            return None;
+        }
+        if left != 0 {
+            parts.push(format!("{left:#x}"));
+        }
+        Some(parts.join(" | "))
+    }
+
     /// A value of type `ty` stored in little-endian `bytes`, as a C
     /// initializer: `{ .port = 8080, .name = "srv" }`.
     pub fn format_value(&self, ty: &Type, bytes: &[u8]) -> String {
@@ -1074,7 +1118,9 @@ impl Types {
                     .values
                     .iter()
                     .find(|e| e.1 == s)
-                    .map_or_else(|| s.to_string(), |e| e.0.clone())
+                    .map(|e| e.0.clone())
+                    .or_else(|| self.flags_of(*i, v))
+                    .unwrap_or_else(|| s.to_string())
             }
             Type::Array(e, n) => {
                 let es = self.size_of(e).unwrap_or(0) as usize;
@@ -1282,6 +1328,9 @@ impl Types {
         s.push('}');
         if e.packed {
             s.push_str(" __attribute__((packed))");
+        }
+        if e.flags {
+            s.push_str(" __attribute__((flag_enum))");
         }
         s
     }
@@ -1714,12 +1763,20 @@ pub struct Typing {
     /// Globals by address. Without one, a symbol whose name the library
     /// declares as a variable gets that type.
     pub data: BTreeMap<u64, Type>,
+    /// What the built-in type libraries declared in `lib`, so lists of the
+    /// analyst's own types can leave it out.
+    pub library: library::Applied,
+    /// Function -> addresses of definitions the analyst split from the
+    /// variable they would otherwise join.
+    pub splits: BTreeMap<u64, std::collections::BTreeSet<u64>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Local {
     pub name: Option<String>,
     pub ty: Option<Type>,
+    /// Another variable this one is the same as, by its key.
+    pub map: Option<String>,
 }
 
 impl Typing {

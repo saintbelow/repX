@@ -13,9 +13,12 @@
 //! reversible in-memory patches a person asks for, and it never touches the
 //! network.
 
+pub mod att;
+pub mod autocomment;
 pub mod findings;
 pub mod operand;
 pub mod project;
+pub mod shape;
 pub mod workbench;
 pub mod workspace;
 

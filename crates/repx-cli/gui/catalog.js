@@ -328,7 +328,7 @@ export const COMMANDS = [
 "menu": "Edit",
 "icon": "comment",
 "k": ";",
-"ida": ";",
+"ida": ":",
 "ghidra": ";",
 "x64": ";",
 "tb": "edit",
@@ -448,12 +448,11 @@ export const COMMANDS = [
 "icon": "enum",
 "k": "M",
 "ida": "M",
-"ghidra": "E",
 "tb": "operand",
 "ctx": [
 "listing"
 ],
-"m": "IDA Operand type ▸ Enum member; Ghidra Set Equate"
+"m": "IDA Operand type ▸ Enum member (M)"
 },
 {
 "id": "opOffset",
@@ -896,11 +895,11 @@ export const COMMANDS = [
 "menu": "Search",
 "icon": "search",
 "k": "Ctrl K",
-"ida": "Ctrl K",
+"ida": "",
 "ghidra": "Ctrl K",
 "x64": "Ctrl K",
 "tb": "search",
-"m": "IDA Quick view / command palette"
+"m": "Ghidra Go To; x64dbg Find"
 },
 {
 "id": "filter",
@@ -2132,6 +2131,1080 @@ export const COMMANDS = [
 "name": "About repX",
 "menu": "Help",
 "icon": "info"
+},
+{
+"id": "commentRepeat",
+"name": "Repeatable comment…",
+"menu": "Edit/Comments",
+"icon": "comment.right",
+"k": ":",
+"ida": ";",
+"tb": "edit",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Comments ▸ Enter repeatable comment (;)"
+},
+{
+"id": "commentPre",
+"name": "Comment before…",
+"menu": "Edit/Comments",
+"icon": "comment.up",
+"k": "Insert",
+"ida": "Insert",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment"
+},
+{
+"id": "commentPost",
+"name": "Comment after…",
+"menu": "Edit/Comments",
+"icon": "comment.down",
+"k": "Shift Insert",
+"ida": "Shift Insert",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Comments ▸ Enter posterior lines (Shift Ins); Ghidra Set Post Comment"
+},
+{
+"id": "commentPlate",
+"name": "Plate comment…",
+"menu": "Edit/Comments",
+"icon": "note",
+"ctx": [
+"listing"
+],
+"m": "Ghidra Comments ▸ Set Plate Comment"
+},
+{
+"id": "commentFunc",
+"name": "Function comment…",
+"menu": "Edit/Comments",
+"icon": "function.edit",
+"ctx": [
+"listing",
+"pseudo"
+],
+"m": "IDA Edit ▸ Functions ▸ Function comment"
+},
+{
+"id": "commentPseudo",
+"name": "Block comment in the pseudo-C…",
+"menu": "Edit/Comments",
+"icon": "source.edit",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Edit block comment (Ins)"
+},
+{
+"id": "makeCode",
+"name": "Make code",
+"menu": "Edit/Functions",
+"icon": "code.plus",
+"k": "C",
+"ida": "C",
+"ghidra": "D",
+"tb": "data",
+"ctx": [
+"hex"
+],
+"m": "IDA Edit ▸ Code (C); Ghidra Disassemble (D)"
+},
+{
+"id": "deleteFunc",
+"name": "Delete function…",
+"menu": "Edit/Functions",
+"icon": "function.x",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Functions ▸ Delete function; Ghidra Delete Function"
+},
+{
+"id": "funcBounds",
+"name": "Edit function bounds…",
+"menu": "Edit/Functions",
+"icon": "function.edit",
+"ida": "Alt P",
+"m": "IDA Edit ▸ Functions ▸ Edit function (Alt P); Ghidra Set Function Body"
+},
+{
+"id": "funcTail",
+"name": "Append function tail…",
+"menu": "Edit/Functions",
+"icon": "function.plus",
+"m": "IDA Edit ▸ Functions ▸ Append function tail"
+},
+{
+"id": "funcNoReturn",
+"name": "Does not return",
+"menu": "Edit/Functions",
+"icon": "stop",
+"on": true,
+"m": "IDA Edit ▸ Functions ▸ Does not return; Ghidra Edit Function ▸ No Return"
+},
+{
+"id": "spDelta",
+"name": "Change stack pointer…",
+"menu": "Edit/Functions",
+"icon": "stack.edit",
+"k": "Alt K",
+"ida": "Alt K",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Functions ▸ Change stack pointer (Alt K)"
+},
+{
+"id": "frame",
+"name": "Stack variables",
+"menu": "Edit/Functions",
+"icon": "stack",
+"k": "Ctrl Alt K",
+"ida": "Ctrl K",
+"tb": "view",
+"m": "IDA Edit ▸ Functions ▸ Stack variables (Ctrl K); Ghidra Function ▸ Edit Stack Frame"
+},
+{
+"id": "renameReg",
+"name": "Rename register…",
+"menu": "Edit/Functions",
+"icon": "registers.edit",
+"k": "V",
+"ida": "V",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Functions ▸ Rename register (V)"
+},
+{
+"id": "funcTags",
+"name": "Function tags…",
+"menu": "Edit/Functions",
+"icon": "tag",
+"ctx": [
+"listing"
+],
+"m": "Ghidra Function Tags"
+},
+{
+"id": "funcColor",
+"name": "Function colour…",
+"menu": "Edit/Functions",
+"icon": "color",
+"m": "IDA Edit ▸ Functions ▸ Set function color"
+},
+{
+"id": "insnColor",
+"name": "Colour…",
+"menu": "Edit/Other",
+"icon": "color",
+"ctx": [
+"listing"
+],
+"m": "IDA Edit ▸ Other ▸ Color instruction; x64dbg Highlight"
+},
+{
+"id": "hide",
+"name": "Hide",
+"menu": "Edit/Other",
+"icon": "eye.minus",
+"k": "Alt H",
+"ctx": [
+"listing"
+],
+"m": "IDA View ▸ Hide (Ctrl Numpad-)"
+},
+{
+"id": "unhide",
+"name": "Unhide",
+"menu": "Edit/Other",
+"icon": "eye.plus",
+"k": "Alt Shift H",
+"ctx": [
+"listing"
+],
+"m": "IDA View ▸ Unhide (Ctrl Numpad+)"
+},
+{
+"id": "align",
+"name": "Alignment directive…",
+"menu": "Edit/Data",
+"icon": "data.right",
+"ctx": [
+"hex"
+],
+"m": "IDA Edit ▸ Other ▸ Create alignment directive"
+},
+{
+"id": "makePascal",
+"name": "Pascal string",
+"menu": "Edit/Data",
+"icon": "string",
+"ctx": [
+"hex"
+],
+"m": "IDA Edit ▸ Strings ▸ Pascal"
+},
+{
+"id": "opPtr",
+"name": "Offset",
+"menu": "Edit/Operand",
+"icon": "offset",
+"k": "O",
+"ida": "O",
+"tb": "operand",
+"ctx": [
+"listing"
+],
+"m": "IDA Operand type ▸ Offset (O); Ghidra Set Reference"
+},
+{
+"id": "opStack",
+"name": "Stack variable",
+"menu": "Edit/Operand",
+"icon": "stack",
+"k": "K",
+"ida": "K",
+"ctx": [
+"listing"
+],
+"m": "IDA Operand type ▸ Stack variable (K)"
+},
+{
+"id": "opNeg",
+"name": "Negate",
+"menu": "Edit/Operand",
+"icon": "hash.minus",
+"k": "_",
+"ida": "_",
+"ctx": [
+"listing"
+],
+"m": "IDA Operand type ▸ Change sign (_)"
+},
+{
+"id": "opNot",
+"name": "Bitwise not",
+"menu": "Edit/Operand",
+"icon": "hash.x",
+"k": "~",
+"ida": "~",
+"ctx": [
+"listing"
+],
+"m": "IDA Operand type ▸ Bitwise negate (~)"
+},
+{
+"id": "opManual",
+"name": "Manual…",
+"menu": "Edit/Operand",
+"icon": "rename",
+"k": "Alt F1",
+"ida": "Alt F1",
+"ctx": [
+"listing"
+],
+"m": "IDA Operand type ▸ Manual (Alt F1)"
+},
+{
+"id": "equate",
+"name": "Set equate…",
+"menu": "Edit/Operand",
+"icon": "hash.edit",
+"k": "E",
+"ghidra": "E",
+"tb": "operand",
+"ctx": [
+"listing"
+],
+"m": "Ghidra Set Equate (E)"
+},
+{
+"id": "structFromSel",
+"name": "Create structure from selection…",
+"menu": "Edit/Types",
+"icon": "struct.plus",
+"ctx": [
+"hex"
+],
+"m": "IDA Edit ▸ Structs ▸ Create struct from selection"
+},
+{
+"id": "applyStruct",
+"name": "Apply a structure here…",
+"menu": "Edit/Types",
+"icon": "struct.right",
+"k": "Alt Q",
+"ida": "Alt Q",
+"tb": "types",
+"ctx": [
+"hex"
+],
+"m": "IDA Edit ▸ Struct var (Alt Q); Ghidra Data ▸ Choose Data Type"
+},
+{
+"id": "bitfieldEnum",
+"name": "Make an enum a bit field…",
+"menu": "Edit/Types",
+"icon": "enum.edit",
+"m": "IDA Enums ▸ Bitfield"
+},
+{
+"id": "fill",
+"name": "Fill a range with a byte…",
+"menu": "Edit/Patch",
+"icon": "patch.plus",
+"ctx": [
+"hex",
+"listing"
+],
+"m": "x64dbg Binary ▸ Fill"
+},
+{
+"id": "revertPatch",
+"name": "Revert a patch…",
+"menu": "Edit/Patch",
+"icon": "undo",
+"m": "IDA Patched bytes ▸ Revert; x64dbg Patches ▸ Restore selected"
+},
+{
+"id": "importDif",
+"name": "Take patches from a DIF file…",
+"menu": "File",
+"icon": "open",
+"m": "x64dbg Patches ▸ Import; IDA Edit ▸ Patch program ▸ Apply DIF"
+},
+{
+"id": "exportDif",
+"name": "Patches (.dif)",
+"menu": "File/Export",
+"icon": "export",
+"m": "IDA File ▸ Produce file ▸ Create DIF file; x64dbg Patches ▸ Export"
+},
+{
+"id": "selectAll",
+"name": "Select all",
+"menu": "Edit/Select",
+"icon": "check",
+"k": "Ctrl A",
+"ghidra": "Ctrl A",
+"m": "Ghidra Select ▸ All (Ctrl A)"
+},
+{
+"id": "selectFunc",
+"name": "Select the function",
+"menu": "Edit/Select",
+"icon": "function.check",
+"m": "Ghidra Select ▸ Function"
+},
+{
+"id": "selectRange",
+"name": "Anchor a selection",
+"menu": "Edit/Select",
+"icon": "pin",
+"k": "Alt L",
+"ida": "Alt L",
+"on": true,
+"m": "IDA Edit ▸ Begin selection (Alt L)"
+},
+{
+"id": "selectNone",
+"name": "Clear the selection",
+"menu": "Edit/Select",
+"icon": "close",
+"m": "Ghidra Select ▸ Clear Selection"
+},
+{
+"id": "splitVar",
+"name": "Split the variable here",
+"menu": "Edit/Pseudo-C",
+"icon": "split",
+"k": "Shift S",
+"ida": "Shift S",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Split variable (Shift S)"
+},
+{
+"id": "mapVar",
+"name": "Map to another variable…",
+"menu": "Edit/Pseudo-C",
+"icon": "split.right",
+"k": "=",
+"ida": "=",
+"x64": "",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Map to another variable (=)"
+},
+{
+"id": "resetPtr",
+"name": "Reset pointer type",
+"menu": "Edit/Pseudo-C",
+"icon": "type.x",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Reset pointer type"
+},
+{
+"id": "toStructPtr",
+"name": "Convert to structure pointer…",
+"menu": "Edit/Pseudo-C",
+"icon": "struct.right",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Convert to struct *"
+},
+{
+"id": "newStructVar",
+"name": "Create a structure from this variable…",
+"menu": "Edit/Pseudo-C",
+"icon": "struct.plus",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Create new struct type"
+},
+{
+"id": "fieldRefs",
+"name": "References to this field",
+"menu": "Edit/Pseudo-C",
+"icon": "xref",
+"k": "Ctrl Alt X",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Jump to xref to field (Ctrl X)"
+},
+{
+"id": "collapse",
+"name": "Collapse this block",
+"menu": "Edit/Pseudo-C",
+"icon": "minus",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Collapse item (Numpad-)"
+},
+{
+"id": "expandAll",
+"name": "Expand every block",
+"menu": "Edit/Pseudo-C",
+"icon": "plus",
+"m": "IDA Pseudocode ▸ Uncollapse item"
+},
+{
+"id": "pseudoNumber",
+"name": "Show this number as…",
+"menu": "Edit/Pseudo-C",
+"icon": "hash",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Hexadecimal, decimal, character (H, R)"
+},
+{
+"id": "jumpFunc",
+"name": "Function…",
+"menu": "Jump",
+"sep": true,
+"icon": "function.right",
+"k": "Ctrl P",
+"ida": "Ctrl P",
+"m": "IDA Jump ▸ Jump to function (Ctrl P)"
+},
+{
+"id": "jumpName",
+"name": "Name…",
+"menu": "Jump",
+"icon": "tag.right",
+"k": "Ctrl L",
+"ida": "Ctrl L",
+"m": "IDA Jump ▸ Jump to name (Ctrl L)"
+},
+{
+"id": "jumpOffset",
+"name": "File offset…",
+"menu": "Jump",
+"icon": "file.right",
+"m": "IDA Jump ▸ Jump to file offset"
+},
+{
+"id": "jumpProblem",
+"name": "Next problem",
+"menu": "Jump",
+"icon": "warn.down",
+"k": "Ctrl Q",
+"ida": "Ctrl Q",
+"m": "IDA Jump ▸ Jump to problem (Ctrl Q)"
+},
+{
+"id": "nextCode",
+"name": "Next code",
+"menu": "Jump/Next",
+"icon": "code.down",
+"m": "IDA Search ▸ Next code"
+},
+{
+"id": "nextData",
+"name": "Next data",
+"menu": "Jump/Next",
+"icon": "data.down",
+"m": "IDA Search ▸ Next data"
+},
+{
+"id": "nextUnexplored",
+"name": "Next unexplored",
+"menu": "Jump/Next",
+"icon": "undefined",
+"ida": "Ctrl U",
+"m": "IDA Search ▸ Next unexplored (Ctrl U)"
+},
+{
+"id": "nextExplored",
+"name": "Next explored",
+"menu": "Jump/Next",
+"icon": "check",
+"m": "IDA Search ▸ Next explored"
+},
+{
+"id": "nextVoid",
+"name": "Next void operand",
+"menu": "Jump/Next",
+"icon": "hash.down",
+"m": "IDA Search ▸ Next void"
+},
+{
+"id": "nextImm",
+"name": "Next immediate value…",
+"menu": "Jump/Next",
+"icon": "hash.search",
+"m": "IDA Search ▸ Next immediate value"
+},
+{
+"id": "jumpOperand",
+"name": "Follow the operand",
+"menu": "Jump",
+"icon": "right",
+"ctx": [
+"listing"
+],
+"m": "IDA Jump to operand (Enter)"
+},
+{
+"id": "jumpNewWindow",
+"name": "Follow in the second listing",
+"menu": "Jump",
+"icon": "read.right",
+"k": "Alt Enter",
+"ida": "Alt Enter",
+"ctx": [
+"listing"
+],
+"m": "IDA Jump in a new window (Alt Enter)"
+},
+{
+"id": "secondListing",
+"name": "Open in the second listing",
+"menu": "Jump",
+"icon": "read.plus",
+"ctx": [
+"listing"
+],
+"m": "Ghidra Snapshot"
+},
+{
+"id": "braceMatch",
+"name": "Matching brace in the pseudo-C",
+"menu": "Jump",
+"icon": "source.right",
+"k": "%",
+"ida": "%",
+"ctx": [
+"pseudo"
+],
+"m": "IDA Pseudocode ▸ Jump to matching brace (%)"
+},
+{
+"id": "searchRegex",
+"name": "Regular expression…",
+"menu": "Search",
+"sep": true,
+"icon": "search.edit",
+"k": "Alt R",
+"tb": "search",
+"m": "IDA Search ▸ Text (regular expression); Ghidra Search ▸ Program Text (regex)"
+},
+{
+"id": "searchWithin",
+"name": "Within the selection",
+"menu": "Search",
+"icon": "filter.check",
+"on": true,
+"m": "Ghidra Search ▸ Selection"
+},
+{
+"id": "searchAll",
+"name": "All occurrences…",
+"menu": "Search",
+"icon": "search.down",
+"m": "IDA Search ▸ Find all occurrences"
+},
+{
+"id": "searchNotFunc",
+"name": "Code outside functions",
+"menu": "Search/More",
+"icon": "code.search",
+"m": "IDA Search ▸ Not function"
+},
+{
+"id": "searchSuspicious",
+"name": "Suspicious operands",
+"menu": "Search/More",
+"icon": "warn",
+"m": "IDA Search ▸ Suspicious operand"
+},
+{
+"id": "searchErrors",
+"name": "Error operands",
+"menu": "Search/More",
+"icon": "error",
+"m": "IDA Search ▸ Error operand"
+},
+{
+"id": "searchScalars",
+"name": "Scalars in a range…",
+"menu": "Search/More",
+"icon": "hash.search",
+"m": "Ghidra Search ▸ For Scalars"
+},
+{
+"id": "searchTables",
+"name": "Address tables",
+"menu": "Search/More",
+"icon": "offset.search",
+"m": "Ghidra Search ▸ For Address Tables"
+},
+{
+"id": "searchDirect",
+"name": "Direct references…",
+"menu": "Search/More",
+"icon": "xref.search",
+"m": "Ghidra Search ▸ For Direct References"
+},
+{
+"id": "searchEncoded",
+"name": "Encoded strings",
+"menu": "Search/More",
+"icon": "string.search",
+"m": "Ghidra Search ▸ For Encoded Strings"
+},
+{
+"id": "searchLike",
+"name": "Instructions like this one",
+"menu": "Search/More",
+"icon": "similar",
+"ctx": [
+"listing"
+],
+"m": "Ghidra Search ▸ For Matching Instructions"
+},
+{
+"id": "p.frame",
+"name": "Stack frame",
+"menu": "View/Panels",
+"sep": true,
+"icon": "stack",
+"on": true,
+"m": "IDA Stack frame window"
+},
+{
+"id": "p.patches",
+"name": "Patched bytes",
+"menu": "View/Panels",
+"icon": "patch",
+"x64": "Ctrl P",
+"on": true,
+"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
+},
+{
+"id": "p.problems",
+"name": "Problems",
+"menu": "View/Panels",
+"icon": "warn",
+"on": true,
+"m": "IDA View ▸ Open subviews ▸ Problems"
+},
+{
+"id": "p.tree",
+"name": "Program tree",
+"menu": "View/Panels",
+"icon": "segments",
+"on": true,
+"m": "Ghidra Program Trees"
+},
+{
+"id": "p.symbols",
+"name": "Symbol tree",
+"menu": "View/Panels",
+"icon": "tree",
+"on": true,
+"m": "Ghidra Symbol Tree"
+},
+{
+"id": "p.equates",
+"name": "Equates",
+"menu": "View/Panels",
+"icon": "hash",
+"on": true,
+"m": "Ghidra Equates Table"
+},
+{
+"id": "p.typelibs",
+"name": "Type libraries",
+"menu": "View/Panels",
+"icon": "library",
+"ida": "Shift F11",
+"on": true,
+"m": "IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives"
+},
+{
+"id": "p.notepad",
+"name": "Notepad",
+"menu": "View/Panels",
+"icon": "note",
+"on": true,
+"m": "IDA View ▸ Notepad; x64dbg Notes"
+},
+{
+"id": "p.proximity",
+"name": "Proximity browser",
+"menu": "View/Graphs",
+"icon": "graph",
+"on": true,
+"tb": "view",
+"m": "IDA View ▸ Open subviews ▸ Proximity browser"
+},
+{
+"id": "p.callgraph",
+"name": "Call graph",
+"menu": "View/Graphs",
+"icon": "graph.out",
+"on": true,
+"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
+},
+{
+"id": "p.xrefsto",
+"name": "References to, as a graph",
+"menu": "View/Graphs",
+"icon": "xref.in",
+"on": true,
+"m": "IDA View ▸ Graphs ▸ Xrefs to"
+},
+{
+"id": "p.xrefsfrom",
+"name": "References from, as a graph",
+"menu": "View/Graphs",
+"icon": "xref.out",
+"on": true,
+"m": "IDA View ▸ Graphs ▸ Xrefs from"
+},
+{
+"id": "p.listing2",
+"name": "Second listing",
+"menu": "View/Panels",
+"icon": "read",
+"on": true,
+"m": "IDA View ▸ Open subviews ▸ Disassembly (a new IDA View)"
+},
+{
+"id": "relayout",
+"name": "Lay the graph out again",
+"menu": "View/Graphs",
+"sep": true,
+"icon": "graph",
+"m": "IDA Graph ▸ Layout graph"
+},
+{
+"id": "fitGraph",
+"name": "Zoom the graph to fit",
+"menu": "View/Graphs",
+"icon": "maximize",
+"k": "W",
+"m": "IDA Graph ▸ Fit window"
+},
+{
+"id": "graphOverview",
+"name": "Graph overview",
+"menu": "View/Graphs",
+"icon": "map",
+"on": true,
+"m": "IDA Graph overview"
+},
+{
+"id": "graphImage",
+"name": "Save the graph as an image",
+"menu": "View/Graphs",
+"icon": "export",
+"m": "IDA Graph ▸ Print; Ghidra Export Graph"
+},
+{
+"id": "strrefs",
+"name": "String references",
+"menu": "View/Lists",
+"sep": true,
+"icon": "string.right",
+"m": "x64dbg Search for ▸ String references"
+},
+{
+"id": "intercalls",
+"name": "Calls into other modules",
+"menu": "View/Lists",
+"icon": "import",
+"m": "x64dbg Search for ▸ Intermodular calls"
+},
+{
+"id": "funcColumns",
+"name": "Columns of the list…",
+"menu": "View/Lists",
+"icon": "options",
+"m": "IDA Functions window columns; Ghidra table columns"
+},
+{
+"id": "stringsSetup",
+"name": "Strings: setup…",
+"menu": "View/Lists",
+"icon": "string.edit",
+"m": "IDA Strings ▸ Setup"
+},
+{
+"id": "optBytes",
+"name": "Opcode bytes",
+"menu": "View/Listing",
+"icon": "bytes",
+"on": true,
+"m": "IDA Options ▸ Number of opcode bytes"
+},
+{
+"id": "optPrefix",
+"name": "Line prefixes",
+"menu": "View/Listing",
+"icon": "segments",
+"on": true,
+"m": "IDA Options ▸ Line prefixes"
+},
+{
+"id": "optSp",
+"name": "Stack pointer",
+"menu": "View/Listing",
+"icon": "stack",
+"on": true,
+"m": "IDA Options ▸ Stack pointer"
+},
+{
+"id": "optAuto",
+"name": "Auto comments",
+"menu": "View/Listing",
+"icon": "comment",
+"on": true,
+"m": "IDA Options ▸ Auto comments"
+},
+{
+"id": "optAtt",
+"name": "AT&T syntax",
+"menu": "View/Listing",
+"icon": "read",
+"on": true,
+"m": "x64dbg Options ▸ Appearance ▸ AT&T"
+},
+{
+"id": "optUpper",
+"name": "Uppercase mnemonics",
+"menu": "View/Listing",
+"icon": "type",
+"on": true,
+"m": "x64dbg Options ▸ Uppercase"
+},
+{
+"id": "optHighlight",
+"name": "Highlight what is picked",
+"menu": "View/Listing",
+"icon": "eye",
+"on": true,
+"m": "IDA highlight on click; x64dbg Highlight mode"
+},
+{
+"id": "syncViews",
+"name": "Synchronised views",
+"menu": "View/Listing",
+"sep": true,
+"icon": "link",
+"on": true,
+"m": "IDA Synchronize with"
+},
+{
+"id": "hexW8",
+"name": "8 bytes a row",
+"menu": "View/Bytes",
+"icon": "bytes",
+"on": true,
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"id": "hexW16",
+"name": "16 bytes a row",
+"menu": "View/Bytes",
+"icon": "bytes",
+"on": true,
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"id": "hexW32",
+"name": "32 bytes a row",
+"menu": "View/Bytes",
+"icon": "bytes",
+"on": true,
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"id": "hexW64",
+"name": "64 bytes a row",
+"menu": "View/Bytes",
+"icon": "bytes",
+"on": true,
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"id": "hexBytes",
+"name": "As bytes",
+"menu": "View/Bytes",
+"sep": true,
+"icon": "data",
+"on": true,
+"m": "IDA Hex view ▸ Data format"
+},
+{
+"id": "hexWords",
+"name": "As words",
+"menu": "View/Bytes",
+"icon": "data",
+"on": true,
+"m": "IDA Hex view ▸ Data format ▸ 2-byte"
+},
+{
+"id": "hexDwords",
+"name": "As dwords",
+"menu": "View/Bytes",
+"icon": "data",
+"on": true,
+"m": "IDA Hex view ▸ Data format ▸ 4-byte"
+},
+{
+"id": "hexQwords",
+"name": "As qwords",
+"menu": "View/Bytes",
+"icon": "data",
+"on": true,
+"m": "IDA Hex view ▸ Data format ▸ 8-byte"
+},
+{
+"id": "hexFloats",
+"name": "As floats",
+"menu": "View/Bytes",
+"icon": "float",
+"on": true,
+"m": "IDA Hex view ▸ Data format ▸ Float"
+},
+{
+"id": "hexAscii",
+"name": "Text as ASCII",
+"menu": "View/Bytes",
+"sep": true,
+"icon": "string",
+"on": true,
+"m": "IDA Hex view ▸ Text"
+},
+{
+"id": "hexLatin1",
+"name": "Text as Latin-1",
+"menu": "View/Bytes",
+"icon": "string",
+"on": true,
+"m": "IDA Hex view ▸ Text ▸ Windows-1252"
+},
+{
+"id": "hexUtf16",
+"name": "Text as UTF-16",
+"menu": "View/Bytes",
+"icon": "string",
+"on": true,
+"m": "IDA Hex view ▸ Text ▸ UTF-16LE"
+},
+{
+"id": "hexEbcdic",
+"name": "Text as EBCDIC",
+"menu": "View/Bytes",
+"icon": "string",
+"on": true,
+"m": "IDA Hex view ▸ Text ▸ EBCDIC"
+},
+{
+"id": "hexEdit",
+"name": "Edit in place",
+"menu": "View/Bytes",
+"sep": true,
+"icon": "bytes.edit",
+"on": true,
+"ctx": [
+"hex"
+],
+"m": "IDA Hex view ▸ Edit (F2); x64dbg Dump ▸ Binary edit"
+},
+{
+"id": "saveLayout",
+"name": "Save this layout as…",
+"menu": "View/Layout",
+"sep": true,
+"icon": "layout.plus",
+"m": "IDA Windows ▸ Save desktop; Ghidra Window ▸ Save Tool"
+},
+{
+"id": "layouts",
+"name": "Layouts",
+"menu": "View/Layout",
+"icon": "layout",
+"m": "IDA Windows ▸ Load desktop",
+"sub": "layouts"
+},
+{
+"id": "deleteLayout",
+"name": "Delete a layout…",
+"menu": "View/Layout",
+"icon": "layout.x",
+"m": "IDA Windows ▸ Delete desktop"
+},
+{
+"id": "reanalyze",
+"name": "Analyse the program again",
+"menu": "Analysis",
+"icon": "zap",
+"m": "IDA Options ▸ General ▸ Reanalyze program; Ghidra Analysis ▸ Auto Analyze"
+},
+{
+"id": "reanalyzeFunc",
+"name": "Analyse this function again",
+"menu": "Analysis",
+"icon": "function.bolt",
+"m": "Ghidra Analysis ▸ Analyze Function"
 }
 ];
 export const FEATURES = [
@@ -2317,80 +3390,20 @@ export const FEATURES = [
 },
 {
 "area": "windows",
-"name": "Patched bytes window",
-"phase": 1,
-"m": "IDA Patched bytes; x64dbg Patches"
-},
-{
-"area": "windows",
-"name": "Structures window",
-"phase": 1,
-"m": "IDA Structures"
-},
-{
-"area": "windows",
-"name": "Enums window",
-"phase": 1,
-"m": "IDA Enums"
-},
-{
-"area": "windows",
-"name": "Names window with columns",
-"phase": 1,
-"m": "IDA Names"
-},
-{
-"area": "windows",
-"name": "Problems window",
-"phase": 1,
-"m": "IDA Problems"
-},
-{
-"area": "windows",
-"name": "Program tree",
-"phase": 1,
-"m": "Ghidra Program Trees"
-},
-{
-"area": "windows",
-"name": "Equates window",
-"phase": 1,
-"m": "Ghidra Equates"
-},
-{
-"area": "windows",
 "name": "Relocations window",
 "phase": 1,
 "m": "Ghidra Relocation Table"
 },
 {
 "area": "windows",
-"name": "Proximity browser",
-"phase": 1,
-"m": "IDA Proximity"
-},
-{
-"area": "windows",
-"name": "Call graph",
-"phase": 1,
-"m": "Ghidra Function Call Graph"
-},
-{
-"area": "windows",
-"name": "Notepad",
-"phase": 1,
-"m": "IDA Notepad; x64dbg Notes"
-},
-{
-"area": "windows",
 "name": "Columns chosen per list",
-"phase": 1,
+"test": "gui:lists.columns",
 "m": ""
 },
 {
 "area": "windows",
 "name": "Sort any list by any column",
-"phase": 1,
+"test": "gui:lists.columns",
 "m": ""
 },
 {
@@ -3626,7 +4639,7 @@ export const FEATURES = [
 {
 "area": "analysis",
 "name": "Stack frame analysis",
-"phase": 1,
+"test": "stack_frames_and_the_stack_pointer",
 "m": "IDA stack view"
 },
 {
@@ -3652,12 +4665,6 @@ export const FEATURES = [
 "name": "Thunks and trampolines",
 "phase": 4,
 "m": ""
-},
-{
-"area": "analysis",
-"name": "String references from code",
-"phase": 1,
-"m": "x64dbg String references"
 },
 {
 "area": "analysis",
@@ -3710,13 +4717,13 @@ export const FEATURES = [
 {
 "area": "decompiler",
 "name": "Structures on the stack",
-"phase": 1,
+"test": "structures_on_the_stack",
 "m": "IDA stack variables"
 },
 {
 "area": "decompiler",
 "name": "Floating-point return values",
-"phase": 1,
+"test": "floating_point_return_values",
 "m": ""
 },
 {
@@ -3770,20 +4777,8 @@ export const FEATURES = [
 {
 "area": "decompiler",
 "name": "Split and merge variables by hand",
-"phase": 1,
+"test": "variables_split_and_mapped_by_hand",
 "m": "IDA Split variable"
-},
-{
-"area": "decompiler",
-"name": "Collapse and expand blocks",
-"phase": 1,
-"m": "IDA Collapse item"
-},
-{
-"area": "decompiler",
-"name": "Number display per operand",
-"phase": 1,
-"m": "IDA Number base"
 },
 {
 "area": "types",
@@ -3871,117 +4866,21 @@ export const FEATURES = [
 },
 {
 "area": "types",
-"name": "Structure editor",
-"phase": 1,
-"m": "IDA Structures; Ghidra Structure Editor"
-},
-{
-"area": "types",
-"name": "Enum editor",
-"phase": 1,
-"m": "IDA Enums"
-},
-{
-"area": "types",
 "name": "Built-in type libraries: C library",
-"phase": 1,
+"test": "type_libraries_declare_only_what_is_called",
 "m": "IDA til files"
 },
 {
 "area": "types",
 "name": "Built-in type libraries: POSIX",
-"phase": 1,
+"test": "calls_decompile_typed_from_type_libraries",
 "m": ""
 },
 {
 "area": "types",
 "name": "Built-in type libraries: Win32",
-"phase": 1,
+"test": "type_libraries_give_win32_prototypes",
 "m": ""
-},
-{
-"area": "types",
-"name": "Make code",
-"phase": 1,
-"m": "IDA C"
-},
-{
-"area": "types",
-"name": "Make data (byte, word, dword, qword)",
-"phase": 1,
-"m": "IDA D"
-},
-{
-"area": "types",
-"name": "Make string (C, UTF-16, Pascal)",
-"phase": 1,
-"m": "IDA A"
-},
-{
-"area": "types",
-"name": "Make array",
-"phase": 1,
-"m": "IDA *"
-},
-{
-"area": "types",
-"name": "Undefine",
-"phase": 1,
-"m": "IDA U"
-},
-{
-"area": "types",
-"name": "Operand as hexadecimal",
-"phase": 1,
-"m": "IDA Q"
-},
-{
-"area": "types",
-"name": "Operand as decimal",
-"phase": 1,
-"m": "IDA H"
-},
-{
-"area": "types",
-"name": "Operand as octal",
-"phase": 1,
-"m": ""
-},
-{
-"area": "types",
-"name": "Operand as binary",
-"phase": 1,
-"m": "IDA B"
-},
-{
-"area": "types",
-"name": "Operand as character",
-"phase": 1,
-"m": "IDA R"
-},
-{
-"area": "types",
-"name": "Operand as enum member",
-"phase": 1,
-"m": "IDA M"
-},
-{
-"area": "types",
-"name": "Operand as offset",
-"phase": 1,
-"m": "IDA O"
-},
-{
-"area": "types",
-"name": "Operand as stack variable",
-"phase": 1,
-"m": "IDA K"
-},
-{
-"area": "types",
-"name": "Equates",
-"phase": 1,
-"m": "Ghidra Equates"
 },
 {
 "area": "debugger",
@@ -4639,18 +5538,6 @@ export const FEATURES = [
 },
 {
 "area": "search",
-"name": "Regular expressions",
-"phase": 1,
-"m": ""
-},
-{
-"area": "search",
-"name": "Search within a selection",
-"phase": 1,
-"m": ""
-},
-{
-"area": "search",
 "name": "Search all files of a project",
 "phase": 5,
 "m": ""
@@ -4910,31 +5797,31 @@ export const FEATURES = [
 {
 "area": "ui",
 "name": "Layouts saved by name",
-"phase": 1,
+"test": "gui:layouts",
 "m": "IDA Save desktop"
 },
 {
 "area": "ui",
 "name": "Two listings of one file side by side",
-"phase": 1,
+"test": "gui:jumps",
 "m": "IDA new IDA View"
 },
 {
 "area": "ui",
 "name": "Synchronised views across panels",
-"phase": 1,
+"test": "gui:listing.options",
 "m": "IDA Synchronize with"
 },
 {
 "area": "ui",
 "name": "Font choice",
-"phase": 1,
+"test": "gui:layouts",
 "m": ""
 },
 {
 "area": "ui",
 "name": "Screen-reader labels for every tool",
-"phase": 1,
+"test": "gui:a11y",
 "m": ""
 },
 {
@@ -5107,651 +5994,9 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "Edit ▸ Make code",
-"phase": 1,
-"m": "IDA Edit ▸ Code (C); Ghidra Disassemble (D)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Make alignment directive",
-"phase": 1,
-"m": "IDA Edit ▸ Other ▸ Create alignment directive"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Repeatable comment",
-"phase": 1,
-"m": "IDA Edit ▸ Comments ▸ Enter repeatable comment"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Comment before",
-"phase": 1,
-"m": "IDA Edit ▸ Comments ▸ Enter anterior lines; Ghidra Set Pre Comment"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Comment after",
-"phase": 1,
-"m": "IDA Edit ▸ Comments ▸ Enter posterior lines; Ghidra Set Post Comment"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Plate comment",
-"phase": 1,
-"m": "Ghidra Set Plate Comment"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Function comment",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Function comment"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Delete function",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Delete function; Ghidra Delete Function"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Edit function bounds",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Edit function; Ghidra Set Function Body"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Append function tail",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Append function tail"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Set function as no-return",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Does not return; Ghidra Edit Function ▸ No Return"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Change stack pointer delta",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Change stack pointer (Alt K)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Stack variables",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Stack variables (Ctrl K)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Rename register",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Rename register (V)"
-},
-{
-"area": "commands",
-"name": "Edit/Operand type ▸ Offset",
-"phase": 1,
-"m": "IDA O"
-},
-{
-"area": "commands",
-"name": "Edit/Operand type ▸ Stack variable",
-"phase": 1,
-"m": "IDA K"
-},
-{
-"area": "commands",
-"name": "Edit/Operand type ▸ Negate",
-"phase": 1,
-"m": "IDA _"
-},
-{
-"area": "commands",
-"name": "Edit/Operand type ▸ Bitwise not",
-"phase": 1,
-"m": "IDA ~"
-},
-{
-"area": "commands",
-"name": "Edit/Operand type ▸ Manual operand",
-"phase": 1,
-"m": "IDA Alt F1"
-},
-{
-"area": "commands",
-"name": "Edit/Operand type ▸ Set equate",
-"phase": 1,
-"m": "Ghidra Set Equate (E)"
-},
-{
-"area": "commands",
-"name": "Edit/Structs ▸ Create structure from selection",
-"phase": 1,
-"m": "IDA Edit ▸ Structs ▸ Create struct from selection"
-},
-{
-"area": "commands",
-"name": "Edit/Structs ▸ Apply structure to data",
-"phase": 1,
-"m": "IDA Alt Q"
-},
-{
-"area": "commands",
-"name": "Edit/Enums ▸ Bit-field enums",
-"phase": 1,
-"m": "IDA Enums ▸ Bitfield"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Hide and unhide",
-"phase": 1,
-"m": "IDA View ▸ Hide (Ctrl Numpad-)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Collapse a block of pseudo-C",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Collapse item"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Split variable",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Split variable"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Map to another variable",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Map to another variable (=)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Reset pointer type",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Reset pointer type"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Convert to structure pointer",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Convert to struct *"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Create new structure type from variable",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Create new struct type"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Jump to field xref",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Jump to xref to field (Ctrl X)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Edit block comments in pseudo-C",
-"phase": 1,
-"m": "IDA Pseudocode ▸ Edit block comment (Ins)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Function tags",
-"phase": 1,
-"m": "Ghidra Function Tags"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Colour an instruction",
-"phase": 1,
-"m": "IDA Edit ▸ Other ▸ Color instruction; x64dbg Highlight"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Colour a function",
-"phase": 1,
-"m": "IDA Edit ▸ Functions ▸ Set function color"
-},
-{
-"area": "commands",
-"name": "Edit/Patch ▸ Assemble an instruction",
-"phase": 1,
-"m": "IDA Patch program ▸ Assemble; x64dbg Assemble (Space)"
-},
-{
-"area": "commands",
-"name": "Edit/Patch ▸ Fill a range with a byte",
-"phase": 1,
-"m": "x64dbg Binary ▸ Fill"
-},
-{
-"area": "commands",
-"name": "Edit/Patch ▸ Patched bytes window",
-"phase": 1,
-"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
-},
-{
-"area": "commands",
-"name": "Edit/Patch ▸ Revert one patch",
-"phase": 1,
-"m": "IDA Patched bytes ▸ Revert"
-},
-{
-"area": "commands",
-"name": "Edit/Patch ▸ Export patches as a diff",
-"phase": 1,
-"m": "IDA Produce file ▸ Create DIF file"
-},
-{
-"area": "commands",
-"name": "Edit/Patch ▸ Import patches",
-"phase": 1,
-"m": "x64dbg Patches ▸ Import"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Select all",
-"phase": 1,
-"m": "Ghidra Select ▸ All (Ctrl A)"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Select function",
-"phase": 1,
-"m": "Ghidra Select ▸ Function"
-},
-{
-"area": "commands",
-"name": "Edit ▸ Select a range",
-"phase": 1,
-"m": "IDA Alt L (anchor)"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to function",
-"phase": 1,
-"m": "IDA Jump ▸ Jump to function (Ctrl P)"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to name",
-"phase": 1,
-"m": "IDA Jump ▸ Jump to name (Ctrl L)"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to segment start",
-"phase": 1,
-"m": "IDA Jump ▸ Jump to segment"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to file offset",
-"phase": 1,
-"m": "IDA Jump ▸ Jump to file offset"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to problem",
-"phase": 1,
-"m": "IDA Jump ▸ Jump to problem (Ctrl Q)"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Next code",
-"phase": 1,
-"m": "IDA Jump ▸ Next code (Ctrl D)"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Next data",
-"phase": 1,
-"m": "IDA Jump ▸ Next data"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Next unexplored",
-"phase": 1,
-"m": "IDA Jump ▸ Next unexplored (Ctrl U)"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Next explored",
-"phase": 1,
-"m": "IDA Jump ▸ Next explored"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Next void",
-"phase": 1,
-"m": "IDA Jump ▸ Next void"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Next immediate value",
-"phase": 1,
-"m": "IDA Search ▸ Next immediate value"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to operand",
-"phase": 1,
-"m": "IDA Enter on operand"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump in a new window",
-"phase": 1,
-"m": "IDA Alt Enter"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Open in a new listing",
-"phase": 1,
-"m": "Ghidra Snapshot"
-},
-{
-"area": "commands",
-"name": "Jump ▸ Jump to the matching brace in pseudo-C",
-"phase": 1,
-"m": "IDA Pseudocode %"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search with regular expressions",
-"phase": 1,
-"m": "IDA Search ▸ Text (regex)"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search not-functions",
-"phase": 1,
-"m": "IDA Search ▸ Not function"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search suspicious operands",
-"phase": 1,
-"m": "IDA Search ▸ Suspicious operand"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search error operands",
-"phase": 1,
-"m": "IDA Search ▸ Error operand"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search all occurrences",
-"phase": 1,
-"m": "IDA Search ▸ Find all occurrences"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search within a selection",
-"phase": 1,
-"m": "Ghidra Search ▸ Selection"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search for scalars in a range",
-"phase": 1,
-"m": "Ghidra Search ▸ For Scalars"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search for address tables",
-"phase": 1,
-"m": "Ghidra Search ▸ For Address Tables"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search for direct references",
-"phase": 1,
-"m": "Ghidra Search ▸ For Direct References"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search for encoded strings",
-"phase": 1,
-"m": "Ghidra Search ▸ For Encoded Strings"
-},
-{
-"area": "commands",
-"name": "Search ▸ Search for matching instructions",
-"phase": 1,
-"m": "Ghidra Search ▸ For Matching Instructions"
-},
-{
-"area": "commands",
-"name": "View ▸ Proximity browser",
-"phase": 1,
-"m": "IDA View ▸ Open subviews ▸ Proximity browser"
-},
-{
-"area": "commands",
-"name": "View ▸ Call graph view",
-"phase": 1,
-"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
-},
-{
-"area": "commands",
-"name": "View ▸ Xrefs graph to",
-"phase": 1,
-"m": "IDA View ▸ Graphs ▸ Xrefs to"
-},
-{
-"area": "commands",
-"name": "View ▸ Xrefs graph from",
-"phase": 1,
-"m": "IDA View ▸ Graphs ▸ Xrefs from"
-},
-{
-"area": "commands",
-"name": "View ▸ Graph overview",
-"phase": 1,
-"m": "IDA Graph overview"
-},
-{
-"area": "commands",
-"name": "View ▸ Graph layout: lay out again",
-"phase": 1,
-"m": "IDA Graph ▸ Layout graph"
-},
-{
-"area": "commands",
-"name": "View ▸ Graph: group nodes",
-"phase": 1,
-"m": "IDA Graph ▸ Group nodes"
-},
-{
-"area": "commands",
-"name": "View ▸ Graph: zoom to fit",
-"phase": 1,
-"m": "IDA Graph ▸ Fit window (W)"
-},
-{
-"area": "commands",
-"name": "View ▸ Graph: print or export image",
-"phase": 1,
-"m": "IDA Graph ▸ Print"
-},
-{
-"area": "commands",
-"name": "View ▸ Program tree",
-"phase": 1,
-"m": "Ghidra Program Trees"
-},
-{
-"area": "commands",
-"name": "View ▸ Symbol tree",
-"phase": 1,
-"m": "Ghidra Symbol Tree"
-},
-{
-"area": "commands",
-"name": "View ▸ Data window",
-"phase": 1,
-"m": "Ghidra Defined Data"
-},
-{
-"area": "commands",
-"name": "View ▸ Equates window",
-"phase": 1,
-"m": "Ghidra Equates Table"
-},
-{
-"area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
 "m": "Ghidra Relocation Table"
-},
-{
-"area": "commands",
-"name": "View ▸ Problems window",
-"phase": 1,
-"m": "IDA View ▸ Problems"
-},
-{
-"area": "commands",
-"name": "View ▸ Signatures window",
-"phase": 1,
-"m": "IDA View ▸ Signatures (Shift F5)"
-},
-{
-"area": "commands",
-"name": "View ▸ Type libraries window",
-"phase": 1,
-"m": "IDA View ▸ Type libraries (Shift F11)"
-},
-{
-"area": "commands",
-"name": "View ▸ Selectors window",
-"phase": 1,
-"m": "IDA View ▸ Selectors"
-},
-{
-"area": "commands",
-"name": "View ▸ Notepad",
-"phase": 1,
-"m": "IDA View ▸ Notepad; x64dbg Notes"
-},
-{
-"area": "commands",
-"name": "View ▸ Function window columns: size, locals, arguments, flags",
-"phase": 1,
-"m": "IDA Functions window columns"
-},
-{
-"area": "commands",
-"name": "View ▸ String window settings: types and minimum length",
-"phase": 1,
-"m": "IDA Strings ▸ Setup"
-},
-{
-"area": "commands",
-"name": "View ▸ Synchronize views",
-"phase": 1,
-"m": "IDA Synchronize with"
-},
-{
-"area": "commands",
-"name": "View ▸ Show opcode bytes",
-"phase": 1,
-"m": "IDA Options ▸ Number of opcode bytes"
-},
-{
-"area": "commands",
-"name": "View ▸ Show line prefixes",
-"phase": 1,
-"m": "IDA Options ▸ Line prefixes"
-},
-{
-"area": "commands",
-"name": "View ▸ Show stack pointer",
-"phase": 1,
-"m": "IDA Options ▸ Stack pointer"
-},
-{
-"area": "commands",
-"name": "View ▸ Auto comments",
-"phase": 1,
-"m": "IDA Options ▸ Auto comments"
-},
-{
-"area": "commands",
-"name": "View ▸ Disassembly syntax: Intel or AT&T",
-"phase": 1,
-"m": "x64dbg Options ▸ Appearance"
-},
-{
-"area": "commands",
-"name": "View ▸ Uppercase mnemonics",
-"phase": 1,
-"m": "x64dbg Options"
-},
-{
-"area": "commands",
-"name": "View ▸ Hex view: 8, 16, 32 or 64 bytes per row",
-"phase": 1,
-"m": "IDA Hex view ▸ Columns"
-},
-{
-"area": "commands",
-"name": "View ▸ Hex view: data as words, dwords, floats",
-"phase": 1,
-"m": "IDA Hex view ▸ Data format"
-},
-{
-"area": "commands",
-"name": "View ▸ Hex view: text encoding",
-"phase": 1,
-"m": "IDA Hex view ▸ Text"
-},
-{
-"area": "commands",
-"name": "View ▸ Hex view: edit in place",
-"phase": 1,
-"m": "IDA Hex view ▸ Edit (F2)"
-},
-{
-"area": "commands",
-"name": "View ▸ Highlight register or identifier",
-"phase": 1,
-"m": "IDA highlight on click"
-},
-{
-"area": "commands",
-"name": "Analysis ▸ Reanalyze the program",
-"phase": 1,
-"m": "IDA Options ▸ General ▸ Reanalyze; Ghidra Analysis ▸ Auto Analyze"
-},
-{
-"area": "commands",
-"name": "Analysis ▸ Reanalyze one function",
-"phase": 1,
-"m": "Ghidra Analysis ▸ Analyze function"
-},
-{
-"area": "commands",
-"name": "Analysis ▸ Analysis options",
-"phase": 1,
-"m": "Ghidra Analysis Options"
-},
-{
-"area": "commands",
-"name": "Analysis ▸ Recover string references",
-"phase": 1,
-"m": "x64dbg Search for ▸ String references"
-},
-{
-"area": "commands",
-"name": "Analysis ▸ Find intermodular calls",
-"phase": 1,
-"m": "x64dbg Search for ▸ Intermodular calls"
 },
 {
 "area": "commands",
@@ -5944,6 +6189,36 @@ export const FEATURES = [
 "name": "Debug ▸ Source view with DWARF lines",
 "phase": 2,
 "m": "x64dbg Source"
+},
+{
+"area": "commands",
+"name": "Edit/Patch ▸ Assemble an instruction",
+"phase": 2,
+"m": "IDA Patch program ▸ Assemble; x64dbg Assemble (Space)"
+},
+{
+"area": "commands",
+"name": "View ▸ Graph: group nodes",
+"phase": 4,
+"m": "IDA Graph ▸ Group nodes"
+},
+{
+"area": "commands",
+"name": "View ▸ Signatures window",
+"phase": 5,
+"m": "IDA View ▸ Signatures (Shift F5)"
+},
+{
+"area": "commands",
+"name": "View ▸ Selectors window",
+"phase": 5,
+"m": "IDA View ▸ Selectors"
+},
+{
+"area": "commands",
+"name": "Analysis ▸ Analysis options",
+"phase": 4,
+"m": "Ghidra Analysis Options"
 },
 {
 "area": "commands",
@@ -6225,7 +6500,7 @@ export const FEATURES = [
 "area": "commands",
 "name": "Edit ▸ Operand ▸ Enum member…",
 "test": "gui:operands",
-"m": "IDA Operand type ▸ Enum member; Ghidra Set Equate"
+"m": "IDA Operand type ▸ Enum member (M)"
 },
 {
 "area": "commands",
@@ -6477,7 +6752,7 @@ export const FEATURES = [
 "area": "commands",
 "name": "Search ▸ Find anything…",
 "test": "gui:commands",
-"m": "IDA Quick view / command palette"
+"m": "Ghidra Go To; x64dbg Find"
 },
 {
 "area": "commands",
@@ -7360,6 +7635,726 @@ export const FEATURES = [
 "name": "Help ▸ About repX",
 "test": "gui:commands",
 "m": ""
+},
+{
+"area": "commands",
+"name": "Edit ▸ Comments ▸ Repeatable comment…",
+"test": "gui:comments.kinds",
+"m": "IDA Edit ▸ Comments ▸ Enter repeatable comment (;)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Comments ▸ Comment before…",
+"test": "gui:comments.kinds",
+"m": "IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Comments ▸ Comment after…",
+"test": "gui:comments.kinds",
+"m": "IDA Edit ▸ Comments ▸ Enter posterior lines (Shift Ins); Ghidra Set Post Comment"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Comments ▸ Plate comment…",
+"test": "gui:comments.kinds",
+"m": "Ghidra Comments ▸ Set Plate Comment"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Comments ▸ Function comment…",
+"test": "gui:comments.kinds",
+"m": "IDA Edit ▸ Functions ▸ Function comment"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Comments ▸ Block comment in the pseudo-C…",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Edit block comment (Ins)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Make code",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Code (C); Ghidra Disassemble (D)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Delete function…",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Delete function; Ghidra Delete Function"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Edit function bounds…",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Edit function (Alt P); Ghidra Set Function Body"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Append function tail…",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Append function tail"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Does not return",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Does not return; Ghidra Edit Function ▸ No Return"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Change stack pointer…",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Change stack pointer (Alt K)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Stack variables",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Stack variables (Ctrl K); Ghidra Function ▸ Edit Stack Frame"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Rename register…",
+"test": "gui:functions.edit",
+"m": "IDA Edit ▸ Functions ▸ Rename register (V)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Function tags…",
+"test": "gui:functions.edit",
+"m": "Ghidra Function Tags"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Functions ▸ Function colour…",
+"test": "gui:comments.kinds",
+"m": "IDA Edit ▸ Functions ▸ Set function color"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Other ▸ Colour…",
+"test": "gui:comments.kinds",
+"m": "IDA Edit ▸ Other ▸ Color instruction; x64dbg Highlight"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Other ▸ Hide",
+"test": "gui:comments.kinds",
+"m": "IDA View ▸ Hide (Ctrl Numpad-)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Other ▸ Unhide",
+"test": "gui:comments.kinds",
+"m": "IDA View ▸ Unhide (Ctrl Numpad+)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Data ▸ Alignment directive…",
+"test": "gui:types.more",
+"m": "IDA Edit ▸ Other ▸ Create alignment directive"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Data ▸ Pascal string",
+"test": "pascal_strings_and_patches_filled_reverted_and_traded",
+"m": "IDA Edit ▸ Strings ▸ Pascal"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Operand ▸ Offset",
+"test": "gui:operands.more",
+"m": "IDA Operand type ▸ Offset (O); Ghidra Set Reference"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Operand ▸ Stack variable",
+"test": "gui:operands.more",
+"m": "IDA Operand type ▸ Stack variable (K)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Operand ▸ Negate",
+"test": "gui:operands.more",
+"m": "IDA Operand type ▸ Change sign (_)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Operand ▸ Bitwise not",
+"test": "gui:operands.more",
+"m": "IDA Operand type ▸ Bitwise negate (~)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Operand ▸ Manual…",
+"test": "gui:operands.more",
+"m": "IDA Operand type ▸ Manual (Alt F1)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Operand ▸ Set equate…",
+"test": "gui:operands.more",
+"m": "Ghidra Set Equate (E)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Types ▸ Create structure from selection…",
+"test": "gui:types.more",
+"m": "IDA Edit ▸ Structs ▸ Create struct from selection"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Types ▸ Apply a structure here…",
+"test": "gui:types.more",
+"m": "IDA Edit ▸ Struct var (Alt Q); Ghidra Data ▸ Choose Data Type"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Types ▸ Make an enum a bit field…",
+"test": "gui:types.more",
+"m": "IDA Enums ▸ Bitfield"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Patch ▸ Fill a range with a byte…",
+"test": "gui:patches.more",
+"m": "x64dbg Binary ▸ Fill"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Patch ▸ Revert a patch…",
+"test": "gui:patches.more",
+"m": "IDA Patched bytes ▸ Revert; x64dbg Patches ▸ Restore selected"
+},
+{
+"area": "commands",
+"name": "File ▸ Take patches from a DIF file…",
+"test": "pascal_strings_and_patches_filled_reverted_and_traded",
+"m": "x64dbg Patches ▸ Import; IDA Edit ▸ Patch program ▸ Apply DIF"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Patches (.dif)",
+"test": "gui:patches.more",
+"m": "IDA File ▸ Produce file ▸ Create DIF file; x64dbg Patches ▸ Export"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Select ▸ Select all",
+"test": "gui:selection",
+"m": "Ghidra Select ▸ All (Ctrl A)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Select ▸ Select the function",
+"test": "gui:selection",
+"m": "Ghidra Select ▸ Function"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Select ▸ Anchor a selection",
+"test": "gui:selection",
+"m": "IDA Edit ▸ Begin selection (Alt L)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Select ▸ Clear the selection",
+"test": "gui:selection",
+"m": "Ghidra Select ▸ Clear Selection"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Split the variable here",
+"test": "variables_split_and_mapped_by_hand",
+"m": "IDA Pseudocode ▸ Split variable (Shift S)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Map to another variable…",
+"test": "variables_split_and_mapped_by_hand",
+"m": "IDA Pseudocode ▸ Map to another variable (=)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Reset pointer type",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Reset pointer type"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Convert to structure pointer…",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Convert to struct *"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Create a structure from this variable…",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Create new struct type"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ References to this field",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Jump to xref to field (Ctrl X)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Collapse this block",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Collapse item (Numpad-)"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Expand every block",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Uncollapse item"
+},
+{
+"area": "commands",
+"name": "Edit ▸ Pseudo-C ▸ Show this number as…",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Hexadecimal, decimal, character (H, R)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Function…",
+"test": "gui:jumps",
+"m": "IDA Jump ▸ Jump to function (Ctrl P)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Name…",
+"test": "gui:jumps",
+"m": "IDA Jump ▸ Jump to name (Ctrl L)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ File offset…",
+"test": "gui:jumps",
+"m": "IDA Jump ▸ Jump to file offset"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next problem",
+"test": "void_operands_and_problems_are_found_next",
+"m": "IDA Jump ▸ Jump to problem (Ctrl Q)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next ▸ Next code",
+"test": "gui:jumps",
+"m": "IDA Search ▸ Next code"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next ▸ Next data",
+"test": "next_code_data_unexplored_and_immediates",
+"m": "IDA Search ▸ Next data"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next ▸ Next unexplored",
+"test": "next_code_data_unexplored_and_immediates",
+"m": "IDA Search ▸ Next unexplored (Ctrl U)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next ▸ Next explored",
+"test": "next_code_data_unexplored_and_immediates",
+"m": "IDA Search ▸ Next explored"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next ▸ Next void operand",
+"test": "void_operands_and_problems_are_found_next",
+"m": "IDA Search ▸ Next void"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Next ▸ Next immediate value…",
+"test": "gui:jumps",
+"m": "IDA Search ▸ Next immediate value"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Follow the operand",
+"test": "gui:jumps",
+"m": "IDA Jump to operand (Enter)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Follow in the second listing",
+"test": "gui:jumps",
+"m": "IDA Jump in a new window (Alt Enter)"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Open in the second listing",
+"test": "gui:jumps",
+"m": "Ghidra Snapshot"
+},
+{
+"area": "commands",
+"name": "Jump ▸ Matching brace in the pseudo-C",
+"test": "gui:pseudo.actions",
+"m": "IDA Pseudocode ▸ Jump to matching brace (%)"
+},
+{
+"area": "commands",
+"name": "Search ▸ Regular expression…",
+"test": "gui:search.more",
+"m": "IDA Search ▸ Text (regular expression); Ghidra Search ▸ Program Text (regex)"
+},
+{
+"area": "commands",
+"name": "Search ▸ Within the selection",
+"test": "gui:search.more",
+"m": "Ghidra Search ▸ Selection"
+},
+{
+"area": "commands",
+"name": "Search ▸ All occurrences…",
+"test": "gui:search.more",
+"m": "IDA Search ▸ Find all occurrences"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Code outside functions",
+"test": "structural_searches_find_what_they_name",
+"m": "IDA Search ▸ Not function"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Suspicious operands",
+"test": "structural_searches_find_what_they_name",
+"m": "IDA Search ▸ Suspicious operand"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Error operands",
+"test": "structural_searches_find_what_they_name",
+"m": "IDA Search ▸ Error operand"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Scalars in a range…",
+"test": "gui:search.more",
+"m": "Ghidra Search ▸ For Scalars"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Address tables",
+"test": "structural_searches_find_what_they_name",
+"m": "Ghidra Search ▸ For Address Tables"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Direct references…",
+"test": "gui:search.more",
+"m": "Ghidra Search ▸ For Direct References"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Encoded strings",
+"test": "structural_searches_find_what_they_name",
+"m": "Ghidra Search ▸ For Encoded Strings"
+},
+{
+"area": "commands",
+"name": "Search ▸ More ▸ Instructions like this one",
+"test": "gui:search.more",
+"m": "Ghidra Search ▸ For Matching Instructions"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Stack frame",
+"test": "gui:windows.more",
+"m": "IDA Stack frame window"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Patched bytes",
+"test": "gui:patches.more",
+"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Problems",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Open subviews ▸ Problems"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Program tree",
+"test": "gui:windows.more",
+"m": "Ghidra Program Trees"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Symbol tree",
+"test": "gui:windows.more",
+"m": "Ghidra Symbol Tree"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Equates",
+"test": "gui:operands.more",
+"m": "Ghidra Equates Table"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Type libraries",
+"test": "gui:types.more",
+"m": "IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Notepad",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Notepad; x64dbg Notes"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ Proximity browser",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Open subviews ▸ Proximity browser"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ Call graph",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ References to, as a graph",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Graphs ▸ Xrefs to"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ References from, as a graph",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Graphs ▸ Xrefs from"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Second listing",
+"test": "gui:jumps",
+"m": "IDA View ▸ Open subviews ▸ Disassembly (a new IDA View)"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ Lay the graph out again",
+"test": "gui:listing.options",
+"m": "IDA Graph ▸ Layout graph"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ Zoom the graph to fit",
+"test": "gui:listing.options",
+"m": "IDA Graph ▸ Fit window"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ Graph overview",
+"test": "gui:listing.options",
+"m": "IDA Graph overview"
+},
+{
+"area": "commands",
+"name": "View ▸ Graphs ▸ Save the graph as an image",
+"test": "gui:listing.options",
+"m": "IDA Graph ▸ Print; Ghidra Export Graph"
+},
+{
+"area": "commands",
+"name": "View ▸ Lists ▸ String references",
+"test": "gui:lists.columns",
+"m": "x64dbg Search for ▸ String references"
+},
+{
+"area": "commands",
+"name": "View ▸ Lists ▸ Calls into other modules",
+"test": "gui:lists.columns",
+"m": "x64dbg Search for ▸ Intermodular calls"
+},
+{
+"area": "commands",
+"name": "View ▸ Lists ▸ Columns of the list…",
+"test": "gui:lists.columns",
+"m": "IDA Functions window columns; Ghidra table columns"
+},
+{
+"area": "commands",
+"name": "View ▸ Lists ▸ Strings: setup…",
+"test": "gui:lists.columns",
+"m": "IDA Strings ▸ Setup"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Opcode bytes",
+"test": "gui:listing.options",
+"m": "IDA Options ▸ Number of opcode bytes"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Line prefixes",
+"test": "gui:listing.options",
+"m": "IDA Options ▸ Line prefixes"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Stack pointer",
+"test": "gui:listing.options",
+"m": "IDA Options ▸ Stack pointer"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Auto comments",
+"test": "gui:listing.options",
+"m": "IDA Options ▸ Auto comments"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ AT&T syntax",
+"test": "gui:listing.options",
+"m": "x64dbg Options ▸ Appearance ▸ AT&T"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Uppercase mnemonics",
+"test": "gui:listing.options",
+"m": "x64dbg Options ▸ Uppercase"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Highlight what is picked",
+"test": "gui:listing.options",
+"m": "IDA highlight on click; x64dbg Highlight mode"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ Synchronised views",
+"test": "gui:listing.options",
+"m": "IDA Synchronize with"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ 8 bytes a row",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ 16 bytes a row",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ 32 bytes a row",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ 64 bytes a row",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Columns"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ As bytes",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Data format"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ As words",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Data format ▸ 2-byte"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ As dwords",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Data format ▸ 4-byte"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ As qwords",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Data format ▸ 8-byte"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ As floats",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Data format ▸ Float"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ Text as ASCII",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Text"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ Text as Latin-1",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Text ▸ Windows-1252"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ Text as UTF-16",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Text ▸ UTF-16LE"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ Text as EBCDIC",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Text ▸ EBCDIC"
+},
+{
+"area": "commands",
+"name": "View ▸ Bytes ▸ Edit in place",
+"test": "gui:bytes.options",
+"m": "IDA Hex view ▸ Edit (F2); x64dbg Dump ▸ Binary edit"
+},
+{
+"area": "commands",
+"name": "View ▸ Layout ▸ Save this layout as…",
+"test": "gui:layouts",
+"m": "IDA Windows ▸ Save desktop; Ghidra Window ▸ Save Tool"
+},
+{
+"area": "commands",
+"name": "View ▸ Layout ▸ Layouts",
+"test": "gui:layouts",
+"m": "IDA Windows ▸ Load desktop"
+},
+{
+"area": "commands",
+"name": "View ▸ Layout ▸ Delete a layout…",
+"test": "gui:layouts",
+"m": "IDA Windows ▸ Delete desktop"
+},
+{
+"area": "commands",
+"name": "Analysis ▸ Analyse the program again",
+"test": "gui:analysis",
+"m": "IDA Options ▸ General ▸ Reanalyze program; Ghidra Analysis ▸ Auto Analyze"
+},
+{
+"area": "commands",
+"name": "Analysis ▸ Analyse this function again",
+"test": "gui:analysis",
+"m": "Ghidra Analysis ▸ Analyze Function"
 }
 ];
 export const TARGETS = {"commands": 1800, "windows": 700, "formats": 1200, "cpus": 1700, "analysis": 700, "decompiler": 500, "debugger": 900, "types": 600, "scripting": 800, "interop": 250, "search": 250, "ui": 300, "repx": 300};

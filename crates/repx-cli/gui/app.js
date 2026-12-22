@@ -16,6 +16,7 @@ import { Dock } from "./dock.js";
 import { AREAS, COMMANDS as CATALOG, FEATURES, KEYMAPS, TARGETS, TOOLBARS } from "./catalog.js";
 import { Prefs } from "./prefs.js";
 import { ProjectHome } from "./project.js";
+import { Views } from "./views.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -151,16 +152,37 @@ const big = (a) => BigInt(a);
 
 // ---- left: lists ----
 
-const PICS = { strings: "string", imports: "import", exports: "external", sections: "sections", symbols: "note", bookmarks: "bookmark", comments: "comment", project: "file", data: "data" };
+const PICS = { strings: "string", imports: "import", exports: "external", sections: "sections", symbols: "note", bookmarks: "bookmark", comments: "comment", project: "file", data: "data", strrefs: "string", intercalls: "import" };
 const KIND_PICS = { function: "function", import: "import", data: "data", code: "code" };
+/** Columns each list can show beside its icon, address and name, and those
+    shown until the analyst chooses: IDA's lists have their own. */
+const COLS = {
+  functions: [["size", "Size"], ["blocks", "Blocks"], ["refs", "References"], ["locals", "Locals"], ["args", "Arguments"], ["flags", "Flags"], ["tags", "Tags"]],
+  strings: [["refs", "References"], ["kind", "Kind"]], imports: [["refs", "References"]], exports: [["refs", "References"]],
+  sections: [["size", "Size"], ["kind", "Kind"], ["perms", "Permissions"]], names: [["kind", "Kind"]], data: [["type", "Type"], ["value", "Value"]],
+  bookmarks: [["where", "Where"]], comments: [["where", "Where"]], strrefs: [["where", "Where"]], intercalls: [["where", "Where"]],
+};
+let listCols = {}, listSort = {};
+const colsOf = (w) => listCols[w] || null;
+function cell(r, k) {
+  const v = r[k];
+  if (v == null) return "";
+  if (k === "refs") return "×" + v;
+  if (typeof v === "number") return v.toLocaleString();
+  return String(v);
+}
 const list = new VList($("list"), (r) => {
   const label = which === "strings" ? JSON.stringify(r.name) : r.name;
   const pic = r.thunk ? "import" : which === "names" ? KIND_PICS[r.kind] || "tag" : PICS[which] || "function";
+  const chosen = colsOf(which);
   const side = r.refs ? "×" + r.refs : r.size != null ? r.size.toLocaleString() : r.where ? r.where : r.type ? r.type : r.kind ? r.kind : r.active ? "open" : "";
   const more = el("button", "more", icon("more"));
   more.type = "button"; more.tabIndex = -1; more.title = "What to do with it [right-click]";
-  const e = el("div", r.active ? "on" : "", icon(pic, which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named === false ? "u" : "c"), el("span", "a", which === "project" ? "" : r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", clean(side)), more);
-  e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "") + (r.value ? ` = ${r.value}` : "");
+  more.setAttribute("aria-label", "What to do with it");
+  const extra = chosen ? chosen.map((k) => el("span", "dim col col-" + k, clean(cell(r, k)))) : [el("span", "dim", clean(side))];
+  const e = el("div", r.active ? "on" : "", icon(pic, which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named === false ? "u" : "c"), el("span", "a", which === "project" ? "" : r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), ...extra, more);
+  if (r.color) e.style.boxShadow = `inset 3px 0 0 ${r.color}`;
+  e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "") + (r.value ? ` = ${r.value}` : "") + (r.tags ? ` · ${r.tags}` : "");
   return e;
 }, (i, how, _link, e) => {
   list.select(i);
@@ -170,6 +192,58 @@ const list = new VList($("list"), (r) => {
   if (r.project) quiet(work.switchTo(r.addr).catch((e) => toast(e.message, { icon: "warn", kind: "bad" })));
   else quiet(openItem(r, how));
 });
+/** The list's header: its columns, each sorting the list when clicked. */
+const listHead = el("div", "list-head");
+listHead.setAttribute("role", "toolbar");
+listHead.setAttribute("aria-label", "Sort the list");
+$("list").before(listHead);
+function paintHead() {
+  const cols = [["addr", "Address"], ["name", "Name"], ...(colsOf(which) || []).map((k) => [k, (COLS[which] || []).find((c) => c[0] === k)?.[1] || k])];
+  const s = listSort[which];
+  listHead.replaceChildren(...cols.map(([k, label]) => {
+    const b = el("button", "sort" + (s?.key === k ? " on" : ""), label + (s?.key === k ? (s.down ? " ▾" : " ▴") : ""));
+    b.type = "button";
+    b.dataset.key = k;
+    b.setAttribute("aria-label", `Sort by ${label}`);
+    b.addEventListener("click", () => sortList(k));
+    return b;
+  }), (() => { const b = el("button", "sort cols", icon("options")); b.type = "button"; b.title = "Columns"; b.setAttribute("aria-label", "Choose columns"); b.addEventListener("click", () => chooseColumns(b.getBoundingClientRect())); return b; })());
+}
+const addrNum = (a) => { try { return BigInt(a); } catch { return 0n; } };
+function sorted(rows) {
+  const s = listSort[which];
+  if (!s) return rows;
+  const key = (r) => r[s.key];
+  const cmp = (a, b) => {
+    const x = key(a), y = key(b);
+    if (s.key === "addr") return addrNum(x) < addrNum(y) ? -1 : addrNum(x) > addrNum(y) ? 1 : 0;
+    if (typeof x === "number" || typeof y === "number") return (x ?? -1) - (y ?? -1);
+    return String(x ?? "").localeCompare(String(y ?? ""));
+  };
+  return [...rows].sort((a, b) => (s.down ? -cmp(a, b) : cmp(a, b)));
+}
+function sortList(k) {
+  const s = listSort[which];
+  listSort = { ...listSort, [which]: { key: k, down: s?.key === k ? !s.down : k !== "name" && k !== "addr" } };
+  ui({ listSort });
+  list.set(sorted(list.rows));
+  paintHead();
+}
+function chooseColumns(at) {
+  const all = COLS[which] || [];
+  if (!all.length) return toast("This list has no other columns", { icon: "info" });
+  const now = colsOf(which) || [];
+  menu(at, [...all.map(([k, label]) => ({ icon: now.includes(k) ? "check" : "minus", name: label, act: () => setColumns(now.includes(k) ? now.filter((x) => x !== k) : [...now, k]) })), null, { icon: "undo", name: "As repX shows it", act: () => setColumns(null) }], "Columns");
+}
+function setColumns(cols) {
+  listCols = { ...listCols, [which]: cols };
+  if (!cols) delete listCols[which];
+  ui({ listCols });
+  quiet(fill());
+}
+/** IDA's Strings window setup: the shortest string listed, UTF-16 too, and
+    every string in data rather than only those code refers to. */
+let stringSetup = null;
 
 let asked = 0, fresh = false;
 async function fill() {
@@ -180,9 +254,11 @@ async function fill() {
     $("count").textContent = rows.length.toLocaleString();
     return;
   }
-  const r = await ask({ do: "list", what: which, filter: $("filter").value });
+  const extra = which === "functions" && colsOf(which) ? { columns: colsOf(which) } : which === "strings" && stringSetup ? stringSetup : {};
+  const r = await ask({ do: "list", what: which, filter: $("filter").value, ...extra });
   if (mine !== asked) return; // a newer filter won
-  list.set(r.rows);
+  list.set(sorted(r.rows));
+  paintHead();
   if (fresh) { stagger(list.body.children, 14, { x: -18, y: 0 }); fresh = false; }
   $("count").textContent = r.total.toLocaleString();
   mark();
@@ -195,13 +271,93 @@ const spans = (parts) => parts.map(([t, cls, go]) => { const s = el("span", cls 
 
 /** The instruction as [text, class, target] pieces, after its address. */
 function pieces(i) {
-  const out = [[i.m.padEnd(8) + " ", "m " + (i.f || "next")]];
+  const m = opts.upper ? i.m.toUpperCase() : i.m;
+  const out = [[m.padEnd(8) + " ", "m " + (i.f || "next")]];
   const inside = i.t && fn && fn.labels.has(i.t);
   if (i.t && (i.f === "jump" || i.f === "branch") && inside) out.push([i.o.replace(i.t, "loc_" + i.t.slice(2)), "label", i.t]);
   else if (i.f === "call" && i.c) out.push([clean(i.c), "call", i.t]);
-  else out.push([i.o, "", i.t && !i.c ? i.t : null]);
+  // Each word on its own, so a register picked can be lit wherever it is.
+  else for (const w of i.o.split(/([A-Za-z_]\w*)/)) if (w) out.push([w, "", i.t && !i.c ? i.t : null]);
   if (i.c && i.f !== "call") out.push(["  ; ", "dim"], [clean(i.c), i.c.startsWith('"') ? "str" : "label", i.t]);
   if (i.n) out.push(["  ; " + clean(i.n), "note"]);
+  if (i.r) out.push(["  ; " + clean(i.r), "note rep"]);
+  if (i.ac && opts.auto) out.push(["  ; " + i.ac, "dim auto"]);
+  return out;
+}
+
+/** What the listing shows besides the code, as the analyst chose: opcode
+    bytes, line prefixes, the stack pointer, automatic comments, AT&T syntax,
+    capitals, highlighting, synchronised views, and the bytes view's rows. */
+const OPTS = { bytes: false, prefix: false, sp: false, auto: false, att: false, upper: false, highlight: true, sync: true, hexWidth: 16, hexData: "bytes", hexText: "ascii" };
+let opts = { ...OPTS };
+function setOpt(k, v) {
+  opts = { ...opts, [k]: v };
+  ui({ opts });
+  if (["att", "auto"].includes(k) && fn) return quiet(load(fn.addr, sel));
+  if (k.startsWith("hex")) return hexAt && quiet(showHex(hexAt));
+  listing.paint(); listing2.paint();
+}
+/** The region an address is in, for line prefixes. */
+const regionOf = (a) => info?.regions.findLast((r) => big(r.addr) <= big(a) && big(a) < big(r.addr) + BigInt(r.size));
+/** A register or name picked in the listing, lit wherever it appears. */
+let lit = null;
+/** A selected range, anchored with Alt L: [from, to] addresses. */
+let anchor = null, range = null;
+const inRange = (a) => range && a && big(a) >= big(range[0]) && big(a) <= big(range[1]);
+function selectRange(from, to) {
+  if (!from || !to) { range = null; } else { range = big(from) <= big(to) ? [from, to] : [to, from]; }
+  listing.paint(); hex.paint();
+  if (range) status(`Selected ${range[0]} to ${range[1]}`);
+}
+/** The selection as an address range, end exclusive: in the listing up to
+    the end of its last instruction, in the bytes to the last byte. */
+function rangeSpan() {
+  if (!range) return null;
+  const last = listing.rows.find((r) => r.a === range[1] && r.m);
+  const end = last ? big(range[1]) + BigInt(last.b.length / 2) : big(range[1]) + 1n;
+  return { addr: range[0], end: "0x" + end.toString(16), len: Number(end - big(range[0])) };
+}
+
+/** One row of code, shared by both listings. */
+function codeRow(r, i, v) {
+  const at = v.sel, drawn = (v.lanes?.[i] || []).map((c) => el("span", c ? `lane ${c[0]} ${c[1].kind}${c[1].from === at || c[1].to === at ? " lit" : ""}` : "lane"));
+  if (r.label) return el("div", "label", el("span", "g"), " ".repeat(10), ...drawn, " " + r.label);
+  if (r.extra) {
+    const e = el("div", "extra " + r.extra, el("span", "g"), " ".repeat(10), ...drawn, " ", el("span", r.extra === "hidden" ? "label" : "note", clean(r.text)));
+    if (r.extra === "hidden") e.title = "Hidden: Alt Shift H shows it again";
+    return e;
+  }
+  const margin = el("span", "g" + (dbg.stops.has(r.a) ? " on" : ""));
+  margin.title = "Breakpoint (F2)";
+  const g = opts.prefix ? regionOf(r.a) : null;
+  const e = el("div", "", margin, el("span", "a", (g ? clean(g.name) + ":" : "") + r.a.slice(2).padStart(g ? 8 : 9) + " "));
+  if (opts.sp && r.sp != null) e.append(el("span", "sp dim", (r.sp < 0 ? "-" : " ") + Math.abs(r.sp).toString(16).padStart(4, "0") + " "));
+  if (opts.bytes) e.append(el("span", "ob dim", (r.b.match(/../g) || []).slice(0, 8).join(" ").padEnd(24) + " "));
+  e.append(...drawn, " ", ...spans(pieces(r)));
+  if (r.col) e.style.background = `color-mix(in srgb, ${r.col} 32%, transparent)`;
+  if (inRange(r.a)) e.classList.add("ranged");
+  if (lit && opts.highlight) for (const s of e.querySelectorAll("span")) if (s.childElementCount === 0 && new RegExp(`\\b${lit.replace(/[^\w]/g, "")}\\b`).test(s.textContent)) s.classList.add("lit-word");
+  return e;
+}
+/** The rows of a function's listing: labels, plate, pre and post comments,
+    the function's comment, and hidden ranges folded into one line each. */
+function codeRows(f) {
+  const targets = new Set(f.blocks.flatMap((b) => b.succ.filter(([, k]) => k === "true" || k === "jump").map(([t]) => t)));
+  const hidden = (f.hidden || []).map((h) => ({ ...h, from: big(h.addr), to: big(h.end), shown: false, n: 0 }));
+  const out = [];
+  if (f.comment) for (const t of f.comment.split("\n")) out.push({ extra: "fcomment", text: "; " + t, a: null, at: f.addr });
+  for (const b of f.blocks) {
+    if (targets.has(b.a)) out.push({ label: "loc_" + b.a.slice(2) + ":", a: null });
+    for (const i of b.insns) {
+      const h = hidden.find((h) => big(i.a) >= h.from && big(i.a) < h.to);
+      if (h) { h.n++; if (!h.shown) { h.shown = true; h.row = { extra: "hidden", text: "", a: null, at: h.addr }; out.push(h.row); } continue; }
+      if (i.plate) out.push({ extra: "plate", text: "; " + "=".repeat(Math.min(60, i.plate.length + 4)), a: null, at: i.a }, ...i.plate.split("\n").map((t) => ({ extra: "plate", text: ";   " + t, a: null, at: i.a })), { extra: "plate", text: "; " + "=".repeat(Math.min(60, i.plate.length + 4)), a: null, at: i.a });
+      if (i.pre) out.push(...i.pre.split("\n").map((t) => ({ extra: "pre", text: "; " + t, a: null, at: i.a })));
+      out.push(i);
+      if (i.post) out.push(...i.post.split("\n").map((t) => ({ extra: "post", text: "; " + t, a: null, at: i.a })));
+    }
+  }
+  for (const h of hidden) if (h.row) h.row.text = `▸ ${h.n} instruction${h.n === 1 ? "" : "s"} hidden, ${h.addr} to ${h.end}`;
   return out;
 }
 
@@ -231,22 +387,43 @@ function lanes(rows) {
 }
 
 const listing = new VList($("listing"), (r, i) => {
-  const at = listing.sel, drawn = (listing.lanes?.[i] || []).map((c) => el("span", c ? `lane ${c[0]} ${c[1].kind}${c[1].from === at || c[1].to === at ? " lit" : ""}` : "lane"));
-  if (r.label) return el("div", "label", el("span", "g"), " ".repeat(10), ...drawn, " " + r.label);
-  const margin = el("span", "g" + (dbg.stops.has(r.a) ? " on" : ""));
-  margin.title = "Breakpoint (F2)";
-  const e = el("div", "", margin, el("span", "a", r.a.slice(2).padStart(9) + " "));
-  e.append(...drawn, " ", ...spans(pieces(r)));
+  const e = codeRow(r, i, listing);
+  if (!r.a) return e;
   if (r.a === pc) { const h = dbg.hint(r.o); if (h) e.append(el("span", "hint", clean(h))); }
   const mark = fn?.marks?.[r.a];
   if (mark) { e.classList.add("marked"); e.append(el("span", "mark", icon("bookmark"), clean(mark))); }
   return e;
-}, (i, how, link) => {
+}, (i, how, link, ev) => {
   const r = listing.rows[i];
-  if (how === "gutter") return quiet(dbg.toggle(r.a));
-  choose(r.a, "listing");
+  if (how === "gutter" && r.a) return quiet(dbg.toggle(r.a));
+  const a = r.a || r.at;
+  if (!a) return;
+  // A word picked lights up everywhere it appears, as IDA highlights.
+  const word = ev?.target?.closest?.("span")?.textContent?.trim().match(/^[A-Za-z_][\w]*$/)?.[0];
+  if (how === "click" && opts.highlight) lit = word || null;
+  if (anchor && how === "click") selectRange(anchor, a);
+  choose(a, "listing");
   if (how === "link") quiet(go(link.dataset.go)); else if (how === "follow" && r.t) quiet(go(r.t));
 });
+/** A second listing, for another function or a snapshot of this one. */
+let fn2 = null;
+const listing2 = new VList($("listing2"), (r, i) => codeRow(r, i, listing2), (i, how, link) => {
+  const r = listing2.rows[i];
+  listing2.select(i);
+  if (how === "link") quiet(go(link.dataset.go)); else if (how === "follow" && r.t) quiet(go(r.t));
+});
+async function second(addr) {
+  fn2 = await ask({ do: "function", addr, syntax: opts.att ? "att" : "", auto: opts.auto });
+  fn2.labels = new Set(fn2.blocks.map((b) => b.a));
+  listing2.lanes = null;
+  listing2.set(codeRows(fn2));
+  listing2.lanes = lanes(listing2.rows);
+  $("listing2").dataset.name = fn2.name;
+  dock.show("listing2");
+  const k = listing2.rows.findIndex((r) => r.a === addr);
+  listing2.select(k >= 0 ? k : 0);
+  status(`${fn2.name} in the second listing`);
+}
 
 const WORDS = new Set("if else while do return switch case break continue goto void noreturn char i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 v128".split(" "));
 function paintC(line, names = fn?.names || {}) {
@@ -263,19 +440,83 @@ function paintC(line, names = fn?.names || {}) {
   }
   return out;
 }
+/** A number picked in the pseudo-C: its line's address and its text. */
+let selNum = null;
 $("pseudo").addEventListener("click", (e) => {
   const v = e.target.closest(".var");
   selVar = v ? v.textContent : null;
+  const n = e.target.closest(".num"), row = e.target.closest(".row");
+  const r = row && pseudo.rows[Number(row.dataset.i)];
+  selNum = n && r?.a ? { addr: r.a, text: n.textContent } : null;
   pseudo.paint();
 });
 const varAt = () => fn?.vars?.find((v) => v.name === selVar);
-const pseudo = new VList($("pseudo"), (r) => el("div", r.note ? "note" : "", ...(r.note ? [r.note] : spans(paintC(r)))),
-  (i, how, link) => {
-    const r = pseudo.rows[i];
-    pseudo.select(i);
-    if (r.a) choose(r.a, "pseudo");
-    if (how === "link") quiet(go(link.dataset.go)); else if (how === "follow" && r.g) quiet(go(r.g));
-  });
+const pseudo = new VList($("pseudo"), (r) => {
+  if (r.note) return el("div", "note", r.note);
+  const e = el("div", r.folded ? "folded" : "", ...spans(paintC(r)));
+  if (r.fold != null) { const f = el("span", "fold", r.folded ? " ▸" : ""); f.title = r.folded ? "Expand" : "Collapse"; e.prepend(f); }
+  return e;
+}, (i, how, link) => {
+  const r = pseudo.rows[i];
+  pseudo.select(i);
+  if (r.folded && how === "click") return foldAt(r.src, false);
+  if (r.a) choose(r.a, "pseudo");
+  if (how === "link") quiet(go(link.dataset.go)); else if (how === "follow" && r.g) quiet(go(r.g));
+});
+/** Blocks of pseudo-C folded away, by their opening line, as IDA's
+    Collapse item does. */
+let folded = new Set();
+const opens = (r) => !r.note && /\{\s*$/.test(r.t || "");
+/** The line closing the block that line `k` of `all` opens. */
+function closer(all, k) {
+  let j = k + 1;
+  while (j < all.length && !(all[j].i === all[k].i && /^\s*\}/.test(all[j].t))) j++;
+  return j;
+}
+function showPseudo() {
+  const all = [...fn.notes.map((n) => ({ note: "// note: " + n, i: 0, t: "" })), ...fn.pseudo];
+  const rows = [];
+  for (let k = 0; k < all.length; k++) {
+    const r = all[k];
+    if (folded.has(k) && opens(r)) {
+      const j = closer(all, k);
+      rows.push({ ...r, t: r.t.replace(/\{\s*$/, "{ … ") + (all[j]?.t.trim() || "}"), src: k, fold: k, folded: true });
+      k = j;
+      continue;
+    }
+    rows.push({ ...r, src: k, fold: opens(r) ? k : null });
+  }
+  const top = pseudo.root.scrollTop;
+  pseudo.set(rows);
+  pseudo.root.scrollTop = top;
+}
+function foldAt(k, on) {
+  if (k == null) return;
+  if (on) folded.add(k); else folded.delete(k);
+  showPseudo();
+  const i = pseudo.rows.findIndex((r) => r.src === k);
+  if (i >= 0) pseudo.select(i);
+}
+/** The block around the selected line of pseudo-C: its opening line. */
+function blockAt() {
+  const r = pseudo.rows[pseudo.sel];
+  if (!r) return null;
+  if (r.fold != null) return r.fold;
+  const all = [...fn.notes.map(() => ({ note: true })), ...fn.pseudo];
+  for (let k = r.src - 1; k >= 0; k--) if (opens(all[k]) && closer(all, k) > r.src) return k;
+  return null;
+}
+/** The matching brace, as IDA's % in pseudocode. */
+function matchBrace() {
+  const r = pseudo.rows[pseudo.sel];
+  if (!r) return;
+  let to = -1;
+  if (r.fold != null && !r.folded) { const all = [...fn.notes.map(() => ({ note: true })), ...fn.pseudo], j = closer(all, r.fold); to = pseudo.rows.findIndex((x) => x.src === j); }
+  else if (/^\s*\}/.test(r.t || "")) { for (let k = pseudo.sel - 1; k >= 0; k--) if (pseudo.rows[k].fold != null && pseudo.rows[k].i === r.i) { to = k; break; } }
+  if (to < 0) return status("No brace to match on this line");
+  pseudo.select(to);
+  if (pseudo.rows[to].a) choose(pseudo.rows[to].a, "pseudo");
+}
 
 const graph = new Graph($("graph"), (a, follow) => {
   choose(a, "graph");
@@ -286,29 +527,81 @@ const graph = new Graph($("graph"), (a, follow) => {
 /** Typed data in the bytes shown: where each item starts and ends. */
 let hexItems = [];
 const typedAt = (a) => hexItems.find((t) => a >= t.from && a < t.to);
+/** EBCDIC (code page 037) to text, for the bytes view's text column. */
+const EBCDIC = (() => {
+  const m = new Map([[0x40, " "], [0x4b, "."], [0x4c, "<"], [0x4d, "("], [0x4e, "+"], [0x4f, "|"], [0x50, "&"], [0x5a, "!"], [0x5b, "$"], [0x5c, "*"], [0x5d, ")"], [0x5e, ";"], [0x60, "-"], [0x61, "/"], [0x6b, ","], [0x6c, "%"], [0x6d, "_"], [0x6e, ">"], [0x6f, "?"], [0x7a, ":"], [0x7b, "#"], [0x7c, "@"], [0x7d, "'"], [0x7e, "="], [0x7f, '"']]);
+  const run = (from, chars) => [...chars].forEach((c, k) => m.set(from + k, c));
+  run(0x81, "abcdefghi"); run(0x91, "jklmnopqr"); run(0xa2, "stuvwxyz"); run(0xc1, "ABCDEFGHI"); run(0xd1, "JKLMNOPQR"); run(0xe2, "STUVWXYZ"); run(0xf0, "0123456789");
+  return m;
+})();
+/** The bytes as text in the chosen encoding, one cell per byte. */
+function hexText(b) {
+  const n = b.map((x) => parseInt(x, 16));
+  switch (opts.hexText) {
+    case "latin1": return n.map((c) => (c >= 32 && c < 127) || c >= 0xa0 ? String.fromCharCode(c) : ".");
+    case "ebcdic": return n.map((c) => EBCDIC.get(c) || ".");
+    case "utf16": return n.map((c, k) => { if (k % 2) return ""; const u = c | ((n[k + 1] ?? 0) << 8); return u >= 32 && u < 0xd800 && u !== 0x7f ? String.fromCharCode(u) : "."; });
+    default: return n.map((c) => (c >= 32 && c < 127 ? String.fromCharCode(c) : "."));
+  }
+}
+/** The bytes as values: words, dwords, qwords or floats, little-endian. */
+function hexUnits(b) {
+  const size = { words: 2, dwords: 4, qwords: 8, floats: 4 }[opts.hexData];
+  if (!size) return null;
+  const out = [];
+  for (let k = 0; k + size <= b.length; k += size) {
+    const le = b.slice(k, k + size).reverse().join("");
+    if (opts.hexData === "floats") { const v = new DataView(new Uint8Array(b.slice(k, k + 4).map((x) => parseInt(x, 16))).buffer).getFloat32(0, true); out.push([k, Number.isFinite(v) ? v.toPrecision(6) : String(v)]); }
+    else out.push([k, le]);
+  }
+  return out;
+}
 const hex = new VList($("hex"), (r) => {
-  const base = BigInt("0x" + r.a), picked = sel ? BigInt(sel) : -1n;
+  const base = BigInt("0x" + r.a), picked = sel ? BigInt(sel) : -1n, w = opts.hexWidth;
   const byte = (x, k, text) => {
     const a = base + BigInt(k), t = typedAt(a);
-    const e = el("span", shade(x) + (t ? " typed" + (a === t.from ? " first" : "") + (a === t.to - 1n ? " last" : "") : "") + (a === picked ? " picked" : ""), text);
+    const e = el("span", shade(x) + (t ? " typed" + (a === t.from ? " first" : "") + (a === t.to - 1n ? " last" : "") : "") + (a === picked ? " picked" : "") + (inRange("0x" + a.toString(16)) ? " ranged" : ""), text);
     e.dataset.k = k;
     if (t) e.title = t.decl;
     return e;
   };
-  return el("div", "", el("span", "a", r.a.padStart(9) + "  "), ...r.b.map((x, k) => [byte(x, k, x), k === 7 ? "  " : " "]).flat(), "   ".repeat(16 - r.b.length) + " ", ...r.b.map((x, k) => { const c = parseInt(x, 16); return byte(x, k, c >= 32 && c < 127 ? String.fromCharCode(c) : "."); }));
+  const units = hexUnits(r.b);
+  const cells = units
+    ? units.flatMap(([k, v]) => [byte(r.b[k], k, v), " "])
+    : r.b.map((x, k) => [byte(x, k, x), k % 8 === 7 ? "  " : " "]).flat();
+  const pad = units ? "" : "   ".repeat(w - r.b.length) + " ";
+  return el("div", "", el("span", "a", r.a.padStart(9) + "  "), ...cells, pad, ...hexText(r.b).map((c, k) => (c === "" ? null : byte(r.b[k], k, c))));
 }, (i, _how, _link, e) => {
   // A byte picks its own address; the row's start otherwise.
   const k = Number(e?.target?.closest?.("[data-k]")?.dataset.k || 0);
   sel = "0x" + (BigInt("0x" + hex.rows[i].a) + BigInt(k)).toString(16);
+  if (anchor) selectRange(anchor, sel);
+  editNibble = null;
   hex.select(i);
   details();
 });
+/** Typing hex digits over a byte in the bytes view patches it, as IDA's F2. */
+let hexEditing = false, editNibble = null;
+$("hex").addEventListener("keydown", (e) => {
+  if (!hexEditing || !sel || !/^[0-9a-f]$/i.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (editNibble === null) { editNibble = e.key; status(`${sel}: ${e.key}_`); return; }
+  const at = sel, v = editNibble + e.key;
+  editNibble = null;
+  quiet(patch({ addr: at, bytes: v }).then(async () => {
+    await showHex(hexAt || at);
+    sel = "0x" + (big(at) + 1n).toString(16);
+    const i = hex.rows.findIndex((r) => big("0x" + r.a) <= big(sel) && big(sel) < big("0x" + r.a) + BigInt(r.b.length));
+    if (i >= 0) hex.select(i);
+  }));
+}, true);
 
 async function showHex(addr) {
   const r = await ask({ do: "hex", addr, len: 65536 });
-  const base = big(r.addr), rows = [];
-  for (let i = 0; i < r.bytes.length; i += 32) {
-    rows.push({ a: (base + BigInt(i / 2)).toString(16), b: r.bytes.slice(i, i + 32).match(/../g) });
+  const base = big(r.addr), rows = [], w = opts.hexWidth * 2;
+  for (let i = 0; i < r.bytes.length; i += w) {
+    rows.push({ a: (base + BigInt(i / 2)).toString(16), b: r.bytes.slice(i, i + w).match(/../g) });
   }
   hexAt = addr;
   hexItems = (r.items || []).map((t) => ({ from: BigInt(t.addr), to: BigInt(t.addr) + BigInt(t.size), decl: t.decl }));
@@ -334,36 +627,46 @@ function lineFor(addr) {
 /** Select an address and keep the views in step. */
 function choose(addr, from) {
   sel = addr;
-  const i = listing.rows.findIndex((r) => r.a === addr);
-  if (from !== "listing" || listing.sel !== i) listing.select(i, from !== "listing"); else listing.select(i, true);
+  // With views not synchronised, only the view picked in follows.
+  const sync = opts.sync || !["listing", "pseudo", "graph"].includes(from);
+  let i = listing.rows.findIndex((r) => r.a === addr);
+  if (i < 0) i = listing.rows.findIndex((r) => r.at === addr);
+  if (from === "listing" || sync) { if (from !== "listing" || listing.sel !== i) listing.select(i, from !== "listing"); else listing.select(i, true); }
   const best = lineFor(addr);
-  pseudo.twin = best;
-  if (from !== "pseudo") { pseudo.sel = -1; if (best >= 0) { const s = pseudo.root, y = best * 20; if (y < s.scrollTop || y + 20 > s.scrollTop + s.clientHeight) s.scrollTop = Math.max(0, y - s.clientHeight / 3); } }
-  pseudo.paint();
-  if (from !== "graph") graph.reveal(addr); else { graph.sel = addr; graph.draw(); }
+  if (sync || from === "pseudo") {
+    pseudo.twin = best;
+    if (from !== "pseudo") { pseudo.sel = -1; if (best >= 0) { const s = pseudo.root, y = best * 20; if (y < s.scrollTop || y + 20 > s.scrollTop + s.clientHeight) s.scrollTop = Math.max(0, y - s.clientHeight / 3); } }
+    pseudo.paint();
+  }
+  if (from !== "graph") { if (sync) graph.reveal(addr); } else { graph.sel = addr; graph.draw(); }
   band.mark("here", addr);
   where(addr);
   quiet(details());
 }
 
 async function load(addr, at) {
-  fn = await ask({ do: "function", addr });
+  const was = fn?.addr;
+  fn = await ask({ do: "function", addr, syntax: opts.att ? "att" : "", auto: opts.auto });
   fn.labels = new Set(fn.blocks.map((b) => b.a));
-  const targets = new Set(fn.blocks.flatMap((b) => b.succ.filter(([, k]) => k === "true" || k === "jump").map(([t]) => t)));
   outside = null;
   listing.lanes = null;
-  listing.set(fn.blocks.flatMap((b) => [...(targets.has(b.a) ? [{ label: "loc_" + b.a.slice(2) + ":", a: null }] : []), ...b.insns]));
+  listing.set(codeRows(fn));
   listing.lanes = lanes(listing.rows);
   listing.at_ = listing.rows.findIndex((r) => r.a && r.a === pc);
-  pseudo.set([...fn.notes.map((n) => ({ note: "// note: " + n, i: 0, t: "" })), ...fn.pseudo]);
+  if (was !== fn.addr) folded = new Set();
+  showPseudo();
   pseudo.at_ = listing.at_ >= 0 ? lineFor(pc) : -1;
-  graph.set(fn.blocks, (b) => [Object.assign([["loc_" + b.a.slice(2) + ":", "label"]], {}), ...b.insns.map((i) => Object.assign([[i.a.slice(2) + "  ", "a"], ...pieces(i)], { addr: i.a }))]);
+  drawGraph();
   heading();
   about();
   mark();
   dbg.describe();
   if (dock.visible("calls")) quiet(work.showCalls());
-  choose(listing.rows.some((r) => r.a === at) ? at : fn.addr, "load");
+  choose(listing.rows.some((r) => r.a === at || r.at === at) || hiddenAt(at) ? at : fn.addr, "load");
+}
+/** The function's flow graph, laid out afresh. */
+function drawGraph() {
+  graph.set(fn.blocks, (b) => [Object.assign([["loc_" + b.a.slice(2) + ":", "label"]], {}), ...b.insns.map((i) => Object.assign([[i.a.slice(2) + "  ", "a"], ...pieces(i)], { addr: i.a }))]);
 }
 function heading() {
   $("name").textContent = fn.name;
@@ -488,7 +791,7 @@ async function details() {
 }
 async function patch(change) {
   const at = sel;
-  await ask(change ? { do: "patch", ...change } : { do: "undo" });
+  await ask(change ? { do: change.fill ? "fill" : "patch", ...change } : { do: "undo" });
   if (change) work.note(null, "patch");
   await load(fn.addr, at).catch(() => load(info.start, info.start));
   quiet(fill());
@@ -507,7 +810,13 @@ async function rename(addr, name) {
 // ---- the right-hand panels ----
 
 // More panels beside Details, each filled when shown.
-const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()], ["history", "Undo history", "clock", () => work.showHistory()], ["project", "Project", "project", () => home.render($("pane-project"))], ["threads", "Threads", "thread", () => work.showThreads()], ["modules", "Modules", "module", () => work.showModules()], ["structs", "Structures", "struct", () => work.showRecords(false)], ["enums", "Enums", "enum", () => work.showRecords(true)]];
+const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()], ["history", "Undo history", "clock", () => work.showHistory()], ["project", "Project", "project", () => home.render($("pane-project"))], ["threads", "Threads", "thread", () => work.showThreads()], ["modules", "Modules", "module", () => work.showModules()], ["structs", "Structures", "struct", () => work.showRecords(false)], ["enums", "Enums", "enum", () => work.showRecords(true)],
+  // Phase 1's windows.
+  ["frame", "Stack frame", "stack", () => views.frame()], ["patches", "Patched bytes", "patch", () => views.patches()], ["problems", "Problems", "warn", () => views.problems()],
+  ["tree", "Program tree", "segments", () => views.tree()], ["symbols", "Symbol tree", "tree", () => views.symbols()], ["equates", "Equates", "hash", () => views.equates()],
+  ["typelibs", "Type libraries", "library", () => views.typeLibraries()], ["notepad", "Notepad", "note", () => views.notepad()],
+  ["proximity", "Proximity", "graph", () => views.graph("proximity", "proximity")], ["callgraph", "Call graph", "graph", () => views.graph("callgraph", "calls")],
+  ["xrefsto", "References to", "xref", () => views.graph("xrefsto", "xrefs-to")], ["xrefsfrom", "References from", "xref", () => views.graph("xrefsfrom", "xrefs-from")]];
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -520,8 +829,13 @@ const PANELS = [
   ["debugger", "Debugger", "debug", "pane-debugger"], ["registers", "Registers", "registers", "pane-registers"], ["callstack", "Call stack", "calls", "pane-callstack"], ["memory", "Memory", "memory", "panel-memory"], ["stack", "Stack", "stack", "panel-stack"], ["output", "Output", "output", "panel-output"],
   ["history", "Undo history", "clock", "pane-history"], ["project", "Project", "project", "pane-project"], ["threads", "Threads", "thread", "pane-threads"], ["modules", "Modules", "module", "pane-modules"],
   ["structs", "Structures", "struct", "pane-structs"], ["enums", "Enums", "enum", "pane-enums"],
+  ["frame", "Stack frame", "stack", "pane-frame"], ["patches", "Patched bytes", "patch", "pane-patches"], ["problems", "Problems", "warn", "pane-problems"],
+  ["tree", "Program tree", "segments", "pane-tree"], ["symbols", "Symbol tree", "tree", "pane-symbols"], ["equates", "Equates", "hash", "pane-equates"],
+  ["typelibs", "Type libraries", "library", "pane-typelibs"], ["notepad", "Notepad", "note", "pane-notepad"], ["proximity", "Proximity", "graph", "pane-proximity"],
+  ["callgraph", "Call graph", "graph", "pane-callgraph"], ["xrefsto", "References to", "xref", "pane-xrefsto"], ["xrefsfrom", "References from", "xref", "pane-xrefsfrom"],
+  ["listing2", "Second listing", "read", "listing2"],
 ];
-const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger", structs: "details", enums: "details" };
+const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger", structs: "details", enums: "details", frame: "details", patches: "details", problems: "details", tree: "lists", symbols: "lists", equates: "details", typelibs: "details", notepad: "details", proximity: "pseudo", callgraph: "listing", xrefsto: "pseudo", xrefsfrom: "pseudo", listing2: "pseudo" };
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
@@ -602,7 +916,7 @@ function where(addr) {
 
 const debugging = (act) => () => { setView("debug"); return dbg.act(act); };
 const root = document.documentElement;
-const MORE = [["names", "Names", "tag"], ["data", "Defined data", "data"], ["exports", "Exports", "external"], ["sections", "Sections", "sections"], ["symbols", "Symbols", "note"], ["bookmarks", "Bookmarks", "bookmark"], ["comments", "Comments", "comment"], ["project", "Project files", "project"]];
+const MORE = [["names", "Names", "tag"], ["data", "Defined data", "data"], ["exports", "Exports", "external"], ["sections", "Sections", "sections"], ["symbols", "Symbols", "note"], ["bookmarks", "Bookmarks", "bookmark"], ["comments", "Comments", "comment"], ["strrefs", "String references", "string"], ["intercalls", "Calls into other modules", "import"], ["project", "Project files", "project"]];
 const moreTab = el("button", "", icon("more"), el("span", "", "More"));
 moreTab.setAttribute("role", "tab");
 moreTab.setAttribute("aria-selected", "false");
@@ -649,6 +963,225 @@ const work = new Work({
     for (const [id, , , show_] of PANES) if (dock.visible(id)) show_();
   },
 });
+
+// ---- phase 1: windows, comments, functions, operands, data and patches ----
+
+const views = new Views({
+  ask, status, jump, prompt, button,
+  go: (a) => quiet(go(a)),
+  pane: (n) => $("pane-" + n),
+  show: (n) => pane(n),
+  fn: () => fn,
+  sel: () => sel,
+  edit: (r, said) => work.edit(r, said),
+  reload: () => work.ui.reload(),
+  exportDif: () => quiet(work.export("dif")),
+  importDif: () => importDif(),
+});
+/** Searches keep to the selection while Search ▸ Within the selection is on. */
+let withinSel = false;
+work.ui.within = () => { const s = withinSel && rangeSpan(); return s ? { from: s.addr, to: s.end } : {}; };
+const NOTE_NAMES = { repeatable: "Repeatable comment", pre: "Comment before", post: "Comment after", plate: "Plate comment", function: "Function comment", pseudo: "Block comment" };
+/** The line of pseudo-C picked, or the one the listing's pick is part of. */
+const pseudoRow = () => pseudo.rows[pseudo.sel >= 0 ? pseudo.sel : pseudo.twin];
+function promptNote(kind) {
+  const a = kind === "function" ? fn.addr : kind === "pseudo" ? pseudoRow()?.a : sel;
+  if (!a) return status("Pick a statement first");
+  const r = listing.rows.find((x) => x.a === a), now = kind === "function" ? fn.comment : { repeatable: r?.r, pre: r?.pre, post: r?.post, plate: r?.plate }[kind];
+  prompt(`${NOTE_NAMES[kind]} at ${a} (empty removes it)`, now || "", (v) => work.edit({ do: "note", kind, addr: a, text: v }, v.trim() ? `${NOTE_NAMES[kind]} kept` : `${NOTE_NAMES[kind]} removed`));
+}
+const COLORS = [["Red", "#d0453c"], ["Orange", "#d9822b"], ["Yellow", "#c9b02c"], ["Green", "#3a9a52"], ["Teal", "#2b9a9a"], ["Blue", "#3b6fd0"], ["Purple", "#8a52c9"], ["Grey", "#7a7f88"]];
+function pickColor(whole) {
+  const a = whole ? fn.addr : sel, at = row_()?.getBoundingClientRect() || { x: innerWidth / 2, y: innerHeight / 3 };
+  menu(at, [...COLORS.map(([n, c]) => ({ icon: "color", name: n, act: () => quiet(work.edit({ do: "color", addr: a, color: c, function: whole }, `${whole ? fn.name : a} is ${n.toLowerCase()}`)) })), null, { icon: "close", name: "No colour", act: () => quiet(work.edit({ do: "color", addr: a, color: "", function: whole }, "Colour removed")) }], whole ? "Function colour" : "Colour");
+}
+/** The hidden range around the pick, if any. */
+const hiddenAt = (a) => (fn?.hidden || []).find((h) => a && big(h.addr) <= big(a) && big(a) < big(h.end));
+async function hideHere() {
+  const s = rangeSpan();
+  if (s) { await work.edit({ do: "hide", addr: s.addr, end: s.end }, `Hidden ${s.addr} to ${s.end}`); return selectRange(null); }
+  const b = fn.blocks.find((b) => b.insns.some((i) => i.a === sel)), last = b?.insns.at(-1);
+  if (!b) return;
+  await work.edit({ do: "hide", addr: sel, end: "0x" + (big(last.a) + BigInt(last.b.length / 2)).toString(16) }, "Hidden to the end of the block");
+}
+function promptBounds() {
+  const end = fn.blocks.reduce((m, b) => { const l = b.insns.at(-1); const e = big(l.a) + BigInt(l.b.length / 2); return e > m ? e : m; }, 0n);
+  prompt(`Where ${fn.name} ends (the address after its last byte)`, "0x" + end.toString(16), (v) => work.edit({ do: "function-bounds", addr: fn.addr, end: v.trim() }, `${fn.name} now ends at ${v.trim()}`));
+}
+function promptTail() {
+  const s = rangeSpan();
+  prompt(`A tail for ${fn.name}: its start and end, like 0x401200 0x401230`, s ? `${s.addr} ${s.end}` : "", (v) => {
+    const [start, end] = v.trim().split(/[\s,]+/);
+    if (!start || !end) throw new Error("give the start and the end");
+    return work.edit({ do: "function-tail", addr: fn.addr, start, end }, `${start} to ${end} is part of ${fn.name}`);
+  });
+}
+function promptSp() {
+  const i = listing.rows.findIndex((r) => r.a === sel), r = listing.rows[i], next = listing.rows.slice(i + 1).find((x) => x.m);
+  const now = r?.sp != null && next?.sp != null ? next.sp - r.sp : 0;
+  prompt(`How far ${r.m} at ${sel} moves the stack pointer, like -8 or 0x20 (empty leaves it to analysis)`, String(now), (v) => work.edit({ do: "sp-delta", addr: sel, delta: v.trim() === "" ? null : v.trim() }, "Stack pointer change kept"));
+}
+function promptRegister() {
+  const reg = lit && /^[a-z][a-z0-9]*$/.test(lit) ? lit : "";
+  prompt(`Rename a register in ${fn.name}: the register, then its name, like rbx count (no name restores it)`, reg ? reg + " " : "", (v) => {
+    const [r, n = ""] = v.trim().split(/\s+/);
+    return work.edit({ do: "rename-register", addr: fn.addr, reg: r, name: n }, n ? `${r} is ${n} here` : `${r} as it is`);
+  });
+}
+async function makeCodeHere() {
+  const a = dataAddr() || sel;
+  const r = await work.edit({ do: "make-code", addr: a }, null);
+  toast(`${r.insns} instruction${r.insns === 1 ? "" : "s"} made at ${a}`, { icon: "code", kind: "good" });
+  dock.show("listing");
+  await load(a, a);
+}
+function importDif() {
+  const f = el("input");
+  f.type = "file";
+  f.accept = ".dif,.txt";
+  f.addEventListener("change", async () => {
+    if (!f.files[0]) return;
+    const r = await ask({ do: "import-dif", text: await f.files[0].text() });
+    for (let k = 0; k < r.applied; k++) work.note(null, "patch");
+    await work.ui.reload();
+    $("save").hidden = !r.rows.length;
+    toast(`${r.applied} patch${r.applied === 1 ? "" : "es"} applied`, { icon: "patch", kind: "good" });
+  });
+  f.click();
+}
+function promptFill() {
+  const s = rangeSpan();
+  prompt(s ? `Fill ${s.len} bytes from ${s.addr} with the byte, in hex` : `Fill from ${sel}: how many bytes, then the byte in hex, like 16 90`, s ? "90" : "16 90", (v) => {
+    const p = v.trim().split(/\s+/);
+    const [len, byte] = s ? [s.len, p[0]] : [Number(p[0]), p[1]];
+    return patch({ addr: s ? s.addr : sel, fill: true, len, byte });
+  });
+}
+/** A chooser of functions or names, as IDA's Ctrl P and Ctrl L. */
+async function chooser(what, title) {
+  const q = el("input", "rx-field"), ul = el("ul", "picks-plain chooser");
+  q.placeholder = "Filter";
+  q.setAttribute("aria-label", "Filter");
+  let d;
+  const paint = async () => {
+    const r = await ask({ do: "list", what, filter: q.value, limit: 400 }, true).catch(() => ({ rows: [] }));
+    ul.replaceChildren(...r.rows.map((x) => { const b = el("button", "go", el("span", "mono dim", x.addr.slice(2).padStart(9) + "  "), clean(x.name)); b.addEventListener("click", () => { d.close(); quiet(go(x.addr)); }); return el("li", "", b); }));
+  };
+  q.addEventListener("input", () => quiet(paint()));
+  q.addEventListener("keydown", (e) => { if (e.key === "Enter") ul.querySelector("button")?.click(); });
+  d = dialog(title, [q, ul], [["Close", null, true]]);
+  await paint();
+  setTimeout(() => q.focus(), 50);
+}
+async function nextOf(what, value) {
+  const at = sel || fn?.addr || info.start;
+  const r = await ask({ do: "next", what, addr: at, value });
+  status(`${what === "imm" ? "Next use of " + value : "Next " + what}: ${r.where}`);
+  const code = (await ask({ do: "locate", q: r.addr })).kind === "code";
+  await go(r.addr, code ? "listing" : "bytes");
+  if (code) choose(r.addr, "load");
+}
+/** Formats for a number picked in the pseudo-C. */
+function pseudoNumber() {
+  const n = selNum, at = row_()?.getBoundingClientRect() || { x: innerWidth / 2, y: innerHeight / 3 };
+  if (!n) return status("Pick a number in the pseudo-C first");
+  const as = (how) => quiet(work.edit({ do: "pnum", addr: n.addr, number: n.text, as: how }, how ? `${n.text} shown as ${how}` : `${n.text} as found`));
+  menu(at, [["hex", "Hexadecimal"], ["dec", "Decimal"], ["signed", "Signed"], ["oct", "Octal"], ["bin", "Binary"], ["char", "Character"], ["neg", "Negated"], ["not", "Bitwise not"]].map(([h, label]) => ({ icon: "hash", name: label, act: () => as(h) })).concat([null, { icon: "hash.x", name: "As found", act: () => as("") }]), n.text);
+}
+async function fieldRefs() {
+  // The field named where the pick is: `->name` or `.name` in the line.
+  const r = pseudoRow(), word = selVar || "";
+  const t = await ask({ do: "types" });
+  const records = t.declared.filter((d) => d.kind === "struct" || d.kind === "union");
+  const line = r?.t || "", fieldName = [...line.matchAll(/(?:->|\.)([A-Za-z_]\w*)/g)].map((m) => m[1]);
+  const want = fieldName.includes(word) ? word : fieldName[0];
+  if (!want) return status("Pick a line that uses a field of a structure");
+  const owners = [];
+  for (const d of records) { const i = await ask({ do: "type-info", name: `${d.kind} ${d.name}` }, true).catch(() => null); if (i?.fields?.some((f) => f.name === want)) owners.push(`${d.kind} ${d.name}`); }
+  const run = (ty) => quiet(ask({ do: "field-refs", type: ty, field: want }).then((x) => { work.results = { what: "fields", q: `${ty}.${want}`, ...x, at: 0 }; pane("results"); status(`${x.rows.length} use${x.rows.length === 1 ? "" : "s"} of ${want}`); }));
+  if (owners.length === 1) return run(owners[0]);
+  if (!owners.length) return status(`No declared structure has a field ${want}`);
+  menu(row_()?.getBoundingClientRect() || { x: innerWidth / 2, y: innerHeight / 3 }, owners.map((o) => ({ icon: "struct", name: o, act: () => run(o) })), want);
+}
+/** Layouts kept by name: each view's panels, as IDA's desktops. */
+let layouts = {};
+const layoutMenu = [];
+function paintLayouts() {
+  layoutMenu.length = 0;
+  const names = Object.keys(layouts);
+  layoutMenu.push(...(names.length ? names.map((n) => ({ name: n, icon: "layout", act: () => useLayout(n) })) : [{ name: "None saved yet", off: () => true }]));
+}
+function saveLayoutAs() {
+  prompt("Name for this layout", "", (v) => {
+    const n = v.trim();
+    if (!n) throw new Error("give it a name");
+    layouts = { ...layouts, [n]: { view, layout: dock.layout() } };
+    ui({ layouts });
+    paintLayouts();
+    toast(`Layout ${clean(n)} saved`, { icon: "layout", kind: "good", ms: 1800 });
+  });
+}
+function useLayout(n) {
+  const l = layouts[n];
+  if (!l) return;
+  if (l.view !== view) setView(l.view);
+  dock.load(l.layout);
+  saveDesks();
+  status(`Layout ${n}`);
+}
+function deleteLayout() {
+  const names = Object.keys(layouts);
+  if (!names.length) return status("No layouts saved");
+  menu({ x: innerWidth / 2, y: innerHeight / 3 }, names.map((n) => ({ icon: "minus", name: n, act: () => { const { [n]: _, ...rest } = layouts; layouts = rest; ui({ layouts }); paintLayouts(); } })), "Delete a layout");
+}
+/** A font for code, as Preferences ▸ Code and size chooses it. */
+const FONTS = [["", "As the theme has it"], ["ui-monospace, 'SF Mono', Menlo, monospace", "System monospace"], ["Menlo, monospace", "Menlo"], ["'SF Mono', monospace", "SF Mono"], ["'JetBrains Mono', monospace", "JetBrains Mono"], ["'Fira Code', monospace", "Fira Code"], ["'Cascadia Code', monospace", "Cascadia Code"], ["Consolas, monospace", "Consolas"], ["'IBM Plex Mono', monospace", "IBM Plex Mono"], ["'Source Code Pro', monospace", "Source Code Pro"], ["'Courier New', monospace", "Courier New"]];
+let codeFont = "";
+function setFont(f) {
+  codeFont = FONTS.some((x) => x[0] === f) ? f : "";
+  if (codeFont) root.style.setProperty("--mono", codeFont); else root.style.removeProperty("--mono");
+  for (const v of [list, listing, listing2, pseudo, hex]) v.paint();
+  graph.draw();
+  ui({ font: codeFont });
+}
+function stringsSetup() {
+  const min = el("input", "rx-field"), wide = el("input"), all = el("input");
+  min.type = "number"; min.min = "1"; min.value = String(stringSetup?.min ?? 3); min.setAttribute("aria-label", "Shortest string");
+  wide.type = "checkbox"; wide.checked = !!stringSetup?.wide;
+  all.type = "checkbox"; all.checked = !!stringSetup?.all;
+  dialog("Strings", [el("p", "dim", "Which strings the Strings list shows, as IDA's Strings ▸ Setup."), el("label", "", "Shortest, in characters", min), el("label", "pv-check", wide, "UTF-16 strings too"), el("label", "pv-check", all, "Every string in data, not only those the code uses")],
+    [["Cancel"], ["As repX shows them", () => { stringSetup = null; ui({ strings: null }); showList("strings"); }], ["Show", () => { stringSetup = { min: Math.max(1, Number(min.value) || 3), wide: wide.checked, all: all.checked }; ui({ strings: stringSetup }); showList("strings"); }, true]]);
+}
+async function reanalyze(one) {
+  const r = await ask(one ? { do: "reanalyze", addr: fn.addr } : { do: "reanalyze" });
+  await work.ui.reload();
+  toast(one ? `${fn.name} analysed again: ${r.changed ? "it changed" : "nothing changed"}` : `Analysed again: ${r.functions.toLocaleString()} functions (${r.before.toLocaleString()} before)`, { icon: "zap", kind: "good" });
+}
+async function promptTags() {
+  const now = fn.tags || [];
+  prompt(`Tags of ${fn.name}, separated by commas`, now.join(", "), async (v) => {
+    const want = v.split(",").map((t) => t.trim()).filter(Boolean);
+    for (const t of now.filter((t) => !want.includes(t))) await ask({ do: "tag", addr: fn.addr, tag: t, on: false });
+    for (const t of want.filter((t) => !now.includes(t))) await ask({ do: "tag", addr: fn.addr, tag: t, on: true });
+    work.note({ edited: true });
+    await work.ui.reload();
+    toast(want.length ? `Tagged ${want.join(", ")}` : "Tags removed", { icon: "tag", kind: "good", ms: 1800 });
+  });
+}
+async function structFromVar() {
+  const v = varAt();
+  prompt(`A structure for what ${v.name} points to: its name`, "", (n) => work.edit({ do: "struct-from-var", func: fn.addr, var: v.key, name: n.trim() }, `struct ${n.trim()} made from ${v.name}`));
+}
+function mapVar() {
+  const v = varAt(), at = row_()?.getBoundingClientRect() || { x: innerWidth / 2, y: innerHeight / 3 };
+  const others = fn.vars.filter((x) => x.key !== v.key && x.name !== v.name);
+  menu(at, [...others.map((x) => ({ icon: "split", name: `${x.name} (${x.type})`, act: () => quiet(work.edit({ do: "map-var", func: fn.addr, var: v.key, to: x.key }, `${v.name} is ${x.name}`)) })), null, { icon: "undo", name: "Its own variable again", act: () => quiet(work.edit({ do: "map-var", func: fn.addr, var: v.key, to: "" }, `${v.name} is its own again`)) }], `Map ${v.name} to`);
+}
+function graphOverview() {
+  graph.overview = !graph.overview;
+  graph.draw();
+  ui({ overview: graph.overview });
+}
 async function refreshRecent() {
   const r = await work.recent();
   recentMenu.length = 0;
@@ -826,6 +1359,115 @@ const C = {
   catalog: { act: () => work.catalog() },
   shortcutsHelp: { act: () => shortcuts() },
   aboutHelp: { act: () => C.about.act() },
+
+  // ---- phase 1 ----
+  commentRepeat: { off: noSel, act: () => promptNote("repeatable") },
+  commentPre: { off: noSel, act: () => promptNote("pre") },
+  commentPost: { off: noSel, act: () => promptNote("post") },
+  commentPlate: { off: noSel, act: () => promptNote("plate") },
+  commentFunc: { off: noFn, act: () => promptNote("function") },
+  commentPseudo: { off: () => !pseudoRow()?.a, act: () => promptNote("pseudo") },
+  makeCode: { off: () => !sel || (fn && listing.rows.some((r) => r.a === sel) && !fn.loose), act: () => quiet(makeCodeHere()) },
+  deleteFunc: { off: () => !fn || fn.loose, act: () => dialog(`Delete ${clean(fn.name)}?`, [el("p", "", "Its code stays; it is no longer a function, and calls to it reach an address. Undo brings it back.")], [["Cancel"], ["Delete", () => work.edit({ do: "delete-function", addr: fn.addr }, `${fn.name} deleted`), true]]) },
+  funcBounds: { off: () => !fn || fn.loose, act: () => promptBounds() },
+  funcTail: { off: () => !fn || fn.loose, act: () => promptTail() },
+  funcNoReturn: { on: () => !!fn?.noreturn, off: () => !fn || fn.loose, act: () => quiet(work.edit({ do: "noreturn", addr: fn.addr, on: !fn.noreturn }, fn.noreturn ? `${fn.name} returns` : `${fn.name} never returns`)) },
+  spDelta: { off: () => !insnAt(), act: () => promptSp() },
+  frame: { off: () => !fn || fn.loose, act: () => pane("frame") },
+  renameReg: { off: () => !fn || fn.loose, act: () => promptRegister() },
+  insnColor: { off: noSel, act: () => pickColor(false) },
+  funcColor: { off: () => !fn || fn.loose, act: () => pickColor(true) },
+  funcTags: { off: () => !fn || fn.loose, act: () => promptTags() },
+  hide: { off: () => !insnAt() && !range, act: () => quiet(hideHere()) },
+  unhide: { off: () => !hiddenAt(sel), act: () => quiet(work.edit({ do: "unhide", addr: sel }, "Shown again")) },
+  align: { off: () => !dataAddr(), act: () => prompt(`Align from ${dataAddr()} to the next multiple of`, "16", (v) => work.edit({ do: "align", addr: dataAddr(), align: Number(v) }, `Aligned to ${v}`)) },
+  makePascal: { off: () => !dataAddr(), act: () => quiet(ask({ do: "make-string", addr: dataAddr(), kind: "pascal" }).then((r) => { work.note(r); return dataChanged(sel, `${sel} is now a Pascal string`); })) },
+  opPtr: { off: () => !insnAt(), act: () => quiet(operandAs("ptr")) },
+  opStack: { off: () => !insnAt(), act: () => quiet(operandAs("stack")) },
+  opNeg: { off: () => !insnAt(), act: () => quiet(operandAs("neg")) },
+  opNot: { off: () => !insnAt(), act: () => quiet(operandAs("not")) },
+  opManual: { off: () => !insnAt(), act: () => prompt(`Operands of ${insnAt().m} at ${sel}, as you want them read (empty shows them as decoded)`, insnAt().k === "manual" ? insnAt().o : "", (v) => work.edit({ do: "manual-operand", addr: sel, text: v }, v ? "Operands written by hand" : "Operands as decoded")) },
+  equate: { off: () => !insnAt(), act: () => prompt(`A name for the constant at ${sel}`, "", (v) => work.edit({ do: "equate", addr: sel, name: v.trim() }, `${v.trim()} set`)) },
+  structFromSel: { off: () => !range, act: () => { const s = rangeSpan(); prompt(`A structure of the ${s.len} bytes from ${s.addr}: its name`, "", async (n) => { const r = await work.edit({ do: "struct-from", addr: s.addr, len: s.len, name: n.trim() }, `struct ${n.trim()} made and applied`); selectRange(null); return r; }); } },
+  applyStruct: { off: () => !dataAddr(), act: () => quiet(pickType("struct", (n) => defineData(n))) },
+  bitfieldEnum: { off: noFile, act: () => quiet(pickType("enum", (n) => work.edit({ do: "type-edit", name: n, op: "flags", on: true }, `${n} is a bit field`))) },
+  fill: { off: noSel, act: () => promptFill() },
+  exportDif: { off: () => $("save").hidden, act: () => quiet(work.export("dif")) },
+  importDif: { off: noFile, act: () => importDif() },
+  revertPatch: { off: () => $("save").hidden, act: () => pane("patches") },
+  selectAll: { off: noFn, act: () => { if (view === "hex" && hex.rows.length) { const l = hex.rows.at(-1); selectRange("0x" + hex.rows[0].a, "0x" + (BigInt("0x" + l.a) + BigInt(l.b.length - 1)).toString(16)); } else { const a = listing.rows.filter((r) => r.a); selectRange(a[0]?.a, a.at(-1)?.a); } } },
+  selectFunc: { off: noFn, act: () => { const a = listing.rows.filter((r) => r.a); selectRange(a[0]?.a, a.at(-1)?.a); } },
+  selectRange: { on: () => !!anchor, off: noSel, act: () => { if (anchor) { anchor = null; status("Selection anchored no longer"); } else { anchor = sel; selectRange(sel, sel); status(`Anchored at ${sel}: pick where the selection ends`); } } },
+  selectNone: { off: () => !range && !anchor, act: () => { anchor = null; selectRange(null); } },
+  splitVar: { off: () => !pseudoRow()?.a, act: () => quiet(work.edit({ do: "split", func: fn.addr, addr: pseudoRow().a }, "Split into a variable of its own")) },
+  mapVar: { off: () => !varAt(), act: () => mapVar() },
+  resetPtr: { off: () => !varAt(), act: () => quiet(work.edit({ do: "local", func: fn.addr, var: varAt().key, type: "" }, `${selVar} has the type the decompiler found`)) },
+  toStructPtr: { off: () => !varAt(), act: () => { const v = varAt(); quiet(pickType("struct", (n) => work.edit({ do: "local", func: fn.addr, var: v.key, type: `${n} *` }, `${v.name} is a ${n} *`))); } },
+  newStructVar: { off: () => !varAt(), act: () => structFromVar() },
+  fieldRefs: { off: () => !pseudoRow(), act: () => quiet(fieldRefs()) },
+  collapse: { off: () => blockAt() == null, act: () => foldAt(blockAt(), true) },
+  expandAll: { off: () => !folded.size, act: () => { folded = new Set(); showPseudo(); } },
+  braceMatch: { off: () => pseudo.sel < 0, act: () => matchBrace() },
+  pseudoNumber: { off: () => !selNum, act: () => pseudoNumber() },
+  jumpFunc: { off: noFile, act: () => quiet(chooser("functions", "Jump to a function")) },
+  jumpName: { off: noFile, act: () => quiet(chooser("names", "Jump to a name")) },
+  jumpOffset: { off: noFile, act: () => prompt("A file offset, in hex", "0x", (v) => ask({ do: "file-offset", offset: v.trim() }).then((r) => go(r.addr))) },
+  jumpProblem: { off: noFile, act: () => quiet(nextOf("problem")) },
+  nextCode: { off: noFile, act: () => quiet(nextOf("code")) },
+  nextData: { off: noFile, act: () => quiet(nextOf("data")) },
+  nextUnexplored: { off: noFile, act: () => quiet(nextOf("unexplored")) },
+  nextExplored: { off: noFile, act: () => quiet(nextOf("explored")) },
+  nextVoid: { off: noFile, act: () => quiet(nextOf("void")) },
+  nextImm: { off: noFile, act: () => prompt("The next instruction using the value, in hex (0x…) or decimal", work.last?.value || "", (v) => nextOf("imm", v.trim())) },
+  jumpOperand: { off: () => !row()?.t, act: () => quiet(go(row().t)) },
+  jumpNewWindow: { off: () => !row()?.t, act: () => quiet(second(row().t)) },
+  secondListing: { off: noFn, act: () => quiet(second(sel || fn.addr)) },
+  searchRegex: { off: noFile, act: () => menu({ x: innerWidth / 2, y: innerHeight / 4 }, [["strings", "In strings", "string"], ["insn", "In the listing", "read"], ["pseudo", "In the pseudo-C", "source"], ["names", "In names", "tag"]].map(([k, n, pic]) => ({ icon: pic, name: n, act: () => work.search("regex", { in: k }) })), "Regular expression") },
+  searchWithin: { on: () => withinSel, off: () => !range && !withinSel, act: () => { withinSel = !withinSel; status(withinSel ? "Searches keep to the selection" : "Searches cover the file"); } },
+  searchNotFunc: { off: noFile, act: () => quiet(work.find("notfunc")) },
+  searchSuspicious: { off: noFile, act: () => quiet(work.find("suspicious")) },
+  searchErrors: { off: noFile, act: () => quiet(work.find("errors")) },
+  searchAll: { off: noFile, act: () => work.search("all") },
+  searchScalars: { off: noFile, act: () => prompt("Scalars from and to, in hex or decimal, like 0x100 0x1ff", "", (v) => { const [min, max] = v.trim().split(/[\s,]+/); return work.find("scalars", { min, max: max || min }, v); }) },
+  searchTables: { off: noFile, act: () => quiet(work.find("tables")) },
+  searchDirect: { off: noFile, act: () => work.search("direct") },
+  searchEncoded: { off: noFile, act: () => quiet(work.find("encoded")) },
+  searchLike: { off: () => !insnAt(), act: () => quiet(work.find("like", { addr: sel }, `${insnAt().m} ${insnAt().o}`)) },
+  strrefs: { off: noFile, act: () => showList("strrefs") },
+  intercalls: { off: noFile, act: () => showList("intercalls") },
+  funcColumns: { off: noFile, act: () => { showList("functions"); setTimeout(() => chooseColumns(listHead.getBoundingClientRect()), 50); } },
+  stringsSetup: { off: noFile, act: () => stringsSetup() },
+  optBytes: { on: () => opts.bytes, act: () => setOpt("bytes", !opts.bytes) },
+  optPrefix: { on: () => opts.prefix, act: () => setOpt("prefix", !opts.prefix) },
+  optSp: { on: () => opts.sp, act: () => setOpt("sp", !opts.sp) },
+  optAuto: { on: () => opts.auto, act: () => setOpt("auto", !opts.auto) },
+  optAtt: { on: () => opts.att, act: () => setOpt("att", !opts.att) },
+  optUpper: { on: () => opts.upper, act: () => setOpt("upper", !opts.upper) },
+  optHighlight: { on: () => opts.highlight, act: () => { lit = null; setOpt("highlight", !opts.highlight); } },
+  syncViews: { on: () => opts.sync, act: () => setOpt("sync", !opts.sync) },
+  hexW8: { on: () => opts.hexWidth === 8, act: () => setOpt("hexWidth", 8) },
+  hexW16: { on: () => opts.hexWidth === 16, act: () => setOpt("hexWidth", 16) },
+  hexW32: { on: () => opts.hexWidth === 32, act: () => setOpt("hexWidth", 32) },
+  hexW64: { on: () => opts.hexWidth === 64, act: () => setOpt("hexWidth", 64) },
+  hexBytes: { on: () => opts.hexData === "bytes", act: () => setOpt("hexData", "bytes") },
+  hexWords: { on: () => opts.hexData === "words", act: () => setOpt("hexData", "words") },
+  hexDwords: { on: () => opts.hexData === "dwords", act: () => setOpt("hexData", "dwords") },
+  hexQwords: { on: () => opts.hexData === "qwords", act: () => setOpt("hexData", "qwords") },
+  hexFloats: { on: () => opts.hexData === "floats", act: () => setOpt("hexData", "floats") },
+  hexAscii: { on: () => opts.hexText === "ascii", act: () => setOpt("hexText", "ascii") },
+  hexLatin1: { on: () => opts.hexText === "latin1", act: () => setOpt("hexText", "latin1") },
+  hexUtf16: { on: () => opts.hexText === "utf16", act: () => setOpt("hexText", "utf16") },
+  hexEbcdic: { on: () => opts.hexText === "ebcdic", act: () => setOpt("hexText", "ebcdic") },
+  hexEdit: { on: () => hexEditing, off: noFile, act: () => { hexEditing = !hexEditing; editNibble = null; if (hexEditing) { dock.show("hex"); $("hex").focus(); } status(hexEditing ? "Type hex digits over a byte to change it; your file is untouched" : "Bytes read only"); } },
+  relayout: { off: noFn, act: () => { drawGraph(); dock.show("graph"); } },
+  fitGraph: { off: noFn, act: () => { dock.show("graph"); graph.fit(); } },
+  graphOverview: { on: () => !!graph.overview, off: noFn, act: () => graphOverview() },
+  graphImage: { off: noFn, act: () => { dock.show("graph"); requestAnimationFrame(() => views.saveImage($("graph"), `${fn.name}.graph.png`)); } },
+  saveLayout: { off: noFile, act: () => saveLayoutAs() },
+  deleteLayout: { off: () => !Object.keys(layouts).length, act: () => deleteLayout() },
+  reanalyze: { off: noFile, act: () => quiet(reanalyze(false)) },
+  reanalyzeFunc: { off: () => !fn || fn.loose, act: () => quiet(reanalyze(true)) },
+  layouts: {},
   themes: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
 };
 // debugger: x64dbg's windows and commands (debugwin.js)
@@ -852,6 +1494,12 @@ window.repxCommandKeys = (id) => C[id]?.keys || "";
 window.repxKeymap = (k) => setKeymap(k);
 window.repxAsk = (r) => ask(r);
 window.repxToolbar = (id, on) => showToolbar(id, on);
+// Phase 1's hooks: go somewhere as a link would, and the saved layouts.
+window.repxGo = (q, how) => go(q, how);
+window.repxLayouts = () => Object.keys(layouts);
+window.repxLayout = (n) => useLayout(n);
+window.repxShow = (id) => dock.show(id);
+window.repxGraph = (z) => { if (z) graph.zoom(z); return { z: graph.z, nodes: graph.g.nodes.length, overview: !!graph.overview }; };
 
 // ---- keys, by the keymap the analyst chose ----
 
@@ -891,6 +1539,7 @@ const readyCount = () => FEATURES.filter((f) => f.test).length;
 const plannedCount = () => FEATURES.filter((f) => !f.test).length;
 const prefs = new Prefs({
   KEYMAPS, keymap: () => keymap, setKeymap, customKey,
+  fonts: FONTS, font: () => codeFont, setFont: (f) => setFont(f),
   commands: () => COMMAND_LIST,
   codeSize: () => codeSize, zoom: (d) => zoom(d),
   toolbars: TOOLBARS, toolbarShown: (id) => toolbarShown(id), showToolbar: (id, on) => showToolbar(id, on),
@@ -910,11 +1559,11 @@ const themeMenu = [{ name: "Follow the system", icon: "system", act: () => setTh
 const recentMenu = [{ name: "None yet", off: () => true }];
 const sectionsMenu = [];
 const toolbarMenu = TOOLBARS.map(([id, label]) => ({ name: label, on: () => toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) }));
-const SUBS = { themes: themeMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu };
-const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Debug", "Help"];
+const SUBS = { themes: themeMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
+const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Analysis", "Debug", "Help"];
 function buildMenus() {
   const menus = TOP.map((name) => ({ name, items: [], ...(name === "repX" ? { app: true } : {}), ...(name === "Help" ? { search: true } : {}) }));
-  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Debug: "debug", Help: "info" };
+  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Help: "info" };
   for (const m of menus) m.icon = ICONS_[m.name];
   const subOf = (items, name, pic) => { let s = items.find((x) => x?.name === name && x.sub && !x.id); if (!s) { s = { name, icon: pic, sub: [] }; items.push(s); } return s.sub; };
   for (const c of COMMAND_LIST) {
@@ -1129,6 +1778,7 @@ bar.setAttribute("role", "toolbar");
 bar.setAttribute("aria-label", "Tools");
 const more = el("button", "rx-key tool more", icon("more"));
 more.title = "More tools";
+more.setAttribute("aria-label", "More tools");
 more.addEventListener("click", () => {
   const r = more.getBoundingClientRect();
   menu({ x: r.left, y: r.bottom }, toolButtons.filter((b) => b.classList.contains("over") && !b.parentElement.hidden).map((b) => ({ icon: b.cmd.icon, name: b.cmd.name, keys: b.cmd.keys, off: b.cmd.off?.(), act: () => b.cmd.act() })), "Tools");
@@ -1404,6 +2054,16 @@ try {
   for (const g of $("toolbar").querySelectorAll(".group")) g.hidden = hiddenBars.has(g.dataset.bar);
   if (look.ui?.codeSize) zoom(look.ui.codeSize - codeSize);
   customKeys = look.ui?.keys || {};
+  // Phase 1's choices: listing and bytes options, columns, sorting, layouts,
+  // the code font and the strings list's setup.
+  opts = { ...OPTS, ...(look.ui?.opts || {}) };
+  listCols = look.ui?.listCols || {};
+  listSort = look.ui?.listSort || {};
+  layouts = look.ui?.layouts || {};
+  paintLayouts();
+  stringSetup = look.ui?.strings || null;
+  graph.overview = !!look.ui?.overview;
+  if (look.ui?.font) setFont(look.ui.font);
   setKeymap(keymap);
   refreshTools();
   fitToolbar();

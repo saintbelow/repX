@@ -147,6 +147,8 @@ scenario("commands", async (p) => {
   // Every ready command that opens nothing permanent runs without an error.
   const ids = await p.js("[...new Set(Object.keys(window.repxCommandList()))]");
   const skip = new Set(["open", "addFiles", "importNames", "save", "closeProject", "newProject", "openProject", "fullScreen", "end", "emulate", "startDebug", "go", "pause", "step", "over", "out", "stepBack", "rewind", "runTo", "fork", "rejoin", "debug", "makeFunc", "nop", "invert", "bytes", "undo", "editUndo", "editRedo", "maximize", "resetLayout", "quit"]);
+  // Phase 1's commands that change what later scenarios see, or edit.
+  for (const id of ["funcNoReturn", "deleteFunc", "hide", "unhide", "makeCode", "makePascal", "align", "splitVar", "resetPtr", "mapVar", "collapse", "expandAll", "optBytes", "optPrefix", "optSp", "optAuto", "optAtt", "optUpper", "optHighlight", "syncViews", "hexW8", "hexW16", "hexW32", "hexW64", "hexBytes", "hexWords", "hexDwords", "hexQwords", "hexFloats", "hexAscii", "hexLatin1", "hexUtf16", "hexEbcdic", "hexEdit", "graphOverview", "selectRange", "searchWithin", "selectAll", "selectFunc", "reanalyze", "reanalyzeFunc", "fill", "importDif", "secondListing", "jumpNewWindow", "graphImage", "exportDif", "saveLayout", "deleteLayout"]) skip.add(id);
   let ran = 0;
   for (const id of ids) {
     if (skip.has(id) || id.startsWith("p.")) continue;
@@ -952,6 +954,520 @@ scenario("data", async (p) => {
   await p.js("(() => { const r = document.querySelector('#hex .row'), b = r.getBoundingClientRect(); r.querySelector('[data-k]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.x + 90, clientY: b.y + 5 })); })()");
   await menuSays(p, "Undefine");
   await closeDialogs(p);
+});
+
+// ---- phase 1: the rest of IDA's, Ghidra's and x64dbg's analysis commands ----
+// These run in hello_x64.o, which "items" and "data" leave open, and switch
+// to types_x64.o where they need structures.
+
+const ask1 = (p, r) => p.js(`window.repxAsk(${JSON.stringify(r)})`);
+const openFileAt = async (p, title, fn) => {
+  await p.command("projectHome");
+  await p.wait("document.querySelector('#pane-project .ph-files')");
+  await p.js(`[...document.querySelectorAll('#pane-project .go')].find((b) => b.textContent === ${JSON.stringify(title)}).click()`);
+  await p.wait(`document.getElementById('file').textContent.includes(${JSON.stringify(title)})`);
+  if (fn) await gotoFn(p, fn);
+  await p.js("window.repxShow('listing'); window.repxShow('pseudo')");
+  await sleep(150);
+};
+const pickLine = (p, text) => p.js(`${listingRow(text)}.click()`);
+const listingHas = (p, text) => p.wait(`document.getElementById('listing').innerText.includes(${JSON.stringify(text)})`);
+const pseudoHas = (p, text) => p.wait(`document.getElementById('pseudo').innerText.includes(${JSON.stringify(text)})`);
+const menuPick = async (p, text) => { await menuSays(p, text); await p.click(".rx-menu:popover-open button", text); };
+const project1 = (p) => ask1(p, { do: "project" });
+
+scenario("comments.kinds", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  await pickLine(p, "400000");
+  for (const [id, text] of [["commentPre", "before the read"], ["commentPost", "after the read"], ["commentPlate", "THE DESCRIPTOR"]]) {
+    await p.command(id);
+    await p.answer(text);
+    await listingHas(p, text);
+  }
+  await p.command("commentFunc");
+  await p.answer("returns c->fd");
+  await listingHas(p, "; returns c->fd");
+  await pseudoHas(p, "// returns c->fd");
+  // A repeatable comment on the import send_hdr shows where announce calls it.
+  const start = await p.js("window.repxAsk({ do: 'locate', q: 'send_hdr' }).then((r) => r.addr)");
+  await p.js(`window.repxGo(${JSON.stringify(start)}, 'bytes')`);
+  await p.command("commentRepeat");
+  await p.answer("writes the header");
+  await gotoFn(p, "announce");
+  await listingHas(p, "writes the header");
+  // Colours, of an instruction and of a function.
+  await pickLine(p, (await p.js("window.repxAsk({ do: 'locate', q: 'announce' }).then((r) => r.addr)")).slice(2));
+  await p.command("insnColor");
+  await menuPick(p, "Blue");
+  await p.wait("[...document.querySelectorAll('#listing .row')].some((r) => r.style.background.includes('color-mix'))");
+  await p.command("funcColor");
+  await menuPick(p, "Green");
+  await p.wait("(window.repxAsk({ do: 'project' })).then((j) => Object.keys(j.fcolors).length === 1)");
+  // Hidden, then shown again.
+  await gotoFn(p, "count_busy");
+  await p.js(`[...document.querySelectorAll('#listing .row')].filter((r) => r.querySelector('.m'))[1].click()`);
+  await p.command("hide");
+  await listingHas(p, "hidden");
+  await p.command("unhide");
+  await p.wait("!document.getElementById('listing').innerText.includes('hidden,')");
+});
+
+scenario("functions.edit", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  // Never returns, and back.
+  await p.command("funcNoReturn");
+  await p.wait("window.repxAsk({ do: 'function', addr: '0x400000' }).then((f) => f.noreturn)");
+  await p.command("funcNoReturn");
+  await p.wait("window.repxAsk({ do: 'function', addr: '0x400000' }).then((f) => !f.noreturn)");
+  // The stack pointer, corrected by hand.
+  await pickLine(p, "400008");
+  await p.command("spDelta");
+  await p.answer("-8");
+  await p.wait("window.repxAsk({ do: 'project' }).then((j) => j.sp['0x400008'] === -8)");
+  // The frame: main keeps a zero at rbp - 4.
+  await p.command("frame");
+  await p.wait("document.getElementById('pane-frame').innerText.includes('var_c')");
+  // K names it in the operand.
+  await pickLine(p, "400008");
+  await p.press("K");
+  await listingHas(p, "{var_c}");
+  // A register by another name.
+  await p.command("renameReg");
+  await p.answer("rbp frame");
+  await listingHas(p, "frame -");
+  // Bounds and a tail.
+  await p.command("funcBounds");
+  await p.answer("0x400010");
+  await p.wait("window.repxAsk({ do: 'function', addr: '0x400000' }).then((f) => f.size <= 16)");
+  await p.press("Ctrl Z");
+  await p.wait("window.repxAsk({ do: 'function', addr: '0x400000' }).then((f) => f.size > 40)");
+  await p.command("funcTags");
+  await p.answer("entry, prints");
+  await p.wait("window.repxAsk({ do: 'function', addr: '0x400000' }).then((f) => (f.tags || []).includes('prints'))");
+  // Deleted, and back.
+  await gotoFn(p, "helper");
+  await p.command("deleteFunc");
+  await p.click("dialog[open] button", "Delete");
+  await p.wait("window.repxAsk({ do: 'list', what: 'functions' }).then((r) => !r.rows.some((f) => f.name === 'helper'))");
+  await p.press("Ctrl Z");
+  await p.wait("window.repxAsk({ do: 'list', what: 'functions' }).then((r) => r.rows.some((f) => f.name === 'helper'))");
+  // Code made by hand in the string's bytes.
+  const str = await p.js("window.repxAsk({ do: 'list', what: 'strings' }).then((r) => r.rows[0].addr)");
+  await p.js(`window.repxGo(${JSON.stringify(str)}, 'bytes')`);
+  await p.wait("document.getElementById('hex').offsetParent !== null");
+  await p.command("makeCode");
+  await p.wait(`window.repxAsk({ do: 'function', addr: ${JSON.stringify(str)} }).then((f) => f.loose)`);
+  await p.wait(`!!${listingRow(str.slice(2))}`);
+  await p.press("Ctrl Z");
+  await gotoFn(p, "main");
+  await p.command("funcTail");
+  await p.answer("0x400040 0x400044");
+  await p.wait("window.repxAsk({ do: 'function', addr: '0x400000' }).then((f) => f.blocks.some((b) => b.a === '0x400040'))");
+  await p.press("Ctrl Z");
+});
+
+scenario("operands.more", async (p) => {
+  await openFileAt(p, "types_x64.o", "count_busy");
+  const cmp = await p.js(`${listingRow(", 0x3")}?.querySelector('.a').textContent.trim()`);
+  assert(cmp, "the compare with 3");
+  await pickLine(p, cmp);
+  await p.press("_");
+  await listingHas(p, ", -0xfd");
+  await p.press("~");
+  await listingHas(p, ", ~0xfc");
+  await p.press("E");
+  await p.answer("STATE_BUSY");
+  await listingHas(p, ", STATE_BUSY");
+  await p.command("p.equates");
+  await p.wait("document.getElementById('pane-equates').innerText.includes('STATE_BUSY')");
+  await p.command("opManual");
+  await p.answer("c->state, BUSY");
+  await listingHas(p, "c->state, BUSY");
+  await p.command("opManual");
+  await p.answer("");
+  await p.command("opReset");
+  await listingHas(p, ", 0x3");
+  // O: on AArch64 a page address is an address in the file.
+  await openFileAt(p, "mind_a64.o");
+  const adrp = await p.js("window.repxAsk({ do: 'search', what: 'insn', q: 'adrp' }).then((r) => r.rows[0]?.addr)");
+  assert(adrp, "an adrp");
+  await p.js(`window.repxGo(${JSON.stringify(adrp)}, 'listing')`);
+  await p.wait(`!!${listingRow(adrp.slice(2))}`);
+  await pickLine(p, adrp.slice(2));
+  await p.press("O");
+  await listingHas(p, "offset ");
+});
+
+scenario("types.more", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  const g = await p.js("window.repxAsk({ do: 'locate', q: 'global_counter' }).then((r) => r.addr)");
+  await p.js(`window.repxGo(${JSON.stringify(g)}, 'bytes')`);
+  await p.wait("document.getElementById('hex').offsetParent !== null");
+  await p.js("document.querySelector('#hex .row [data-k]').click()");
+  // A structure from four selected bytes.
+  await p.command("selectRange");
+  await p.js("document.querySelectorAll('#hex .row')[0].querySelectorAll('[data-k]')[3].click()");
+  await p.wait("document.querySelectorAll('#hex .ranged').length >= 4");
+  await p.command("structFromSel");
+  await p.answer("counter_box");
+  await p.wait(`window.repxAsk({ do: 'data', addr: '${g}' }).then((d) => d.type === 'struct counter_box')`);
+  await p.command("selectNone");
+  // Alt Q applies it elsewhere.
+  const next = await p.js("window.repxAsk({ do: 'list', what: 'strings' }).then((r) => r.rows[0].addr)");
+  await p.js(`window.repxGo('${next}', 'bytes')`);
+  await p.js("document.querySelector('#hex .row [data-k]').click()");
+  await p.press("Alt Q");
+  await menuPick(p, "struct counter_box");
+  await p.wait(`window.repxAsk({ do: 'data', addr: '${next}' }).then((d) => d.type === 'struct counter_box')`);
+  // An alignment directive, from an odd address.
+  const odd = "0x" + (BigInt(next) | 1n).toString(16);
+  await p.js(`window.repxGo('${odd}', 'bytes')`);
+  await p.js("document.querySelector('#hex .row [data-k]').click()");
+  await p.command("align");
+  await p.answer("16");
+  await p.wait("window.repxAsk({ do: 'project' }).then((j) => Object.keys(j.aligns).length === 1)");
+  // A bit-field enum.
+  await ask1(p, { do: "declare", c: "enum perm { P_READ = 4, P_WRITE = 2, P_EXEC = 1 };" });
+  await p.command("bitfieldEnum");
+  await menuPick(p, "enum perm");
+  await p.wait("window.repxAsk({ do: 'type-info', name: 'enum perm' }).then((t) => t.flags)");
+  // Type libraries.
+  await p.command("p.typelibs");
+  await p.wait("document.getElementById('pane-typelibs').innerText.includes('POSIX')");
+  assert((await p.text("#pane-typelibs")).includes("printf"), "printf has the C library's prototype");
+  await p.js("document.querySelectorAll('#pane-typelibs input[type=checkbox]')[1].click()");
+  await p.wait("window.repxAsk({ do: 'libraries' }).then((l) => !l.automatic && !l.rows[1].on)");
+  await p.wait("document.getElementById('pane-typelibs').innerText.includes('Back to the format')");
+  await p.click("#pane-typelibs button", "Back to the format");
+  await p.wait("window.repxAsk({ do: 'libraries' }).then((l) => l.automatic)");
+});
+
+scenario("pseudo.actions", async (p) => {
+  await openFileAt(p, "types_x64.o");
+  await ask1(p, { do: "declare", c: STATE_TYPES });
+  const busy = await p.js("window.repxAsk({ do: 'locate', q: 'count_busy' }).then((r) => r.addr)");
+  await ask1(p, { do: "signature", addr: busy, text: "int count_busy(struct conn *c)" });
+  await gotoFn(p, "count_busy");
+  await pseudoHas(p, "->next");
+  const line = (t) => `[...document.querySelectorAll('#pseudo .row')].find((r) => r.textContent.includes(${JSON.stringify(t)}))`;
+  // A block comment, and a number shown in binary.
+  await p.js(`${line("== ")}.click()`);
+  await p.command("commentPseudo");
+  await p.answer("busy ones only");
+  await pseudoHas(p, "// busy ones only");
+  await p.js("document.querySelector('#pseudo .row .num').click()");
+  await p.command("pseudoNumber");
+  await menuPick(p, "Binary");
+  await pseudoHas(p, "0b");
+  // Fold a block, find its brace, unfold.
+  const open = await p.js("[...document.querySelectorAll('#pseudo .row')].findIndex((r, i) => i > 1 && /\\{\\s*$/.test(r.textContent))");
+  assert(open > 0, "a block to fold");
+  await p.js(`document.querySelectorAll('#pseudo .row')[${open}].click()`);
+  await p.press("%");
+  await p.wait(`document.querySelector('#pseudo .row.sel')?.textContent.trim().startsWith('}')`);
+  await p.js(`document.querySelectorAll('#pseudo .row')[${open}].click()`);
+  await p.command("collapse");
+  await pseudoHas(p, "{ … ");
+  await p.command("expandAll");
+  await p.wait("!document.getElementById('pseudo').innerText.includes('{ … ')");
+  // References to a field: c->next.
+  await p.js(`${line("->next")}.click()`);
+  await p.command("fieldRefs");
+  await p.wait("document.getElementById('pane-results').innerText.includes('count_busy')");
+  // A variable: a structure made of its accesses, reset, typed, mapped.
+  await gotoFn(p, "finish");
+  await p.js("[...document.querySelectorAll('#pseudo .var')].find((v) => v.textContent === 'a1').click()");
+  await p.command("newStructVar");
+  await p.answer("finish_ctx");
+  await pseudoHas(p, "struct finish_ctx *a1");
+  await p.js("[...document.querySelectorAll('#pseudo .var')].find((v) => v.textContent === 'a1').click()");
+  await p.command("resetPtr");
+  await p.wait("!document.getElementById('pseudo').innerText.includes('struct finish_ctx *a1')");
+  await p.js("[...document.querySelectorAll('#pseudo .var')].find((v) => v.textContent === 'a1').click()");
+  await p.command("toStructPtr");
+  await menuPick(p, "struct conn");
+  await pseudoHas(p, "struct conn *a1");
+  const local = await p.js("[...document.querySelectorAll('#pseudo .var')].find((v) => /^v\\d/.test(v.textContent))?.textContent");
+  if (local) {
+    await p.js(`[...document.querySelectorAll('#pseudo .var')].find((v) => v.textContent === ${JSON.stringify(local)}).click()`);
+    await p.command("mapVar");
+    await menuSays(p, "Its own variable again");
+    await closeDialogs(p);
+  }
+  await p.js("[...document.querySelectorAll('#pseudo .row')].find((r) => r.textContent.includes('='))?.click()");
+  await p.command("splitVar").catch(() => {});
+});
+
+scenario("windows.more", async (p) => {
+  await openFileAt(p, "types_x64.o", "announce");
+  for (const [id, pane, has] of [["p.problems", "problems", "Problems"], ["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "announce"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
+    await p.command(id);
+    await p.wait(`document.getElementById('pane-${pane}').textContent.includes(${JSON.stringify(has)})`);
+  }
+  assert(await p.js("!!document.querySelector('#pane-proximity canvas')"), "the proximity browser draws a graph");
+  const send = await p.js("window.repxAsk({ do: 'locate', q: 'send_hdr' }).then((r) => r.addr)");
+  await p.js(`window.repxGo(${JSON.stringify(send)}, 'bytes')`);
+  await p.command("p.xrefsto");
+  await p.wait("document.getElementById('pane-xrefsto').textContent.includes('announce')");
+  await p.js("[...document.querySelectorAll('#pane-tree summary')].find((s) => s.textContent.includes('.text')).click()");
+  await p.wait("document.getElementById('pane-tree').innerText.includes('conn_fd')");
+  // The notepad keeps what is typed.
+  await p.command("p.notepad");
+  await p.wait("!!document.querySelector('#pane-notepad textarea')");
+  await p.js("const t = document.querySelector('#pane-notepad textarea'); t.value = 'check the BUSY state'; t.dispatchEvent(new Event('input'))");
+  await p.wait("window.repxAsk({ do: 'notepad' }).then((n) => n.text === 'check the BUSY state')");
+});
+
+scenario("patches.more", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await pickLine(p, "40002a");
+  await p.command("fill");
+  await p.answer("2 90");
+  await p.wait("!document.getElementById('save').hidden");
+  await p.command("p.patches");
+  await p.wait("document.getElementById('pane-patches').innerText.includes('9090')");
+  await p.command("exportDif");
+  await p.wait("document.getElementById('status').textContent.includes('.dif')");
+  await p.click("#pane-patches button", "Revert");
+  await p.wait("document.getElementById('save').hidden");
+});
+
+scenario("lists.columns", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  await p.command("funcColumns");
+  await menuPick(p, "Locals");
+  await p.wait("document.querySelector('.list-head')?.innerText.includes('Locals')");
+  await p.wait("!!document.querySelector('#list .col-locals')");
+  // Sorted by size, largest first, then smallest first.
+  const sizes = () => p.js("window.repxAsk({ do: 'list', what: 'functions' }).then((r) => r.rows.map((f) => f.name))");
+  await p.click(".list-head button", "Name");
+  const first = () => p.js("document.querySelector('#list .row .n').textContent");
+  const names = await sizes();
+  assert((await first()) === [...names].sort()[0], "sorted by name");
+  await p.click(".list-head button", "Name");
+  assert((await first()) === [...names].sort().at(-1), "and the other way");
+  await p.command("funcColumns");
+  await menuPick(p, "As repX shows it");
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("strrefs");
+  await p.wait("document.getElementById('list').innerText.includes('elf probe')");
+  await p.command("intercalls");
+  await p.wait("document.getElementById('list').innerText.includes('printf')");
+  await p.command("stringsSetup");
+  await p.wait("document.querySelector('dialog[open] input[type=number]')");
+  await p.js("document.querySelector('dialog[open] input[type=number]').value = '40'");
+  await p.click("dialog[open] button", "Show");
+  await p.wait("document.getElementById('count').textContent === '0'");
+  await p.command("stringsSetup");
+  await p.click("dialog[open] button", "As repX shows them");
+});
+
+scenario("search.more", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("searchRegex");
+  await menuPick(p, "In the listing");
+  await p.answer("^push\\s+rbp");
+  await p.wait("document.getElementById('pane-results').innerText.includes('main')");
+  // Within the selection: main's instructions only.
+  await gotoFn(p, "main");
+  await p.command("selectFunc");
+  await p.command("searchWithin");
+  await p.command("searchAll");
+  await p.answer("call");
+  await p.wait("document.getElementById('pane-results').innerText.includes('everywhere')");
+  await p.wait("document.getElementById('status').textContent.includes('in the selection')");
+  const n = await p.js("document.querySelectorAll('#pane-results .results li').length");
+  assert(n === 2, `two calls in main, not ${n}`);
+  await p.command("searchWithin");
+  await p.command("selectNone");
+  for (const id of ["searchNotFunc", "searchSuspicious", "searchErrors", "searchTables", "searchEncoded"]) {
+    await p.command(id);
+    await p.wait("document.getElementById('pane-results').innerText.includes('for ')");
+  }
+  await p.command("searchScalars");
+  await p.answer("0x10 0x10");
+  await p.wait("document.getElementById('pane-results').innerText.includes('0x10')");
+  const str = await p.js("window.repxAsk({ do: 'list', what: 'strings' }).then((r) => r.rows[0].addr)");
+  await p.command("searchDirect");
+  await p.answer(str);
+  await p.wait("document.getElementById('pane-results').innerText.includes('main')");
+  await gotoFn(p, "main");
+  await pickLine(p, "400001");
+  await p.command("searchLike");
+  await p.wait("document.getElementById('pane-results').innerText.includes('mov rbp, rsp')");
+});
+
+scenario("jumps", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("jumpFunc");
+  await p.wait("document.querySelector('dialog[open] .chooser button')");
+  await p.js("const q = document.querySelector('dialog[open] input'); q.value = 'helper'; q.dispatchEvent(new Event('input'))");
+  await p.wait("[...document.querySelectorAll('dialog[open] .chooser button')].length === 1");
+  await p.click("dialog[open] .chooser button", "helper");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+  await p.command("jumpName");
+  await p.wait("document.querySelector('dialog[open] .chooser button')");
+  await p.click("dialog[open] .chooser button", "main");
+  await p.wait("document.getElementById('name').textContent === 'main'");
+  // File offset 0x80 is helper's first byte.
+  await p.command("jumpOffset");
+  await p.answer("0x80");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+  await gotoFn(p, "main");
+  await pickLine(p, "400000");
+  await p.command("nextCode");
+  await p.wait("document.querySelector('#listing .row.sel')?.textContent.includes('400001')");
+  for (const id of ["nextData", "nextUnexplored", "nextExplored"]) await p.command(id);
+  await gotoFn(p, "main");
+  await pickLine(p, "400000");
+  await p.command("nextImm");
+  await p.answer("0x10");
+  await p.wait("document.querySelector('#listing .row.sel')?.textContent.includes('400004')");
+  await p.command("jumpProblem").catch(() => {});
+  // The second listing, beside the first.
+  await gotoFn(p, "main");
+  await pickLine(p, "400015");
+  await p.command("jumpNewWindow");
+  await p.wait("document.getElementById('listing2').dataset.name === 'helper' && document.getElementById('listing2').offsetParent !== null");
+  assert((await p.text("#name")) === "main", "the first listing stays");
+  await p.command("secondListing");
+  await p.wait("document.getElementById('listing2').dataset.name === 'main'");
+  await pickLine(p, "400015");
+  await p.command("jumpOperand");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+});
+
+scenario("listing.options", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  const toggles = [["optBytes", ".ob"], ["optPrefix", ".a"], ["optSp", ".sp"], ["optAuto", ".auto"]];
+  for (const [id, sel] of toggles) {
+    await p.command(id);
+    await p.wait(`!!document.querySelector('#listing ${sel}')`);
+  }
+  await listingHas(p, ".text:");
+  await listingHas(p, "Move");
+  await p.command("optAtt");
+  await listingHas(p, "%rsp");
+  await p.command("optUpper");
+  await listingHas(p, "PUSH");
+  for (const id of ["optBytes", "optPrefix", "optSp", "optAuto", "optAtt", "optUpper"]) await p.command(id);
+  await p.wait("!document.getElementById('listing').innerText.includes('%rsp')");
+  // A register picked lights up wherever it is.
+  await p.js(`[...${listingRow("400001")}.querySelectorAll('span')].find((s) => s.textContent.includes('rsp')).click()`);
+  await p.wait("document.querySelectorAll('#listing .lit-word').length >= 2");
+  // Views not synchronised: the pseudo-C stays where it was.
+  await p.command("syncViews");
+  const twin = () => p.js("[...document.querySelectorAll('#pseudo .row')].findIndex((r) => r.classList.contains('twin'))");
+  const before = await twin();
+  await pickLine(p, "400025");
+  assert((await twin()) === before, "the pseudo-C doesn't follow");
+  await p.command("syncViews");
+  await pickLine(p, "40002a");
+  // The graph: laid out again, fitted, an overview, and saved.
+  await p.js("window.repxGraph(2)");
+  await p.command("relayout");
+  await p.wait("window.repxGraph().z === 1 && window.repxGraph().nodes > 0");
+  await p.js("window.repxGraph(2)");
+  await p.command("fitGraph");
+  await p.wait("window.repxGraph().z <= 1");
+  await p.command("graphOverview");
+  assert(await p.js("window.repxGraph().overview"), "the overview is on");
+  await p.command("graphImage");
+  await p.wait("document.getElementById('status').textContent.includes('graph.png')");
+  await p.command("graphOverview");
+  await p.command("read");
+});
+
+scenario("bytes.options", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.js("window.repxGo('0x400000', 'bytes')");
+  await p.wait("document.querySelectorAll('#hex .row').length > 0");
+  const cells = () => p.js("document.querySelector('#hex .row').querySelectorAll('[data-k]').length");
+  await p.command("hexW8");
+  await p.wait("document.querySelector('#hex .row').querySelectorAll('[data-k]').length === 16");
+  await p.command("hexW32");
+  await p.wait("document.querySelector('#hex .row').querySelectorAll('[data-k]').length === 64");
+  await p.command("hexW16");
+  await p.command("hexDwords");
+  await p.wait("document.querySelector('#hex .row').querySelectorAll('[data-k]').length === 4 + 16");
+  for (const [id, n] of [["hexWords", 8 + 16], ["hexQwords", 2 + 16], ["hexFloats", 4 + 16], ["hexBytes", 32]]) {
+    await p.command(id);
+    await p.wait(`document.querySelector('#hex .row').querySelectorAll('[data-k]').length === ${n}`);
+  }
+  // main starts 55 48 89 e5: Latin-1 has å, EBCDIC reads 0x89 as i, UTF-16 one cell a pair.
+  const text = () => p.js("[...document.querySelector('#hex .row').querySelectorAll('[data-k]')].slice(16).map((s) => s.textContent).join('')");
+  await p.command("hexLatin1");
+  assert((await text()).includes("å"), "Latin-1");
+  await p.command("hexEbcdic");
+  assert((await text()).startsWith("..i"), "EBCDIC");
+  await p.command("hexUtf16");
+  await p.wait("document.querySelector('#hex .row').querySelectorAll('[data-k]').length === 16 + 8");
+  await p.command("hexAscii");
+  // Typed over in place: 55 becomes 90.
+  await p.command("hexEdit");
+  await p.js("document.querySelector('#hex .row [data-k]').click(); document.getElementById('hex').focus()");
+  await p.press("9");
+  await p.press("0");
+  await p.wait("!document.getElementById('save').hidden");
+  await p.command("hexEdit");
+  await p.command("undo");
+  await p.wait("document.getElementById('save').hidden");
+  await p.command("read");
+});
+
+scenario("layouts", async (p) => {
+  await p.command("read");
+  await p.command("saveLayout");
+  await p.answer("reading");
+  await p.wait("window.repxLayouts().includes('reading')");
+  await p.command("p.notepad");
+  await p.js("window.repxLayout('reading')");
+  await sleep(400);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.layouts?.reading, "the layout is kept");
+  await p.command("deleteLayout");
+  await menuPick(p, "reading");
+  await p.wait("!window.repxLayouts().includes('reading')");
+  // A font for code, in Preferences.
+  await p.command("preferences");
+  await p.click("dialog.prefs .pv-tab", "Code and size");
+  await p.wait("!!document.querySelector('dialog.prefs .pv-font')");
+  await p.js("(() => { const f = document.querySelector('dialog.prefs .pv-font'); f.value = 'Menlo, monospace'; f.dispatchEvent(new Event('change')); })()");
+  await p.wait("document.documentElement.style.getPropertyValue('--mono').includes('Menlo')");
+  await p.js("(() => { const f = document.querySelector('dialog.prefs .pv-font'); f.value = ''; f.dispatchEvent(new Event('change')); })()");
+  await closeDialogs(p);
+});
+
+scenario("selection", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("selectAll");
+  await p.wait("document.querySelectorAll('#listing .row.ranged').length > 10");
+  await p.command("selectNone");
+  await p.wait("document.querySelectorAll('#listing .row.ranged').length === 0");
+  await pickLine(p, "400001");
+  await p.press("Alt L");
+  await pickLine(p, "400008");
+  await p.wait("document.querySelectorAll('#listing .row.ranged').length === 3");
+  await p.press("Alt L");
+  await p.command("selectFunc");
+  await p.wait("document.querySelectorAll('#listing .row.ranged').length === document.querySelectorAll('#listing .row .m').length");
+  await p.command("selectNone");
+});
+
+scenario("analysis", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("reanalyze");
+  await p.wait("document.getElementById('rx-toasts')?.textContent.includes('Analysed again')");
+  await p.command("reanalyzeFunc");
+  await p.wait("document.getElementById('name').textContent === 'main'");
+});
+
+scenario("a11y", async (p) => {
+  // Every tool says what it does to a screen reader, as do the list's columns.
+  const missing = await p.js("[...document.querySelectorAll('#toolbar button')].filter((b) => !b.getAttribute('aria-label')).map((b) => b.title || b.outerHTML.slice(0, 60))");
+  assert(!missing.length, `toolbar buttons without labels: ${missing.join(", ")}`);
+  assert(await p.js("[...document.querySelectorAll('.list-head button')].every((b) => b.getAttribute('aria-label'))"), "list columns are labelled");
+  assert(await p.js("document.querySelectorAll('#toolbar button').length > 50"), "the toolbar has the new tools");
 });
 
 scenario("quit.ask", async (p) => {

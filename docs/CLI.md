@@ -106,6 +106,57 @@ Structures** and **Enums** edit types field by field: add, rename, change type,
 move or remove a field, add or renumber a member, or make a new one. Each edit is
 declared again as C, refused if it wouldn't compile, and undone like any other.
 
+The rest of IDA's, Ghidra's and x64dbg's analysis commands are in **Edit**, **Jump**,
+**Search**, **View** and **Analysis**, with these keys in repX's keymap (IDA's map has
+IDA's own where they differ, such as `:` for a comment and `Ctrl K` for the frame):
+
+| Key | Action |
+|---|---|
+| `:`, `Insert`, `Shift Insert` | a repeatable comment, a comment before, a comment after |
+| `C` | make code here, outside any function (`P` then makes it a function) |
+| `Alt K`, `Ctrl Alt K` | change the stack pointer at an instruction; the stack frame |
+| `V` | rename a register in this function |
+| `O`, `K`, `_`, `~` | a constant as an offset, a stack variable, negated, inverted |
+| `Alt F1`, `E` | operands written by hand; name a constant as an equate |
+| `Alt Q` | apply a structure to the data picked |
+| `Alt H`, `Alt Shift H` | hide the selection or the rest of the block; show it again |
+| `Alt L`, `Ctrl A` | anchor a selection, then pick its end; select all |
+| `Shift S`, `=`, `%` | in the pseudo-C: split a variable, map it to another, matching brace |
+| `Ctrl Alt X` | in the pseudo-C: every line that uses the field picked |
+| `Ctrl P`, `Ctrl L`, `Ctrl Q` | jump to a function, a name, the next problem |
+| `Alt Enter` | follow the operand in the second listing |
+| `Alt R` | search with a regular expression |
+| `W` | zoom the graph to fit |
+
+**Edit ▸ Comments** also has plate and function comments and block comments in the
+pseudo-C; **Edit ▸ Functions** deletes a function, moves its end, appends a tail,
+marks it as never returning, colours and tags it; **Edit ▸ Types** makes a structure
+from selected bytes, from what the pseudo-C reads through a pointer, or makes an enum
+a bit field; **Edit ▸ Data** has alignment directives and Pascal strings; **Edit ▸
+Patch** fills a range, and **File** imports and exports patches as IDA's DIF files.
+**Edit ▸ Pseudo-C** resets or converts a pointer's type, collapses blocks and shows a
+number another way.
+
+Built-in type libraries hold the real prototypes of the C library, POSIX and Win32.
+The functions a program calls by those names get them, so calls and what is passed
+to them read typed; **View ▸ Panels ▸ Type libraries** chooses which apply.
+
+More windows are in **View**: the stack frame, patched bytes (revert one), problems,
+the program tree, the symbol tree, equates, type libraries, a notepad kept with the
+project, and a second listing; **View ▸ Graphs** has the proximity browser, the call
+graph and references to and from, with an overview, a new layout, zoom to fit and
+saving as PNG. Every list can choose its columns and sort by any of them from its
+header; **View ▸ Lists** adds string references and calls into other modules, and
+sets up the Strings list. **View ▸ Listing** shows opcode bytes, line prefixes, the
+stack pointer and auto comments, AT&T syntax and capitals, lights what is picked, and
+can stop the views following each other; **View ▸ Bytes** shows 8 to 64 bytes a row,
+words to floats, text in four encodings, and edits in place. **View ▸ Layout** saves
+layouts by name, and **Preferences ▸ Code and size** chooses the font for code.
+**Search** adds a regular expression, a search within the selection, all
+occurrences, and Ghidra's and IDA's structural searches; **Jump ▸ Next** finds the
+next code, data, unexplored or explored bytes, void operand or immediate.
+**Analysis** analyses the program, or one function, again.
+
 The workspace also has a control-flow graph, a map of the whole file, and patches:
 edit bytes, remove an instruction, or flip a conditional jump. **Save patched
 copy** writes a new file. `Ctrl K` finds functions, addresses and commands.
