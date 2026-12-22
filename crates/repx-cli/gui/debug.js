@@ -1,7 +1,7 @@
 // The debugger panel: live processes and emulation behind one set of controls.
 // Every command goes to the engine and comes back as a complete state.
 
-import { enter, stagger } from "./liquid.js";
+import { enter, stagger, toast } from "./liquid.js";
 import { play } from "./sound.js";
 
 /** What each command sounds like as it starts; the result may add a breakpoint or an exit. */
@@ -14,6 +14,9 @@ export class Debugger {
   /** `ui` is what the workspace offers: ask, go, el, jump, clean, VList, show, changed, prompt. */
   constructor(ui) {
     Object.assign(this, { ui, s: null, stops: new Set(), dumpAt: null, dumpOld: new Map(), running: false, next: null });
+    // For the debugger's other windows (debugwin.js): told of every state;
+    // breakpoints made before starting; how to start; a register's menu.
+    Object.assign(this, { listeners: [], pending: [], options: () => ({}), regMenu: null, regSel: null, stackAt: null });
     const { el, clean, VList } = ui;
     this.stack = new VList($("stack"), (r) => el("div", "", el("span", "a", r.addr.slice(2) + "  "), el("span", "", r.value.slice(2).padStart(16) + "  "), el("span", r.note.startsWith('"') ? "str" : "label", clean(r.note))), (i, how) => { this.stack.select(i); if (how === "follow") this.dump(this.stack.rows[i].value); });
     this.mem = new VList($("dump"), (r) => el("div", "", el("span", "a", r.a + "  "), ...(r.b ? r.b : [el("span", "dim", "not mapped")]), r.text ? el("span", "", "  ") : null, ...(r.text || [])), (i) => this.mem.select(i));
@@ -57,7 +60,9 @@ export class Debugger {
     $("start-error").textContent = "";
     $("output").textContent = "";
     this.dumpAt = null;
-    await this.act(how, { ...ask, breakpoints: [...this.stops] });
+    this.stackAt = null;
+    const points = this.pending, plain = [...this.stops].filter((a) => !points.some((p) => p.addr === a));
+    await this.act(how, { ...ask, ...this.options(), breakpoints: plain, points });
   }
 
   /** Carry out commands in the order given. While the program runs, only
@@ -83,6 +88,7 @@ export class Debugger {
       else if (s.status === "stopped" && /breakpoint/i.test(s.reason || "") && !SOUND[act]?.match(/step|back|dial/)) play("break");
     } catch (e) {
       if (!this.s) $("start-error").textContent = e.message;
+      else toast(e.message, { icon: "warn", kind: "bad" });
     } finally { this.running = false; this.next = null; }
   }
 
@@ -102,7 +108,7 @@ export class Debugger {
 
   render(s) {
     const { el, clean, jump } = this.ui;
-    if (!s.mode) { this.s = null; delete document.body.dataset.session; $("run").hidden = $("dock").hidden = true; this.describe(); this.ui.changed(); return; }
+    if (!s.mode) { this.s = null; delete document.body.dataset.session; $("run").hidden = $("dock").hidden = true; this.describe(); this.ui.changed(); for (const f of this.listeners) f(null); return; }
     const was = this.s, docked = $("dock").hidden;
     this.s = { ...(s.status === "running" ? was : {}), ...s };
     document.body.dataset.session = s.mode;
@@ -125,21 +131,35 @@ export class Debugger {
     this.stops = new Set(s.breakpoints);
     this.breakpoints();
     if (s.registers) {
-      $("flags").replaceChildren(...Object.entries(s.flags || {}).map(([n, v]) => el("span", v ? "on" : "", n)));
+      // A flag flips when clicked.
+      const FLAG = { sign: "sf", zero: "zf", carry: "cf", overflow: "of", n: "nf", z: "zf", c: "cf", v: "vf" };
+      $("flags").replaceChildren(...Object.entries(s.flags || {}).map(([n, v]) => { const b = el("button", "flag" + (v ? " on" : ""), n); b.title = `Click to set ${n} to ${v ? 0 : 1}`; b.addEventListener("click", () => this.act("flag", { name: FLAG[n] || n })); return b; }));
       $("reg-rows").replaceChildren(...s.registers.map((r) => {
         const row = el("tr", r.changed ? "changed" : "", el("td", "", r.name), el("td", "", r.value), el("td", "", clean(r.note)));
         row.title = `${r.name} = ${r.value}${r.note ? "  " + clean(r.note) : ""}\nClick to see memory there; double-click to change it`;
-        row.addEventListener("click", () => this.dump(r.value));
+        row.addEventListener("click", () => { this.regSel = r.name; this.dump(r.value); });
+        row.addEventListener("contextmenu", (e) => { if (!this.regMenu) return; e.preventDefault(); this.regSel = r.name; this.regMenu(r, { x: e.clientX, y: e.clientY }); });
         row.addEventListener("dblclick", () => this.ui.prompt(`New value for ${r.name}`, r.value, async (v) => { const x = await this.ui.ask({ do: "debug", act: "set", register: r.name, value: v }); this.render(x); }));
         return row;
       }));
       $("frames").replaceChildren(...s.frames.map((f) => el("li", "", f.here ? jump(f.addr, f.name || f.addr) : el("span", "dim", clean(f.name || f.addr)))));
-      this.stack.set(s.stack);
+      if (this.stackAt) this.followStack(this.stackAt, true); else this.stack.set(s.stack);
       this.dump(this.dumpAt || s.stack[0]?.addr, true);
     }
     $("dock").hidden = !s.registers && !was;
+    for (const f of this.listeners) f(this.s);
     if (!was) { enter($("run"), { y: -22 }); if (docked && !$("dock").hidden) enter($("dock"), { y: 90 }); stagger([$("regs"), $("chain"), $("stops")], 70, { x: 40, y: 0 }); }
     this.ui.changed(s);
+  }
+
+  /** Show the stack from an address, and keep it there (locked) until
+      `null` brings back following the stack pointer. */
+  async followStack(at, quiet) {
+    this.stackAt = at;
+    if (!at) { if (this.s?.stack) this.stack.set(this.s.stack); return; }
+    let r;
+    try { r = await this.ui.ask({ do: "debug", act: "pointers", addr: at, count: 64 }, quiet); } catch { return; }
+    this.stack.set(r.rows.filter((x) => x.value).map((x) => ({ addr: x.addr, value: x.value, note: x.note || "" })));
   }
 
   /** Show memory; bytes that changed since the last look at it stand out. */

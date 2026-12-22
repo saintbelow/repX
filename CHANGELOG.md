@@ -40,8 +40,26 @@
   browser keeps Escape to leave full screen; in full screen Chrome and Edge leave
   Escape to repX. The desktop app keeps Escape for Back.
 
+- The debugger at x64dbg's level, on macOS and Linux. Breakpoints with
+  conditions, log text, commands, hit counts and one-shot; hardware, memory,
+  library-load and library-function breakpoints; a Breakpoints window that edits
+  them in a table. Attach from a process list, detach, restart, environment
+  variables; step N, skip, set the next instruction, run until an expression,
+  trace into and over with a log, animate, run to user code, and coverage from
+  what ran, coloured in the listing and graph. Signals stop and pass as GDB does,
+  each changeable. The Memory map, Dumps 2 to 5 in eight formats, saving, loading,
+  filling and searching memory, allocating where Apple's server can; threads
+  switched and suspended, module symbols, Handles, every register the server
+  describes, Watch, Locals, snapshots, and a Log window with x64dbg's commands,
+  which `repx debug` takes too. `audit PROGRAM features` checks it against the real
+  CPU in CI on Linux and macOS.
+
 ### Fixed
 
+- Continuing after a signal now hands it to the program, as a debugger should;
+  before, it was dropped, so a program that faulted faulted again.
+- Errors from the debugger while a session runs are shown; before, they were
+  silent.
 - Clicking a string, or anything else that isn't code, no longer switches the
   listing to the bytes: it asks what to do, as the analyst chose.
 

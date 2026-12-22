@@ -111,71 +111,15 @@
 1 | Analysis | Analysis options | Ghidra Analysis Options
 1 | Analysis | Recover string references | x64dbg Search for ▸ String references
 1 | Analysis | Find intermodular calls | x64dbg Search for ▸ Intermodular calls
-2 | Debug | Attach to a process | x64dbg File ▸ Attach (Alt A); IDA Debugger ▸ Attach
-2 | Debug | Detach | x64dbg Debug ▸ Detach
-2 | Debug | Restart | x64dbg Debug ▸ Restart (Ctrl F2)
-2 | Debug | Run to user code | x64dbg Run to user code (Alt F9)
-2 | Debug | Step into N instructions | x64dbg Step into until
-2 | Debug | Skip an instruction | x64dbg Skip next instruction
-2 | Debug | Set the instruction pointer here | x64dbg Set New Origin (Ctrl *); IDA Set IP
-2 | Debug | Run until an expression is true | x64dbg Run until expression
-2 | Debug | Trace into with a condition | x64dbg Trace into (Ctrl Alt F7)
-2 | Debug | Trace over with a condition | x64dbg Trace over (Ctrl Alt F8)
-2 | Debug | Trace record | x64dbg Trace record
-2 | Debug | Stop tracing | x64dbg Animate ▸ Stop
-2 | Debug | Animate into | x64dbg Animate into (Ctrl F7)
-2 | Debug | Animate over | x64dbg Animate over (Ctrl F8)
-2 | Debug/Breakpoint | Conditional breakpoint | x64dbg Edit breakpoint ▸ Break condition
-2 | Debug/Breakpoint | Log breakpoint | x64dbg Edit breakpoint ▸ Log text
-2 | Debug/Breakpoint | Breakpoint hit count | x64dbg Edit breakpoint ▸ Hit count
-2 | Debug/Breakpoint | Breakpoint command | x64dbg Edit breakpoint ▸ Command text
-2 | Debug/Breakpoint | One-shot breakpoint | x64dbg Single shoot
-2 | Debug/Breakpoint | Hardware execute breakpoint | x64dbg Hardware ▸ Execute
-2 | Debug/Breakpoint | Hardware write breakpoint | x64dbg Hardware ▸ Write
-2 | Debug/Breakpoint | Hardware access breakpoint | x64dbg Hardware ▸ Access
 2 | Debug/Breakpoint | Memory execute breakpoint | x64dbg Memory ▸ Execute
 2 | Debug/Breakpoint | Memory write breakpoint | x64dbg Memory ▸ Write
 2 | Debug/Breakpoint | Memory access breakpoint | x64dbg Memory ▸ Access
-2 | Debug/Breakpoint | Library load breakpoint | x64dbg DLL breakpoint
-2 | Debug/Breakpoint | Exception breakpoint | x64dbg Exception breakpoint
-2 | Debug/Breakpoint | Enable and disable | x64dbg Breakpoints ▸ Enable/Disable (Space)
-2 | Debug/Breakpoint | Enable all and disable all | x64dbg Breakpoints ▸ Enable all
-2 | Debug/Breakpoint | Breakpoint on an import by name | x64dbg bp kernel32.CreateFileW
-2 | Debug | Memory map | x64dbg Memory Map (Alt M)
-2 | Debug | Change memory protection | x64dbg Memory Map ▸ Set page rights
-2 | Debug | Allocate memory | x64dbg Memory Map ▸ Allocate memory
-2 | Debug | Dump a memory range to a file | x64dbg Memory Map ▸ Dump
-2 | Debug | Load a file into memory | x64dbg Memory Map ▸ Load
-2 | Debug | Follow in dump | x64dbg Follow in Dump
-2 | Debug | Follow in disassembly | x64dbg Follow in Disassembler
-2 | Debug | Follow in stack | x64dbg Follow in Stack
-2 | Debug | Multiple dump views | x64dbg Dump 1 to 5
-2 | Debug | Dump as addresses with symbols | x64dbg Dump ▸ Address
-2 | Debug | Dump as float, double, long double | x64dbg Dump ▸ Float
-2 | Debug | Dump as disassembly | x64dbg Dump ▸ Disassembly
-2 | Debug | Search memory for a pattern | x64dbg Search for ▸ Pattern
-2 | Debug | Search all modules | x64dbg Search ▸ All modules
-2 | Debug | Threads: switch, suspend and resume | x64dbg Threads ▸ Switch, Suspend, Resume
-2 | Debug | Threads: kill | x64dbg Threads ▸ Kill
-2 | Debug | Modules: load symbols | x64dbg Symbols ▸ Download symbols
-2 | Debug | Handles window | x64dbg Handles
+2 | Debug | Change memory protection (needs code run in the process) | x64dbg Memory Map ▸ Set page rights
+2 | Debug | Dump as 80-bit long double | x64dbg Dump ▸ Float ▸ Long double
+2 | Debug | Threads: kill (the gdb remote protocol has no request for it) | x64dbg Threads ▸ Kill
 2 | Debug | SEH chain | x64dbg SEH
-2 | Debug | Watch window | x64dbg Watch
-2 | Debug | Locals window | IDA Debugger ▸ Locals
-2 | Debug | Registers: edit flags by clicking | x64dbg Registers ▸ toggle flag
-2 | Debug | Registers: FPU | x64dbg FPU registers
-2 | Debug | Registers: SSE and AVX | x64dbg XMM/YMM registers
-2 | Debug | Registers: increment and decrement | x64dbg Increment register (+)
-2 | Debug | Registers: zero | x64dbg Zero (0)
-2 | Debug | Stack: follow ESP and EBP | x64dbg Stack ▸ Follow
-2 | Debug | Stack: lock | x64dbg Stack ▸ Freeze
-2 | Debug | Call stack: go to frame | x64dbg Call Stack ▸ Follow
-2 | Debug | Exceptions: pass or swallow | x64dbg Options ▸ Exceptions
 2 | Debug | Hide the debugger from the program | x64dbg ScyllaHide; Options ▸ Hide debugger
-2 | Debug | Environment and arguments | x64dbg Change command line
 2 | Debug | Debug a child process | x64dbg Options ▸ Debug child processes
-2 | Debug | Take a snapshot of the process | IDA Debugger ▸ Take memory snapshot
-2 | Debug | Coverage colouring | Lighthouse
 5 | File | Script file | IDA File ▸ Script file (Alt F7); Ghidra Script Manager
 5 | File | Script command | IDA File ▸ Script command (Shift F2)
 5 | File | Load PDB file | IDA File ▸ Load file ▸ PDB file
@@ -196,19 +140,6 @@
 2 | Debug/Trace | Run trace with a log file | x64dbg Trace ▸ Log
 2 | Debug/Trace | Trace coverage of every module | x64dbg Trace ▸ Trace coverage
 2 | Debug/Trace | Step over until a return | x64dbg Run till return (Ctrl F9)
-2 | Debug/Trace | Step until user code | x64dbg Run to user code
-2 | Debug | Pause on the first instruction of every new thread | x64dbg Options ▸ Events ▸ Thread start
-2 | Debug | Pause when a library loads | x64dbg Options ▸ Events ▸ DLL load
-2 | Debug | Pause at the entry point | x64dbg Options ▸ Events ▸ Entry breakpoint
 2 | Debug | Pause at TLS callbacks | x64dbg Options ▸ Events ▸ TLS callbacks
-2 | Debug | Copy the call stack | x64dbg Call Stack ▸ Copy
-2 | Debug | Copy registers | x64dbg Registers ▸ Copy all
-2 | Debug | Copy a dump selection as C bytes | x64dbg Dump ▸ Copy ▸ C array
-2 | Debug | Edit memory as text | x64dbg Dump ▸ Binary ▸ Edit
-2 | Debug | Goto expression in dump | x64dbg Dump ▸ Go to ▸ Expression (Ctrl G)
 2 | Debug | Bookmarks in the dump | x64dbg Dump ▸ Bookmark
-2 | Debug | Comments while debugging, kept in the project | x64dbg comments database
-2 | Debug | Labels while debugging, kept in the project | x64dbg labels database
-2 | Debug | Command line for debugger commands | x64dbg command bar
-2 | Debug | Log window | x64dbg Log
 2 | Debug | Source view with DWARF lines | x64dbg Source
