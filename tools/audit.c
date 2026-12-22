@@ -5,6 +5,10 @@
    Elsewhere, `audit features` instead exercises the debugger's features
    (breakpoints with conditions, watchpoints, signals, threads, libraries, the
    environment), and `audit wait` runs until killed, to be attached to. */
+/* glibc declares pthread_setname_np only for GNU programs. */
+#ifdef __linux__
+#define _GNU_SOURCE
+#endif
 #include <ctype.h>
 #ifndef _WIN32
 #include <dlfcn.h>
