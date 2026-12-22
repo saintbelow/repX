@@ -6,6 +6,7 @@
 // Motion never delays work: the page changes first, then the change is shown
 // moving. With reduced motion everything simply appears.
 import { ICONS } from "./icons.js";
+import { play } from "./sound.js";
 
 const root = document.documentElement;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -145,6 +146,7 @@ export function attachPopup(button, content, { cls = "", align = "right" } = {})
     if (performance.now() - shut < 250) return; // that press already closed it
     const r = button.getBoundingClientRect();
     pop.showPopover();
+    play("popup");
     place(pop, align === "right" ? { left: r.right - pop.offsetWidth, top: r.top, width: r.width, height: r.height } : r);
     pour(pop, r);
   });
@@ -154,6 +156,7 @@ export function attachPopup(button, content, { cls = "", align = "right" } = {})
 export function openDialog(d, from) {
   liquid(d);
   d.showModal();
+  play("popup");
   pour(d, from?.getBoundingClientRect ? from.getBoundingClientRect() : from);
 }
 
@@ -175,7 +178,7 @@ export function menu(at, items, label = "Actions") {
     if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + all.length) % all.length]?.focus(); }
   });
   fill(menuPop, list);
-  if (!menuPop.matches(":popover-open")) menuPop.showPopover();
+  if (!menuPop.matches(":popover-open")) { menuPop.showPopover(); play("menu"); }
   const rect = at.width === undefined ? { left: at.x - 6, top: at.y - 6, width: 12, height: 12 } : at;
   place(menuPop, rect);
   pour(menuPop, rect);
@@ -242,6 +245,7 @@ export function toast(text, { icon: name = "info", kind = "", action = null, ms 
   if (!box) { box = el("div"); box.id = "rx-toasts"; box.setAttribute("popover", "manual"); box.setAttribute("role", "status"); document.body.append(box); }
   if (box.matches(":popover-open")) box.hidePopover();
   box.showPopover(); // above any dialog opened since
+  play(kind === "bad" ? "error" : "notice");
   const t = el("div", `rx-toast ${kind}`, icon(name), el("span", "", text));
   const gone = () => { const a = move(t, [{ opacity: 1, transform: "none", height: `${t.offsetHeight}px`, marginTop: "8px" }, { opacity: 0, transform: "translateY(18px) scale(.9)", height: "0px", marginTop: "0px" }], { duration: 260, easing: "ease-in", fill: "both" }); if (a) a.finished.then(() => t.remove(), () => t.remove()); else t.remove(); };
   if (action) { const b = el("button", "", action.name); b.addEventListener("click", () => { gone(); action.act(); }); t.append(b); }

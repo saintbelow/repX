@@ -2,6 +2,10 @@
 // Every command goes to the engine and comes back as a complete state.
 
 import { enter, stagger } from "./liquid.js";
+import { play } from "./sound.js";
+
+/** What each command sounds like as it starts; the result may add a breakpoint or an exit. */
+const SOUND = { go: "run", out: "run", to: "run", step: "step", over: "step", back: "back", rewind: "back", pause: "pause", seek: "dial" };
 
 const $ = (id) => document.getElementById(id);
 const hex = (n) => "0x" + BigInt(n).toString(16);
@@ -13,7 +17,8 @@ export class Debugger {
     const { el, clean, VList } = ui;
     this.stack = new VList($("stack"), (r) => el("div", "", el("span", "a", r.addr.slice(2) + "  "), el("span", "", r.value.slice(2).padStart(16) + "  "), el("span", r.note.startsWith('"') ? "str" : "label", clean(r.note))), (i, how) => { this.stack.select(i); if (how === "follow") this.dump(this.stack.rows[i].value); });
     this.mem = new VList($("dump"), (r) => el("div", "", el("span", "a", r.a + "  "), ...(r.b ? r.b : [el("span", "dim", "not mapped")]), r.text ? el("span", "", "  ") : null, ...(r.text || [])), (i) => this.mem.select(i));
-    for (const b of document.querySelectorAll("#run [data-act]")) b.addEventListener("click", () => this.act(b.dataset.act));
+    // These play their own sound, so the button's click stays quiet.
+    for (const b of document.querySelectorAll("#run [data-act]")) { b.dataset.sound = ""; b.addEventListener("click", () => this.act(b.dataset.act)); }
     for (const r of document.querySelectorAll("#start [name=how]")) r.addEventListener("change", () => this.describe());
     $("start").addEventListener("submit", (e) => { e.preventDefault(); this.start(); });
     $("answer").addEventListener("submit", (e) => { e.preventDefault(); this.act("answer", { value: $("answer-value").value.trim() || "0" }); });
@@ -64,6 +69,7 @@ export class Debugger {
 
   async run(act, more) {
     try {
+      if (SOUND[act]) play(SOUND[act]);
       let s = await this.ui.ask({ do: "debug", act, ...more });
       this.render(s);
       while ((this.running = s.status === "running")) {
@@ -73,6 +79,8 @@ export class Debugger {
         s = await this.ui.ask({ do: "debug", act: next });
         if (s.status !== "running" || s.output) this.render(s);
       }
+      if (s.status === "ended") play("exit");
+      else if (s.status === "stopped" && /breakpoint/i.test(s.reason || "") && !SOUND[act]?.match(/step|back|dial/)) play("break");
     } catch (e) {
       if (!this.s) $("start-error").textContent = e.message;
     } finally { this.running = false; this.next = null; }

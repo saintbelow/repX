@@ -20,6 +20,13 @@ repX becomes a full reverse-engineering platform.
 - `diff`, to compare two builds function by function: by name, by identical code,
   then by likeness of instruction mix, calls and strings.
 - A details panel for the function at hand in the graphical workspace.
+- A menu bar in the graphical workspace, with File, Edit, Jump, Search, View,
+  Debug, Options and Help, and a toolbar. Each theme gives it a body: frosted glass
+  for Modern, an Amiga Workbench strip with a tuning dial for CRT, an engraved
+  panel for Analog. The Help menu searches every command.
+- Sounds, made by the browser from `design/sounds.json`: a voice for each theme,
+  on in CRT and Analog, off in Modern, with a mute switch. The website's design
+  page plays every one.
 - Names, comments and reversible byte patches, saved per file.
 - COFF objects, import stubs and Mach-O objects. PE exports, per-function
   imports, unwind data and TLS callbacks.

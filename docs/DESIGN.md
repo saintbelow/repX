@@ -76,6 +76,47 @@ arrive and `quick` for things that follow. `tools/design.py` turns them into CSS
   everything simply appears. Anything animated by hand must check `calm()`.
 - Moving backgrounds stay dim enough to read over, and stop when out of sight.
 
+## Sounds
+
+Every sound is in `design/sounds.json`, for every theme. Nothing is recorded: the
+browser makes each sound from a few numbers as it plays, so a sound costs a line of
+text. A sound is a list of voices, each a wave (sine, square, triangle, sawtooth or
+noise), a pitch that can glide, a length, a start, a loudness and optional filters.
+`tools/design.py` refuses one that is too long, too loud or out of hearing, and one
+that is missing for a theme; `[]` means that theme stays silent.
+
+- **Each theme has a voice.** Modern ticks softly. CRT beeps like a PC speaker and
+  seeks like a floppy drive. Analog clicks like relays and toggle switches.
+- **On by default only where it belongs.** CRT and Analog start with sound on,
+  Modern starts quiet. The speaker in the menu bar mutes, and Options ▸ Sound sets
+  it and the volume.
+- **Controls sound by themselves.** Buttons, tabs, menus, check boxes, popups and
+  messages play their sound without being wired one by one. Give an element
+  `data-sound="name"` for another sound, or `data-sound=""` for none.
+- **Events call `play("name")`.** The debugger plays `step`, `break` and `exit`, a
+  patch plays `patch`, and so on.
+- **Nothing buzzes.** One sound plays at most every 45 ms, so a held key ticks.
+- Browsers allow sound only after a click or a key press, so nothing plays while
+  a page loads. The design page plays every sound in every theme.
+
+## The menu bar
+
+`menuBar(host, menus)` in `design/menubar.js` builds the bar from a list of menus,
+and each theme gives it a body: frosted glass for Modern, an Amiga Workbench strip
+for CRT, an engraved panel for Analog. A needle slides along the bar to the menu
+under the pointer, ticking like a tuning dial, and the highlight rolls from row to
+row. Every theme works the same way:
+
+- Once a menu is open, sliding along the bar opens the next one.
+- Press, drag and let go chooses. The right button works on the bar too.
+- F10 reaches the bar, Alt with a letter opens that menu, arrows move, a letter
+  jumps to an item, Escape closes.
+- The Help menu searches every command.
+- On a Mac, shortcuts are written as ⌘, ⇧ and ⌥.
+
+In the workspace, every command is written once in `app.js`, and the menu bar, the
+toolbar and the finder are all made from that list.
+
 ## Add a palette
 
 1. Copy one under its theme in `design/tokens.json` and change its name, label and

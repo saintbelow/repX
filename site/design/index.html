@@ -22,6 +22,7 @@
     <nav id="sections" aria-label="Sections">
       <a href="#palettes"><svg class="ic" data-ic="theme" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3zM7.2 12h.01M9 7.7h.01M14 6.9h.01"/></svg>Palettes</a>
       <a href="#icons"><svg class="ic" data-ic="map" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/><path d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM11 7.8 6 16.2M13 7.8l5 8.4M7 18h10"/></svg>Icons</a>
+      <a href="#sounds"><svg class="ic" data-ic="sound" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>Sounds</a>
       <a href="#motion"><svg class="ic" data-ic="liquid" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5.8 13c2-1.5 4 1.5 6.2 0s4.2-1.5 6.3.2a6.5 6.5 0 1 1-12.5-.2z"/><path d="M12 3c4 4.8 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 7.8 12 3zM9 14.8a3 3 0 0 0 3 3"/></svg>Motion</a>
       <a href="#parts"><svg class="ic" data-ic="options" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 4.5h4v5h-4zM6 14.5h4v5H6z"/><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5h4v5h-4zM6 14.5h4v5H6z"/></svg>Parts</a>
       <a href="#type"><svg class="ic" data-ic="read" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 3h6a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-6z"/><path d="M4 6h5M4 12h5M4 18h3M12 3v18M15 6h5M15 12h3M15 18h5"/></svg>Type</a>
@@ -49,6 +50,12 @@
       <p class="win-sub">Drawn for repX on a 24-unit grid, in two tones. Each theme sets the line: round for Modern, square for CRT, fine for Analog. Select one to copy it as SVG.</p>
       <label class="field"><svg class="ic" data-ic="search" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z"/><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.8-4.8"/></svg><input id="icon-find" type="search" placeholder="Find an icon" aria-label="Find an icon" autocomplete="off" spellcheck="false"></label>
       <div id="icon-list"></div>
+    </section>
+
+    <section id="sounds" class="sheet">
+      <h2><svg class="ic" data-ic="sound" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>Sounds</h2>
+      <p class="win-sub">Every sound repX makes, for every theme. Nothing is recorded: the browser makes each one from a few numbers in <code>design/sounds.json</code> as it plays. CRT and Analog start with sound on, Modern starts quiet, and the speaker in the menu bar mutes. Press a theme to hear its version.</p>
+      <div id="sound-list"></div>
     </section>
 
     <section id="motion" class="sheet">

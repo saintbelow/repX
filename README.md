@@ -109,8 +109,11 @@ measured.
 ### Themes
 
 The GUI, the terminal interface and the website share three themes, Modern, CRT
-and Analog, with eighteen palettes. Choose one in the GUI or with
-`repx theme amber`. [docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
+and Analog, with eighteen palettes. In the GUI each theme also has its own menu bar
+and its own sounds: glass and soft ticks for Modern, an Amiga Workbench strip and
+PC-speaker beeps for CRT, an engraved panel and relay clicks for Analog. Choose one
+in the GUI or with `repx theme amber`. [docs/DESIGN.md](docs/DESIGN.md) shows how to
+add your own.
 
 ## How it is checked
 

@@ -15,7 +15,7 @@ use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 12] = [
+const ASSETS: [(&str, &str, &str); 15] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -55,6 +55,21 @@ const ASSETS: [(&str, &str, &str); 12] = [
         "/icons.js",
         "text/javascript; charset=utf-8",
         include_str!("../gui/icons.js"),
+    ),
+    (
+        "/menubar.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/menubar.js"),
+    ),
+    (
+        "/sound.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/sound.js"),
+    ),
+    (
+        "/sounds.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/sounds.js"),
     ),
     (
         "/theme.js",

@@ -1,5 +1,6 @@
 // Theme choice, shared by the workspace and the website.
 import { attachPopup, icon, wave } from "./liquid.js";
+import { soundControls } from "./sound.js";
 import { DEFAULT, THEMES } from "./themes.js";
 
 const root = document.documentElement;
@@ -86,7 +87,7 @@ export function picker({ motionBox = false } = {}) {
   row.className = "row"; boxes.className = "boxes";
   boxes.append(tick("Scanlines and glow (CRT)", "effects", "effectsBox", setEffects));
   if (motionBox) boxes.append(tick("Liquid motion", "liquid", "motionBox", setMotion));
-  row.append(boxes, chip("auto", "Follow system")); box.append(row);
+  row.append(boxes, chip("auto", "Follow system")); box.append(row, soundControls(icon));
   queueMicrotask(show);
   return box;
 }

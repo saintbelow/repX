@@ -1,0 +1,141 @@
+{
+  "about": "Every sound in repX, per theme. Nothing is recorded: each sound is a few voices the browser makes as it plays. A voice is w (sine, square, triangle, sawtooth or noise), f (Hz), to (Hz to glide to), ms, at (ms after the start), g (loudness, before the volume), a (ms to rise), hp and lp (filter edges in Hz), and rep and gap to repeat it. tools/design.py checks every one against the limits.",
+  "limits": { "ms": 800, "gain": 0.4, "low": 20, "high": 12000, "voices": 8 },
+  "on": { "modern": false, "crt": true, "analog": true },
+  "volume": 0.45,
+  "events": {
+    "click": {
+      "about": "A button is pressed.",
+      "modern": [{ "w": "sine", "f": 1800, "to": 1500, "ms": 18, "g": 0.12 }],
+      "crt": [{ "w": "square", "f": 2400, "ms": 8, "g": 0.06 }, { "w": "noise", "hp": 3000, "ms": 6, "g": 0.05 }],
+      "analog": [{ "w": "noise", "hp": 1200, "lp": 5000, "ms": 5, "g": 0.15 }, { "w": "sine", "f": 1800, "ms": 4, "g": 0.04 }]
+    },
+    "toggle": {
+      "about": "A switch or check box changes.",
+      "modern": [{ "w": "sine", "f": 1200, "ms": 25, "g": 0.1 }, { "w": "sine", "f": 1600, "ms": 25, "at": 30, "g": 0.1 }],
+      "crt": [{ "w": "square", "f": 1200, "ms": 30, "g": 0.07 }],
+      "analog": [{ "w": "noise", "hp": 400, "lp": 3000, "ms": 7, "g": 0.3 }, { "w": "noise", "hp": 1500, "lp": 6000, "ms": 5, "at": 18, "g": 0.15 }]
+    },
+    "dial": {
+      "about": "The menu bar's needle passes a menu, like the click of a tuning dial.",
+      "modern": [],
+      "crt": [{ "w": "square", "f": 3200, "ms": 5, "g": 0.035 }],
+      "analog": [{ "w": "noise", "hp": 2500, "lp": 8000, "ms": 3, "g": 0.1 }]
+    },
+    "menu": {
+      "about": "A menu opens.",
+      "modern": [{ "w": "sine", "f": 900, "to": 1100, "ms": 30, "g": 0.07 }],
+      "crt": [{ "w": "square", "f": 660, "ms": 20, "g": 0.06 }, { "w": "square", "f": 990, "ms": 20, "at": 22, "g": 0.06 }],
+      "analog": [{ "w": "noise", "hp": 600, "lp": 2500, "ms": 10, "g": 0.2 }, { "w": "triangle", "f": 300, "ms": 30, "g": 0.05 }]
+    },
+    "choose": {
+      "about": "A menu item or command is chosen.",
+      "modern": [{ "w": "sine", "f": 1500, "ms": 20, "g": 0.1 }, { "w": "sine", "f": 2000, "ms": 20, "at": 40, "g": 0.08 }],
+      "crt": [{ "w": "square", "f": 1320, "ms": 25, "g": 0.08 }, { "w": "square", "f": 1760, "ms": 40, "at": 30, "g": 0.08 }],
+      "analog": [{ "w": "noise", "hp": 800, "lp": 4000, "ms": 6, "g": 0.25 }, { "w": "noise", "hp": 800, "lp": 4000, "ms": 6, "at": 25, "g": 0.15 }]
+    },
+    "tab": {
+      "about": "A view, list or panel is switched.",
+      "modern": [{ "w": "triangle", "f": 1100, "ms": 22, "g": 0.1 }],
+      "crt": [{ "w": "square", "f": 880, "ms": 20, "g": 0.06 }],
+      "analog": [{ "w": "noise", "hp": 1000, "lp": 4000, "ms": 5, "g": 0.15 }]
+    },
+    "popup": {
+      "about": "A dialog or panel opens.",
+      "modern": [{ "w": "sine", "f": 700, "to": 900, "ms": 60, "g": 0.07 }],
+      "crt": [{ "w": "square", "f": 440, "to": 880, "ms": 50, "g": 0.06 }],
+      "analog": [{ "w": "triangle", "f": 220, "to": 330, "ms": 60, "g": 0.06 }, { "w": "noise", "hp": 900, "ms": 6, "g": 0.1 }]
+    },
+    "notice": {
+      "about": "A message appears.",
+      "modern": [{ "w": "sine", "f": 1046, "ms": 120, "g": 0.1 }, { "w": "sine", "f": 1318, "ms": 160, "at": 90, "g": 0.1 }],
+      "crt": [{ "w": "square", "f": 1046, "ms": 60, "g": 0.06 }, { "w": "square", "f": 1568, "ms": 90, "at": 70, "g": 0.06 }],
+      "analog": [{ "w": "sine", "f": 2093, "ms": 400, "a": 1, "g": 0.07 }, { "w": "sine", "f": 4186, "ms": 400, "a": 1, "g": 0.02 }]
+    },
+    "error": {
+      "about": "Something can't be done.",
+      "modern": [{ "w": "sine", "f": 330, "ms": 100, "g": 0.16 }, { "w": "sine", "f": 262, "ms": 140, "at": 110, "g": 0.16 }],
+      "crt": [{ "w": "square", "f": 800, "ms": 200, "g": 0.09 }],
+      "analog": [{ "w": "sawtooth", "f": 110, "ms": 140, "lp": 800, "g": 0.12 }]
+    },
+    "save": {
+      "about": "A file or a change is saved.",
+      "modern": [{ "w": "sine", "f": 880, "ms": 50, "g": 0.1 }, { "w": "sine", "f": 1320, "ms": 90, "at": 60, "g": 0.1 }],
+      "crt": [{ "w": "noise", "lp": 1500, "ms": 12, "g": 0.2, "rep": 4, "gap": 60 }, { "w": "square", "f": 1760, "ms": 40, "at": 280, "g": 0.06 }],
+      "analog": [{ "w": "noise", "hp": 300, "lp": 2000, "ms": 10, "g": 0.3 }, { "w": "sine", "f": 1568, "ms": 250, "at": 40, "g": 0.05 }]
+    },
+    "open": {
+      "about": "A file is opened.",
+      "modern": [{ "w": "sine", "f": 520, "to": 780, "ms": 140, "g": 0.09 }],
+      "crt": [{ "w": "noise", "hp": 800, "lp": 4000, "ms": 8, "g": 0.25, "rep": 6, "gap": 45 }, { "w": "square", "f": 1320, "ms": 60, "at": 320, "g": 0.06 }],
+      "analog": [{ "w": "sawtooth", "f": 80, "to": 160, "ms": 300, "lp": 600, "g": 0.06 }, { "w": "noise", "hp": 600, "lp": 2000, "ms": 300, "g": 0.04 }, { "w": "noise", "lp": 1200, "ms": 10, "at": 310, "g": 0.3 }]
+    },
+    "done": {
+      "about": "Work that took a while has finished.",
+      "modern": [{ "w": "sine", "f": 784, "ms": 100, "g": 0.09 }, { "w": "sine", "f": 988, "ms": 100, "at": 90, "g": 0.09 }, { "w": "sine", "f": 1318, "ms": 200, "at": 180, "g": 0.09 }],
+      "crt": [{ "w": "square", "f": 523, "ms": 60, "g": 0.06 }, { "w": "square", "f": 659, "ms": 60, "at": 60, "g": 0.06 }, { "w": "square", "f": 784, "ms": 60, "at": 120, "g": 0.06 }, { "w": "square", "f": 1046, "ms": 100, "at": 180, "g": 0.06 }],
+      "analog": [{ "w": "sine", "f": 1568, "ms": 500, "a": 1, "g": 0.07 }, { "w": "sine", "f": 3136, "ms": 500, "a": 1, "g": 0.02 }]
+    },
+    "patch": {
+      "about": "Bytes are patched.",
+      "modern": [{ "w": "triangle", "f": 1000, "ms": 30, "g": 0.1 }, { "w": "triangle", "f": 1400, "ms": 30, "at": 35, "g": 0.1 }],
+      "crt": [{ "w": "square", "f": 1500, "ms": 25, "g": 0.07 }, { "w": "square", "f": 2000, "ms": 25, "at": 30, "g": 0.07 }],
+      "analog": [{ "w": "noise", "hp": 700, "lp": 3500, "ms": 6, "g": 0.25 }, { "w": "noise", "hp": 700, "lp": 3500, "ms": 6, "at": 20, "g": 0.25 }]
+    },
+    "undo": {
+      "about": "A change is taken back.",
+      "modern": [{ "w": "triangle", "f": 1400, "ms": 30, "g": 0.1 }, { "w": "triangle", "f": 1000, "ms": 30, "at": 35, "g": 0.1 }],
+      "crt": [{ "w": "square", "f": 2000, "ms": 25, "g": 0.07 }, { "w": "square", "f": 1500, "ms": 25, "at": 30, "g": 0.07 }],
+      "analog": [{ "w": "noise", "hp": 700, "lp": 3500, "ms": 6, "g": 0.15 }, { "w": "noise", "hp": 700, "lp": 3500, "ms": 6, "at": 20, "g": 0.3 }]
+    },
+    "break": {
+      "about": "The debugger stops at a breakpoint.",
+      "modern": [{ "w": "sine", "f": 660, "ms": 80, "g": 0.15 }, { "w": "sine", "f": 660, "ms": 80, "at": 140, "g": 0.15 }],
+      "crt": [{ "w": "square", "f": 1000, "ms": 60, "g": 0.09 }, { "w": "square", "f": 500, "ms": 100, "at": 70, "g": 0.09 }],
+      "analog": [{ "w": "sawtooth", "f": 150, "ms": 90, "lp": 900, "g": 0.1 }, { "w": "sine", "f": 1760, "ms": 200, "at": 100, "a": 1, "g": 0.05 }]
+    },
+    "step": {
+      "about": "The debugger takes one step.",
+      "modern": [{ "w": "sine", "f": 2200, "ms": 10, "g": 0.05 }],
+      "crt": [{ "w": "square", "f": 3000, "ms": 6, "g": 0.04 }],
+      "analog": [{ "w": "noise", "hp": 2000, "lp": 7000, "ms": 3, "g": 0.12 }]
+    },
+    "back": {
+      "about": "The debugger steps backwards.",
+      "modern": [{ "w": "sine", "f": 1700, "ms": 10, "g": 0.05 }],
+      "crt": [{ "w": "square", "f": 2500, "ms": 6, "g": 0.04 }],
+      "analog": [{ "w": "noise", "hp": 1500, "lp": 6000, "ms": 3, "g": 0.12 }]
+    },
+    "run": {
+      "about": "The program runs.",
+      "modern": [{ "w": "sine", "f": 400, "to": 800, "ms": 160, "g": 0.07 }],
+      "crt": [{ "w": "sawtooth", "f": 200, "to": 1200, "ms": 180, "lp": 3000, "g": 0.05 }],
+      "analog": [{ "w": "sawtooth", "f": 60, "to": 120, "ms": 220, "lp": 500, "g": 0.06 }]
+    },
+    "pause": {
+      "about": "The program is paused.",
+      "modern": [{ "w": "sine", "f": 800, "to": 400, "ms": 160, "g": 0.07 }],
+      "crt": [{ "w": "sawtooth", "f": 1200, "to": 200, "ms": 180, "lp": 3000, "g": 0.05 }],
+      "analog": [{ "w": "sawtooth", "f": 120, "to": 50, "ms": 220, "lp": 500, "g": 0.06 }]
+    },
+    "exit": {
+      "about": "The program has ended.",
+      "modern": [{ "w": "sine", "f": 523, "ms": 120, "g": 0.1 }, { "w": "sine", "f": 392, "ms": 220, "at": 120, "g": 0.1 }],
+      "crt": [{ "w": "square", "f": 784, "ms": 80, "g": 0.06 }, { "w": "square", "f": 523, "ms": 80, "at": 90, "g": 0.06 }, { "w": "square", "f": 392, "ms": 160, "at": 180, "g": 0.06 }],
+      "analog": [{ "w": "noise", "lp": 1200, "ms": 10, "g": 0.25 }, { "w": "sine", "f": 784, "ms": 300, "at": 20, "a": 1, "g": 0.05 }]
+    },
+    "boot": {
+      "about": "The workspace comes on, once, when a file is first shown.",
+      "modern": [],
+      "crt": [{ "w": "noise", "lp": 180, "ms": 260, "g": 0.3 }, { "w": "sine", "f": 50, "ms": 400, "g": 0.1 }, { "w": "square", "f": 880, "ms": 60, "at": 450, "g": 0.06 }],
+      "analog": [{ "w": "noise", "lp": 1200, "ms": 10, "g": 0.3 }, { "w": "sine", "f": 100, "ms": 400, "at": 15, "g": 0.05 }]
+    },
+    "key": {
+      "about": "A key is typed into a field. Only with typing clicks switched on.",
+      "optional": true,
+      "modern": [],
+      "crt": [{ "w": "noise", "hp": 2000, "lp": 7000, "ms": 14, "g": 0.12 }, { "w": "square", "f": 180, "ms": 10, "g": 0.03 }],
+      "analog": [{ "w": "noise", "hp": 1500, "lp": 5000, "ms": 8, "g": 0.1 }]
+    }
+  }
+}

@@ -86,6 +86,41 @@ def icons():
     d.pop("about")
     return d
 
+WAVES = {"sine", "square", "triangle", "sawtooth", "noise"}
+
+def sounds():
+    """The sound catalog, checked: every event for every theme, short and quiet."""
+    d = json.loads(source("sounds.json"))
+    lim, bad = d["limits"], []
+    themes = list(d["on"])
+    if not 0 < d["volume"] <= 1:
+        bad.append("sounds.json: volume must be above 0 and at most 1")
+    for name, e in d["events"].items():
+        if not e.get("about"):
+            bad.append(f"sounds.json: {name} says nothing about when it plays")
+        for th in themes:
+            vs = e.get(th)
+            if vs is None:
+                bad.append(f"sounds.json: {name} has no {th} sound (use [] for silence)")
+                continue
+            if len(vs) > lim["voices"]:
+                bad.append(f"sounds.json: {name}/{th} has more than {lim['voices']} voices")
+            for v in vs:
+                where = f"sounds.json: {name}/{th}"
+                if v.get("w") not in WAVES:
+                    bad.append(f"{where}: wave {v.get('w')!r} is not one of {sorted(WAVES)}")
+                if v.get("w") != "noise" and "f" not in v:
+                    bad.append(f"{where}: a {v.get('w')} voice needs f")
+                end = v.get("at", 0) + (v.get("rep", 1) - 1) * v.get("gap", 0) + v.get("ms", 0)
+                if not 0 < v.get("ms", 0) or end > lim["ms"]:
+                    bad.append(f"{where}: lasts {end} ms; the limit is {lim['ms']}")
+                if not 0 < v.get("g", 0) <= lim["gain"]:
+                    bad.append(f"{where}: loudness {v.get('g')} is outside 0 to {lim['gain']}")
+                for k in ("f", "to", "hp", "lp"):
+                    if k in v and not lim["low"] <= v[k] <= lim["high"]:
+                        bad.append(f"{where}: {k} {v[k]} Hz is outside {lim['low']} to {lim['high']} Hz")
+    return {k: d[k] for k in ("on", "volume", "events")}, bad
+
 def svg(name, d):
     stroke, tint = d[name]
     return (f'<path class="t" d="{tint}"/>' if tint else "") + f'<path d="{stroke}"/>'
@@ -141,13 +176,16 @@ def rust(t):
 def main():
     t = json.load(open(os.path.join(ROOT, "design", "tokens.json")))
     bad = [x for n, th in t["themes"].items() for m, p in th["palettes"].items() for x in problems(f"{n}/{m}", p)]
+    catalog, wrong = sounds()
+    bad += wrong
     files = {"crates/repx-cli/src/palettes.rs": rust(t)}
     for where in ("crates/repx-cli/gui", "site"):
         files[f"{where}/themes.css"] = css(t)
         files[f"{where}/themes.js"] = js(t)
-        for name in ("theme.js", "liquid.js", "fluid.js"):
+        for name in ("theme.js", "liquid.js", "fluid.js", "sound.js", "menubar.js"):
             files[f"{where}/{name}"] = f"// {NOTICE.replace('tokens.json', name)}\n" + source(name)
         files[f"{where}/icons.js"] = f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\n"
+        files[f"{where}/sounds.js"] = f"// {NOTICE.replace('tokens.json', 'sounds.json')}\nexport const SOUNDS = {json.dumps(catalog, indent=0)};\n"
     for path in ("crates/repx-cli/gui/index.html", "site/index.html", "site/atlas/index.html", "site/design/index.html"):
         if os.path.exists(os.path.join(ROOT, path)):
             files[path] = page(path, icons())
@@ -162,7 +200,7 @@ def main():
     if bad:
         sys.exit("\n".join(bad))
     n = sum(len(th["palettes"]) for th in t["themes"].values())
-    print(f"{len(t['themes'])} themes, {n} palettes: contrast, hues and separation all pass; {len(icons())} icons")
+    print(f"{len(t['themes'])} themes, {n} palettes: contrast, hues and separation all pass; {len(icons())} icons; {len(catalog['events'])} sounds")
 
 if __name__ == "__main__":
     main()

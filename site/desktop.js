@@ -1,5 +1,6 @@
 // Shared display, storage and window controls for repX's pages.
 
+import { startSound } from "./sound.js";
 import { attachPicker, find as findTheme, onTheme, setTheme, startThemes } from "./theme.js";
 import { calm, enter, flip, flowTabs, icon, pointerLight, tips } from "./liquid.js";
 import { DEFAULT } from "./themes.js";
@@ -59,7 +60,11 @@ const look = (() => {
 onTheme(() => {
   for (const v of graphViews) v.redraw();
 });
-startThemes({ theme: look.theme, effects: look.effects, save: (s) => store.set(LOOK, JSON.stringify(s)) }, DEFAULT.site);
+// Theme and sound choices share one record, and neither overwrites the other.
+let kept = look;
+const remember = (s) => { kept = { ...kept, ...s }; store.set(LOOK, JSON.stringify(kept)); };
+startThemes({ theme: look.theme, effects: look.effects, save: remember }, DEFAULT.site);
+startSound({ ...look, save: remember });
 if ($("themes")) attachPicker($("themes"));
 
 /** Choose a palette by full or short name; "auto" goes back to the default. */

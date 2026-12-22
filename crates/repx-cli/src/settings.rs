@@ -51,6 +51,12 @@ pub struct Choices {
     pub effects: bool,
     /// Whether interfaces animate; `None` follows the system.
     pub motion: Option<bool>,
+    /// Whether interfaces make sounds; `None` follows the theme.
+    pub sound: Option<bool>,
+    /// How loud, from 0 to 100; `None` is the design's own level.
+    pub volume: Option<u8>,
+    /// Whether typing into a field clicks, where the theme has a sound for it.
+    pub typing: bool,
 }
 
 impl Choices {
@@ -64,6 +70,12 @@ impl Choices {
                 .map(|p| p.id),
             effects: set("effects").unwrap_or(true),
             motion: set("motion"),
+            sound: set("sound"),
+            volume: j
+                .get("volume")
+                .and_then(Json::as_u64)
+                .map(|v| v.min(100) as u8),
+            typing: set("typing").unwrap_or(false),
         }
     }
 
@@ -76,6 +88,12 @@ impl Choices {
         v.extend(self.theme.map(|t| ("theme".to_string(), Json::str(t))));
         v.extend(self.motion.map(|m| ("motion".to_string(), Json::Bool(m))));
         v.push(("effects".to_string(), Json::Bool(self.effects)));
+        v.extend(self.sound.map(|s| ("sound".to_string(), Json::Bool(s))));
+        v.extend(
+            self.volume
+                .map(|n| ("volume".to_string(), Json::U64(n.into()))),
+        );
+        v.push(("typing".to_string(), Json::Bool(self.typing)));
         Json::Object(v)
     }
 
@@ -133,6 +151,22 @@ pub fn run_theme(args: &Args) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sound_choices_are_kept_and_volume_is_capped() {
+        let j = Json::parse(r#"{"sound":false,"volume":250,"typing":true}"#).unwrap();
+        let c = Choices::read(&j);
+        assert_eq!(
+            (c.sound, c.volume, c.typing),
+            (Some(false), Some(100), true)
+        );
+        let back = Choices::read(&c.to_json());
+        assert_eq!(back, c);
+        // Nothing chosen: the theme decides, and nothing is written for it.
+        let none = Choices::read(&Json::parse("{}").unwrap());
+        assert_eq!((none.sound, none.volume), (None, None));
+        assert!(none.to_json().get("sound").is_none());
+    }
 
     #[test]
     fn themes_are_found_by_full_or_short_name() {

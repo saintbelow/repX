@@ -3,6 +3,8 @@
 import { fluid } from "../fluid.js";
 import { ICONS } from "../icons.js";
 import { attachPopup, calm, enter, flowTabs, icon, menu, move, pointerLight, rise, Runner, stagger, tips, toast } from "../liquid.js";
+import { preview, startSound } from "../sound.js";
+import { SOUNDS } from "../sounds.js";
 import { attachPicker, current, onTheme, setTheme, startThemes } from "../theme.js";
 import { DEFAULT, THEMES } from "../themes.js";
 
@@ -10,7 +12,9 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
 const all = THEMES.flatMap((t) => t.palettes);
 const store = { get: () => { try { return JSON.parse(localStorage.getItem("repx-look")) || {}; } catch { return {}; } }, save: (s) => { try { localStorage.setItem("repx-look", JSON.stringify(s)); } catch { /* storage is off */ } } };
-startThemes({ ...store.get(), save: store.save }, DEFAULT.site);
+const kept = store.get(), remember = (s) => store.save(Object.assign(kept, s));
+startThemes({ ...kept, save: remember }, DEFAULT.site);
+startSound({ ...kept, save: remember });
 attachPicker($("themes"), { motionBox: true });
 
 // ---- cover ----
@@ -45,6 +49,22 @@ function svgText(name) {
 }
 $("icon-list").append(...Object.keys(ICONS).map((n) => { const b = el("button", "icon-cell", icon(n), el("span", "", n)); b.type = "button"; b.dataset.name = n; b.addEventListener("click", () => navigator.clipboard?.writeText(svgText(n)).then(() => toast(`Copied ${n} as SVG`, { icon: n, kind: "good", ms: 2000 }), () => {})); return b; }));
 $("icon-find").addEventListener("input", (e) => { const q = e.target.value.trim().toLowerCase(); for (const b of $("icon-list").children) b.hidden = !b.dataset.name.includes(q); });
+
+// ---- sounds: the catalog ----
+
+const voices = (v) => v.reduce((n, x) => n + (x.rep || 1), 0);
+$("sound-list").append(...Object.entries(SOUNDS.events).map(([name, e]) => {
+  const keys = THEMES.map((t) => {
+    const v = e[t.id] || [], b = el("button", "rx-key", icon(v.length ? "sound" : "mute"), t.label);
+    b.type = "button";
+    b.dataset.sound = "";
+    b.disabled = !v.length;
+    b.title = v.length ? `${voices(v)} voice${voices(v) === 1 ? "" : "s"}: ${[...new Set(v.map((x) => x.w))].join(", ")}` : `${t.label} is silent here`;
+    b.addEventListener("click", () => preview(name, t.id));
+    return b;
+  });
+  return el("div", "sound-row", el("code", "", name), el("p", "", e.about, e.optional ? el("span", "dim", " Off unless typing clicks are on.") : null), el("div", "plays", ...keys));
+}));
 
 // ---- motion ----
 

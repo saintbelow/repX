@@ -200,12 +200,16 @@ impl Workbench {
     }
 
     fn info(&self) -> Json {
-        // With no entry point, start at main if there is one.
+        // Start at the entry point, else main, else the first real function.
         let im = &self.a.image;
         let start = im
             .entry
             .filter(|e| self.a.functions.contains_key(e))
-            .or_else(|| self.a.find("main").map(|f| f.addr));
+            .or_else(|| self.a.find("main").map(|f| f.addr))
+            .or_else(|| {
+                let real = self.a.functions.values().find(|f| f.thunk.is_none());
+                real.map(|f| f.addr)
+            });
         obj(vec![
             ("title", Json::str(self.title.clone())),
             ("format", Json::str(im.program.format.to_string())),
@@ -902,6 +906,8 @@ mod tests {
         let mut w = Workbench::open("mind", X64, None).unwrap();
         let i = ask(&mut w, r#"{"do":"info"}"#);
         assert_eq!(i.get("arch").and_then(Json::as_str), Some("x86-64"));
+        // An object file has no entry point, and still opens somewhere.
+        assert!(i.get("start").and_then(Json::as_str).is_some(), "{i}");
         let l = ask(
             &mut w,
             r#"{"do":"list","what":"functions","filter":"HOME"}"#,
