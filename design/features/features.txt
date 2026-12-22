@@ -170,6 +170,7 @@ cpus | SLEIGH tables round-trip and refuse damaged data | test:sleigh_tables_rou
 cpus | SLEIGH decoders never panic on random bytes | test:sleigh_random_bytes_never_panic |
 cpus | Branches, calls and returns read from SLEIGH p-code | test:sleigh_text_and_flow_follow_the_pcode | Ghidra flow analysis
 cpus | Word-addressed code keeps byte addresses | test:sleigh_word_addressed_targets_are_bytes |
+cpus | Addresses wrap at the code space size, as in Ghidra | test:sleigh_addresses_wrap_at_the_code_space |
 cpus | Every CPU and its --arch name, with Ghidra ids | test:cpus_lists_the_decoders_and_raw_code_takes_any_of_them |
 cpus | MIPS32 big-endian (MIPS:BE:32:default) | test:sleigh_mips_be32 | IDA MIPS; Ghidra MIPS
 cpus | MIPS32 little-endian (MIPS:LE:32:default) | test:sleigh_mips_le32 | IDA MIPS; Ghidra MIPS

@@ -148,6 +148,15 @@ fn sleigh_text_and_flow_follow_the_pcode() {
 }
 
 #[test]
+fn sleigh_addresses_wrap_at_the_code_space() {
+    // Xtensa `l32r` reaches back from the start of a 32-bit space; Ghidra's
+    // listing wraps the address, and so does repX.
+    let i = dec("Xtensa:LE:32:default", &[0x21, 0x00, 0x00], 0x1000);
+    assert_eq!(i.to_string(), "l32r a2, 0xfffc1000");
+    assert_eq!(i.data_ref(), Some(0xfffc_1000));
+}
+
+#[test]
 fn sleigh_word_addressed_targets_are_bytes() {
     // AVR `rjmp .+4` at 0x100: Ghidra prints the word address, the target
     // repX keeps is the byte address.

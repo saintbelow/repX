@@ -216,6 +216,8 @@ pub(crate) struct Parse<'a> {
     addr: u64,
     /// Bytes per address unit of the code space.
     word: u64,
+    /// Addresses wrap at the code space's size.
+    amask: u64,
     ctx: Ctx,
     nodes: Vec<Node>,
     pending: Vec<(u32, CommitAt, u16, u16, u64, bool)>,
@@ -230,6 +232,14 @@ impl<'a> Parse<'a> {
             bytes: &bytes[..bytes.len().min(MAX_LEN)],
             addr,
             word: sla.space_wordsize(sla.default_space),
+            amask: match sla
+                .spaces
+                .get(sla.default_space as usize)
+                .map_or(8, |s| s.size)
+            {
+                0 | 8.. => u64::MAX,
+                n => (1u64 << (8 * n as u32)) - 1,
+            },
             ctx,
             nodes: Vec::new(),
             pending: Vec::new(),
@@ -501,6 +511,10 @@ impl<'a> Parse<'a> {
                 } else {
                     Val::Plain
                 };
+                let v = match kind {
+                    Val::Plain => v,
+                    _ => (v as u64 & self.amask) as i64,
+                };
                 out.value(v, kind, self.word);
             }
             OpDef::Var(v) => out.text(self.sla.vars.get(v as usize).map_or("?", |v| &v.name)),
@@ -633,7 +647,7 @@ impl<'a> Parse<'a> {
     /// The byte address a branch destination resolves to, if constant.
     fn dest(&self, node: u32, d: &Dest, args: Option<&[Ex]>) -> Option<u64> {
         match d {
-            Dest::Const(v) => Some(v.wrapping_mul(self.word)),
+            Dest::Const(v) => Some((v & self.amask).wrapping_mul(self.word)),
             Dest::ConstIn(v, s) => Some(v.wrapping_mul(self.sla.space_wordsize(*s))),
             Dest::Op(i) => self.handle(node, *i, 0),
             Dest::Param(p) => match args?.get(*p as usize)? {
@@ -656,9 +670,9 @@ impl<'a> Parse<'a> {
         let op = ct.ops.get(i as usize)?;
         let st = n.ops.get(i as usize)?;
         match op.def {
-            OpDef::Expr(e) => {
-                Some((self.eval(e, node, st.off, false)? as u64).wrapping_mul(self.word))
-            }
+            OpDef::Expr(e) => Some(
+                ((self.eval(e, node, st.off, false)? as u64) & self.amask).wrapping_mul(self.word),
+            ),
             OpDef::Start => Some(self.addr),
             OpDef::End => Some(self.addr + self.len as u64),
             OpDef::Sub(_) => {
@@ -670,7 +684,11 @@ impl<'a> Parse<'a> {
                             return None;
                         }
                         let v = self.constant(st.child, ptr, depth + 1)?;
-                        Some(v.wrapping_mul(s.wordsize.max(1) as u64))
+                        let m = match s.size {
+                            0 | 8.. => u64::MAX,
+                            n => (1u64 << (8 * n as u32)) - 1,
+                        };
+                        Some((v & m).wrapping_mul(s.wordsize.max(1) as u64))
                     }
                     Export::Value(Ex::Op(j)) => self.handle(st.child, *j, depth + 1),
                     Export::Value(Ex::Int(v, _)) => Some(v.wrapping_mul(self.word)),

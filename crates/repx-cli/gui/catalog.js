@@ -2456,6 +2456,12 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Addresses wrap at the code space size, as in Ghidra",
+"test": "sleigh_addresses_wrap_at_the_code_space",
+"m": ""
+},
+{
+"area": "cpus",
 "name": "Every CPU and its --arch name, with Ghidra ids",
 "test": "cpus_lists_the_decoders_and_raw_code_takes_any_of_them",
 "m": ""
