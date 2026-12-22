@@ -76,6 +76,34 @@ export class Views {
     await this.patches();
   }
 
+  // ---- relocations, as Ghidra's Relocation Table ----
+
+  async relocations() {
+    const box = this.ui.pane("relocs");
+    const filter = this.relocFilter || "";
+    const r = await this.ui.ask({ do: "relocations", filter }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
+    const input = el("input", "rel-filter");
+    input.type = "search";
+    input.placeholder = "Filter: a type, a symbol or an address";
+    input.setAttribute("aria-label", "Filter relocations");
+    input.value = filter;
+    input.addEventListener("input", () => {
+      clearTimeout(this.relocTimer);
+      this.relocTimer = setTimeout(async () => {
+        this.relocFilter = input.value;
+        await this.relocations();
+        const i = box.querySelector(".rel-filter");
+        i?.focus();
+        i?.setSelectionRange(i.value.length, i.value.length);
+      }, 200);
+    });
+    const rows = r.rows.slice(0, 5000).map((x) => el("li", "", this.ui.jump(x.addr, x.addr.slice(2)), el("span", "mono", ` ${clean(x.what)}`), el("span", "dim", ` · ${clean(x.table)}`)));
+    const none = r.total ? "Nothing matches." : "No relocation tables: a program linked for a fixed address, or one that uses fixups instead, as Mach-O does.";
+    const count = `${r.rows.length.toLocaleString()}${filter ? ` of ${r.total.toLocaleString()}` : ""}${r.more ? "+" : ""}`;
+    box.replaceChildren(this.head("link", `Relocations · ${count}`), el("div", "actions", input), rows.length ? el("ul", "results relocs", ...rows) : el("p", "dim", none));
+  }
+
   // ---- problems ----
 
   async problems() {

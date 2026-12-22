@@ -4,6 +4,9 @@
 
 ### Added
 
+- Phase 1 is finished: the Relocations window lists every relocation at the
+  program's own addresses, filtered as you type, each going to its code.
+
 - `repx structure FILE`, the `{"do":"structure"}` request, and View ▸ Panels ▸ File
   structure: every header and table of a file as a tree with file offsets and sizes.
   PE (Rich header, every data directory, Authenticode with the image digest

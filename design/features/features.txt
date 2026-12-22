@@ -36,7 +36,8 @@ windows | Bookmarks list | gui:lists | Ghidra Bookmarks
 windows | Comments list | gui:lists | Ghidra Comments
 windows | Project files list | gui:lists |
 windows | Lists filter as you type | gui:lists | IDA quick filter
-windows | Relocations window | phase 1 | Ghidra Relocation Table
+windows | Relocations window | gui:relocations | Ghidra Relocation Table
+windows | Relocations at the program's addresses: object files by section, PE by image base | test:relocations_are_listed_with_their_addresses |
 windows | Columns chosen per list | gui:lists.columns
 windows | Sort any list by any column | gui:lists.columns
 windows | Memory map | phase 2 | x64dbg Memory Map

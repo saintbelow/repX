@@ -165,6 +165,11 @@ Export** writes the whole program as pseudo-C, a listing, an address map, its na
 comments and types as JSON, or its call graph and a function's flow graph as DOT or
 GraphML; **Take names and types from a file** reads the JSON back into another copy.
 
+**View ▸ Panels ▸ Relocations** lists every relocation the file holds, as
+Ghidra's Relocation Table does: the address it changes, what it writes there and
+the table it comes from. An object file's offsets are placed where its sections
+were laid out and a PE's at its image base, so each row goes to its code.
+
 ### The desktop app
 
 `repx app` opens the same workspace in a window of its own, served from the same

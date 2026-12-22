@@ -239,6 +239,7 @@ impl Workbench {
             "patches" => Ok(self.patch_list()),
             "debug" => self.debug(r),
             "structure" => self.structure(r),
+            "relocations" => self.relocations(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)

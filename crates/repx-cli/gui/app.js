@@ -815,7 +815,7 @@ const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Ca
   // Phase 1's windows.
   ["frame", "Stack frame", "stack", () => views.frame()], ["patches", "Patched bytes", "patch", () => views.patches()], ["problems", "Problems", "warn", () => views.problems()],
   ["tree", "Program tree", "segments", () => views.tree()], ["symbols", "Symbol tree", "tree", () => views.symbols()], ["equates", "Equates", "hash", () => views.equates()],
-  ["typelibs", "Type libraries", "library", () => views.typeLibraries()], ["notepad", "Notepad", "note", () => views.notepad()],
+  ["typelibs", "Type libraries", "library", () => views.typeLibraries()], ["notepad", "Notepad", "note", () => views.notepad()], ["relocs", "Relocations", "link", () => views.relocations()],
   ["proximity", "Proximity", "graph", () => views.graph("proximity", "proximity")], ["callgraph", "Call graph", "graph", () => views.graph("callgraph", "calls")],
   ["xrefsto", "References to", "xref", () => views.graph("xrefsto", "xrefs-to")], ["xrefsfrom", "References from", "xref", () => views.graph("xrefsfrom", "xrefs-from")]];
 // formats: the File structure panel (structure.js).
@@ -835,11 +835,11 @@ const PANELS = [
   ["structs", "Structures", "struct", "pane-structs"], ["enums", "Enums", "enum", "pane-enums"],
   ["frame", "Stack frame", "stack", "pane-frame"], ["patches", "Patched bytes", "patch", "pane-patches"], ["problems", "Problems", "warn", "pane-problems"],
   ["tree", "Program tree", "segments", "pane-tree"], ["symbols", "Symbol tree", "tree", "pane-symbols"], ["equates", "Equates", "hash", "pane-equates"],
-  ["typelibs", "Type libraries", "library", "pane-typelibs"], ["notepad", "Notepad", "note", "pane-notepad"], ["proximity", "Proximity", "graph", "pane-proximity"],
+  ["typelibs", "Type libraries", "library", "pane-typelibs"], ["notepad", "Notepad", "note", "pane-notepad"], ["relocs", "Relocations", "link", "pane-relocs"], ["proximity", "Proximity", "graph", "pane-proximity"],
   ["callgraph", "Call graph", "graph", "pane-callgraph"], ["xrefsto", "References to", "xref", "pane-xrefsto"], ["xrefsfrom", "References from", "xref", "pane-xrefsfrom"],
   ["listing2", "Second listing", "read", "listing2"],
 ];
-const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger", structs: "details", enums: "details", frame: "details", patches: "details", problems: "details", tree: "lists", symbols: "lists", equates: "details", typelibs: "details", notepad: "details", proximity: "pseudo", callgraph: "listing", xrefsto: "pseudo", xrefsfrom: "pseudo", listing2: "pseudo" };
+const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger", structs: "details", enums: "details", frame: "details", patches: "details", problems: "details", tree: "lists", symbols: "lists", equates: "details", typelibs: "details", notepad: "details", relocs: "details", proximity: "pseudo", callgraph: "listing", xrefsto: "pseudo", xrefsfrom: "pseudo", listing2: "pseudo" };
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";

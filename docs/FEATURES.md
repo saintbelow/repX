@@ -12,12 +12,12 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**802 ready, 108 planned so far, toward 10,000.**
+**805 ready, 107 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 357 | 38 | 1800 |
-| Windows, columns and filters | 38 | 8 | 700 |
+| Commands and actions | 358 | 38 | 1800 |
+| Windows, columns and filters | 40 | 7 | 700 |
 | Formats and structures | 144 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 28 | 17 | 700 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 1 | 250 |
 | Interface | 33 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **802** | **108** | **10,000** |
+| **All** | **805** | **107** | **10,000** |
 
 ## Commands and actions
 
@@ -170,6 +170,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Locals | ready | IDA Debugger ▸ Locals |
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
+| View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
 | View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
 | View ▸ Lists ▸ Functions | ready | IDA Functions window |
 | View ▸ Lists ▸ Strings | ready | IDA Strings window; Ghidra Defined Strings |
@@ -465,6 +466,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Comments list | ready | Ghidra Comments |
 | Project files list | ready |  |
 | Lists filter as you type | ready | IDA quick filter |
+| Relocations window | ready | Ghidra Relocation Table |
+| Relocations at the program's addresses: object files by section, PE by image base | ready |  |
 | Columns chosen per list | ready |  |
 | Sort any list by any column | ready |  |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
@@ -473,7 +476,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Structures | ready | IDA Structures |
 | Enums | ready | IDA Enums |
 | Right-click menu in the bytes | ready |  |
-| Relocations window | phase 1 | Ghidra Relocation Table |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |

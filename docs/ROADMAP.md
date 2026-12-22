@@ -27,14 +27,13 @@ against a target of 10,000. A feature counts as ready only when a test proves it
 
 - [x] Phase 0: docked panels, toolbars, keymaps of IDA, Ghidra and x64dbg,
   Preferences, projects of several files, undo for every edit
-- [ ] Phase 1: the analysis interface. Done: operand display in every form IDA
+- [x] Phase 1: the analysis interface: operand display in every form IDA
   and Ghidra have, equates, data of every kind, the Structures and Enums editors,
   comments of every kind, colours, hidden ranges, making code and editing
   functions, stack frames, built-in type libraries, the pseudo-C actions, patched
   bytes, problems, program and symbol trees, call and reference graphs, list
   columns and sorting, regular-expression and structural searches, listing and
-  bytes view options, and layouts. Left: the Relocations window, now that
-  relocations are parsed
+  bytes view options, layouts, and the Relocations window
 - [ ] Phase 2: the debugger as far as x64dbg goes, Windows included; more file
   formats; and many more CPUs, from Ghidra's SLEIGH processor specifications.
   Done: x64dbg's breakpoints, tracing, memory, process and register tools on

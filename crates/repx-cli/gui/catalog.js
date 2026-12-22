@@ -1308,6 +1308,14 @@ export const COMMANDS = [
 "m": "x64dbg Log"
 },
 {
+"id": "p.relocs",
+"name": "Relocations",
+"menu": "View/Panels",
+"icon": "link",
+"on": true,
+"m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
+},
+{
 "id": "p.structure",
 "name": "File structure",
 "menu": "View/Panels",
@@ -3399,8 +3407,14 @@ export const FEATURES = [
 {
 "area": "windows",
 "name": "Relocations window",
-"phase": 1,
+"test": "gui:relocations",
 "m": "Ghidra Relocation Table"
+},
+{
+"area": "windows",
+"name": "Relocations at the program's addresses: object files by section, PE by image base",
+"test": "relocations_are_listed_with_their_addresses",
+"m": ""
 },
 {
 "area": "windows",
@@ -7343,6 +7357,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Log",
 "test": "gui:debug.state",
 "m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Relocations",
+"test": "gui:relocations",
+"m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
 },
 {
 "area": "commands",

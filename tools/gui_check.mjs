@@ -1470,6 +1470,23 @@ scenario("a11y", async (p) => {
   assert(await p.js("document.querySelectorAll('#toolbar button').length > 50"), "the toolbar has the new tools");
 });
 
+scenario("relocations", async (p) => {
+  // types_x64.o is an object file: its calls and data references are
+  // relocations, placed where repX laid out .text.
+  await openFileAt(p, "types_x64.o");
+  await p.command("p.relocs");
+  await p.wait("document.getElementById('pane-relocs')?.innerText.includes('R_X86_64')");
+  // As llvm-readelf -r lists them: two references to g_config, one call.
+  const rows = await p.js("[...document.querySelectorAll('#pane-relocs li')].map((l) => l.textContent)");
+  assert(rows.length === 3, `${rows.length} relocations`);
+  assert(rows.filter((r) => r.includes("R_X86_64_PC32 g_config")).length === 2 && rows.some((r) => r.includes("R_X86_64_PLT32 send_hdr")), rows.join(" | "));
+  // A filter narrows them; a row goes to where it applies.
+  await p.js("(() => { const i = document.querySelector('#pane-relocs .rel-filter'); i.value = 'send_hdr'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("(() => { const l = [...document.querySelectorAll('#pane-relocs li')]; return l.length === 1 && l[0].textContent.includes('send_hdr'); })()");
+  await p.js("document.querySelector('#pane-relocs li [data-go]').click()");
+  await p.wait("document.getElementById('name').textContent === 'announce'");
+});
+
 // ---- formats: the File structure panel ----
 scenario("structure", async (p) => {
   // Drop a signed, resource-rich Windows DLL into the project.
