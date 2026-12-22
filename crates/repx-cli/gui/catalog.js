@@ -2672,6 +2672,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Zilog Z80 (z80:LE:16:default)",
+"test": "sleigh_z80_opcode_map",
+"m": "IDA Z80; Ghidra Z80"
+},
+{
+"area": "cpus",
+"name": "Zilog Z180 (z180:LE:16:default)",
+"test": "sleigh_z180_additions",
+"m": "IDA Z180; Ghidra Z80"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

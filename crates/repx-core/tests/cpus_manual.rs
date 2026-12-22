@@ -328,3 +328,172 @@ fn sleigh_65c02_additions() {
     // 0x89 is `BIT #imm` here, not the NMOS spec's `STA #imm`.
     check("65C02:LE:16:default", &t, &[]);
 }
+
+/// Zilog, "Z80 CPU User Manual" (UM0080), the opcode tables: every
+/// unprefixed opcode, all CB-prefixed bit and shift operations, the
+/// documented ED instructions, and the IX/IY forms.
+fn z80() -> Vec<(String, u8, String)> {
+    let (mut t, _) = map(
+        0,
+        &[
+            "NOP/1 LD/3 LD/1 INC/1 INC/1 DEC/1 LD/2 RLCA/1 EX/1 ADD/1 LD/1 DEC/1 INC/1 DEC/1 LD/2 RRCA/1",
+            "DJNZ/2 LD/3 LD/1 INC/1 INC/1 DEC/1 LD/2 RLA/1 JR/2 ADD/1 LD/1 DEC/1 INC/1 DEC/1 LD/2 RRA/1",
+            "JR/2 LD/3 LD/3 INC/1 INC/1 DEC/1 LD/2 DAA/1 JR/2 ADD/1 LD/3 DEC/1 INC/1 DEC/1 LD/2 CPL/1",
+            "JR/2 LD/3 LD/3 INC/1 INC/1 DEC/1 LD/2 SCF/1 JR/2 ADD/1 LD/3 DEC/1 INC/1 DEC/1 LD/2 CCF/1",
+            "LD/1*54 HALT/1 LD/1*9",
+            "ADD/1*8 ADC/1*8 SUB/1*8 SBC/1*8 AND/1*8 XOR/1*8 OR/1*8 CP/1*8",
+            "RET/1 POP/1 JP/3 JP/3 CALL/3 PUSH/1 ADD/2 RST/1 RET/1 RET/1 JP/3 -",
+            "CALL/3 CALL/3 ADC/2 RST/1",
+            "RET/1 POP/1 JP/3 OUT/2 CALL/3 PUSH/1 SUB/2 RST/1 RET/1 EXX/1 JP/3 IN/2 CALL/3 - SBC/2 RST/1",
+            "RET/1 POP/1 JP/3 EX/1 CALL/3 PUSH/1 AND/2 RST/1 RET/1 JP/1 JP/3 EX/1 CALL/3 - XOR/2 RST/1",
+            "RET/1 POP/1 JP/3 DI/1 CALL/3 PUSH/1 OR/2 RST/1 RET/1 LD/1 JP/3 EI/1 CALL/3 - CP/2 RST/1",
+        ],
+        "",
+    );
+    let shifts = ["RLC", "RRC", "RL", "RR", "SLA", "SRA", "SLL", "SRL"];
+    for op in 0..=255u8 {
+        let m = match op >> 6 {
+            0 => shifts[(op >> 3) as usize & 7],
+            1 => "BIT",
+            2 => "RES",
+            _ => "SET",
+        };
+        t.push((format!("cb{op:02x}"), 2, m.into()));
+    }
+    for (op, len, m) in [
+        (0x40, 2, "IN"),
+        (0x41, 2, "OUT"),
+        (0x42, 2, "SBC"),
+        (0x43, 4, "LD"),
+        (0x44, 2, "NEG"),
+        (0x45, 2, "RETN"),
+        (0x46, 2, "IM"),
+        (0x47, 2, "LD"),
+        (0x48, 2, "IN"),
+        (0x49, 2, "OUT"),
+        (0x4a, 2, "ADC"),
+        (0x4b, 4, "LD"),
+        (0x4d, 2, "RETI"),
+        (0x4f, 2, "LD"),
+        (0x50, 2, "IN"),
+        (0x51, 2, "OUT"),
+        (0x52, 2, "SBC"),
+        (0x53, 4, "LD"),
+        (0x56, 2, "IM"),
+        (0x57, 2, "LD"),
+        (0x58, 2, "IN"),
+        (0x59, 2, "OUT"),
+        (0x5a, 2, "ADC"),
+        (0x5b, 4, "LD"),
+        (0x5e, 2, "IM"),
+        (0x5f, 2, "LD"),
+        (0x60, 2, "IN"),
+        (0x61, 2, "OUT"),
+        (0x62, 2, "SBC"),
+        (0x63, 4, "LD"),
+        (0x67, 2, "RRD"),
+        (0x68, 2, "IN"),
+        (0x69, 2, "OUT"),
+        (0x6a, 2, "ADC"),
+        (0x6b, 4, "LD"),
+        (0x6f, 2, "RLD"),
+        (0x72, 2, "SBC"),
+        (0x73, 4, "LD"),
+        (0x78, 2, "IN"),
+        (0x79, 2, "OUT"),
+        (0x7a, 2, "ADC"),
+        (0x7b, 4, "LD"),
+        (0xa0, 2, "LDI"),
+        (0xa1, 2, "CPI"),
+        (0xa2, 2, "INI"),
+        (0xa3, 2, "OUTI"),
+        (0xa8, 2, "LDD"),
+        (0xa9, 2, "CPD"),
+        (0xaa, 2, "IND"),
+        (0xab, 2, "OUTD"),
+        (0xb0, 2, "LDIR"),
+        (0xb1, 2, "CPIR"),
+        (0xb2, 2, "INIR"),
+        (0xb3, 2, "OTIR"),
+        (0xb8, 2, "LDDR"),
+        (0xb9, 2, "CPDR"),
+        (0xba, 2, "INDR"),
+        (0xbb, 2, "OTDR"),
+    ] {
+        let mut h = format!("ed{op:02x}");
+        if len == 4 {
+            h.push_str("3412");
+        }
+        t.push((h, len, m.into()));
+    }
+    for x in ["dd", "fd"] {
+        for (rest, len, m) in [
+            ("21cdab", 4, "LD"),
+            ("223412", 4, "LD"),
+            ("2a3412", 4, "LD"),
+            ("09", 2, "ADD"),
+            ("23", 2, "INC"),
+            ("2b", 2, "DEC"),
+            ("3405", 3, "INC"),
+            ("3505", 3, "DEC"),
+            ("360507", 4, "LD"),
+            ("4605", 3, "LD"),
+            ("7005", 3, "LD"),
+            ("7e05", 3, "LD"),
+            ("8605", 3, "ADD"),
+            ("9605", 3, "SUB"),
+            ("be05", 3, "CP"),
+            ("e1", 2, "POP"),
+            ("e5", 2, "PUSH"),
+            ("e9", 2, "JP"),
+            ("f9", 2, "LD"),
+            ("e3", 2, "EX"),
+            ("cb0506", 4, "RLC"),
+            ("cb053e", 4, "SRL"),
+            ("cb0546", 4, "BIT"),
+            ("cb0586", 4, "RES"),
+            ("cb05fe", 4, "SET"),
+        ] {
+            t.push((format!("{x}{rest}"), len, m.into()));
+        }
+    }
+    t
+}
+
+#[test]
+fn sleigh_z80_opcode_map() {
+    let t = z80();
+    assert_eq!(t.len(), 252 + 256 + 58 + 50);
+    // Undocumented ED opcodes outside the tables.
+    check("z80:LE:16:default", &t, &["ed00", "ed3f", "ed80", "edff"]);
+}
+
+/// Zilog, "Z8018x Family MPU User Manual" (UM0050), chapter 6: the Z180's
+/// additions to the Z80.
+#[test]
+fn sleigh_z180_additions() {
+    let mut t = z80();
+    // The Z180 traps the undocumented SLL.
+    t.retain(|(h, _, _)| !(h.starts_with("cb3") && h.as_bytes()[3] < b'8'));
+    for (h, len, m) in [
+        ("ed4c", 2, "MLT"),
+        ("ed5c", 2, "MLT"),
+        ("ed6c", 2, "MLT"),
+        ("ed7c", 2, "MLT"),
+        ("ed04", 2, "TST"),
+        ("ed0c", 2, "TST"),
+        ("ed34", 2, "TST"),
+        ("ed6412", 3, "TST"),
+        ("ed7412", 3, "TSTIO"),
+        ("ed76", 2, "SLP"),
+        ("ed0012", 3, "IN0"),
+        ("ed0112", 3, "OUT0"),
+        ("ed83", 2, "OTIM"),
+        ("ed93", 2, "OTIMR"),
+        ("ed8b", 2, "OTDM"),
+        ("ed9b", 2, "OTDMR"),
+    ] {
+        t.push((h.into(), len, m.into()));
+    }
+    check("z180:LE:16:default", &t, &[]);
+}
