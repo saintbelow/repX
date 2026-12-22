@@ -218,12 +218,13 @@ cpus | Motorola 68030 (68000:BE:32:MC68030) | test:sleigh_68030 | IDA 680x0; Ghi
 cpus | Motorola 68020 (68000:BE:32:MC68020) | test:sleigh_68020 | IDA 680x0; Ghidra 68000
 cpus | Motorola CPU32 (68000:BE:32:CPU32) | test:sleigh_cpu32 | IDA 680x0; Ghidra 68000
 cpus | Freescale ColdFire (68000:BE:32:Coldfire) | test:sleigh_coldfire | IDA ColdFire; Ghidra 68000
+cpus | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | test:sleigh_xtensa_le | IDA Xtensa; Ghidra Xtensa
+cpus | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | test:sleigh_xtensa_be | IDA Xtensa; Ghidra Xtensa
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |
 cpus | AArch64 SVE and SVE2 | phase 2 |
 cpus | AArch64 SME | phase 2 |
-cpus | Xtensa | phase 2 |
 
 # ---- analysis ----
 analysis | Functions from symbols, unwind data and flow | test:native_code_is_disassembled_with_names_resolved | IDA auto-analysis

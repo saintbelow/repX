@@ -2744,6 +2744,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Tensilica Xtensa little-endian (Xtensa:LE:32:default)",
+"test": "sleigh_xtensa_le",
+"m": "IDA Xtensa; Ghidra Xtensa"
+},
+{
+"area": "cpus",
+"name": "Tensilica Xtensa big-endian (Xtensa:BE:32:default)",
+"test": "sleigh_xtensa_be",
+"m": "IDA Xtensa; Ghidra Xtensa"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
@@ -2769,12 +2781,6 @@ export const FEATURES = [
 {
 "area": "cpus",
 "name": "AArch64 SME",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "Xtensa",
 "phase": 2,
 "m": ""
 },

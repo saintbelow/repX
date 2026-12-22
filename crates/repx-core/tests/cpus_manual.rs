@@ -766,3 +766,64 @@ fn sleigh_coldfire() {
         &[],
     );
 }
+
+/// Tensilica, "Xtensa Instruction Set Architecture Reference Manual"
+/// (PD-11-8016-005), chapter 6: core, windowed-register and code-density
+/// instructions, 24-bit and 16-bit.
+const XTENSA: &[(&str, u8, &str)] = &[
+    ("364100", 3, "entry"),
+    ("1df0", 2, "retw.n"),
+    ("0df0", 2, "ret.n"),
+    ("3df0", 2, "nop.n"),
+    ("f02000", 3, "nop"),
+    ("800000", 3, "ret"),
+    ("900000", 3, "retw"),
+    ("0c02", 2, "movi.n"),
+    ("a2a07f", 3, "movi"),
+    ("1b22", 2, "addi.n"),
+    ("2a23", 2, "add.n"),
+    ("e5ffff", 3, "call8"),
+    ("060000", 3, "j"),
+    ("168200", 3, "beqz"),
+    ("210000", 3, "l32r"),
+    ("c02000", 3, "memw"),
+];
+
+#[test]
+fn sleigh_xtensa_le() {
+    check("Xtensa:LE:32:default", &list(XTENSA), &[]);
+    // CALL8 is relative to the word-aligned PC plus 4; J and BEQZ to PC+4.
+    let l = Language::get("Xtensa:LE:32:default").unwrap();
+    for (b, target) in [
+        ([0xe5, 0xff, 0xff], 0x1000),
+        ([0x06, 0x00, 0x00], 0x1004),
+        ([0x16, 0x82, 0x00], 0x100c),
+    ] {
+        assert_eq!(
+            l.decode(&b, 0x1000).unwrap().target,
+            Some(target),
+            "{b:02x?}"
+        );
+    }
+}
+
+/// Big-endian Xtensa mirrors the field layout (section 3.3): `op0` moves
+/// to the top nibble of the first byte and the 2-bit `n` and `m` swap
+/// places. These are the little-endian words above with their fields
+/// placed that way.
+#[test]
+fn sleigh_xtensa_be() {
+    check(
+        "Xtensa:BE:32:default",
+        &list(&[
+            ("6c1004", 3, "entry"),
+            ("d10f", 2, "retw.n"),
+            ("d00f", 2, "ret.n"),
+            ("d30f", 2, "nop.n"),
+            ("0f0200", 3, "nop"),
+            ("020000", 3, "ret"),
+            ("060000", 3, "retw"),
+        ]),
+        &[],
+    );
+}

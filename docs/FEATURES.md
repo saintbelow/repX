@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**395 ready, 396 planned so far, toward 10,000.**
+**397 ready, 395 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 58 | 6 | 1700 |
+| CPUs and instruction sets | 60 | 5 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **395** | **396** | **10,000** |
+| **All** | **397** | **395** | **10,000** |
 
 ## Commands and actions
 
@@ -627,12 +627,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Motorola 68020 (68000:BE:32:MC68020) | ready | IDA 680x0; Ghidra 68000 |
 | Motorola CPU32 (68000:BE:32:CPU32) | ready | IDA 680x0; Ghidra 68000 |
 | Freescale ColdFire (68000:BE:32:Coldfire) | ready | IDA ColdFire; Ghidra 68000 |
+| Tensilica Xtensa little-endian (Xtensa:LE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
+| Tensilica Xtensa big-endian (Xtensa:BE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
-| Xtensa | phase 2 |  |
 
 ## Analysis
 
