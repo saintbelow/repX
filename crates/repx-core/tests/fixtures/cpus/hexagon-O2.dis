@@ -1,0 +1,487 @@
+
+Disassembly of section .text:
+
+00000000 <add3>:
+       0:	00 41 02 ef	ef024100 { 	r0 += mpyi(r2,r1)
+       4:	00 c0 9d a0	a09dc000   	allocframe(#0x0) }
+       8:	1e c0 1e 96	961ec01e { 	dealloc_return }
+       c:	00 c0 00 7f	7f00c000 { 	nop }
+
+00000010 <loop_sum>:
+      10:	00 40 41 75	75414000 { 	p0 = cmp.gt(r1,#0x0)
+      14:	00 40 00 78	78004000   	r0 = #0x0
+      18:	00 3c 02 70	70023c00   	r2 = r0; 	allocframe(#0x0) }
+      1c:	04 40 00 7e	7e004004 { 	if (p0) r4 = #0x0
+      20:	7c c0 20 5c	5c20c07c   	if (!p0) jump:nt 0x114 <loop_sum+0x104> }
+      24:	e3 40 01 76	760140e3 { 	r3 = and(r1,#0x7)
+      28:	04 62 02 74	74026204   	if (p0.new) r4 = add(r2,#0x10)
+      2c:	48 e7 41 11	1141e748   	p0 = cmp.gtu(r1,#0x7); if (!p0.new) jump:t 0xb4 <loop_sum+0xa4> }
+      30:	ff 7f ff 07	07ff7fff { 	immext(#0x7fffffc0)
+      34:	05 47 01 76	76014705   	r5 = and(r1,##0x7ffffff8)
+      38:	e1 c0 00 78	7800c0e1   	r1 = #0x7 }
+      3c:	05 c0 45 76	7645c005 { 	r5 = sub(#0x0,r5) }
+      40:	87 7f e1 bf	bfe17f87 { 	r7 = add(r1,#-0x4)
+      44:	69 7f e1 bf	bfe17f69   	r9 = add(r1,#-0x5)
+      48:	86 7f 84 97	97847f86   	r6 = memw(r4+#-0x10)
+      4c:	cc ff 84 97	9784ffcc   	r12 = memw(r4+#-0x8) }
+      50:	4d 7f e1 bf	bfe17f4d { 	r13 = add(r1,#-0x6)
+      54:	2f 7f e1 bf	bfe17f2f   	r15 = add(r1,#-0x7)
+      58:	a8 7f 84 97	97847fa8   	r8 = memw(r4+#-0xc)
+      5c:	ee ff 84 97	9784ffee   	r14 = memw(r4+#-0x4) }
+      60:	00 47 06 ef	ef064700 { 	r0 += mpyi(r6,r7)
+      64:	ca 7f e1 bf	bfe17fca   	r10 = add(r1,#-0x2)
+      68:	06 40 84 91	91844006   	r6 = memw(r4+#0x0)
+      6c:	5c c0 84 91	9184c05c   	r28 = memw(r4+#0x8) }
+      70:	00 49 08 ef	ef084900 { 	r0 += mpyi(r8,r9)
+      74:	e8 7f e1 bf	bfe17fe8   	r8 = add(r1,#-0x1)
+      78:	ab 7f e1 bf	bfe17fab   	r11 = add(r1,#-0x3)
+      7c:	27 c0 84 91	9184c027   	r7 = memw(r4+#0x4) }
+      80:	00 cd 0c ef	ef0ccd00 { 	r0 += mpyi(r12,r13) }
+      84:	00 cf 0e ef	ef0ecf00 { 	r0 += mpyi(r14,r15) }
+      88:	00 41 06 ef	ef064100 { 	r0 += mpyi(r6,r1)
+      8c:	04 44 04 b0	b0044404   	r4 = add(r4,#0x20)
+      90:	46 03 81 40	40810346   	r1 = add(r1,#0x8); 	r6 = memw(r4+#0xc) }
+      94:	00 c8 07 ef	ef07c800 { 	r0 += mpyi(r7,r8) }
+      98:	00 ca 1c ef	ef1cca00 { 	r0 += mpyi(r28,r10) }
+      9c:	00 4b 06 ef	ef064b00 { 	r0 += mpyi(r6,r11)
+      a0:	07 41 05 f3	f3054107   	r7 = add(r5,r1)
+      a4:	d2 e7 72 24	2472e7d2   	if (!cmp.eq(r7.new,#0x7)) jump:t 0x40 <loop_sum+0x30> }
+      a8:	00 40 03 75	75034000 { 	p0 = cmp.eq(r3,#0x0)
+      ac:	24 7f e1 bf	bfe17f24   	r4 = add(r1,#-0x7)
+      b0:	1e d8 1e 96	961ed81e   	if (p0.new) dealloc_return:t }
+      b4:	45 42 04 c4	c4044245 { 	r5 = addasl(r2,r4,#0x2)
+      b8:	61 40 00 78	78004061   	r1 = #0x3
+      bc:	20 c0 83 75	7583c020   	p0 = cmp.gtu(r3,#0x1) }
+      c0:	26 40 20 5c	5c204026 { 	if (!p0) jump:nt 0x10c <loop_sum+0xfc>
+      c4:	22 c0 85 9b	9b85c022   	r2 = memw(r5++#0x4) }
+      c8:	c7 7f e3 bf	bfe37fc7 { 	r7 = add(r3,#-0x2)
+      cc:	40 40 83 75	75834040   	p0 = cmp.gtu(r3,#0x2)
+      d0:	03 41 64 f1	f1644103   	r3 = xor(r4,r1)
+      d4:	24 c0 04 b0	b004c024   	r4 = add(r4,#0x1) }
+      d8:	10 41 07 60	60074110 { 	loop0(0xf0,r7)
+      dc:	16 40 20 5c	5c204016   	if (!p0) jump:nt 0x104 <loop_sum+0xf4>
+      e0:	26 c0 85 9b	9b85c026   	r6 = memw(r5++#0x4) }
+      e4:	00 40 00 7f	7f004000 { 	nop
+      e8:	00 40 00 7f	7f004000   	nop
+      ec:	00 c0 00 7f	7f00c000   	nop }
+      f0:	00 43 02 ef	ef024300 { 	r0 += mpyi(r2,r3)
+      f4:	03 41 64 f1	f1644103   	r3 = xor(r4,r1)
+      f8:	44 31 62 30	30623144   	r2 = r6; 	r4 = add(r4,#1) }
+      fc:	00 80 00 7f	7f008000 { 	nop
+     100:	26 c0 85 9b	9b85c026   	r6 = memw(r5++#0x4) }  :endloop0
+     104:	00 43 02 ef	ef024300 { 	r0 += mpyi(r2,r3)
+     108:	02 c0 66 70	7066c002   	r2 = r6 }
+     10c:	01 c1 64 f1	f164c101 { 	r1 = xor(r4,r1) }
+     110:	00 c1 02 ef	ef02c100 { 	r0 += mpyi(r2,r1) }
+     114:	1e c0 1e 96	961ec01e { 	dealloc_return }
+     118:	00 40 00 7f	7f004000 { 	nop
+     11c:	00 c0 00 7f	7f00c000   	nop }
+
+00000120 <classify>:
+     120:	e0 40 80 75	758040e0 { 	p0 = cmp.gtu(r0,#0x7)
+     124:	e0 7f 00 73	73007fe0   	r1:0 = combine(r0,#-0x1)
+     128:	00 c0 9d a0	a09dc000   	allocframe(#0x0) }
+     12c:	00 40 00 00	00004000 { 	immext(#0x0)
+     130:	00 40 21 45	45214000   	if (!p0) r0 = memub(r1+##0x0)
+     134:	1e c0 1e 96	961ec01e   	dealloc_return }
+     138:	00 40 00 7f	7f004000 { 	nop
+     13c:	00 c0 00 7f	7f00c000   	nop }
+
+00000140 <bits>:
+     140:	20 45 01 8c	8c014520 { 	r0 = lsr(r1,#0x5)
+     144:	05 40 c1 8c	8cc14005   	r5 = setbit(r1,#0x0)
+     148:	02 e0 20 73	7320e002   	r3:2 = combine(#0x0,r0) }
+     14c:	07 48 c2 8c	8cc24807 { 	r7 = setbit(r2,#0x8)
+     150:	03 7c 0f 00	000f7c03   	immext(#0xff00c0)
+     154:	e6 c7 00 78	7800c7e6   	r6 = ##0xff00ff }
+     158:	c0 43 42 8e	8e4243c0 { 	r0 |= asl(r2,#0x3)
+     15c:	03 7c 0f 00	000f7c03   	immext(#0xff00c0)
+     160:	e4 47 02 76	760247e4   	r4 = and(r2,##0xff00ff)
+     164:	00 c0 9d a0	a09dc000   	allocframe(#0x0) }
+     168:	a5 40 05 8c	8c0540a5 { 	r5 = cl0(r5)
+     16c:	62 c0 62 88	8862c062   	r2 = popcount(r3:2) }
+     170:	87 40 47 8c	8c474087 { 	r7 = ct0(r7)
+     174:	66 c0 84 ef	ef84c066   	r6 ^= xor(r4,r0) }
+     178:	25 42 07 ef	ef074225 { 	r5 += add(r7,r2)
+     17c:	02 c0 41 76	7641c002   	r2 = sub(#0x0,r1) }
+     180:	e5 d9 06 8e	8e06d9e5 { 	r5 += rol(r6,#0x19) }
+     184:	00 42 05 f1	f1054200 { 	r0 = and(r5,r2)
+     188:	1e c0 1e 96	961ec01e   	dealloc_return }
+     18c:	00 c0 00 7f	7f00c000 { 	nop }
+
+00000190 <wide>:
+     190:	10 40 42 e5	e5424010 { 	r17:16 = mpyu(r2,r0)
+     194:	10 1c f4 eb	ebf41c10   	memd(r29+#-0x10) = r17:16; 	allocframe(#0x8) }
+     198:	11 c1 02 ef	ef02c111 { 	r17 += mpyi(r2,r1) }
+     19c:	11 c3 00 ef	ef00c311 { 	r17 += mpyi(r0,r3) }
+     1a0:	b0 cd 00 82	8200cdb0 { 	r17:16 += lsr(r1:0,#0xd) }
+     1a4:	50 47 02 82	82024750 { 	r17:16 -= asl(r3:2,#0x7)
+     1a8:	02 c0 c2 8c	8cc2c002   	r2 = setbit(r2,#0x0) }
+     1ac:	00 40 00 5a	5a004000 { 	call 0x1ac <wide+0x1c>
+     1b0:	00 d0 11 f5	f511d000   	r1:0 = combine(r17,r16) }
+     1b4:	71 56 cb 09	09cb5671 { 	immext(#0x9cb59c40)
+     1b8:	22 45 00 78	78004522   	r2 = ##-0x634a6397
+     1bc:	15 7d c6 00	00c67d15   	immext(#0xc6f4540)
+     1c0:	83 c0 00 78	7800c083   	r3 = ##0xc6f4544 }
+     1c4:	08 42 50 e5	e5504208 { 	r9:8 = mpyu(r16,r2)
+     1c8:	0c 43 50 e5	e550430c   	r13:12 = mpyu(r16,r3)
+     1cc:	09 7d 00 00	00007d09   	immext(#0xf4240)
+     1d0:	66 c0 00 78	7800c066   	r6 = ##0xf4243 }
+     1d4:	04 e0 29 73	7329e004 { 	r5:4 = combine(#0x0,r9) }
+     1d8:	08 44 05 f5	f5054408 { 	r9:8 = combine(r5,r4)
+     1dc:	04 c0 6c 70	706cc004   	r4 = r12 }
+     1e0:	08 c2 51 e7	e751c208 { 	r9:8 += mpyu(r17,r2) }
+     1e4:	e8 c4 08 d3	d308c4e8 { 	r9:8 = add(r9:8,r5:4) }
+     1e8:	04 c0 69 70	7069c004 { 	r4 = r9 }
+     1ec:	08 44 05 f5	f5054408 { 	r9:8 = combine(r5,r4)
+     1f0:	04 c0 6d 70	706dc004   	r4 = r13 }
+     1f4:	08 c3 51 e7	e751c308 { 	r9:8 += mpyu(r17,r3) }
+     1f8:	e2 c4 08 d3	d308c4e2 { 	r3:2 = add(r9:8,r5:4) }
+     1fc:	e4 d0 22 d3	d322d0e4 { 	r5:4 = sub(r17:16,r3:2) }
+     200:	a2 c1 04 82	8204c1a2 { 	r3:2 += lsr(r5:4,#0x1) }
+     204:	22 d3 02 8c	8c02d322 { 	r2 = lsr(r2,#0x13) }
+     208:	a2 53 23 8f	8f2353a2 { 	r2 = insert(r3,#0x13,#0xd)
+     20c:	23 d3 03 8c	8c03d323   	r3 = lsr(r3,#0x13) }
+     210:	04 c6 42 e5	e542c604 { 	r5:4 = mpyu(r2,r6) }
+     214:	05 c3 06 ef	ef06c305 { 	r5 += mpyi(r6,r3) }
+     218:	e2 50 24 d3	d32450e2 { 	r3:2 = sub(r17:16,r5:4)
+     21c:	10 c0 dd 91	91ddc010   	r17:16 = memd(r29+#0x0) }
+     220:	e0 42 00 d3	d30042e0 { 	r1:0 = add(r1:0,r3:2)
+     224:	1e c0 1e 96	961ec01e   	dealloc_return }
+     228:	00 40 00 7f	7f004000 { 	nop
+     22c:	00 c0 00 7f	7f00c000   	nop }
+
+00000230 <sdiv>:
+     230:	10 40 60 70	70604010 { 	r16 = r0
+     234:	00 40 01 75	75014000   	p0 = cmp.eq(r1,#0x0)
+     238:	10 1c f4 eb	ebf41c10   	memd(r29+#-0x10) = r17:16; 	allocframe(#0x8) }
+     23c:	00 40 00 78	78004000 { 	r0 = #0x0
+     240:	10 40 dd 41	41dd4010   	if (p0) r17:16 = memd(r29+#0x0)
+     244:	1e d0 1e 96	961ed01e   	if (p0) dealloc_return }
+     248:	00 40 00 5a	5a004000 { 	call 0x248 <sdiv+0x18>
+     24c:	19 30 80 30	30803019   	r0 = r16; 	r17 = r1 }
+     250:	10 d1 80 ef	ef80d110 { 	r16 -= mpyi(r0,r17) }
+     254:	00 40 10 f3	f3104000 { 	r0 = add(r16,r0)
+     258:	40 1f 04 3e	3e041f40   	r17:16 = memd(r29+#0x0); 	dealloc_return }
+     25c:	00 c0 00 7f	7f00c000 { 	nop }
+
+00000260 <fmath>:
+     260:	40 40 83 84	84834040 { 	r1:0 = convert_w2df(r3)
+     264:	10 40 01 f5	f5014010   	r17:16 = combine(r1,r0)
+     268:	30 1c f4 eb	ebf41c30   	memd(r29+#-0x10) = r17:16; 	allocframe(#0x18) }
+     26c:	14 40 82 84	84824014 { 	r21:20 = convert_sf2df(r2)
+     270:	12 40 62 70	70624012   	r18 = r2
+     274:	06 0a 0d ea	ea0d0a06   	memd(r29+#0x8) = r19:18; 	memd(r29+#0x0) = r21:20 }
+     278:	00 40 00 5a	5a004000 { 	call 0x278 <fmath+0x18>
+     27c:	02 c0 c0 49	49c0c002   	r3:2 = memd(gp+#0x0) }
+     280:	62 50 54 e8	e8545062 { 	r3:2 = dfmpyfix(r21:20,r17:16)
+     284:	64 d4 50 e8	e850d464   	r5:4 = dfmpyfix(r17:16,r21:20) }
+     288:	66 c2 a4 e8	e8a4c266 { 	r7:6 = dfmpyll(r5:4,r3:2) }
+     28c:	66 c2 04 ea	ea04c266 { 	r7:6 += dfmpylh(r5:4,r3:2) }
+     290:	66 c4 02 ea	ea02c466 { 	r7:6 += dfmpylh(r3:2,r5:4) }
+     294:	66 42 84 ea	ea844266 { 	r7:6 += dfmpyhh(r5:4,r3:2)
+     298:	02 c0 c0 49	49c0c002   	r3:2 = memd(gp+#0x0) }
+     29c:	74 c0 06 e8	e806c074 { 	r21:20 = dfadd(r7:6,r1:0) }
+     2a0:	40 54 e2 d2	d2e25440 { 	p0 = dfcmp.ge(r3:2,r21:20)
+     2a4:	61 d4 e2 d2	d2e2d461   	p1 = dfcmp.uo(r3:2,r21:20) }
+     2a8:	00 41 20 6b	6b204100 { 	p0 = or(p1,p0)
+     2ac:	00 40 f8 03	03f84000   	immext(#0x3f800000)
+     2b0:	00 60 80 7e	7e806000   	if (!p0.new) r0 = ##0x3f800000
+     2b4:	12 d8 00 5c	5c00d812   	if (p0.new) jump:t 0x2cc <fmath+0x6c> }
+     2b8:	02 40 12 eb	eb124002 { 	r2 = sfadd(r18,r0)
+     2bc:	00 d0 11 f5	f511d000   	r1:0 = combine(r17,r16) }
+     2c0:	00 40 00 5a	5a004000 { 	call 0x2c0 <fmath+0x60>
+     2c4:	02 c0 82 84	8482c002   	r3:2 = convert_sf2df(r2) }
+     2c8:	74 c0 94 e8	e894c074 { 	r21:20 = dfsub(r21:20,r1:0) }
+     2cc:	00 40 00 5a	5a004000 { 	call 0x2cc <fmath+0x6c>
+     2d0:	00 d4 15 f5	f515d400   	r1:0 = combine(r21,r20) }
+     2d4:	02 40 c0 49	49c04002 { 	r3:2 = memd(gp+#0x0)
+     2d8:	50 c0 dd 91	91ddc050   	r17:16 = memd(r29+#0x10) }
+     2dc:	64 42 40 e8	e8404264 { 	r5:4 = dfmpyfix(r1:0,r3:2)
+     2e0:	62 40 42 e8	e8424062   	r3:2 = dfmpyfix(r3:2,r1:0)
+     2e4:	06 1e 0d 3e	3e0d1e06   	r19:18 = memd(r29+#0x8); 	r21:20 = memd(r29+#0x0) }
+     2e8:	60 c2 a4 e8	e8a4c260 { 	r1:0 = dfmpyll(r5:4,r3:2) }
+     2ec:	60 c2 04 ea	ea04c260 { 	r1:0 += dfmpylh(r5:4,r3:2) }
+     2f0:	60 c4 02 ea	ea02c460 { 	r1:0 += dfmpylh(r3:2,r5:4) }
+     2f4:	60 42 84 ea	ea844260 { 	r1:0 += dfmpyhh(r5:4,r3:2)
+     2f8:	1e c0 1e 96	961ec01e   	dealloc_return }
+     2fc:	00 c0 00 7f	7f00c000 { 	nop }
+
+00000300 <fconv>:
+     300:	01 40 21 8b	8b214001 { 	r1 = convert_uw2sf(r1)
+     304:	02 40 40 8b	8b404002   	r2 = convert_w2sf(r0)
+     308:	00 40 fc 03	03fc4000   	immext(#0x3fc00000)
+     30c:	03 c0 00 78	7800c003   	r3 = ##0x3fc00000 }
+     310:	00 c0 9d a0	a09dc000 { 	allocframe(#0x0) }
+     314:	40 df c1 8c	8cc1df40 { 	r0 = togglebit(r1,#0x1f) }
+     318:	80 43 02 ef	ef024380 { 	r0 += sfmpy(r2,r3)
+     31c:	1e c0 1e 96	961ec01e   	dealloc_return }
+
+00000320 <mem>:
+     320:	00 3c 01 b0	b0013c00 { 	memb(r0+#0x0) = r1; 	allocframe(#0x0) }
+     324:	e2 41 02 76	760241e2 { 	r2 = and(r2,#0xf)
+     328:	01 41 40 a1	a1404101   	memh(r0+#0x2) = r1
+     32c:	01 c2 80 a1	a180c201   	memw(r0+#0x4) = r2 }
+     330:	03 13 04 11	11041303 { 	r4 = memub(r0+#0x1); 	r3 = memub(r0+#0x3) }
+     334:	01 44 03 f3	f3034401 { 	r1 = add(r3,r4)
+     338:	20 41 20 91	91204120   	r0 = memub(r0+#0x9)
+     33c:	08 c4 a0 a1	a1a0c408   	memb(r0+#0x8) = r1.new }
+     340:	40 42 00 8c	8c004240 { 	r0 = asl(r0,#0x2)
+     344:	00 40 00 00	00004000   	immext(#0x0)
+     348:	80 f2 a2 ad	ada2f280   	memw(r2<<#0x2+##0x0) = r0.new }
+     34c:	1e c0 1e 96	961ec01e { 	dealloc_return }
+
+00000350 <indirect>:
+     350:	10 40 61 70	70614010 { 	r16 = r1
+     354:	03 40 60 70	70604003   	r3 = r0
+     358:	10 1c f4 eb	ebf41c10   	memd(r29+#-0x10) = r17:16; 	allocframe(#0x8) }
+     35c:	42 40 10 b0	b0104042 { 	r2 = add(r16,#0x2)
+     360:	00 40 a3 50	50a34000   	callr r3
+     364:	11 31 80 30	30803111   	r0 = r16; 	r1 = add(r1,#1) }
+     368:	00 40 00 5a	5a004000 { 	call 0x368 <indirect+0x18>
+     36c:	40 60 30 73	73306040   	r1:0 = combine(#0x2,r16)
+     370:	09 30 32 28	28323009   	r2 = #0x3; 	r17 = r0 }
+     374:	00 51 00 f3	f3005100 { 	r0 = add(r0,r17)
+     378:	40 1f 04 3e	3e041f40   	r17:16 = memd(r29+#0x0); 	dealloc_return }
+     37c:	00 c0 00 7f	7f00c000 { 	nop }
+
+00000380 <recurse>:
+     380:	74 61 c0 10	10c06174 { 	p0 = cmp.gt(r0,#0x1); if (!p0.new) jump:t 0x468 <recurse+0xe8>
+     384:	00 3c 11 68	68113c00   	r1 = #0x1; 	allocframe(#0x0) }
+     388:	c1 7f e0 bf	bfe07fc1 { 	r1 = add(r0,#-0x2)
+     38c:	e3 ff e0 bf	bfe0ffe3   	r3 = add(r0,#-0x1) }
+     390:	21 40 00 78	78004021 { 	r1 = #0x1
+     394:	e2 40 03 76	760340e2   	r2 = and(r3,#0x7)
+     398:	64 e6 41 11	1141e664   	p0 = cmp.gtu(r1,#0x6); if (!p0.new) jump:t 0x458 <recurse+0xd8> }
+     39c:	01 7f 23 76	76237f01 { 	r1 = and(r3,#-0x8)
+     3a0:	24 c0 00 78	7800c024   	r4 = #0x1 }
+     3a4:	01 c0 41 76	7641c001 { 	r1 = sub(#0x0,r1) }
+     3a8:	03 40 41 76	76414003 { 	r3 = sub(#0x0,r1)
+     3ac:	01 c0 00 78	7800c001   	r1 = #0x0 }
+     3b0:	23 43 03 8c	8c034323 { 	r3 = lsr(r3,#0x3)
+     3b4:	05 c1 00 f3	f300c105   	r5 = add(r0,r1) }
+     3b8:	04 44 05 ed	ed054404 { 	r4 = mpyi(r5,r4)
+     3bc:	48 7f e5 bf	bfe57f48   	r8 = add(r5,#-0x6)
+     3c0:	37 33 56 33	33563337   	r6 = add(r5,#-0x1); 	r7 = add(r3,#-0x1) }
+     3c4:	18 43 07 60	60074318 { 	loop0(0x400,r7)
+     3c8:	20 40 83 75	75834020   	p0 = cmp.gtu(r3,#0x1)
+     3cc:	03 ff e1 bf	bfe1ff03   	r3 = add(r1,#-0x8) }
+     3d0:	04 44 06 ed	ed064404 { 	r4 = mpyi(r6,r4)
+     3d4:	c6 ff e5 bf	bfe5ffc6   	r6 = add(r5,#-0x2) }
+     3d8:	04 44 06 ed	ed064404 { 	r4 = mpyi(r6,r4)
+     3dc:	a6 ff e5 bf	bfe5ffa6   	r6 = add(r5,#-0x3) }
+     3e0:	04 44 06 ed	ed064404 { 	r4 = mpyi(r6,r4)
+     3e4:	86 ff e5 bf	bfe5ff86   	r6 = add(r5,#-0x4) }
+     3e8:	04 44 06 ed	ed064404 { 	r4 = mpyi(r6,r4)
+     3ec:	66 ff e5 bf	bfe5ff66   	r6 = add(r5,#-0x5) }
+     3f0:	06 44 06 ed	ed064406 { 	r6 = mpyi(r6,r4)
+     3f4:	24 ff e5 bf	bfe5ff24   	r4 = add(r5,#-0x7) }
+     3f8:	01 46 08 ed	ed084601 { 	r1 = mpyi(r8,r6)
+     3fc:	28 c0 20 5c	5c20c028   	if (!p0) jump:nt 0x448 <recurse+0xc8> }
+     400:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     404:	05 43 00 f3	f3004305   	r5 = add(r0,r3)
+     408:	03 ff e3 bf	bfe3ff03   	r3 = add(r3,#-0x8) }
+     40c:	e4 7f e5 bf	bfe57fe4 { 	r4 = add(r5,#-0x1)
+     410:	46 ff e5 bf	bfe5ff46   	r6 = add(r5,#-0x6) }
+     414:	01 c1 05 ed	ed05c101 { 	r1 = mpyi(r5,r1) }
+     418:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     41c:	c4 ff e5 bf	bfe5ffc4   	r4 = add(r5,#-0x2) }
+     420:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     424:	a4 ff e5 bf	bfe5ffa4   	r4 = add(r5,#-0x3) }
+     428:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     42c:	84 ff e5 bf	bfe5ff84   	r4 = add(r5,#-0x4) }
+     430:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     434:	64 ff e5 bf	bfe5ff64   	r4 = add(r5,#-0x5) }
+     438:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     43c:	24 ff e5 bf	bfe5ff24   	r4 = add(r5,#-0x7) }
+     440:	01 81 06 ed	ed068101 { 	r1 = mpyi(r6,r1)
+     444:	00 c0 00 7f	7f00c000   	nop }  :endloop0
+     448:	01 41 04 ed	ed044101 { 	r1 = mpyi(r4,r1)
+     44c:	20 39 30 38	38303920   	r0 = add(r0,r3); 	p0 = cmp.eq(r2,#0x0) }
+     450:	00 40 01 74	74014000 { 	if (p0) r0 = add(r1,#0x0)
+     454:	1e d0 1e 96	961ed01e   	if (p0) dealloc_return }
+     458:	10 c0 02 60	6002c010 { 	loop0(0x460,r2) }
+     45c:	00 c0 00 7f	7f00c000 { 	nop }
+     460:	01 81 00 ed	ed008101 { 	r1 = mpyi(r0,r1)
+     464:	e0 ff e0 bf	bfe0ffe0   	r0 = add(r0,#-0x1) }  :endloop0
+     468:	40 3f 10 50	50103f40 { 	r0 = r1; 	dealloc_return }
+     46c:	00 c0 00 7f	7f00c000 { 	nop }
+
+00000470 <calls>:
+     470:	11 40 00 78	78004011 { 	r17 = #0x0
+     474:	e0 42 00 78	780042e0   	r0 = #0x17
+     478:	30 1c f4 eb	ebf41c30   	memd(r29+#-0x10) = r17:16; 	allocframe(#0x18) }
+     47c:	94 43 d1 88	88d14394 { 	r21:20 = bitsplit(r17,#0x3)
+     480:	00 40 00 00	00004000   	immext(#0x0)
+     484:	01 70 91 9d	9d917001   	r1 = memw(r17<<#0x2+##0x0)
+     488:	00 d4 dd a1	a1ddd400   	memd(r29+#0x0) = r21:20 }
+     48c:	00 40 00 00	00004000 { 	immext(#0x0)
+     490:	12 40 00 78	78004012   	r18 = ##0x0
+     494:	0d 2a 98 73	73982a0d   	r16 = add(r17,#-0x1); 	memd(r29+#0x8) = r19:18 }
+     498:	53 43 15 8c	8c154353 { 	r19 = asl(r21,#0x3)
+     49c:	00 c0 81 52	5281c000   	jumpr r1 }
+     4a0:	00 40 00 5a	5a004000 { 	call 0x4a0 <calls+0x30>
+     4a4:	42 40 10 b0	b0104042   	r2 = add(r16,#0x2)
+     4a8:	81 31 80 30	30803181   	r0 = r16; 	r1 = add(r16,#1) }
+     4ac:	00 40 00 5a	5a004000 { 	call 0x4ac <calls+0x3c>
+     4b0:	40 60 30 73	73306040   	r1:0 = combine(#0x2,r16)
+     4b4:	09 30 32 28	28323009   	r2 = #0x3; 	r17 = r0 }
+     4b8:	00 40 00 5a	5a004000 { 	call 0x4b8 <calls+0x48>
+     4bc:	00 d1 00 f3	f300d100   	r0 = add(r0,r17) }
+     4c0:	a2 49 00 78	780049a2 { 	r2 = #0x4d
+     4c4:	00 40 80 49	49804000   	r0 = memw(gp+#0x0)
+     4c8:	04 c0 c0 49	49c0c004   	r5:4 = memd(gp+#0x0) }
+     4cc:	01 5f 00 8c	8c005f01 { 	r1 = asr(r0,#0x1f)
+     4d0:	d8 7b 98 0a	0a987bd8   	immext(#0xa98ef600)
+     4d4:	e6 c0 00 78	7800c0e6   	r6 = ##-0x567109f9 }
+     4d8:	02 42 40 e5	e5404202 { 	r3:2 = mpyu(r0,r2)
+     4dc:	f6 4e a6 06	06a64ef6   	immext(#0x6a63bd80)
+     4e0:	27 c0 00 78	7800c027   	r7 = ##0x6a63bd81 }
+     4e4:	a3 c9 01 e1	e101c9a3 { 	r3 += mpyi(r1,#0x4d) }
+     4e8:	a2 cd 00 82	8200cda2 { 	r3:2 += lsr(r1:0,#0xd) }
+     4ec:	e0 c4 02 d3	d302c4e0 { 	r1:0 = add(r3:2,r5:4) }
+     4f0:	02 46 40 e5	e5404602 { 	r3:2 = mpyu(r0,r6)
+     4f4:	04 c7 40 e5	e540c704   	r5:4 = mpyu(r0,r7) }
+     4f8:	10 e0 23 73	7323e010 { 	r17:16 = combine(#0x0,r3) }
+     4fc:	02 50 11 f5	f5115002 { 	r3:2 = combine(r17,r16)
+     500:	71 56 cb 09	09cb5671   	immext(#0x9cb59c40)
+     504:	48 30 94 2a	2a943048   	r4 = ##0x9cb59c69; 	r16 = r4 }
+     508:	02 46 41 e7	e7414602 { 	r3:2 += mpyu(r1,r6)
+     50c:	08 44 40 e5	e5404408   	r9:8 = mpyu(r0,r4)
+     510:	15 7d c6 00	00c67d15   	immext(#0xc6f4540)
+     514:	86 c0 00 78	7800c086   	r6 = ##0xc6f4544 }
+     518:	0c 46 40 e5	e540460c { 	r13:12 = mpyu(r0,r6)
+     51c:	e2 d0 02 d3	d302d0e2   	r3:2 = add(r3:2,r17:16) }
+     520:	10 c0 63 70	7063c010 { 	r16 = r3 }
+     524:	02 50 11 f5	f5115002 { 	r3:2 = combine(r17,r16)
+     528:	10 c0 65 70	7065c010   	r16 = r5 }
+     52c:	02 c7 41 e7	e741c702 { 	r3:2 += mpyu(r1,r7) }
+     530:	e2 50 02 d3	d30250e2 { 	r3:2 = add(r3:2,r17:16)
+     534:	10 c0 69 70	7069c010   	r16 = r9 }
+     538:	08 50 11 f5	f5115008 { 	r9:8 = combine(r17,r16)
+     53c:	10 c0 6c 70	706cc010   	r16 = r12 }
+     540:	08 c4 41 e7	e741c408 { 	r9:8 += mpyu(r1,r4) }
+     544:	e4 d0 08 d3	d308d0e4 { 	r5:4 = add(r9:8,r17:16) }
+     548:	10 c0 65 70	7065c010 { 	r16 = r5 }
+     54c:	04 50 11 f5	f5115004 { 	r5:4 = combine(r17,r16)
+     550:	10 c0 6d 70	706dc010   	r16 = r13 }
+     554:	04 c6 41 e7	e741c604 { 	r5:4 += mpyu(r1,r6) }
+     558:	e4 d0 04 d3	d304d0e4 { 	r5:4 = add(r5:4,r17:16) }
+     55c:	e6 c0 24 d3	d324c0e6 { 	r7:6 = sub(r1:0,r5:4) }
+     560:	a4 41 06 82	820641a4 { 	r5:4 += lsr(r7:6,#0x1)
+     564:	09 7d 00 00	00007d09   	immext(#0xf4240)
+     568:	66 c0 00 78	7800c066   	r6 = ##0xf4243 }
+     56c:	24 d3 04 8c	8c04d324 { 	r4 = lsr(r4,#0x13) }
+     570:	a4 53 25 8f	8f2553a4 { 	r4 = insert(r5,#0x13,#0xd)
+     574:	25 d3 05 8c	8c05d325   	r5 = lsr(r5,#0x13) }
+     578:	14 c6 44 e5	e544c614 { 	r21:20 = mpyu(r4,r6) }
+     57c:	15 c5 06 ef	ef06c515 { 	r21 += mpyi(r6,r5) }
+     580:	e0 c0 34 d3	d334c0e0 { 	r1:0 = sub(r1:0,r21:20) }
+     584:	a0 45 02 82	820245a0 { 	r1:0 += lsr(r3:2,#0x5)
+     588:	00 c0 00 5a	5a00c000   	call 0x584 <calls+0x114> }
+     58c:	00 c0 80 49	4980c000 { 	r0 = memw(gp+#0x0) }
+     590:	e1 40 00 76	760040e1 { 	r1 = and(r0,#0x7)
+     594:	20 c0 00 78	7800c020   	r0 = #0x1 }
+     598:	0a e1 41 11	1141e10a { 	p0 = cmp.gtu(r1,#0x1); if (!p0.new) jump:t 0x5ac <calls+0x13c> }
+     59c:	00 c0 00 7f	7f00c000 { 	nop }
+     5a0:	00 41 00 ed	ed004100 { 	r0 = mpyi(r0,r1)
+     5a4:	e1 7f e1 bf	bfe17fe1   	r1 = add(r1,#-0x1)
+     5a8:	00 e2 01 11	1101e200   	p0 = cmp.gtu(r1,#0x2); if (p0.new) jump:t 0x5a0 <calls+0x130> }
+     5ac:	00 c0 00 5a	5a00c000 { 	call 0x5ac <calls+0x13c> }
+     5b0:	03 7c 0f 00	000f7c03 { 	immext(#0xff00c0)
+     5b4:	e0 47 00 78	780047e0   	r0 = ##0xff00ff
+     5b8:	10 c0 80 49	4980c010   	r16 = memw(gp+#0x0) }
+     5bc:	02 48 d0 8c	8cd04802 { 	r2 = setbit(r16,#0x8)
+     5c0:	43 43 10 8c	8c104343   	r3 = asl(r16,#0x3)
+     5c4:	00 40 00 00	00004000   	immext(#0x0)
+     5c8:	01 c0 00 78	7800c001   	r1 = ##0x0 }
+     5cc:	03 7c 0f 00	000f7c03 { 	immext(#0xff00c0)
+     5d0:	e4 47 10 76	761047e4   	r4 = and(r16,##0xff00ff)
+     5d4:	00 d0 01 a1	a101d000   	memb(r1+#0x0) = r16 }
+     5d8:	60 44 83 ef	ef834460 { 	r0 ^= xor(r3,r4)
+     5dc:	66 40 70 88	88704066   	r6 = popcount(r17:16)
+     5e0:	01 d0 41 a1	a141d001   	memh(r1+#0x2) = r16 }
+     5e4:	82 40 42 8c	8c424082 { 	r2 = ct0(r2)
+     5e8:	60 d9 00 8c	8c00d960   	r0 = rol(r0,#0x19) }
+     5ec:	02 c2 06 f3	f306c202 { 	r2 = add(r6,r2) }
+     5f0:	80 e0 22 db	db22e080 { 	r0 = add(r2,add(r0,#0x1c)) }
+     5f4:	20 43 c0 8c	8cc04320 { 	r0 = clrbit(r0,#0x3)
+     5f8:	25 40 21 91	91214025   	r5 = memub(r1+#0x1)
+     5fc:	01 d4 a1 a1	a1a1d401   	memw(r1+#0x4) = r0.new }
+     600:	e0 40 00 76	760040e0 { 	r0 = and(r0,#0x7)
+     604:	64 c0 21 91	9121c064   	r4 = memub(r1+#0x3) }
+     608:	02 45 04 f3	f3044502 { 	r2 = add(r4,r5)
+     60c:	21 41 21 91	91214121   	r1 = memub(r1+#0x9)
+     610:	08 c4 a1 a1	a1a1c408   	memb(r1+#0x8) = r2.new }
+     614:	41 42 01 8c	8c014241 { 	r1 = asl(r1,#0x2)
+     618:	50 40 dd 91	91dd4050   	r17:16 = memd(r29+#0x10)
+     61c:	14 e0 b2 3b	3bb2e014   	memw(r18+r0<<#0x2) = r1.new }
+     620:	06 1e 0d 3e	3e0d1e06 { 	r19:18 = memd(r29+#0x8); 	r21:20 = memd(r29+#0x0) }
+     624:	1e c0 1e 96	961ec01e { 	dealloc_return }
+     628:	00 40 00 5a	5a004000 { 	call 0x628 <calls+0x1b8>
+     62c:	60 c1 00 78	7800c160   	r0 = #0xb }
+     630:	68 c0 00 16	1600c068 { 	r0 = #0x0 ; jump 0x700 <calls+0x290> }
+     634:	0e e5 00 16	1600e50e { 	r0 = #0x25 ; jump 0x650 <calls+0x1e0> }
+     638:	0c e9 00 16	1600e90c { 	r0 = #0x29 ; jump 0x650 <calls+0x1e0> }
+     63c:	0a fb 00 16	1600fb0a { 	r0 = #0x3b ; jump 0x650 <calls+0x1e0> }
+     640:	08 fd 00 16	1600fd08 { 	r0 = #0x3d ; jump 0x650 <calls+0x1e0> }
+     644:	e0 49 00 78	780049e0 { 	r0 = #0x4f
+     648:	06 c0 00 58	5800c006   	jump 0x650 <calls+0x1e0> }
+     64c:	60 ca 00 78	7800ca60 { 	r0 = #0x53 }
+     650:	00 c0 00 5a	5a00c000 { 	call 0x650 <calls+0x1e0> }
+     654:	00 40 00 7c	7c004000 { 	r1:0 = combine(#0x0,#0x0)
+     658:	02 62 12 74	74126202   	if (p0.new) r2 = add(r18,#0x10)
+     65c:	1c e6 08 11	1108e61c   	p0 = cmp.gtu(r16,#0x6); if (p0.new) jump:t 0x68c <calls+0x21c> }
+     660:	00 40 00 00	00004000 { 	immext(#0x0)
+     664:	62 40 80 7c	7c804062   	r3:2 = combine(#0x3,##0x0)
+     668:	04 c0 71 70	7071c004   	r4 = r17 }
+     66c:	c2 c2 01 8e	8e01c2c2 { 	r2 += asl(r1,#0x2) }
+     670:	06 43 61 f1	f1614306 { 	r6 = xor(r1,r3)
+     674:	21 40 01 b0	b0014021   	r1 = add(r1,#0x1)
+     678:	25 c0 82 9b	9b82c025   	r5 = memw(r2++#0x4) }
+     67c:	00 46 05 ef	ef054600 { 	r0 += mpyi(r5,r6)
+     680:	e4 7f e4 bf	bfe47fe4   	r4 = add(r4,#-0x1)
+     684:	fa e0 72 24	2472e0fa   	if (!cmp.eq(r4.new,#0x0)) jump:t 0x670 <calls+0x200> }
+     688:	3c c0 00 58	5800c03c { 	jump 0x700 <calls+0x290> }
+     68c:	20 c3 13 8c	8c13c320 { 	r0 = lsr(r19,#0x3) }
+     690:	00 41 00 60	60004100 { 	loop0(0x6a0,r0)
+     694:	00 c0 00 78	7800c000   	r0 = #0x0 }
+     698:	00 40 00 7f	7f004000 { 	nop
+     69c:	00 c0 00 7f	7f00c000   	nop }
+     6a0:	63 40 01 b0	b0014063 { 	r3 = add(r1,#0x3)
+     6a4:	46 40 01 b0	b0014046   	r6 = add(r1,#0x2)
+     6a8:	c4 7f c2 97	97c27fc4   	r5:4 = memd(r2+#-0x10)
+     6ac:	e8 ff c2 97	97c2ffe8   	r9:8 = memd(r2+#-0x8) }
+     6b0:	27 40 01 b0	b0014027 { 	r7 = add(r1,#0x1)
+     6b4:	2a c0 c2 91	91c2c02a   	r11:10 = memd(r2+#0x8) }
+     6b8:	00 43 04 ef	ef044300 { 	r0 += mpyi(r4,r3)
+     6bc:	e3 c0 01 b0	b001c0e3   	r3 = add(r1,#0x7) }
+     6c0:	00 46 05 ef	ef054600 { 	r0 += mpyi(r5,r6)
+     6c4:	c6 40 01 b0	b00140c6   	r6 = add(r1,#0x6)
+     6c8:	02 44 02 b0	b0024402   	r2 = add(r2,#0x20)
+     6cc:	04 c0 c2 91	91c2c004   	r5:4 = memd(r2+#0x0) }
+     6d0:	00 c7 08 ef	ef08c700 { 	r0 += mpyi(r8,r7) }
+     6d4:	00 c1 09 ef	ef09c100 { 	r0 += mpyi(r9,r1) }
+     6d8:	00 43 04 ef	ef044300 { 	r0 += mpyi(r4,r3)
+     6dc:	ff 7f ff 07	07ff7fff   	immext(#0x7fffffc0)
+     6e0:	83 c7 03 76	7603c783   	r3 = and(r3,##0x7ffffffc) }
+     6e4:	00 46 05 ef	ef054600 { 	r0 += mpyi(r5,r6)
+     6e8:	a6 40 01 b0	b00140a6   	r6 = add(r1,#0x5)
+     6ec:	01 c1 01 b0	b001c101   	r1 = add(r1,#0x8) }
+     6f0:	00 c6 0a ef	ef0ac600 { 	r0 += mpyi(r10,r6) }
+     6f4:	00 83 0b ef	ef0b8300 { 	r0 += mpyi(r11,r3)
+     6f8:	00 c0 00 7f	7f00c000   	nop }  :endloop0
+     6fc:	b2 c0 7c 10	107cc0b2 { 	p0 = cmp.eq(r20,#0x0); if (!p0.new) jump:nt 0x660 <calls+0x1f0> }
+     700:	31 40 11 b0	b0114031 { 	r17 = add(r17,#0x1)
+     704:	01 c0 80 49	4980c001   	r1 = memw(gp+#0x0) }
+     708:	10 40 01 f3	f3014010 { 	r16 = add(r1,r0)
+     70c:	00 41 11 75	75114100   	p0 = cmp.eq(r17,#0x8)
+     710:	e0 e2 80 7e	7e80e2e0   	if (!p0.new) r0 = #0x17 }
+     714:	f0 5f 91 74	74915ff0 { 	if (!p0) r16 = add(r17,#-0x1)
+     718:	c6 40 df 5c	5cdf40c6   	if (p0) jump:nt 0x4a0 <calls+0x30>
+     71c:	00 d0 80 48	4880d000   	memw(gp+#0x0) = r16 }
+     720:	94 43 d1 88	88d14394 { 	r21:20 = bitsplit(r17,#0x3)
+     724:	00 40 00 00	00004000   	immext(#0x0)
+     728:	01 f0 91 9d	9d91f001   	r1 = memw(r17<<#0x2+##0x0) }
+     72c:	53 43 15 8c	8c154353 { 	r19 = asl(r21,#0x3)
+     730:	00 c0 81 52	5281c000   	jumpr r1 }

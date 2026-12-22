@@ -599,6 +599,79 @@ const MSP430: &[(&str, &str)] = &[
     ("jc", "jhs"),
 ];
 
+/// Hexagon: LLVM prints the algebraic syntax (`r0 = add(r1,#4)`), Ghidra
+/// a mnemonic first (`add R0,R1,#0x4`). This reads LLVM's mnemonic out of
+/// the first instruction on the line: the operation called, or `assign`
+/// for a plain transfer, with a compound assignment's operator appended
+/// (`mpyi+=`) as Ghidra writes it.
+fn hexagon_llvm(text: &str) -> String {
+    let t = text.trim().trim_start_matches('{').trim();
+    let t = t
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('}')
+        .trim();
+    // Skip a predicate, `if (p0)` or `if (!cmp.eq(r7.new,#7))`.
+    let t = match t.strip_prefix("if (") {
+        Some(r) => {
+            let mut depth = 1;
+            let end = r
+                .char_indices()
+                .find(|&(_, c)| {
+                    depth += (c == '(') as i32 - (c == ')') as i32;
+                    depth == 0
+                })
+                .map_or(r.len(), |(i, _)| i + 1);
+            r[end..].trim()
+        }
+        None => t,
+    };
+    let ident = |s: &str| -> String {
+        s.trim_start_matches('!')
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase()
+    };
+    for op in [" += ", " -= ", " &= ", " |= ", " ^= ", " = "] {
+        if let Some((lhs, rhs)) = t.split_once(op) {
+            let suffix = op.trim().trim_end_matches('=');
+            let suffix = if suffix.is_empty() {
+                String::new()
+            } else {
+                format!("{suffix}=")
+            };
+            let r = rhs.trim();
+            let name = if r.contains('(')
+                && r.starts_with(|c: char| c.is_ascii_alphabetic() || c == '!')
+            {
+                ident(r)
+            } else if lhs.contains('(') {
+                ident(lhs)
+            } else {
+                "assign".into()
+            };
+            return format!("{name}{suffix}");
+        }
+    }
+    t.split(|c: char| c.is_whitespace() || c == '(' || c == ':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+/// Ghidra's conditional forms carry the predicate (`jump.if(P0)`,
+/// `jump.if:t`).
+fn hexagon(m: &str) -> String {
+    let m = m.to_ascii_lowercase();
+    m.split(".if").next().unwrap_or("").to_string()
+}
+
+// Hexagon: Ghidra prints `r0 = add(r1,#0)` as a transfer.
+const HEXAGON: &[(&str, &str)] = &[("add", "assign")];
+
 fn msp430(m: &str) -> String {
     let m = m.to_ascii_lowercase();
     m.strip_suffix(".w").map_or(m.clone(), str::to_string)
@@ -687,6 +760,19 @@ fn sleigh_msp430() {
 #[test]
 fn sleigh_msp430x() {
     llvm("msp430", "TI_MSP430X:LE:32:default", 1, MSP430, msp430, 7.0);
+}
+
+#[test]
+fn sleigh_hexagon() {
+    llvm_reading(
+        "hexagon",
+        "Hexagon:LE:32:default",
+        1,
+        HEXAGON,
+        hexagon,
+        hexagon_llvm,
+        0.0,
+    );
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.

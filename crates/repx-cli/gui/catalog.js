@@ -2606,6 +2606,12 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Qualcomm Hexagon V69 (Hexagon:LE:32:default)",
+"test": "sleigh_hexagon",
+"m": "IDA Hexagon; Ghidra Hexagon"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

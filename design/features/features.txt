@@ -195,6 +195,7 @@ cpus | AVR8 with EIND, 22-bit code (avr8:LE:16:extended) | test:sleigh_avr_exten
 cpus | AVR XMEGA (avr8:LE:24:xmega) | test:sleigh_avr_xmega | IDA AVR; Ghidra Atmel
 cpus | TI MSP430 (TI_MSP430:LE:16:default) | test:sleigh_msp430 | IDA MSP430; Ghidra TI_MSP430
 cpus | TI MSP430X (TI_MSP430X:LE:32:default) | test:sleigh_msp430x | IDA MSP430; Ghidra TI_MSP430
+cpus | Qualcomm Hexagon V69 (Hexagon:LE:32:default) | test:sleigh_hexagon | IDA Hexagon; Ghidra Hexagon
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |
