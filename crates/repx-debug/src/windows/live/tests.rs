@@ -192,6 +192,13 @@ fn a_windows_program_launches_stops_and_exits() {
     assert!(p.register("rsp").unwrap() != 0 && p.has("xmm15") && p.has("gs_base"));
     assert_ne!(p.register("gs_base").unwrap(), 0, "the TEB");
     assert!(!p.threads().is_empty());
+    let (stops, code, _) = run_out(&mut p);
+    assert_eq!(code, 42, "{stops:?}");
+}
+
+#[test]
+fn debug_strings_and_events_are_kept() {
+    let mut p = child();
     let (stops, code, out) = run_out(&mut p);
     assert_eq!(code, 42, "{stops:?}");
     for line in ["repx child: started", "debugger seen", "handler ran"] {
@@ -316,7 +323,7 @@ fn debug_registers_stop_on_execution_and_writes() {
 }
 
 #[test]
-fn memory_map_allocation_and_protection() {
+fn the_memory_map_is_labelled() {
     let mut p = child();
     let map = p.inspect(&act("regions")).unwrap();
     let rows = rows(&map);
@@ -327,6 +334,12 @@ fn memory_map_allocation_and_protection() {
     assert!(has(&|r| text(r, "label").starts_with("stack of thread")));
     assert!(has(&|r| text(r, "label") == "PEB"));
     assert!(has(&|r| text(r, "label").starts_with("ntdll.dll")));
+    assert_eq!(run_out(&mut p).1, 42);
+}
+
+#[test]
+fn memory_is_allocated_protected_and_freed() {
+    let mut p = child();
     let mut ask = |j: &str| p.inspect(&Json::parse(j).unwrap());
     let a = ask(r#"{"act":"alloc","size":4096,"protect":"rw"}"#).unwrap();
     let addr = crate::session::parse_number(&text(&a, "addr")).unwrap();

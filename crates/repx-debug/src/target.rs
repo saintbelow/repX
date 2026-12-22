@@ -1,11 +1,11 @@
 //! What a session needs from a live process, however it is reached.
 //!
-//! [`Remote`](crate::remote::Remote) reaches one through a debug server that
-//! speaks the GDB remote protocol: Apple's `debugserver`, `gdbserver`, QEMU.
-//! On Windows, [`Process`](crate::windows) drives the system's own debugging
-//! interface. A [`Session`](crate::Session) holds either as a `Box<dyn Target>`,
-//! so the command line, the terminal interface and the GUI work the same way
-//! with both.
+//! [`Remote`] reaches one through a debug server that speaks the GDB remote
+//! protocol: Apple's `debugserver`, `gdbserver`, QEMU. On Windows, the
+//! [`windows`](crate::windows) module's `Process` drives the system's own
+//! debugging interface. A [`Session`](crate::Session) holds either as a
+//! `Box<dyn Target>`, so the command line, the terminal interface and the GUI
+//! work the same way with both.
 
 use repx_core::{Arch, Json};
 use std::time::Duration;

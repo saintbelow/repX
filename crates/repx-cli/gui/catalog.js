@@ -3291,25 +3291,133 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Handles",
-"phase": 2,
+"test": "handles_are_listed_with_their_types",
 "m": "x64dbg Handles"
 },
 {
 "area": "debugger",
 "name": "SEH chain",
-"phase": 2,
+"test": "ci:live-debugging-windows-32",
 "m": "x64dbg SEH"
 },
 {
 "area": "debugger",
 "name": "Launching on Windows",
-"phase": 2,
+"test": "a_windows_program_launches_stops_and_exits",
 "m": "x64dbg"
 },
 {
 "area": "debugger",
 "name": "Live debugging on ARM64 Linux",
 "phase": 2,
+"m": ""
+},
+{
+"area": "debugger",
+"name": "One session over any back end: the gdb protocol or Windows' own",
+"test": "a_session_drives_any_target",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Windows: breakpoints as int3, hidden from reads and stepped over",
+"test": "int3_breakpoints_stop_are_hidden_and_stepped_over",
+"m": "x64dbg INT3 breakpoints"
+},
+{
+"area": "debugger",
+"name": "Windows: one step with the trap flag, other threads held",
+"test": "the_trap_flag_steps_one_instruction",
+"m": "x64dbg Step into"
+},
+{
+"area": "debugger",
+"name": "Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too",
+"test": "debug_registers_stop_on_execution_and_writes",
+"m": "x64dbg Hardware breakpoints"
+},
+{
+"area": "debugger",
+"name": "Windows: exceptions stop first-chance, then go to the program or are swallowed",
+"test": "exceptions_are_passed_on_or_swallowed",
+"m": "x64dbg Run (pass exceptions); Run (swallow exception)"
+},
+{
+"area": "debugger",
+"name": "Windows: exceptions named, with what a bad access touched",
+"test": "exceptions_are_named_and_given_a_signal",
+"m": "x64dbg exception log"
+},
+{
+"area": "debugger",
+"name": "Windows: debug strings in the output, and a log of debug events",
+"test": "debug_strings_and_events_are_kept",
+"m": "x64dbg Log"
+},
+{
+"area": "debugger",
+"name": "Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps",
+"test": "the_memory_map_is_labelled",
+"m": "x64dbg Memory Map"
+},
+{
+"area": "debugger",
+"name": "Windows: allocate, protect and free the program's memory",
+"test": "memory_is_allocated_protected_and_freed",
+"m": "x64dbg Allocate memory"
+},
+{
+"area": "debugger",
+"name": "Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag",
+"test": "hiding_the_debugger_clears_the_peb",
+"m": "x64dbg Hide debugger (PEB)"
+},
+{
+"area": "debugger",
+"name": "Windows: x64 exception handlers of each frame, found with .pdata",
+"test": "seh_on_x64_lists_each_frames_handler",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Windows: x64 frames unwound through prologs, epilogs and chained unwind data",
+"test": "x64_frames_unwind_through_pdata_to_their_handlers",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Windows: a looping or broken SEH chain is reported, not followed",
+"test": "the_x86_seh_chain_is_followed_to_its_end",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Windows: XMM, segment and debug registers by name",
+"test": "registers_are_read_and_changed_by_name",
+"m": "x64dbg Registers"
+},
+{
+"area": "debugger",
+"name": "Windows: arguments with spaces and quotes reach the program intact",
+"test": "protections_and_command_lines",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Windows: attach, pause and detach, leaving nothing behind",
+"test": "attaching_pausing_and_detaching",
+"m": "x64dbg Attach; Detach"
+},
+{
+"area": "debugger",
+"name": "Windows: 32-bit programs under WOW64",
+"test": "ci:live-debugging-windows-32",
+"m": "x32dbg"
+},
+{
+"area": "debugger",
+"name": "Windows: steps worked out here match the CPU",
+"test": "ci:live-debugging-windows",
 "m": ""
 },
 {

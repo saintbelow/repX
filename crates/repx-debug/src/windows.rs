@@ -1,6 +1,6 @@
 //! Debugging on Windows through the system's own interface.
 //!
-//! [`Process`] starts a program with `CreateProcessW` and
+//! `Process` starts a program with `CreateProcessW` and
 //! `DEBUG_ONLY_THIS_PROCESS`, or attaches with `DebugActiveProcess`, and then
 //! owns its debug events. Windows hands those only to the thread that started
 //! debugging, so one thread of repX's own does all of it and every request is
@@ -20,7 +20,7 @@
 //!   SEH chain; the debug event log.
 //!
 //! The structures and decoders below build on every system, so their layouts
-//! and logic are tested everywhere; only [`Process`] needs Windows.
+//! and logic are tested everywhere; only `Process` needs Windows.
 
 // Off Windows the decoders are used by tests alone.
 #![cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
@@ -1032,7 +1032,7 @@ pub enum ChainEnd {
     TooLong,
 }
 
-/// The x86 chain of `EXCEPTION_REGISTRATION_RECORD`s that starts at FS:[0]:
+/// The x86 chain of `EXCEPTION_REGISTRATION_RECORD`s that starts at `FS:[0]`:
 /// each record's address and handler, innermost first.
 pub fn seh_chain(
     first: u32,
