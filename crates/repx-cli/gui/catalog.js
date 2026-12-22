@@ -6602,19 +6602,19 @@ export const FEATURES = [
 {
 "area": "commands",
 "name": "Jump ▸ Next ▸ Next data",
-"test": "gui:jumps",
+"test": "next_code_data_unexplored_and_immediates",
 "m": "IDA Search ▸ Next data"
 },
 {
 "area": "commands",
 "name": "Jump ▸ Next ▸ Next unexplored",
-"test": "gui:jumps",
+"test": "next_code_data_unexplored_and_immediates",
 "m": "IDA Search ▸ Next unexplored (Ctrl U)"
 },
 {
 "area": "commands",
 "name": "Jump ▸ Next ▸ Next explored",
-"test": "gui:jumps",
+"test": "next_code_data_unexplored_and_immediates",
 "m": "IDA Search ▸ Next explored"
 },
 {
@@ -6674,19 +6674,19 @@ export const FEATURES = [
 {
 "area": "commands",
 "name": "Search ▸ More ▸ Code outside functions",
-"test": "gui:search.more",
+"test": "structural_searches_find_what_they_name",
 "m": "IDA Search ▸ Not function"
 },
 {
 "area": "commands",
 "name": "Search ▸ More ▸ Suspicious operands",
-"test": "gui:search.more",
+"test": "structural_searches_find_what_they_name",
 "m": "IDA Search ▸ Suspicious operand"
 },
 {
 "area": "commands",
 "name": "Search ▸ More ▸ Error operands",
-"test": "gui:search.more",
+"test": "structural_searches_find_what_they_name",
 "m": "IDA Search ▸ Error operand"
 },
 {
@@ -6698,7 +6698,7 @@ export const FEATURES = [
 {
 "area": "commands",
 "name": "Search ▸ More ▸ Address tables",
-"test": "gui:search.more",
+"test": "structural_searches_find_what_they_name",
 "m": "Ghidra Search ▸ For Address Tables"
 },
 {
@@ -6710,7 +6710,7 @@ export const FEATURES = [
 {
 "area": "commands",
 "name": "Search ▸ More ▸ Encoded strings",
-"test": "gui:search.more",
+"test": "structural_searches_find_what_they_name",
 "m": "Ghidra Search ▸ For Encoded Strings"
 },
 {

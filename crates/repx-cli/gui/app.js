@@ -1496,6 +1496,7 @@ window.repxGo = (q, how) => go(q, how);
 window.repxLayouts = () => Object.keys(layouts);
 window.repxLayout = (n) => useLayout(n);
 window.repxShow = (id) => dock.show(id);
+window.repxGraph = (z) => { if (z) graph.zoom(z); return { z: graph.z, nodes: graph.g.nodes.length, overview: !!graph.overview }; };
 
 // ---- keys, by the keymap the analyst chose ----
 

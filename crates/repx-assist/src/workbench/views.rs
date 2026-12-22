@@ -1600,6 +1600,66 @@ mod tests {
     }
 
     #[test]
+    fn structural_searches_find_what_they_name() {
+        // ret; then, in no function: nop padding, mov eax, 0x1004 (an address
+        // in the file, unmarked), ret.
+        let mut code = vec![0xc3u8, 0x90, 0x90, 0xb8, 0x04, 0x10, 0, 0, 0xc3];
+        code.resize(0x20, 0);
+        let mut r = Workbench::open_raw("raw", &code, repx_core::Arch::X86_64, 0x1000).unwrap();
+        let nf = ask(&mut r, r#"{"do":"search","what":"notfunc"}"#);
+        assert_eq!(s(&rows(&nf)[0], "addr"), "0x1003", "{nf}");
+        assert!(s(&rows(&nf)[0], "text").starts_with("mov eax"), "{nf}");
+        // An immediate that points into the file, in a function's code.
+        ask(&mut r, r#"{"do":"make-function","addr":"0x1003"}"#);
+        let sus = ask(&mut r, r#"{"do":"search","what":"suspicious"}"#);
+        assert_eq!(s(&rows(&sus)[0], "addr"), "0x1003", "{sus}");
+        // Shown as an enum's member, then the enum is gone: an error operand.
+        ask(&mut r, r#"{"do":"declare","c":"enum e { E4 = 0x1004 };"}"#);
+        ask(
+            &mut r,
+            r#"{"do":"operand","addr":"0x1003","as":"enum:enum e"}"#,
+        );
+        assert!(rows(&ask(&mut r, r#"{"do":"search","what":"errors"}"#)).is_empty());
+        ask(&mut r, r#"{"do":"undeclare","name":"enum e"}"#);
+        let err = ask(&mut r, r#"{"do":"search","what":"errors"}"#);
+        assert_eq!(s(&rows(&err)[0], "addr"), "0x1003", "{err}");
+        // Big-endian UTF-16 text after the code.
+        let e = ask(
+            &mut r,
+            r#"{"do":"patch","addr":"0x1010","bytes":"0048 0065 006c 006c 006f 0021"}"#,
+        );
+        assert!(e.get("rows").is_some());
+        let e = ask(&mut r, r#"{"do":"search","what":"encoded"}"#);
+        assert!(
+            rows(&e)
+                .iter()
+                .any(|h| s(h, "addr") == "0x1010" && s(h, "text") == "UTF-16BE \"Hello!\""),
+            "{e}"
+        );
+        // Two pointers in a row in data.
+        let hello = include_bytes!("../../../repx-core/tests/fixtures/hello_x64.o");
+        let mut w = Workbench::open("hello", hello, None).unwrap();
+        let data = ask(&mut w, r#"{"do":"list","what":"strings"}"#);
+        let at = s(&rows(&data)[0], "addr").to_string();
+        ask(
+            &mut w,
+            &format!(
+                r#"{{"do":"patch","addr":"{at}","bytes":"0000400000000000 4000400000000000"}}"#
+            ),
+        );
+        let t = ask(&mut w, r#"{"do":"search","what":"tables","min":2}"#);
+        assert!(
+            rows(&t)
+                .iter()
+                .any(|h| s(h, "addr") == at && s(h, "text") == "2 pointers"),
+            "{t}"
+        );
+        assert!(!rows(&ask(&mut w, r#"{"do":"search","what":"tables"}"#))
+            .iter()
+            .any(|h| s(h, "addr") == at));
+    }
+
+    #[test]
     fn searches_by_pattern_range_and_shape() {
         let mut w = Workbench::open("types", TYPES, None).unwrap();
         let r = ask(

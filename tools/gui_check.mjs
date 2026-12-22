@@ -837,7 +837,7 @@ scenario("pseudo.actions", async (p) => {
 
 scenario("windows.more", async (p) => {
   await openFile(p, "types_x64.o", "announce");
-  for (const [id, pane, has] of [["p.problems", "problems", "Problems"], ["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "call graph"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
+  for (const [id, pane, has] of [["p.problems", "problems", "Problems"], ["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "announce"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
     await p.command(id);
     await p.wait(`document.getElementById('pane-${pane}').textContent.includes(${JSON.stringify(has)})`);
   }
@@ -864,6 +864,7 @@ scenario("patches.more", async (p) => {
   await p.command("p.patches");
   await p.wait("document.getElementById('pane-patches').innerText.includes('9090')");
   await p.command("exportDif");
+  await p.wait("document.getElementById('status').textContent.includes('.dif')");
   await p.click("#pane-patches button", "Revert");
   await p.wait("document.getElementById('save').hidden");
 });
@@ -945,8 +946,10 @@ scenario("jumps", async (p) => {
   await p.wait("document.querySelector('dialog[open] .chooser button')");
   await p.click("dialog[open] .chooser button", "main");
   await p.wait("document.getElementById('name').textContent === 'main'");
+  // File offset 0x80 is helper's first byte.
   await p.command("jumpOffset");
-  await p.answer("0x40");
+  await p.answer("0x80");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
   await gotoFn(p, "main");
   await pickRow(p, "400000");
   await p.command("nextCode");
@@ -998,10 +1001,16 @@ scenario("listing.options", async (p) => {
   await p.command("syncViews");
   await pickRow(p, "40002a");
   // The graph: laid out again, fitted, an overview, and saved.
+  await p.js("window.repxGraph(2)");
   await p.command("relayout");
+  await p.wait("window.repxGraph().z === 1 && window.repxGraph().nodes > 0");
+  await p.js("window.repxGraph(2)");
   await p.command("fitGraph");
+  await p.wait("window.repxGraph().z <= 1");
   await p.command("graphOverview");
+  assert(await p.js("window.repxGraph().overview"), "the overview is on");
   await p.command("graphImage");
+  await p.wait("document.getElementById('status').textContent.includes('graph.png')");
   await p.command("graphOverview");
   await p.command("read");
 });
@@ -1018,9 +1027,19 @@ scenario("bytes.options", async (p) => {
   await p.command("hexW16");
   await p.command("hexDwords");
   await p.wait("document.querySelector('#hex .row').querySelectorAll('[data-k]').length === 4 + 16");
-  for (const id of ["hexWords", "hexQwords", "hexFloats", "hexBytes"]) await p.command(id);
-  assert((await cells()) === 32, "bytes again");
-  for (const id of ["hexLatin1", "hexUtf16", "hexEbcdic", "hexAscii"]) await p.command(id);
+  for (const [id, n] of [["hexWords", 8 + 16], ["hexQwords", 2 + 16], ["hexFloats", 4 + 16], ["hexBytes", 32]]) {
+    await p.command(id);
+    await p.wait(`document.querySelector('#hex .row').querySelectorAll('[data-k]').length === ${n}`);
+  }
+  // main starts 55 48 89 e5: Latin-1 has å, EBCDIC reads 0x89 as i, UTF-16 one cell a pair.
+  const text = () => p.js("[...document.querySelector('#hex .row').querySelectorAll('[data-k]')].slice(16).map((s) => s.textContent).join('')");
+  await p.command("hexLatin1");
+  assert((await text()).includes("å"), "Latin-1");
+  await p.command("hexEbcdic");
+  assert((await text()).startsWith("..i"), "EBCDIC");
+  await p.command("hexUtf16");
+  await p.wait("document.querySelector('#hex .row').querySelectorAll('[data-k]').length === 16 + 8");
+  await p.command("hexAscii");
   // Typed over in place: 55 becomes 90.
   await p.command("hexEdit");
   await p.js("document.querySelector('#hex .row [data-k]').click(); document.getElementById('hex').focus()");
@@ -1068,6 +1087,7 @@ scenario("selection", async (p) => {
   await p.wait("document.querySelectorAll('#listing .row.ranged').length === 3");
   await p.press("Alt L");
   await p.command("selectFunc");
+  await p.wait("document.querySelectorAll('#listing .row.ranged').length === document.querySelectorAll('#listing .row .m').length");
   await p.command("selectNone");
 });
 
