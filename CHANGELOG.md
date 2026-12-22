@@ -4,6 +4,10 @@
 
 ### Added
 
+- A new README: an animated banner for light and dark, a video of the workspace
+  and the debugger at work, and pictures of every part of it. tools/tour.mjs makes
+  all of them from repX itself, on tools/beacon.c, so they can be made again.
+
 - Phase 1 is finished: the Relocations window lists every relocation at the
   program's own addresses, filtered as you type, each going to its code.
 

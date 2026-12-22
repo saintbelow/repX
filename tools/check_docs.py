@@ -10,8 +10,10 @@ help_text = open("crates/repx-cli/src/main.rs", encoding="utf-8").read()
 commands = set(re.findall(r'^ {8}"([a-z]+)"', help_text, re.M)) | set(re.findall(r'\| "([a-z]+)"', help_text))
 bad = []
 for f in files:
-    level, fence = 0, None
     lines = open(f, encoding="utf-8").read().split("\n")
+    # A file that opens with an HTML title block, as a README's banner does,
+    # has its first-level heading there.
+    level, fence = (1 if lines and lines[0].startswith("<") else 0), None
     for n, line in enumerate(lines, 1):
         say = lambda m: bad.append(f"{f}:{n}: {m}")
         if line != line.rstrip():
