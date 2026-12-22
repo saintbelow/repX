@@ -2253,85 +2253,139 @@ export const FEATURES = [
 {
 "area": "formats",
 "name": "ELF dynamic section",
-"phase": 2,
-"m": ""
+"test": "elf_dynamic_section",
+"m": "readelf -d"
 },
 {
 "area": "formats",
 "name": "ELF symbol versions",
-"phase": 2,
+"test": "elf_symbol_versions",
+"m": "readelf -V"
+},
+{
+"area": "formats",
+"name": "ELF GNU hash table, every lookup checked",
+"test": "elf_gnu_hash_table",
 "m": ""
 },
 {
 "area": "formats",
-"name": "ELF GNU hash table",
-"phase": 2,
+"name": "ELF System V hash table, every lookup checked",
+"test": "elf_sysv_hash_table",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF hash functions",
+"test": "elf_hash_functions_match_their_references",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF notes: build id, ABI tag, properties",
-"phase": 2,
-"m": ""
+"test": "elf_notes_build_id_abi_tag_properties",
+"m": "readelf -n"
 },
 {
 "area": "formats",
 "name": "ELF relocations for x86-64",
-"phase": 2,
-"m": ""
+"test": "elf_relocations_x86_64",
+"m": "readelf -r"
 },
 {
 "area": "formats",
 "name": "ELF relocations for AArch64",
-"phase": 2,
+"test": "elf_relocations_aarch64",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for i386",
-"phase": 2,
+"test": "elf_relocations_i386",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for ARM",
-"phase": 2,
+"test": "elf_relocations_arm",
 "m": ""
 },
 {
 "area": "formats",
-"name": "ELF relocations for MIPS",
-"phase": 2,
+"name": "ELF relocations for MIPS, MIPS64's three types an entry included",
+"test": "elf_relocations_mips",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for RISC-V",
-"phase": 2,
+"test": "elf_relocations_riscv",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF relocation type names per psABI",
+"test": "relocation_names_per_psabi",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF .init_array and .fini_array",
-"phase": 2,
+"test": "elf_init_and_fini_arrays",
 "m": ""
 },
 {
 "area": "formats",
-"name": "ELF .eh_frame and .eh_frame_hdr",
-"phase": 2,
+"name": "ELF .eh_frame: CIEs, FDEs and CFA rules per address",
+"test": "elf_eh_frame_cfa_rules",
+"m": "llvm-dwarfdump --eh-frame"
+},
+{
+"area": "formats",
+"name": "ELF .eh_frame_hdr search table checked",
+"test": "elf_eh_frame_hdr_table",
 "m": ""
+},
+{
+"area": "formats",
+"name": "CFA programs with remembered state",
+"test": "cfa_program_with_remember_and_restore",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ARM exception index (.ARM.exidx) and EHABI unwind opcodes",
+"test": "elf_arm_exception_index",
+"m": "readelf -u"
 },
 {
 "area": "formats",
 "name": "ELF core dumps",
-"phase": 2,
-"m": ""
+"test": "elf_core_dump_registers_and_files",
+"m": "gdb core files"
 },
 {
 "area": "formats",
 "name": "Linux kernel modules (.ko)",
-"phase": 2,
+"test": "elf_kernel_module_info",
+"m": "modinfo"
+},
+{
+"area": "formats",
+"name": "ELF headers of seven CPUs",
+"test": "elf_headers_of_every_target",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF shared objects hostile input read safely",
+"test": "elf_hostile_shared_objects",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF objects, cores and modules hostile input read safely",
+"test": "elf_hostile_objects_cores_and_modules",
 "m": ""
 },
 {

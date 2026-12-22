@@ -15,11 +15,13 @@ use core::fmt::Write as _;
 
 pub mod android;
 pub mod axml;
+pub mod cfi;
 pub mod der;
 pub mod dex;
 pub mod dotnet;
 pub mod dyld_cache;
 pub mod elf;
+pub mod elf_reloc;
 pub mod firmware;
 pub mod java;
 pub mod macho;
@@ -300,7 +302,6 @@ pub(crate) fn le64(b: &[u8], o: usize) -> Option<u64> {
         b.get(o..o.checked_add(8)?)?.try_into().ok()?,
     ))
 }
-#[allow(dead_code)] // used by the readers still to come
 pub(crate) fn be16(b: &[u8], o: usize) -> Option<u16> {
     Some(u16::from_be_bytes(
         b.get(o..o.checked_add(2)?)?.try_into().ok()?,
@@ -311,7 +312,6 @@ pub(crate) fn be32(b: &[u8], o: usize) -> Option<u32> {
         b.get(o..o.checked_add(4)?)?.try_into().ok()?,
     ))
 }
-#[allow(dead_code)] // used by the readers still to come
 pub(crate) fn be64(b: &[u8], o: usize) -> Option<u64> {
     Some(u64::from_be_bytes(
         b.get(o..o.checked_add(8)?)?.try_into().ok()?,
@@ -419,7 +419,6 @@ pub(crate) fn uleb(b: &[u8], at: &mut usize) -> Option<u64> {
 }
 
 /// Signed LEB128.
-#[allow(dead_code)] // used by the readers still to come
 pub(crate) fn sleb(b: &[u8], at: &mut usize) -> Option<i64> {
     let mut v = 0i64;
     let mut shift = 0u32;

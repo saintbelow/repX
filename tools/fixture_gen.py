@@ -228,7 +228,49 @@ def pe_post(src, dst, signed):
     pe.checksum()
     open(dst, "wb").write(pe.b)
 
+# ---- ELF core dumps ----
+
+def note(name, kind, desc):
+    n = name.encode() + b"\0"
+    pad = lambda b: b + b"\0" * ((4 - len(b) % 4) % 4)
+    return struct.pack("<III", len(n), len(desc), kind) + pad(n) + pad(desc)
+
+def make_core(arch, path):
+    """A Linux core dump of a process that crashed: registers, the program's
+    name, its auxiliary vector, the files it had mapped, and some stack."""
+    machine = {"x86_64": 62, "aarch64": 183}[arch]
+    pid = 4242
+    head = struct.pack("<iiihxxQQIIII", 11, 0, 0, 11, 0, 0, pid, 1, pid, pid) + b"\0" * 64
+    if arch == "x86_64":
+        names = "r15 r14 r13 r12 rbp rbx r11 r10 r9 r8 rax rcx rdx rsi rdi orig_rax rip cs eflags rsp ss fs_base gs_base ds es fs gs".split()
+        vals = {"rip": 0x401136, "rsp": 0x7ffd0010, "rbp": 0x7ffd0030, "rax": 0xdeadbeef, "rdi": 0x1, "cs": 0x33, "ss": 0x2b, "eflags": 0x10246}
+    else:
+        names = [f"x{i}" for i in range(31)] + ["sp", "pc", "pstate"]
+        vals = {"pc": 0x401136, "sp": 0x7ffd0010, "x29": 0x7ffd0030, "x30": 0x401100, "x0": 0xdeadbeef, "pstate": 0x60000000}
+    regs = b"".join(struct.pack("<Q", vals.get(n, 0x1000 + i)) for i, n in enumerate(names))
+    prstatus = head + regs + struct.pack("<I", 1) + b"\0" * 4
+    prpsinfo = struct.pack("<bcbbxxxxQIIiiii16s80s", 0, b"R", 0, 0, 0x400600, 1000, 1000, pid, 1, pid, pid, b"crashme", b"./crashme --now")
+    auxv = b"".join(struct.pack("<QQ", k, v) for k, v in [(3, 0x400040), (6, 4096), (9, 0x401020), (31, 0x7ffd0f00), (0, 0)])
+    files = [(0x400000, 0x401000, 0, "/usr/bin/crashme"), (0x7f0000000000, 0x7f0000002000, 1, "/usr/lib/libc.so.6")]
+    nt_file = struct.pack("<QQ", len(files), 4096) + b"".join(struct.pack("<QQQ", a, b, c) for a, b, c, _ in files)
+    nt_file += b"".join(n.encode() + b"\0" for *_, n in files)
+    notes = note("CORE", 1, prstatus) + note("CORE", 3, prpsinfo) + note("CORE", 6, auxv) + note("CORE", 0x46494c45, nt_file)
+    stack = bytes(range(256))
+    phnum = 3
+    notes_off = 64 + 56 * phnum
+    stack_off = notes_off + len(notes)
+    stack_off += (-stack_off) % 16
+    ph = struct.pack("<IIQQQQQQ", 4, 0, notes_off, 0, 0, len(notes), 0, 4)
+    ph += struct.pack("<IIQQQQQQ", 1, 5, stack_off, 0x400000, 0, 0, 0x1000, 0x1000)
+    ph += struct.pack("<IIQQQQQQ", 1, 6, stack_off, 0x7ffd0000, 0, len(stack), 0x1000, 0x1000)
+    ehdr = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\0" * 8
+    ehdr += struct.pack("<HHIQQQIHHHHHH", 4, machine, 1, 0, 64, 0, 0, 64, 56, phnum, 0, 0, 0)
+    out = ehdr + ph + notes
+    out += b"\0" * (stack_off - len(out)) + stack
+    open(path, "wb").write(out)
+
 COMMANDS = {
+    "elf-core": lambda a: make_core(a[0], a[1]),
     "ico": lambda a: make_ico(a[0]),
     "bmp": lambda a: make_bmp(a[0]),
     "rich-stub": lambda a: make_rich_stub(a[0]),

@@ -42,11 +42,38 @@ pe() {
   $GEN pe-post pe_full-x86.dll "$OUT/pe_full_x86.dll"
 }
 
+elf() {
+  cd "$TMP"
+  cp "$SRC"/elf_* "$SRC"/kmod.c .
+  for t in x86_64 aarch64 i386 arm mips mips64el riscv64; do
+    flags= hash=both
+    case $t in
+      x86_64) triple=x86_64-linux-gnu flags=-fcf-protection=full ;;
+      aarch64) triple=aarch64-linux-gnu flags=-mbranch-protection=standard ;;
+      i386) triple=i386-linux-gnu ;;
+      arm) triple=armv7a-linux-gnueabihf ;;
+      mips) triple=mips-linux-gnu hash=sysv ;;
+      mips64el) triple=mips64el-linux-gnuabi64 hash=sysv ;;
+      riscv64) triple=riscv64-linux-gnu ;;
+    esac
+    mkdir -p $t
+    "$CLANG" --target=$triple $flags -O1 -fPIC -funwind-tables -c elf_lib.c -o $t/elf_lib.o
+    "$CLANG" --target=$triple $flags -O1 -fPIC -c elf_dep.c -o $t/dep.o
+    ./ld.lld -shared -soname libdep.so --version-script elf_dep.map $t/dep.o -o $t/libdep.so
+    ./ld.lld -shared -soname librepx.so.1 --version-script elf_lib.map --hash-style=$hash --build-id=sha1 \
+      --eh-frame-hdr -z now -z max-page-size=4096 -rpath '$ORIGIN' $t/elf_lib.o $t/libdep.so -o "$OUT/elf_lib_$t.so"
+    cp $t/elf_lib.o "$OUT/elf_lib_$t.o"
+  done
+  "$CLANG" --target=x86_64-linux-gnu -O1 -c kmod.c -o "$OUT/kmod_x86_64.ko"
+  $GEN elf-core x86_64 "$OUT/core_x86_64"
+  $GEN elf-core aarch64 "$OUT/core_aarch64"
+}
+
 dotnet() {
   python3 "$ROOT/tools/make_dotnet.py" "$OUT/hello_dotnet.exe"
 }
 
-for family in ${@:-pe dotnet}; do
+for family in ${@:-pe dotnet elf}; do
   echo "== $family"
   $family
 done

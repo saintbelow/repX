@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**379 ready, 384 planned so far, toward 10,000.**
+**402 ready, 370 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
-| Formats and structures | 71 | 39 | 1200 |
+| Formats and structures | 94 | 25 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **379** | **384** | **10,000** |
+| **All** | **402** | **370** | **10,000** |
 
 ## Commands and actions
 
@@ -540,20 +540,29 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | .NET IL disassembler | ready | ILSpy; ildasm |
 | .NET IL opcode table and compressed integers | ready |  |
 | .NET hostile input read safely | ready |  |
-| ELF dynamic section | phase 2 |  |
-| ELF symbol versions | phase 2 |  |
-| ELF GNU hash table | phase 2 |  |
-| ELF notes: build id, ABI tag, properties | phase 2 |  |
-| ELF relocations for x86-64 | phase 2 |  |
-| ELF relocations for AArch64 | phase 2 |  |
-| ELF relocations for i386 | phase 2 |  |
-| ELF relocations for ARM | phase 2 |  |
-| ELF relocations for MIPS | phase 2 |  |
-| ELF relocations for RISC-V | phase 2 |  |
-| ELF .init_array and .fini_array | phase 2 |  |
-| ELF .eh_frame and .eh_frame_hdr | phase 2 |  |
-| ELF core dumps | phase 2 |  |
-| Linux kernel modules (.ko) | phase 2 |  |
+| ELF dynamic section | ready | readelf -d |
+| ELF symbol versions | ready | readelf -V |
+| ELF GNU hash table, every lookup checked | ready |  |
+| ELF System V hash table, every lookup checked | ready |  |
+| ELF hash functions | ready |  |
+| ELF notes: build id, ABI tag, properties | ready | readelf -n |
+| ELF relocations for x86-64 | ready | readelf -r |
+| ELF relocations for AArch64 | ready |  |
+| ELF relocations for i386 | ready |  |
+| ELF relocations for ARM | ready |  |
+| ELF relocations for MIPS, MIPS64's three types an entry included | ready |  |
+| ELF relocations for RISC-V | ready |  |
+| ELF relocation type names per psABI | ready |  |
+| ELF .init_array and .fini_array | ready |  |
+| ELF .eh_frame: CIEs, FDEs and CFA rules per address | ready | llvm-dwarfdump --eh-frame |
+| ELF .eh_frame_hdr search table checked | ready |  |
+| CFA programs with remembered state | ready |  |
+| ARM exception index (.ARM.exidx) and EHABI unwind opcodes | ready | readelf -u |
+| ELF core dumps | ready | gdb core files |
+| Linux kernel modules (.ko) | ready | modinfo |
+| ELF headers of seven CPUs | ready |  |
+| ELF shared objects hostile input read safely | ready |  |
+| ELF objects, cores and modules hostile input read safely | ready |  |
 | Mach-O chained fixups | phase 2 |  |
 | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 2 |  |
 | Mach-O export trie | phase 2 |  |
