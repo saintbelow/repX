@@ -154,19 +154,24 @@ formats | Linux kernel modules (.ko) | test:elf_kernel_module_info | modinfo
 formats | ELF headers of seven CPUs | test:elf_headers_of_every_target |
 formats | ELF shared objects hostile input read safely | test:elf_hostile_shared_objects |
 formats | ELF objects, cores and modules hostile input read safely | test:elf_hostile_objects_cores_and_modules |
+formats | Mach-O load commands | test:macho_load_commands | otool -l
+formats | Mach-O chained fixups | test:macho_chained_fixups | dyld_info -fixups
+formats | Mach-O chained pointer formats | test:chained_pointer_formats_decode |
+formats | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | test:macho_dyld_info_opcodes | llvm-objdump --bind
+formats | Mach-O export trie | test:macho_export_trie | dyld_info -exports
+formats | Mach-O function starts | test:macho_function_starts | dyld_info -function_starts
+formats | Mach-O data in code | test:macho_data_in_code |
+formats | Mach-O entitlements | test:macho_entitlements | codesign -d --entitlements
+formats | Mach-O code directory hashes | test:macho_code_directory_hashes | codesign -dvvv
+formats | Mach-O Objective-C classes and methods | test:macho_objc_classes_and_methods | class-dump
+formats | Mach-O Objective-C selectors and protocols | test:macho_objc_selectors_and_protocols | otool -oV
+formats | Mach-O Swift metadata | test:macho_swift_types | swift-reflection-dump
+formats | dyld shared cache | test:dyld_shared_cache_images | dyld_shared_cache_util -list
+formats | dyld shared cache: extract an image | test:dyld_shared_cache_extracts_an_image | dyld_shared_cache_util -extract
+formats | Mach-O hostile input read safely | test:macho_hostile_input_never_panics |
+formats | Swift metadata and dyld caches hostile input read safely | test:macho_swift_and_cache_hostile_input_never_panics |
 
 # ---- formats: planned (phase 3) ----
-formats | Mach-O chained fixups | phase 2 |
-formats | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 2 |
-formats | Mach-O export trie | phase 2 |
-formats | Mach-O function starts | phase 2 |
-formats | Mach-O data in code | phase 2 |
-formats | Mach-O entitlements | phase 2 |
-formats | Mach-O code directory hashes | phase 2 |
-formats | Mach-O Objective-C classes and methods | phase 2 |
-formats | Mach-O Objective-C selectors and protocols | phase 2 |
-formats | Mach-O Swift metadata | phase 2 |
-formats | dyld shared cache | phase 2 |
 formats | Java class files | phase 2 | JADX
 formats | Android DEX | phase 2 | JADX
 formats | Android APK manifest (binary XML) | phase 2 |

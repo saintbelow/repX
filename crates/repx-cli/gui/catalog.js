@@ -2390,68 +2390,98 @@ export const FEATURES = [
 },
 {
 "area": "formats",
+"name": "Mach-O load commands",
+"test": "macho_load_commands",
+"m": "otool -l"
+},
+{
+"area": "formats",
 "name": "Mach-O chained fixups",
-"phase": 2,
+"test": "macho_chained_fixups",
+"m": "dyld_info -fixups"
+},
+{
+"area": "formats",
+"name": "Mach-O chained pointer formats",
+"test": "chained_pointer_formats_decode",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O dyld info opcodes (rebase, bind, lazy, weak)",
-"phase": 2,
-"m": ""
+"test": "macho_dyld_info_opcodes",
+"m": "llvm-objdump --bind"
 },
 {
 "area": "formats",
 "name": "Mach-O export trie",
-"phase": 2,
-"m": ""
+"test": "macho_export_trie",
+"m": "dyld_info -exports"
 },
 {
 "area": "formats",
 "name": "Mach-O function starts",
-"phase": 2,
-"m": ""
+"test": "macho_function_starts",
+"m": "dyld_info -function_starts"
 },
 {
 "area": "formats",
 "name": "Mach-O data in code",
-"phase": 2,
+"test": "macho_data_in_code",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O entitlements",
-"phase": 2,
-"m": ""
+"test": "macho_entitlements",
+"m": "codesign -d --entitlements"
 },
 {
 "area": "formats",
 "name": "Mach-O code directory hashes",
-"phase": 2,
-"m": ""
+"test": "macho_code_directory_hashes",
+"m": "codesign -dvvv"
 },
 {
 "area": "formats",
 "name": "Mach-O Objective-C classes and methods",
-"phase": 2,
-"m": ""
+"test": "macho_objc_classes_and_methods",
+"m": "class-dump"
 },
 {
 "area": "formats",
 "name": "Mach-O Objective-C selectors and protocols",
-"phase": 2,
-"m": ""
+"test": "macho_objc_selectors_and_protocols",
+"m": "otool -oV"
 },
 {
 "area": "formats",
 "name": "Mach-O Swift metadata",
-"phase": 2,
-"m": ""
+"test": "macho_swift_types",
+"m": "swift-reflection-dump"
 },
 {
 "area": "formats",
 "name": "dyld shared cache",
-"phase": 2,
+"test": "dyld_shared_cache_images",
+"m": "dyld_shared_cache_util -list"
+},
+{
+"area": "formats",
+"name": "dyld shared cache: extract an image",
+"test": "dyld_shared_cache_extracts_an_image",
+"m": "dyld_shared_cache_util -extract"
+},
+{
+"area": "formats",
+"name": "Mach-O hostile input read safely",
+"test": "macho_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Swift metadata and dyld caches hostile input read safely",
+"test": "macho_swift_and_cache_hostile_input_never_panics",
 "m": ""
 },
 {

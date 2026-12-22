@@ -69,11 +69,35 @@ elf() {
   $GEN elf-core aarch64 "$OUT/core_aarch64"
 }
 
+macho() {
+  cd "$TMP"
+  cp "$SRC"/macho_* "$SRC"/entitlements.plist .
+  # Apple's clang and linker: chained fixups on arm64, dyld info on old x86-64.
+  xcrun clang -arch arm64 -mmacosx-version-min=13.0 -fobjc-arc -O1 -framework Foundation \
+    macho_objc.m macho_dic_arm64.s -o objc_arm64
+  codesign -s - -f --entitlements entitlements.plist objc_arm64
+  cp objc_arm64 "$OUT/macho_objc_arm64"
+  # What Apple's own tool says, for the tests to compare with.
+  xcrun dyld_info -fixups objc_arm64 > "$OUT/macho_objc_arm64.fixups.txt"
+  xcrun clang++ -arch x86_64 -mmacosx-version-min=10.14 -O1 macho_dyld.cpp macho_dic_x64.s -o dyld_x64
+  cp dyld_x64 "$OUT/macho_dyld_x86_64"
+  xcrun dyld_info -fixups dyld_x64 > "$OUT/macho_dyld_x86_64.fixups.txt"
+  xcrun swiftc -O -target arm64-apple-macosx13.0 -module-name RXShapes macho_swift.swift -o swift_arm64
+  cp swift_arm64 "$OUT/macho_swift_arm64"
+  cp "$SRC"/cache_*.c .
+  xcrun clang -arch x86_64 -mmacosx-version-min=10.14 -O1 -dynamiclib -install_name /usr/lib/libRXOne.dylib \
+    cache_one.c -o libRXOne.dylib
+  xcrun clang -arch x86_64 -mmacosx-version-min=10.14 -O1 -dynamiclib -install_name /usr/lib/libRXTwo.dylib \
+    cache_two.c libRXOne.dylib -o libRXTwo.dylib
+  cp libRXOne.dylib "$OUT/cache_libRXOne.dylib"
+  $GEN dyld-cache "$OUT/dyld_cache_x86_64" libRXOne.dylib libRXTwo.dylib
+}
+
 dotnet() {
   python3 "$ROOT/tools/make_dotnet.py" "$OUT/hello_dotnet.exe"
 }
 
-for family in ${@:-pe dotnet elf}; do
+for family in ${@:-pe dotnet elf macho}; do
   echo "== $family"
   $family
 done

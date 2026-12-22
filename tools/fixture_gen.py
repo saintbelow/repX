@@ -269,7 +269,136 @@ def make_core(arch, path):
     out += b"\0" * (stack_off - len(out)) + stack
     open(path, "wb").write(out)
 
+# ---- dyld shared cache ----
+
+def macho_segments(b):
+    """(load commands, segments) of a thin 64-bit little-endian Mach-O."""
+    ncmds, = struct.unpack_from("<I", b, 16)
+    at, cmds, segs = 32, [], []
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", b, at)
+        cmds.append((cmd, at, size))
+        if cmd == 0x19:
+            name = b[at + 8:at + 24].rstrip(b"\0").decode()
+            vmaddr, vmsize, fileoff, filesize = struct.unpack_from("<QQQQ", b, at + 24)
+            segs.append(dict(name=name, at=at, vmaddr=vmaddr, vmsize=vmsize, fileoff=fileoff, filesize=filesize))
+        at += size
+    return cmds, segs
+
+LINKEDIT_CMDS = {0x1d, 0x1e, 0x26, 0x29, 0x2b, 0x2e, 0x80000033, 0x80000034}
+
+def relocate(b, cmds, segs, seg_vm, seg_off, flag):
+    """Rewrite load commands for new segment addresses and file offsets."""
+    b = bytearray(b)
+    old = {s["name"]: s for s in segs}
+    le_old = old["__LINKEDIT"]["fileoff"]
+    le_new = seg_off["__LINKEDIT"]
+    shift = lambda o: o - le_old + le_new if o else 0
+    for cmd, at, size in cmds:
+        if cmd == 0x19:
+            name = b[at + 8:at + 24].rstrip(b"\0").decode()
+            s = old[name]
+            struct.pack_into("<QQQQ", b, at + 24, seg_vm[name], s["vmsize"], seg_off[name], s["filesize"])
+            nsects, = struct.unpack_from("<I", b, at + 64)
+            for k in range(nsects):
+                o = at + 72 + 80 * k
+                addr, = struct.unpack_from("<Q", b, o + 32)
+                struct.pack_into("<Q", b, o + 32, addr - s["vmaddr"] + seg_vm[name])
+                off, = struct.unpack_from("<I", b, o + 48)
+                if off:
+                    struct.pack_into("<I", b, o + 48, off - s["fileoff"] + seg_off[name])
+        elif cmd == 2:
+            symoff, nsyms, stroff, strsize = struct.unpack_from("<IIII", b, at + 8)
+            struct.pack_into("<II", b, at + 8, shift(symoff), nsyms)
+            struct.pack_into("<I", b, at + 16, shift(stroff))
+        elif cmd == 0xb:
+            for k in (32, 40, 48, 56, 64, 72):
+                o, = struct.unpack_from("<I", b, at + k)
+                struct.pack_into("<I", b, at + k, shift(o))
+        elif cmd in (0x22, 0x80000022):
+            for k in (8, 16, 24, 32, 40):
+                o, = struct.unpack_from("<I", b, at + k)
+                struct.pack_into("<I", b, at + k, shift(o))
+        elif cmd in LINKEDIT_CMDS:
+            o, = struct.unpack_from("<I", b, at + 8)
+            struct.pack_into("<I", b, at + 8, shift(o))
+    flags, = struct.unpack_from("<I", b, 24)
+    struct.pack_into("<I", b, 24, flags ^ flag)
+    return bytes(b)
+
+def make_dyld_cache(out, images):
+    """A small dyld shared cache: a header, three mappings (text, data and
+    link-edit, as real caches group them) and the images' paths. Segments are
+    moved, not relinked: the code is as the linker left it."""
+    base, page = 0x7ff800000000, 0x1000
+    imgs = []
+    for path in images:
+        b = open(path, "rb").read()
+        cmds, segs = macho_segments(b)
+        name = None
+        for cmd, at, size in cmds:
+            if cmd == 0xd:
+                o, = struct.unpack_from("<I", b, at + 8)
+                name = b[at + o:at + size].split(b"\0")[0].decode()
+        imgs.append(dict(b=b, cmds=cmds, segs=segs, path=name or path))
+    head = 0x200
+    mappings_at, images_at = head, head + 3 * 32
+    paths_at = images_at + 32 * len(imgs)
+    paths = b""
+    for im in imgs:
+        im["path_off"] = paths_at + len(paths)
+        paths += im["path"].encode() + b"\0"
+    file_at = (paths_at + len(paths) + page - 1) // page * page
+    groups = [("__TEXT", 5), ("__DATA", 3), ("__LINKEDIT", 1)]
+    body, mappings = bytearray(), []
+    vm = base
+    for kind, prot in groups:
+        start_vm, start_off = vm, file_at + len(body)
+        for im in imgs:
+            for s in im["segs"]:
+                group = s["name"] if s["name"] in ("__TEXT", "__LINKEDIT") else "__DATA"
+                if group != kind:
+                    continue
+                s["new_vm"], s["new_off"] = vm, file_at + len(body)
+                body += im["b"][s["fileoff"]:s["fileoff"] + s["filesize"]]
+                body += b"\0" * (-len(body) % page)
+                vm += (max(s["vmsize"], s["filesize"]) + page - 1) // page * page
+        mappings.append((start_vm, vm - start_vm, start_off, prot, prot))
+    out_b = bytearray(file_at) + body
+    for im in imgs:
+        seg_vm = {s["name"]: s["new_vm"] for s in im["segs"] if "new_vm" in s}
+        seg_off = {s["name"]: s["new_off"] for s in im["segs"] if "new_off" in s}
+        text = next(s for s in im["segs"] if s["name"] == "__TEXT")
+        hdr = relocate(im["b"][:text["filesize"]], im["cmds"], im["segs"], seg_vm, seg_off, 0x80000000)
+        out_b[text["new_off"]:text["new_off"] + len(hdr)] = hdr
+        # Symbols defined in a section move with their segment.
+        le = next(s for s in im["segs"] if s["name"] == "__LINKEDIT")
+        for cmd, at, size in im["cmds"]:
+            if cmd != 2:
+                continue
+            symoff, nsyms = struct.unpack_from("<II", im["b"], at + 8)
+            for k in range(nsyms):
+                o = symoff - le["fileoff"] + le["new_off"] + 16 * k
+                n_type = out_b[o + 4]
+                value, = struct.unpack_from("<Q", out_b, o + 8)
+                if n_type & 0x0e == 0x0e:
+                    seg = next(s for s in im["segs"] if s["vmaddr"] <= value < s["vmaddr"] + max(s["vmsize"], 1))
+                    struct.pack_into("<Q", out_b, o + 8, value - seg["vmaddr"] + seg["new_vm"])
+    struct.pack_into("<16sIIII", out_b, 0, b"dyld_v1  x86_64", mappings_at, 3, images_at, len(imgs))
+    struct.pack_into("<16s", out_b, 0x58, bytes(range(0xa0, 0xb0)))
+    struct.pack_into("<II", out_b, 0xd8, 1, 0)
+    struct.pack_into("<QQ", out_b, 0xe0, base, vm - base)
+    struct.pack_into("<II", out_b, 0x1c0, images_at, len(imgs))
+    for k, m in enumerate(mappings):
+        struct.pack_into("<QQQII", out_b, mappings_at + 32 * k, *m)
+    for k, im in enumerate(imgs):
+        text = next(s for s in im["segs"] if s["name"] == "__TEXT")
+        struct.pack_into("<QQQII", out_b, images_at + 32 * k, text["new_vm"], 0x5f000000 + k, 1000 + k, im["path_off"], 0)
+    out_b[paths_at:paths_at + len(paths)] = paths
+    open(out, "wb").write(out_b)
+
 COMMANDS = {
+    "dyld-cache": lambda a: make_dyld_cache(a[0], a[1:]),
     "elf-core": lambda a: make_core(a[0], a[1]),
     "ico": lambda a: make_ico(a[0]),
     "bmp": lambda a: make_bmp(a[0]),

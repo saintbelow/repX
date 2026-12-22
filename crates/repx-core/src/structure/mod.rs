@@ -26,6 +26,7 @@ pub mod firmware;
 pub mod java;
 pub mod macho;
 pub mod minidump;
+pub mod objc;
 pub mod pe;
 pub mod png;
 pub mod resources;

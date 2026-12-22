@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**402 ready, 370 planned so far, toward 10,000.**
+**418 ready, 359 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
-| Formats and structures | 94 | 25 | 1200 |
+| Formats and structures | 110 | 14 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **402** | **370** | **10,000** |
+| **All** | **418** | **359** | **10,000** |
 
 ## Commands and actions
 
@@ -563,17 +563,22 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | ELF headers of seven CPUs | ready |  |
 | ELF shared objects hostile input read safely | ready |  |
 | ELF objects, cores and modules hostile input read safely | ready |  |
-| Mach-O chained fixups | phase 2 |  |
-| Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 2 |  |
-| Mach-O export trie | phase 2 |  |
-| Mach-O function starts | phase 2 |  |
-| Mach-O data in code | phase 2 |  |
-| Mach-O entitlements | phase 2 |  |
-| Mach-O code directory hashes | phase 2 |  |
-| Mach-O Objective-C classes and methods | phase 2 |  |
-| Mach-O Objective-C selectors and protocols | phase 2 |  |
-| Mach-O Swift metadata | phase 2 |  |
-| dyld shared cache | phase 2 |  |
+| Mach-O load commands | ready | otool -l |
+| Mach-O chained fixups | ready | dyld_info -fixups |
+| Mach-O chained pointer formats | ready |  |
+| Mach-O dyld info opcodes (rebase, bind, lazy, weak) | ready | llvm-objdump --bind |
+| Mach-O export trie | ready | dyld_info -exports |
+| Mach-O function starts | ready | dyld_info -function_starts |
+| Mach-O data in code | ready |  |
+| Mach-O entitlements | ready | codesign -d --entitlements |
+| Mach-O code directory hashes | ready | codesign -dvvv |
+| Mach-O Objective-C classes and methods | ready | class-dump |
+| Mach-O Objective-C selectors and protocols | ready | otool -oV |
+| Mach-O Swift metadata | ready | swift-reflection-dump |
+| dyld shared cache | ready | dyld_shared_cache_util -list |
+| dyld shared cache: extract an image | ready | dyld_shared_cache_util -extract |
+| Mach-O hostile input read safely | ready |  |
+| Swift metadata and dyld caches hostile input read safely | ready |  |
 | Java class files | phase 2 | JADX |
 | Android DEX | phase 2 | JADX |
 | Android APK manifest (binary XML) | phase 2 |  |
