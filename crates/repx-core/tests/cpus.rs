@@ -527,6 +527,43 @@ fn sparc(m: &str) -> String {
     m
 }
 
+// AVR: Ghidra prints the instruction a mnemonic is an alias of (`clr` is
+// `eor r,r`, `breq` is `brbs` on Z).
+const AVR: &[(&str, &str)] = &[
+    ("rol", "adc"),
+    ("lsl", "add"),
+    ("clr", "eor"),
+    ("tst", "and"),
+    ("ser", "ldi"),
+    ("ldi", "ser"),
+    ("std", "st"),
+    ("ldd", "ld"),
+    ("breq", "brbs"),
+    ("brne", "brbc"),
+    ("brcs", "brbs"),
+    ("brcc", "brbc"),
+    ("brlo", "brbs"),
+    ("brsh", "brbc"),
+    ("brmi", "brbs"),
+    ("brpl", "brbc"),
+    ("brlt", "brbs"),
+    ("brge", "brbc"),
+    ("brvs", "brbs"),
+    ("brvc", "brbc"),
+    ("brhs", "brbs"),
+    ("brhc", "brbc"),
+    ("brts", "brbs"),
+    ("brtc", "brbc"),
+    ("brie", "brbs"),
+    ("brid", "brbc"),
+    ("sec", "bset"),
+    ("clc", "bclr"),
+    ("sei", "bset"),
+    ("cli", "bclr"),
+    ("sbr", "ori"),
+    ("cbr", "andi"),
+];
+
 #[test]
 fn sleigh_arm_le() {
     llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
@@ -585,6 +622,21 @@ fn sleigh_sparc32() {
 #[test]
 fn sleigh_sparc64() {
     llvm("sparcv9", "sparc:BE:64:default", 1, SPARC, sparc, 68.0);
+}
+
+#[test]
+fn sleigh_avr() {
+    llvm("avr", "avr8:LE:16:default", 1, AVR, lower, 57.0);
+}
+
+#[test]
+fn sleigh_avr_extended() {
+    llvm("avr6", "avr8:LE:16:extended", 1, AVR, lower, 57.0);
+}
+
+#[test]
+fn sleigh_avr_xmega() {
+    llvm("avrxmega", "avr8:LE:24:xmega", 1, AVR, lower, 57.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.

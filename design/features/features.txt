@@ -190,13 +190,15 @@ cpus | Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT) | test:sleigh_
 cpus | Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | test:sleigh_ppc_le64 | IDA PowerPC; Ghidra PowerPC
 cpus | SPARC V9, 32-bit addresses (sparc:BE:32:default) | test:sleigh_sparc32 | IDA SPARC; Ghidra Sparc
 cpus | SPARC V9, 64-bit (sparc:BE:64:default) | test:sleigh_sparc64 | IDA SPARC; Ghidra Sparc
+cpus | AVR8 (avr8:LE:16:default) | test:sleigh_avr | IDA AVR; Ghidra Atmel
+cpus | AVR8 with EIND, 22-bit code (avr8:LE:16:extended) | test:sleigh_avr_extended | IDA AVR; Ghidra Atmel
+cpus | AVR XMEGA (avr8:LE:24:xmega) | test:sleigh_avr_xmega | IDA AVR; Ghidra Atmel
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |
 cpus | AArch64 SVE and SVE2 | phase 2 |
 cpus | AArch64 SME | phase 2 |
 cpus | 8051 | phase 2 |
-cpus | AVR | phase 2 |
 cpus | Xtensa | phase 2 |
 
 # ---- analysis ----

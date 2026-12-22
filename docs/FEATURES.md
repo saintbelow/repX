@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**367 ready, 398 planned so far, toward 10,000.**
+**370 ready, 397 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 30 | 8 | 1700 |
+| CPUs and instruction sets | 33 | 7 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **367** | **398** | **10,000** |
+| **All** | **370** | **397** | **10,000** |
 
 ## Commands and actions
 
@@ -599,13 +599,15 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | ready | IDA PowerPC; Ghidra PowerPC |
 | SPARC V9, 32-bit addresses (sparc:BE:32:default) | ready | IDA SPARC; Ghidra Sparc |
 | SPARC V9, 64-bit (sparc:BE:64:default) | ready | IDA SPARC; Ghidra Sparc |
+| AVR8 (avr8:LE:16:default) | ready | IDA AVR; Ghidra Atmel |
+| AVR8 with EIND, 22-bit code (avr8:LE:16:extended) | ready | IDA AVR; Ghidra Atmel |
+| AVR XMEGA (avr8:LE:24:xmega) | ready | IDA AVR; Ghidra Atmel |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
 | 8051 | phase 2 |  |
-| AVR | phase 2 |  |
 | Xtensa | phase 2 |  |
 
 ## Analysis

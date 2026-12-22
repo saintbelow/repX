@@ -2576,6 +2576,24 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "AVR8 (avr8:LE:16:default)",
+"test": "sleigh_avr",
+"m": "IDA AVR; Ghidra Atmel"
+},
+{
+"area": "cpus",
+"name": "AVR8 with EIND, 22-bit code (avr8:LE:16:extended)",
+"test": "sleigh_avr_extended",
+"m": "IDA AVR; Ghidra Atmel"
+},
+{
+"area": "cpus",
+"name": "AVR XMEGA (avr8:LE:24:xmega)",
+"test": "sleigh_avr_xmega",
+"m": "IDA AVR; Ghidra Atmel"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
@@ -2607,12 +2625,6 @@ export const FEATURES = [
 {
 "area": "cpus",
 "name": "8051",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "AVR",
 "phase": 2,
 "m": ""
 },
