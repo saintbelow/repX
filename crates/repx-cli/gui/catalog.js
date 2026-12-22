@@ -2714,6 +2714,36 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Motorola 68040 (68000:BE:32:default)",
+"test": "sleigh_68040",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Motorola 68030 (68000:BE:32:MC68030)",
+"test": "sleigh_68030",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Motorola 68020 (68000:BE:32:MC68020)",
+"test": "sleigh_68020",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Motorola CPU32 (68000:BE:32:CPU32)",
+"test": "sleigh_cpu32",
+"m": "IDA 680x0; Ghidra 68000"
+},
+{
+"area": "cpus",
+"name": "Freescale ColdFire (68000:BE:32:Coldfire)",
+"test": "sleigh_coldfire",
+"m": "IDA ColdFire; Ghidra 68000"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

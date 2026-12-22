@@ -213,6 +213,11 @@ cpus | SuperH SH-4/SH-4A little-endian (SuperH4:LE:32:default) | test:sleigh_sup
 cpus | SuperH SH-2 (SuperH:BE:32:SH-2) | test:sleigh_superh_sh2 | IDA SuperH; Ghidra SuperH
 cpus | SuperH SH-1 (SuperH:BE:32:SH-1) | test:sleigh_superh_sh1 | IDA SuperH; Ghidra SuperH
 cpus | SuperH SH-2A (SuperH:BE:32:SH-2A) | test:sleigh_superh_sh2a | IDA SuperH; Ghidra SuperH
+cpus | Motorola 68040 (68000:BE:32:default) | test:sleigh_68040 | IDA 680x0; Ghidra 68000
+cpus | Motorola 68030 (68000:BE:32:MC68030) | test:sleigh_68030 | IDA 680x0; Ghidra 68000
+cpus | Motorola 68020 (68000:BE:32:MC68020) | test:sleigh_68020 | IDA 680x0; Ghidra 68000
+cpus | Motorola CPU32 (68000:BE:32:CPU32) | test:sleigh_cpu32 | IDA 680x0; Ghidra 68000
+cpus | Freescale ColdFire (68000:BE:32:Coldfire) | test:sleigh_coldfire | IDA ColdFire; Ghidra 68000
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |

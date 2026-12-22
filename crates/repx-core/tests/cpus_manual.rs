@@ -645,3 +645,124 @@ fn sleigh_superh_sh2a() {
     ]));
     check("SuperH:BE:32:SH-2A", &t, &[]);
 }
+
+/// Motorola, "M68000 Family Programmer's Reference Manual" (M68000PM/AD
+/// rev. 1), sections 4 and 8: encodings and their extension words. Bit
+/// operations on a data register are long, which Ghidra spells out.
+const M68000: &[(&str, u8, &str)] = &[
+    ("4e71", 2, "nop"),
+    ("4e75", 2, "rts"),
+    ("4e73", 2, "rte"),
+    ("7005", 2, "moveq"),
+    ("2200", 2, "move.l"),
+    ("30bc1234", 4, "move.w"),
+    ("203900012345", 6, "move.l"),
+    ("41f900001234", 6, "lea"),
+    ("4eb900001234", 6, "jsr"),
+    ("4ef900001234", 6, "jmp"),
+    ("6002", 2, "bra.b"),
+    ("60000010", 4, "bra.w"),
+    ("6604", 2, "bne.b"),
+    ("6700fffe", 4, "beq.w"),
+    ("6104", 2, "bsr.b"),
+    ("51c8fffe", 4, "dbf"),
+    ("d081", 2, "add.l"),
+    ("5280", 2, "addq.l"),
+    ("0680000000ff", 6, "addi.l"),
+    ("9081", 2, "sub.l"),
+    ("c081", 2, "and.l"),
+    ("8081", 2, "or.l"),
+    ("b380", 2, "eor.l"),
+    ("b041", 2, "cmp.w"),
+    ("0c400005", 4, "cmpi.w"),
+    ("4e560000", 4, "link.w"),
+    ("4e5e", 2, "unlk"),
+    ("48e7c0c0", 4, "movem.l"),
+    ("4cdf0303", 4, "movem.l"),
+    ("4280", 2, "clr.l"),
+    ("4a40", 2, "tst.w"),
+    ("4480", 2, "neg.l"),
+    ("4680", 2, "not.l"),
+    ("e388", 2, "lsl.l"),
+    ("e288", 2, "lsr.l"),
+    ("e080", 2, "asr.l"),
+    ("e398", 2, "rol.l"),
+    ("c0c1", 2, "mulu.w"),
+    ("81c1", 2, "divs.w"),
+    ("48c0", 2, "ext.l"),
+    ("4840", 2, "swap"),
+    ("4e40", 2, "trap"),
+    ("c141", 2, "exg"),
+    ("0800000e", 4, "btst.l"),
+    ("08c00003", 4, "bset.l"),
+    ("57c0", 2, "seq"),
+    ("487a0004", 4, "pea"),
+];
+/// The 68020 and later add these.
+const M68020: &[(&str, u8, &str)] = &[
+    ("e9c00808", 4, "bfextu"),
+    ("4c010800", 4, "muls.l"),
+    ("2030000c", 4, "move.l"),
+    ("49c0", 2, "extb.l"),
+    ("4e7b0801", 4, "movec"),
+];
+
+fn m68k(parts: &[&[(&str, u8, &str)]]) -> Vec<(String, u8, String)> {
+    parts.iter().flat_map(|p| list(p)).collect()
+}
+
+#[test]
+fn sleigh_68040() {
+    check("68000:BE:32:default", &m68k(&[M68000, M68020]), &[]);
+}
+
+#[test]
+fn sleigh_68030() {
+    let mut t = m68k(&[M68000, M68020]);
+    // The 68030's on-chip MMU.
+    t.extend(list(&[("f0104000", 4, "pmove.l")]));
+    check("68000:BE:32:MC68030", &t, &[]);
+}
+
+#[test]
+fn sleigh_68020() {
+    check("68000:BE:32:MC68020", &m68k(&[M68000, M68020]), &[]);
+}
+
+/// Motorola, "CPU32 Reference Manual" (CPU32RM/AD), section 6: no bit
+/// fields, plus table lookup and background mode.
+#[test]
+fn sleigh_cpu32() {
+    let mut t = m68k(&[M68000]);
+    t.extend(list(&[
+        ("4c010800", 4, "muls.l"),
+        ("4afa", 2, "bgnd"),
+        ("f8000000", 4, "tblu.b"),
+    ]));
+    check("68000:BE:32:CPU32", &t, &["e9c00808"]);
+}
+
+/// Freescale, "ColdFire Family Programmer's Reference Manual" (CFPRM rev.
+/// 3), section 4: ISA_B's MOV3Q and MVS beside the common 68000 forms.
+#[test]
+fn sleigh_coldfire() {
+    check(
+        "68000:BE:32:Coldfire",
+        &list(&[
+            ("4e71", 2, "nop"),
+            ("4e75", 2, "rts"),
+            ("7005", 2, "moveq"),
+            ("2200", 2, "move.l"),
+            ("41f900001234", 6, "lea"),
+            ("4eb900001234", 6, "jsr"),
+            ("6002", 2, "bra.b"),
+            ("d081", 2, "add.l"),
+            ("4e560000", 4, "link.w"),
+            ("4280", 2, "clr.l"),
+            // Ghidra's display writes this one `mvs.b:`.
+            ("a140", 2, "mov3q"),
+            ("7105", 2, "mvs.b:"),
+        ]),
+        &[],
+    );
+}
