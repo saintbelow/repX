@@ -17,6 +17,8 @@ use repx_core::ir::EdgeKind;
 use repx_core::{decompile, Arch, Format, Json};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod more;
+
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Patch {
@@ -38,6 +40,13 @@ pub struct Workbench {
     /// host sets this, so a request can't name a program to run.
     path: Option<String>,
     debug: Option<repx_debug::Session>,
+    /// Earlier states of the project, for undo, and undone ones, for redo.
+    past: Vec<Project>,
+    future: Vec<Project>,
+    /// The project changed since [`take_edited`](Self::take_edited).
+    edited: bool,
+    /// Function starts the file itself records.
+    seeds: Vec<u64>,
 }
 
 type Reply = Result<Json, String>;
@@ -129,7 +138,9 @@ impl Workbench {
         if !repx_core::disasm::supported(image.arch()) {
             return Err(format!("no decoder for {} yet", image.arch()));
         }
+        let seeds = image.seeds.clone();
         Ok(Workbench {
+            seeds,
             title: title.into(),
             file: bytes.to_vec(),
             hash,
@@ -139,13 +150,28 @@ impl Workbench {
             slices,
             path: None,
             debug: None,
+            past: Vec::new(),
+            future: Vec::new(),
+            edited: false,
         })
     }
 
-    /// Use saved names and comments.
+    /// Use saved names, comments and types.
     pub fn attach(&mut self, project: Project) {
-        project.apply(&mut self.a);
         self.project = project;
+        self.past.clear();
+        self.future.clear();
+        if self.project.entries.is_empty() {
+            self.project.apply(&mut self.a);
+        } else {
+            self.reanalyze(self.a.image.clone());
+        }
+    }
+
+    /// Whether the project changed since this was last asked: the host saves
+    /// it then.
+    pub fn take_edited(&mut self) -> bool {
+        std::mem::take(&mut self.edited)
     }
 
     /// Allow [`launch`](Self::debug) to run the file from this path.
@@ -163,6 +189,8 @@ impl Workbench {
     }
 
     pub fn call(&mut self, r: &Json) -> Json {
+        let was = self.edited;
+        self.edited = false;
         let result = match text(r, "do") {
             "info" => Ok(self.info()),
             "list" => self.list(r),
@@ -172,8 +200,25 @@ impl Workbench {
             "map" => Ok(self.map(r)),
             "peek" => self.peek(r),
             "xrefs" => self.xrefs(r),
+            "calls" => self.calls(r),
+            "search" => self.search(r),
             "rename" => self.rename(r),
             "comment" => self.comment(r),
+            "bookmark" => self.bookmark(r),
+            "make-function" => self.make_function(r),
+            "edit-undo" => self.history(false),
+            "edit-redo" => self.history(true),
+            "types" => Ok(self.types()),
+            "declare" => self.declare(r),
+            "undeclare" => self.undeclare(r),
+            "describe" => self.describe(r),
+            "signature" => self.signature(r),
+            "local" => self.local(r),
+            "data" => self.data(r),
+            "findings" => Ok(self.findings()),
+            "export" => self.export_text(r),
+            "import-names" => self.import_names(r),
+            "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),
             "patches" => Ok(self.patch_list()),
@@ -181,7 +226,18 @@ impl Workbench {
             "" => Err("the request has no \"do\"".into()),
             other => Err(format!("unknown request {other:?}")),
         };
-        result.unwrap_or_else(|e| obj(vec![("error", Json::str(e))]))
+        let edited = self.edited;
+        self.edited |= was;
+        match result {
+            Ok(Json::Object(mut v)) if edited => {
+                v.push(("edited".into(), Json::Bool(true)));
+                v.push(("undo".into(), num(self.past.len())));
+                v.push(("redo".into(), num(self.future.len())));
+                Json::Object(v)
+            }
+            Ok(j) => j,
+            Err(e) => obj(vec![("error", Json::str(e))]),
+        }
     }
 
     /// [`call`](Self::call) on text.
@@ -404,7 +460,9 @@ impl Workbench {
                     })
                     .collect()
             }
-            w => return Err(format!("can't list {w:?}")),
+            w => self
+                .more_list(w, &keep)
+                .ok_or_else(|| format!("can't list {w:?}"))?,
         };
         let total = rows.len();
         Ok(obj(vec![
@@ -538,6 +596,39 @@ impl Workbench {
             (
                 "notes",
                 Json::Array(d.notes.iter().map(|n| Json::str(n.clone())).collect()),
+            ),
+            (
+                "vars",
+                Json::Array(
+                    d.vars
+                        .iter()
+                        .map(|v| {
+                            obj(vec![
+                                ("key", Json::str(v.key.clone())),
+                                ("name", Json::str(v.name.clone())),
+                                ("type", Json::str(v.ty.clone())),
+                                ("param", Json::Bool(v.param)),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+            (
+                "sig",
+                self.project
+                    .signatures
+                    .get(&f_addr)
+                    .map_or(Json::Null, |s| Json::str(s.clone())),
+            ),
+            (
+                "marks",
+                Json::Object(
+                    self.project
+                        .bookmarks
+                        .range(f.addr..f.addr + f.size().max(1))
+                        .map(|(a, t)| (format!("0x{a:x}"), Json::str(t.clone())))
+                        .collect(),
+                ),
             ),
         ]))
     }
@@ -731,18 +822,23 @@ impl Workbench {
         if !self.a.functions.contains_key(&at) && self.a.image.region(at).is_none() {
             return Err(format!("nothing is mapped at 0x{at:x}"));
         }
-        let name = text(r, "name");
-        self.project.rename(&mut self.a, at, name)?;
-        Ok(obj(vec![
-            ("addr", hex(at)),
-            ("name", Json::str(self.name(at))),
-        ]))
+        let name = text(r, "name").to_string();
+        self.edit(|w| {
+            w.project.rename(&mut w.a, at, &name)?;
+            Ok(obj(vec![
+                ("addr", hex(at)),
+                ("name", Json::str(w.name(at))),
+            ]))
+        })
     }
 
     fn comment(&mut self, r: &Json) -> Reply {
         let at = addr(r, "addr")?;
-        self.project.comment(at, text(r, "text"));
-        Ok(obj(vec![("addr", hex(at))]))
+        let note = text(r, "text").to_string();
+        self.edit(|w| {
+            w.project.comment(at, &note);
+            Ok(obj(vec![("addr", hex(at))]))
+        })
     }
 
     /// `{"addr":…,"bytes":"90 90"}`, or `"nop":true` / `"invert":true` to
@@ -807,8 +903,7 @@ impl Workbench {
                 .ok_or("those bytes aren't stored in the file")?
                 .copy_from_slice(b);
         }
-        self.a = Analysis::run(image);
-        self.project.apply(&mut self.a);
+        self.reanalyze(image);
         Ok(())
     }
 

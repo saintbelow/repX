@@ -1,0 +1,933 @@
+//! The workbench's requests for types, search, bookmarks, history, the call
+//! tree, findings and export.
+
+use super::{addr, hex, num, obj, text, Reply, Workbench};
+use crate::project::Project;
+use repx_core::analysis::{Analysis, RefKind};
+use repx_core::image::Image;
+use repx_core::{decompile, search, Json};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Edits that can be undone, at most.
+const HISTORY: usize = 200;
+
+/// A number as `0x…` hex or decimal.
+fn number(s: &str) -> Option<u64> {
+    let s = s.trim();
+    let (neg, s) = s.strip_prefix('-').map_or((false, s), |r| (true, r));
+    let v = match s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        Some(h) => u64::from_str_radix(h, 16).ok()?,
+        None => s.parse().ok()?,
+    };
+    Some(if neg { v.wrapping_neg() } else { v })
+}
+
+impl Workbench {
+    /// Run an edit of the project; if it changed anything, it can be undone.
+    pub(super) fn edit(&mut self, f: impl FnOnce(&mut Self) -> Reply) -> Reply {
+        let before = self.project.clone();
+        let r = f(self)?;
+        if self.project != before {
+            self.past.push(before);
+            if self.past.len() > HISTORY {
+                self.past.remove(0);
+            }
+            self.future.clear();
+            self.edited = true;
+        }
+        Ok(r)
+    }
+
+    /// Undo or redo the last edit of names, comments, types or bookmarks.
+    pub(super) fn history(&mut self, redo: bool) -> Reply {
+        let (from, to) = if redo {
+            (&mut self.future, &mut self.past)
+        } else {
+            (&mut self.past, &mut self.future)
+        };
+        let earlier = from.pop().ok_or(if redo {
+            "there is nothing to redo"
+        } else {
+            "there is nothing to undo"
+        })?;
+        let now = std::mem::replace(&mut self.project, earlier);
+        to.push(now.clone());
+        self.project.path_from(&now);
+        if self.project.entries != now.entries {
+            self.reanalyze(self.a.image.clone());
+        } else {
+            self.project.reapply(&mut self.a, &now);
+        }
+        self.edited = true;
+        Ok(obj(vec![
+            ("undo", num(self.past.len())),
+            ("redo", num(self.future.len())),
+        ]))
+    }
+
+    /// Analyze an image again, with the functions the analyst made, and put
+    /// the project back on it.
+    pub(super) fn reanalyze(&mut self, mut image: Image) {
+        image.seeds = self.seeds.clone();
+        for &e in &self.project.entries {
+            if !image.seeds.contains(&e) {
+                image.seeds.push(e);
+            }
+        }
+        self.a = Analysis::run(image);
+        self.project.apply(&mut self.a);
+    }
+
+    pub(super) fn make_function(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        if !self.a.image.is_code(at) {
+            return Err(format!("0x{at:x} isn't in code"));
+        }
+        if self.a.functions.contains_key(&at) {
+            return Err(format!("a function already starts at 0x{at:x}"));
+        }
+        self.edit(|w| {
+            w.project.entries.insert(at);
+            w.reanalyze(w.a.image.clone());
+            Ok(obj(vec![
+                ("addr", hex(at)),
+                ("name", Json::str(w.name(at))),
+            ]))
+        })
+    }
+
+    pub(super) fn bookmark(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        let note = text(r, "text").to_string();
+        self.edit(|w| {
+            w.project.bookmark(at, &note);
+            Ok(obj(vec![("addr", hex(at))]))
+        })
+    }
+
+    /// Where an address is, for lists: `main+0x14`, or its region.
+    pub(super) fn place(&self, at: u64) -> String {
+        if let Some(f) = self.a.function_at(at) {
+            return if f.addr == at {
+                f.name.clone()
+            } else {
+                format!("{}+0x{:x}", f.name, at - f.addr)
+            };
+        }
+        if let Some(n) = self.a.name_of(at) {
+            return n.to_string();
+        }
+        self.a.image.region(at).map_or_else(
+            || format!("0x{at:x}"),
+            |g| format!("{}+0x{:x}", g.name, at - g.va),
+        )
+    }
+
+    /// The lists beyond functions, strings and imports.
+    pub(super) fn more_list(&self, what: &str, keep: &dyn Fn(&str) -> bool) -> Option<Vec<Json>> {
+        let im = &self.a.image;
+        let row = |a: u64, name: String, more: Vec<(&str, Json)>| {
+            let mut v = vec![("addr", hex(a)), ("name", Json::str(name))];
+            v.extend(more);
+            obj(v)
+        };
+        Some(match what {
+            "exports" => {
+                let fmt = im.program.format;
+                let mut seen = BTreeSet::new();
+                im.program
+                    .symbols
+                    .iter()
+                    .filter(|s| s.global && s.defined && s.value != 0)
+                    .filter_map(|s| {
+                        let n = repx_core::image::plain_name(fmt, &s.name).to_string();
+                        (keep(&n) && seen.insert((s.value, n.clone()))).then(|| {
+                            let code = im.is_code(s.value);
+                            row(
+                                s.value,
+                                n,
+                                vec![
+                                    ("refs", num(self.a.xrefs_to(s.value).len())),
+                                    ("code", Json::Bool(code)),
+                                ],
+                            )
+                        })
+                    })
+                    .collect()
+            }
+            "sections" => im
+                .program
+                .sections
+                .iter()
+                .filter(|s| keep(&s.name))
+                .map(|s| {
+                    row(
+                        s.addr,
+                        s.name.clone(),
+                        vec![
+                            ("size", Json::U64(s.size)),
+                            ("kind", Json::str(s.kind.clone())),
+                            ("perms", Json::str(s.perms.to_string())),
+                        ],
+                    )
+                })
+                .collect(),
+            "symbols" => im
+                .names
+                .iter()
+                .filter(|(_, n)| keep(n))
+                .map(|(&a, n)| row(a, n.clone(), vec![("code", Json::Bool(im.is_code(a)))]))
+                .collect(),
+            "bookmarks" | "comments" => {
+                let m = if what == "bookmarks" {
+                    &self.project.bookmarks
+                } else {
+                    &self.project.comments
+                };
+                m.iter()
+                    .filter(|(a, t)| keep(t) || keep(&self.place(**a)))
+                    .map(|(&a, t)| row(a, t.clone(), vec![("where", Json::str(self.place(a)))]))
+                    .collect()
+            }
+            _ => return None,
+        })
+    }
+
+    /// `{"do":"search","what":"bytes|text|value|insn","q":"…"}`.
+    pub(super) fn search(&self, r: &Json) -> Reply {
+        let q = text(r, "q");
+        let limit = r
+            .get("limit")
+            .and_then(Json::as_u64)
+            .unwrap_or(500)
+            .min(5000) as usize;
+        let im = &self.a.image;
+        let preview = |a: u64, n: usize| -> String {
+            let b = im.bytes(a);
+            b[..b.len().min(n)]
+                .iter()
+                .map(|x| format!("{x:02x}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let hit = |a: u64, what: String| {
+            obj(vec![
+                ("addr", hex(a)),
+                ("where", Json::str(self.place(a))),
+                ("text", Json::str(what)),
+                ("code", Json::Bool(im.is_code(a))),
+            ])
+        };
+        let rows: Vec<Json> = match text(r, "what") {
+            "bytes" => {
+                let p = search::Pattern::parse(q)?;
+                search::bytes(im, &p, limit)
+                    .into_iter()
+                    .map(|a| hit(a, preview(a, p.len().max(8))))
+                    .collect()
+            }
+            "text" => {
+                let case = matches!(r.get("case"), Some(Json::Bool(true)));
+                search::text(im, q, !case, limit)
+                    .into_iter()
+                    .map(|(a, wide)| {
+                        let s = if wide {
+                            let b = im.bytes(a);
+                            let units: Vec<u16> = b
+                                .chunks_exact(2)
+                                .take(80)
+                                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                                .take_while(|&u| u != 0)
+                                .collect();
+                            format!("L{:?}", String::from_utf16_lossy(&units))
+                        } else {
+                            im.string(a)
+                                .map_or_else(|| preview(a, 16), |s| format!("{s:?}"))
+                        };
+                        hit(a, s)
+                    })
+                    .collect()
+            }
+            "value" => {
+                let v = number(q).ok_or_else(|| format!("{q:?} isn't a number"))?;
+                let mut out: Vec<Json> = Vec::new();
+                // In instructions first: where a constant is used.
+                'f: for f in self.a.functions.values() {
+                    for b in &f.blocks {
+                        for i in self.a.insns(b) {
+                            let hit_here = i.ops.iter().any(|o| match o {
+                                repx_core::disasm::Operand::Imm(x)
+                                | repx_core::disasm::Operand::Dec(x) => *x as u64 == v,
+                                repx_core::disasm::Operand::Mem(m) => {
+                                    m.disp as u64 == v && v > 0xff
+                                }
+                                _ => false,
+                            });
+                            if hit_here {
+                                out.push(hit(i.addr, i.to_string()));
+                                if out.len() >= limit {
+                                    break 'f;
+                                }
+                            }
+                        }
+                    }
+                }
+                for (a, w) in search::value(im, v, limit.saturating_sub(out.len())) {
+                    if !im.is_code(a) {
+                        out.push(hit(a, format!("{w}-byte value")));
+                    }
+                }
+                out
+            }
+            "insn" => {
+                let want = q.trim().to_lowercase();
+                if want.is_empty() {
+                    return Err("search for some text, such as `call` or `xor eax`".into());
+                }
+                let mut out = Vec::new();
+                'g: for f in self.a.functions.values() {
+                    for b in &f.blocks {
+                        for i in self.a.insns(b) {
+                            let s = i.to_string();
+                            let shown = match self.a.comment(f, &i) {
+                                Some(c) => format!("{s}  ; {c}"),
+                                None => s,
+                            };
+                            if shown.to_lowercase().contains(&want) {
+                                out.push(hit(i.addr, shown));
+                                if out.len() >= limit {
+                                    break 'g;
+                                }
+                            }
+                        }
+                    }
+                }
+                out
+            }
+            w => {
+                return Err(format!(
+                    "can't search for {w:?}: bytes, text, value or insn"
+                ))
+            }
+        };
+        let full = rows.len() >= limit;
+        Ok(obj(vec![
+            ("rows", Json::Array(rows)),
+            ("more", Json::Bool(full)),
+        ]))
+    }
+
+    /// Who calls a function, and whom it calls.
+    pub(super) fn calls(&self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        let f = self
+            .a
+            .functions
+            .get(&at)
+            .or_else(|| self.a.function_at(at))
+            .ok_or_else(|| format!("no function contains 0x{at:x}"))?;
+        let call = |k: RefKind| matches!(k, RefKind::Call | RefKind::TailCall);
+        let mut callers: BTreeMap<u64, usize> = BTreeMap::new();
+        for x in self.a.xrefs_to(f.addr).iter().filter(|x| call(x.kind)) {
+            *callers.entry(x.func).or_default() += 1;
+        }
+        let mut callees: BTreeMap<u64, usize> = BTreeMap::new();
+        for x in f.refs.iter().filter(|x| call(x.kind)) {
+            *callees.entry(x.to).or_default() += 1;
+        }
+        let rows = |m: BTreeMap<u64, usize>| {
+            Json::Array(
+                m.into_iter()
+                    .map(|(a, n)| {
+                        let leaf = self
+                            .a
+                            .functions
+                            .get(&a)
+                            .map_or(true, |g| !g.refs.iter().any(|x| call(x.kind)));
+                        obj(vec![
+                            ("addr", hex(a)),
+                            ("name", Json::str(self.name(a))),
+                            ("times", num(n)),
+                            ("leaf", Json::Bool(leaf)),
+                            ("import", Json::Bool(self.a.image.imports.contains_key(&a))),
+                        ])
+                    })
+                    .collect(),
+            )
+        };
+        Ok(obj(vec![
+            ("addr", hex(f.addr)),
+            ("name", Json::str(f.name.clone())),
+            ("callers", rows(callers)),
+            ("callees", rows(callees)),
+        ]))
+    }
+
+    // ---- types ----
+
+    pub(super) fn types(&self) -> Json {
+        let lib = &self.a.types.lib;
+        let names = lib
+            .names()
+            .into_iter()
+            .map(|(k, n)| {
+                let ty = match k {
+                    "struct" | "union" | "enum" => lib.tag(&n),
+                    "typedef" => Some(repx_core::types::Type::Typedef(n.clone())),
+                    _ => None,
+                };
+                let size = ty.and_then(|t| lib.size_of(&t));
+                obj(vec![
+                    ("kind", Json::str(k)),
+                    ("name", Json::str(n)),
+                    ("size", size.map_or(Json::Null, Json::U64)),
+                ])
+            })
+            .collect();
+        let sigs = self
+            .project
+            .signatures
+            .iter()
+            .map(|(a, s)| obj(vec![("addr", hex(*a)), ("text", Json::str(s.clone()))]))
+            .collect();
+        let data = self
+            .project
+            .data
+            .iter()
+            .map(|(a, s)| {
+                obj(vec![
+                    ("addr", hex(*a)),
+                    ("name", Json::str(self.name(*a))),
+                    ("type", Json::str(s.clone())),
+                ])
+            })
+            .collect();
+        obj(vec![
+            ("target", Json::str(lib.target.name)),
+            ("c", Json::str(lib.to_c())),
+            ("declared", Json::Array(names)),
+            ("signatures", Json::Array(sigs)),
+            ("globals", Json::Array(data)),
+        ])
+    }
+
+    pub(super) fn declare(&mut self, r: &Json) -> Reply {
+        let c = text(r, "c").to_string();
+        self.edit(|w| {
+            let d = w.project.declare(&mut w.a, &c);
+            Ok(obj(vec![
+                (
+                    "added",
+                    Json::Array(d.added.into_iter().map(Json::str).collect()),
+                ),
+                (
+                    "problems",
+                    Json::Array(
+                        d.problems
+                            .iter()
+                            .map(|p| Json::str(format!("line {}: {}", p.line, p.text)))
+                            .collect(),
+                    ),
+                ),
+                ("includes", num(d.includes)),
+            ]))
+        })
+    }
+
+    pub(super) fn undeclare(&mut self, r: &Json) -> Reply {
+        let name = text(r, "name").to_string();
+        self.edit(|w| {
+            w.project.undeclare(&mut w.a, &name)?;
+            Ok(obj(vec![]))
+        })
+    }
+
+    pub(super) fn describe(&self, r: &Json) -> Reply {
+        let name = text(r, "name");
+        self.a
+            .types
+            .lib
+            .describe(name)
+            .map(|d| obj(vec![("text", Json::str(d))]))
+            .ok_or_else(|| format!("nothing called {name} is declared"))
+    }
+
+    pub(super) fn signature(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        if !self.a.functions.contains_key(&at) {
+            return Err(format!("no function starts at 0x{at:x}"));
+        }
+        let t = text(r, "text").to_string();
+        self.edit(|w| {
+            w.project.sign(&mut w.a, at, &t)?;
+            Ok(obj(vec![(
+                "text",
+                w.project
+                    .signatures
+                    .get(&at)
+                    .map_or(Json::Null, |s| Json::str(s.clone())),
+            )]))
+        })
+    }
+
+    pub(super) fn local(&mut self, r: &Json) -> Reply {
+        let f = addr(r, "func")?;
+        if !self.a.functions.contains_key(&f) {
+            return Err(format!("no function starts at 0x{f:x}"));
+        }
+        let (var, name, ty) = (
+            text(r, "var").to_string(),
+            r.get("name").and_then(Json::as_str).map(str::to_string),
+            r.get("type").and_then(Json::as_str).map(str::to_string),
+        );
+        self.edit(|w| {
+            let old = w
+                .project
+                .locals
+                .get(&f)
+                .and_then(|m| m.get(&var))
+                .cloned()
+                .unwrap_or_default();
+            w.project.local(
+                &mut w.a,
+                f,
+                &var,
+                name.as_deref().unwrap_or(&old.name),
+                ty.as_deref().unwrap_or(&old.ty),
+            )?;
+            Ok(obj(vec![]))
+        })
+    }
+
+    /// Type a global, or with no type, read what it holds.
+    pub(super) fn data(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        if self.a.image.region(at).is_none() {
+            return Err(format!("nothing is mapped at 0x{at:x}"));
+        }
+        if let Some(t) = r.get("type").and_then(Json::as_str) {
+            let t = t.to_string();
+            self.edit(|w| w.project.data(&mut w.a, at, &t).map(|()| obj(vec![])))?;
+        }
+        let lib = &self.a.types.lib;
+        let name = self.name(at);
+        let ty = self
+            .a
+            .types
+            .data
+            .get(&at)
+            .cloned()
+            .or_else(|| lib.variable(&name).cloned());
+        let Some(ty) = ty else {
+            return Ok(obj(vec![("addr", hex(at)), ("name", Json::str(name))]));
+        };
+        let size = lib.size_of(&ty).unwrap_or(0) as usize;
+        let mut bytes = self.a.image.bytes(at)[..].to_vec();
+        bytes.resize(size, 0);
+        bytes.truncate(size);
+        Ok(obj(vec![
+            ("addr", hex(at)),
+            ("name", Json::str(name.clone())),
+            ("type", Json::str(lib.name(&ty))),
+            ("size", num(size)),
+            ("decl", Json::str(lib.declarator(&ty, &name))),
+            ("value", Json::str(lib.format_value(&ty, &bytes))),
+        ]))
+    }
+
+    // ---- what stands out ----
+
+    pub(super) fn findings(&self) -> Json {
+        let ins = repx_core::inspect(&self.file);
+        let found = crate::findings::analyze(&ins, &repx_core::strings::extract(&self.file, 5));
+        let ident = repx_core::ident::identify(&self.file, &ins);
+        obj(vec![
+            (
+                "findings",
+                Json::Array(found.iter().map(|f| f.to_json()).collect()),
+            ),
+            ("identify", ident.to_json()),
+            (
+                "entropy",
+                Json::F64((ins.triage.entropy * 1000.0).round() / 1000.0),
+            ),
+        ])
+    }
+
+    // ---- export ----
+
+    /// `{"do":"export","what":"c|asm|map|names"}`: a whole-program file.
+    pub(super) fn export_text(&self, r: &Json) -> Reply {
+        let stem = self
+            .title
+            .rsplit(['/', '\\', '!'])
+            .next()
+            .unwrap_or("program")
+            .to_string();
+        let limit = r.get("limit").and_then(Json::as_u64).unwrap_or(5000) as usize;
+        let real = || {
+            self.a
+                .functions
+                .values()
+                .filter(|f| f.thunk.is_none())
+                .take(limit)
+        };
+        let (name, body) = match text(r, "what") {
+            "c" => {
+                let mut s = format!(
+                    "// {stem}: pseudo-C from repX {}. It reads like C; it is not meant to be compiled whole.\n\n",
+                    env!("CARGO_PKG_VERSION")
+                );
+                let types = self.a.types.lib.to_c();
+                if !types.is_empty() {
+                    s.push_str(&types);
+                    s.push('\n');
+                }
+                for f in real() {
+                    let d = decompile::decompile(&self.a, f);
+                    s.push_str(&format!("// 0x{:x}\n", f.addr));
+                    for n in &d.notes {
+                        s.push_str(&format!("// note: {n}\n"));
+                    }
+                    s.push_str(&d.text());
+                    s.push('\n');
+                }
+                (format!("{stem}.c"), s)
+            }
+            "asm" => {
+                let mut s = format!(
+                    "; {stem}: listing from repX {}\n",
+                    env!("CARGO_PKG_VERSION")
+                );
+                for f in real() {
+                    s.push_str(&format!("\n{}:\t\t; 0x{:x}\n", f.name, f.addr));
+                    for b in &f.blocks {
+                        if b.start != f.addr {
+                            s.push_str(&format!("loc_{:x}:\n", b.start));
+                        }
+                        for i in self.a.insns(b) {
+                            let mut line = format!("  {:>12x}  {}", i.addr, i);
+                            if let Some(c) = self.a.comment(f, &i) {
+                                line.push_str(&format!("\t; {c}"));
+                            }
+                            if let Some(c) = self.project.comments.get(&i.addr) {
+                                line.push_str(&format!("\t; {c}"));
+                            }
+                            s.push_str(&line);
+                            s.push('\n');
+                        }
+                    }
+                }
+                (format!("{stem}.asm"), s)
+            }
+            "map" => {
+                let mut rows: BTreeMap<u64, String> = self.a.image.names.clone();
+                for f in self.a.functions.values() {
+                    rows.insert(f.addr, f.name.clone());
+                }
+                let s = rows
+                    .iter()
+                    .map(|(a, n)| format!("{a:016x} {n}\n"))
+                    .collect::<String>();
+                (format!("{stem}.map"), s)
+            }
+            "names" => (
+                format!("{stem}.repx.json"),
+                self.project.to_json().to_string_pretty(2),
+            ),
+            w => return Err(format!("can't export {w:?}: c, asm, map or names")),
+        };
+        Ok(obj(vec![
+            ("name", Json::str(name)),
+            ("text", Json::str(body)),
+        ]))
+    }
+
+    /// Take names, comments, types and bookmarks from an exported project.
+    pub(super) fn import_names(&mut self, r: &Json) -> Reply {
+        let theirs = Project::from_json(text(r, "text")).ok_or("that isn't a repX project file")?;
+        self.edit(|w| {
+            let before = w.project.clone();
+            let mut p = theirs;
+            p.path_from(&before);
+            w.project = p;
+            if w.project.entries != before.entries {
+                w.reanalyze(w.a.image.clone());
+            } else {
+                w.project.reapply(&mut w.a, &before);
+            }
+            Ok(obj(vec![
+                ("names", num(w.project.names.len())),
+                ("comments", num(w.project.comments.len())),
+            ]))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Workbench;
+    use repx_core::Json;
+
+    const TYPES: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/types_x64.o");
+
+    fn ask(w: &mut Workbench, r: &str) -> Json {
+        let t = w.call_text(r);
+        let j = Json::parse(&t).unwrap_or_else(|e| panic!("{e}: {t}"));
+        assert!(j.get("error").is_none(), "{r} -> {j}");
+        j
+    }
+
+    fn rows(j: &Json) -> &[Json] {
+        j.get("rows")
+            .and_then(Json::as_array)
+            .unwrap_or_else(|| panic!("{j}"))
+    }
+
+    fn s<'j>(j: &'j Json, k: &str) -> &'j str {
+        j.get(k)
+            .and_then(Json::as_str)
+            .unwrap_or_else(|| panic!("{k} in {j}"))
+    }
+
+    fn open() -> Workbench {
+        Workbench::open("types_x64.o", TYPES, None).unwrap()
+    }
+
+    #[test]
+    fn search_finds_bytes_text_values_and_instructions() {
+        let mut w = open();
+        let f = ask(&mut w, r#"{"do":"locate","q":"conn_fd"}"#);
+        let at = s(&f, "addr").to_string();
+        // conn_fd is `mov eax, [rdi]; ret`.
+        let hits = ask(&mut w, r#"{"do":"search","what":"bytes","q":"8b 07 c3"}"#);
+        assert!(rows(&hits).iter().any(|h| s(h, "addr") == at), "{hits}");
+        let hits = ask(&mut w, r#"{"do":"search","what":"bytes","q":"8b ?? c3"}"#);
+        assert!(!rows(&hits).is_empty());
+        let hits = ask(&mut w, r#"{"do":"search","what":"insn","q":"mov eax"}"#);
+        assert!(
+            rows(&hits).iter().any(|h| s(h, "where") == "conn_fd"),
+            "{hits}"
+        );
+        // `c->state == BUSY` compares with 3.
+        let hits = ask(&mut w, r#"{"do":"search","what":"value","q":"3"}"#);
+        assert!(
+            rows(&hits)
+                .iter()
+                .any(|h| s(h, "where").starts_with("count_busy")),
+            "{hits}"
+        );
+        let mut hello = Workbench::open(
+            "hello_x64.o",
+            include_bytes!("../../../repx-core/tests/fixtures/hello_x64.o"),
+            None,
+        )
+        .unwrap();
+        let hits = ask(
+            &mut hello,
+            r#"{"do":"search","what":"text","q":"ELF PROBE"}"#,
+        );
+        // Shown from where it matched.
+        assert_eq!(s(&rows(&hits)[0], "text"), "\"elf probe %d\\n\"", "{hits}");
+        let hits = ask(
+            &mut hello,
+            r#"{"do":"search","what":"text","q":"ELF PROBE","case":true}"#,
+        );
+        assert!(rows(&hits).is_empty());
+        for bad in [
+            r#"{"do":"search","what":"bytes","q":"zz"}"#,
+            r#"{"do":"search","what":"value","q":"x"}"#,
+            r#"{"do":"search","what":"nope"}"#,
+        ] {
+            assert!(w.call_text(bad).contains("error"), "{bad}");
+        }
+    }
+
+    #[test]
+    fn edits_undo_and_redo() {
+        let mut w = open();
+        let at = s(&ask(&mut w, r#"{"do":"locate","q":"conn_fd"}"#), "addr").to_string();
+        let r = ask(
+            &mut w,
+            &format!(r#"{{"do":"rename","addr":"{at}","name":"fd_of"}}"#),
+        );
+        assert_eq!(r.get("edited").and_then(Json::as_bool), Some(true));
+        assert!(w.take_edited() && !w.take_edited());
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"bookmark","addr":"{at}","text":"start here"}}"#),
+        );
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"comment","addr":"{at}","text":"reads fd"}}"#),
+        );
+        let marks = ask(&mut w, r#"{"do":"list","what":"bookmarks"}"#);
+        assert_eq!(s(&rows(&marks)[0], "where"), "fd_of");
+        assert_eq!(
+            rows(&ask(&mut w, r#"{"do":"list","what":"comments"}"#)).len(),
+            1
+        );
+
+        ask(&mut w, r#"{"do":"edit-undo"}"#);
+        ask(&mut w, r#"{"do":"edit-undo"}"#);
+        assert!(rows(&ask(&mut w, r#"{"do":"list","what":"bookmarks"}"#)).is_empty());
+        ask(&mut w, r#"{"do":"edit-undo"}"#);
+        assert_eq!(
+            s(
+                &ask(&mut w, &format!(r#"{{"do":"locate","q":"{at}"}}"#)),
+                "name"
+            ),
+            "conn_fd"
+        );
+        assert!(w
+            .call_text(r#"{"do":"edit-undo"}"#)
+            .contains("nothing to undo"));
+        ask(&mut w, r#"{"do":"edit-redo"}"#);
+        assert_eq!(
+            s(
+                &ask(&mut w, &format!(r#"{{"do":"locate","q":"{at}"}}"#)),
+                "name"
+            ),
+            "fd_of"
+        );
+        // A new edit drops what could be redone.
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"comment","addr":"{at}","text":"x"}}"#),
+        );
+        assert!(w
+            .call_text(r#"{"do":"edit-redo"}"#)
+            .contains("nothing to redo"));
+        // Reading changes nothing, so it isn't an edit.
+        assert!(ask(&mut w, r#"{"do":"types"}"#).get("edited").is_none());
+    }
+
+    #[test]
+    fn types_signatures_and_variables() {
+        let mut w = open();
+        let c = "struct conn { int fd; int state; char pad[8]; long sent[4]; struct conn *next; };";
+        let r = ask(
+            &mut w,
+            &format!(r#"{{"do":"declare","c":{}}}"#, Json::str(c)),
+        );
+        assert_eq!(
+            r.get("added").and_then(Json::as_array).map(<[Json]>::len),
+            Some(1)
+        );
+        let bad = ask(&mut w, r#"{"do":"declare","c":"struct x { nope y; };"}"#);
+        assert_eq!(
+            bad.get("problems")
+                .and_then(Json::as_array)
+                .map(<[Json]>::len),
+            Some(1)
+        );
+        let at = s(&ask(&mut w, r#"{"do":"locate","q":"total_sent"}"#), "addr").to_string();
+        ask(
+            &mut w,
+            &format!(
+                r#"{{"do":"signature","addr":"{at}","text":"long total_sent(struct conn *c, int n)"}}"#
+            ),
+        );
+        let f = ask(&mut w, &format!(r#"{{"do":"function","addr":"{at}"}}"#));
+        let text: String = f
+            .get("pseudo")
+            .and_then(Json::as_array)
+            .unwrap()
+            .iter()
+            .map(|l| s(l, "t").to_string() + "\n")
+            .collect();
+        assert!(text.contains("c->sent["), "{text}");
+        let vars = f.get("vars").and_then(Json::as_array).unwrap();
+        let sum = vars
+            .iter()
+            .find(|v| s(v, "name") == "v4")
+            .unwrap_or_else(|| panic!("{f}"));
+        assert_eq!(s(sum, "key"), "v4");
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"local","func":"{at}","var":"v4","name":"total"}}"#),
+        );
+        let f = ask(&mut w, &format!(r#"{{"do":"function","addr":"{at}"}}"#));
+        assert!(f.to_string().contains("total += c->sent["), "{f}");
+        assert!(s(
+            &ask(&mut w, r#"{"do":"describe","name":"struct conn"}"#),
+            "text"
+        )
+        .contains("0x30"));
+        let g = s(&ask(&mut w, r#"{"do":"locate","q":"g_config"}"#), "addr").to_string();
+        let d = ask(
+            &mut w,
+            &format!(r#"{{"do":"data","addr":"{g}","type":"int [4]"}}"#),
+        );
+        assert_eq!(s(&d, "value"), "{ 0, 0, 0, 0 }");
+        let t = ask(&mut w, r#"{"do":"types"}"#);
+        assert!(s(&t, "c").contains("struct conn {"));
+        ask(&mut w, r#"{"do":"undeclare","name":"struct conn"}"#);
+        assert!(w
+            .call_text(r#"{"do":"signature","addr":"0x1","text":"int f(void)"}"#)
+            .contains("error"));
+    }
+
+    #[test]
+    fn calls_lists_findings_export_and_functions() {
+        let mut w = open();
+        let at = s(&ask(&mut w, r#"{"do":"locate","q":"announce"}"#), "addr").to_string();
+        let c = ask(&mut w, &format!(r#"{{"do":"calls","addr":"{at}"}}"#));
+        let callees = c.get("callees").and_then(Json::as_array).unwrap();
+        assert!(callees.iter().any(|x| s(x, "name") == "send_hdr"), "{c}");
+        for what in ["exports", "sections", "symbols"] {
+            let l = ask(&mut w, &format!(r#"{{"do":"list","what":"{what}"}}"#));
+            assert!(!rows(&l).is_empty(), "{what}");
+        }
+        let f = ask(&mut w, r#"{"do":"findings"}"#);
+        assert!(f.get("identify").is_some() && f.get("findings").is_some());
+        for (what, has) in [
+            ("c", "conn_fd(char *a1)"),
+            ("asm", "conn_fd:"),
+            ("map", "conn_fd"),
+            ("names", "repx_project"),
+        ] {
+            let e = ask(&mut w, &format!(r#"{{"do":"export","what":"{what}"}}"#));
+            assert!(s(&e, "text").contains(has), "{what}: {e}");
+        }
+        // Names travel between copies of a file.
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"rename","addr":"{at}","name":"tell"}}"#),
+        );
+        let names = s(&ask(&mut w, r#"{"do":"export","what":"names"}"#), "text").to_string();
+        let mut other = open();
+        ask(
+            &mut other,
+            &format!(r#"{{"do":"import-names","text":{}}}"#, Json::str(names)),
+        );
+        assert_eq!(
+            s(
+                &ask(&mut other, &format!(r#"{{"do":"locate","q":"{at}"}}"#)),
+                "name"
+            ),
+            "tell"
+        );
+        assert!(other
+            .call_text(r#"{"do":"import-names","text":"nope"}"#)
+            .contains("error"));
+
+        // A function the analysis didn't find: the second half of conn_fd's
+        // neighbour is code, not a function start.
+        let fd = ask(&mut w, r#"{"do":"locate","q":"conn_fd"}"#);
+        let inside = u64::from_str_radix(&s(&fd, "addr")[2..], 16).unwrap() + 2;
+        let r = ask(
+            &mut w,
+            &format!(r#"{{"do":"make-function","addr":"0x{inside:x}"}}"#),
+        );
+        assert_eq!(s(&r, "addr"), format!("0x{inside:x}"));
+        assert!(w
+            .call_text(&format!(
+                r#"{{"do":"make-function","addr":"0x{inside:x}"}}"#
+            ))
+            .contains("already"));
+        ask(&mut w, r#"{"do":"edit-undo"}"#);
+        let back = w.call_text(&format!(r#"{{"do":"calls","addr":"0x{inside:x}"}}"#));
+        assert!(back.contains("conn_fd"), "{back}");
+    }
+}

@@ -10,9 +10,11 @@ mod design;
 mod gui;
 mod native_cmd;
 mod palettes;
+mod project_cmd;
 mod serve;
 mod settings;
 mod tui;
+mod types_cmd;
 
 use repx_core::ir::{Cfg, EdgeKind};
 use repx_core::parse::Program;
@@ -73,6 +75,7 @@ fn main() -> ExitCode {
         "debug" => with_file(&args, 1, debug_cmd::run_debug),
         "diff" => native_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
+        "project" => project_cmd::run(&args),
         "tui" => with_file(&args, 1, native_cmd::run_tui),
         "theme" => settings::run_theme(&args),
         "serve" => serve::run_serve(&args),
@@ -89,6 +92,12 @@ fn main() -> ExitCode {
         "funcs" => with_file(&args, 1, native_cmd::run_funcs),
         "cfg" => with_file(&args, 1, native_cmd::run_cfg),
         "decompile" | "dec" => with_file(&args, 1, native_cmd::run_decompile),
+        "types" => with_file(&args, 1, types_cmd::run_types),
+        "layout" => types_cmd::run_layout(&args),
+        "search" => with_file(&args, 1, types_cmd::run_search),
+        "signature" | "sig" => with_file(&args, 1, types_cmd::run_signature),
+        "local" => with_file(&args, 1, types_cmd::run_local),
+        "data" => with_file(&args, 1, types_cmd::run_data),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
@@ -174,6 +183,18 @@ struct Args {
     // `debug` options
     emulate: Option<String>,
     connect: Option<String>,
+    // type options
+    /// `--types FILE`: C declarations for this run only.
+    types: Option<String>,
+    import: Option<String>,
+    remove: Option<String>,
+    show: Option<String>,
+    c: bool,
+    name: Option<String>,
+    ty: Option<String>,
+    target: Option<String>,
+    /// `gui --project NAME|DIR`.
+    project: Option<String>,
     /// Everything after `--`.
     rest: Vec<String>,
     errors: Vec<String>,
@@ -236,6 +257,26 @@ impl Args {
                 }
                 "--site" => a.site = value("--site"),
                 "--emulate" => a.emulate = value("--emulate"),
+                "--types" => a.types = value("--types"),
+                "--import" => a.import = value("--import"),
+                "--show" => a.show = value("--show"),
+                "--c" => a.c = true,
+                "--name" => a.name = value("--name"),
+                "--type" => a.ty = value("--type"),
+                "--target" => a.target = value("--target"),
+                "--project" => a.project = value("--project"),
+                // Takes a name for `types`; alone elsewhere.
+                "--remove" => {
+                    a.remove = Some(match it.clone().next() {
+                        Some(v)
+                            if !v.starts_with("--")
+                                && a.positional.first().map(String::as_str) == Some("types") =>
+                        {
+                            it.next().cloned().unwrap_or_default()
+                        }
+                        _ => String::new(),
+                    })
+                }
                 "--connect" => a.connect = value("--connect"),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
@@ -1363,7 +1404,9 @@ USAGE
 
 WORK IN
   gui [file]              the workspace, in your browser, on this computer
+  gui --project NAME      with a project: several files and their work
   tui <file>              the same in a terminal
+  project new NAME [FILE...] | list | add NAME FILE... | show NAME
 
 ORIENT
   id <file>               compiler, packer, libraries, crypto, embedded files
@@ -1382,7 +1425,17 @@ READ CODE
   cfg <file>              its control flow                 --format dot|text
   callgraph <file>        who calls whom                   --func --depth N
   xrefs <file> <name>     everything that refers to a function, import or address
+  search <file> bytes|text|value|insn QUERY   bytes take ?? for any byte
   diff <old> <new>        functions that changed between two builds
+     --types HEADER                      read with these C declarations too
+
+TYPES        kept with the file's names and comments
+  types <file>            what is declared; --import HEADER, --show NAME,
+                          --c to print it all, --remove NAME
+  signature <file> FUNC ['int f(struct conn *c)']    a function's prototype
+  local <file> --func F VAR [--name N] [--type T]    name or type a variable
+  data <file> NAME|0xADDR ['struct config']          type a global, read it
+  layout <header.h> [NAME...] [--target T]           offsets and sizes
      --arch x64|x86|arm64 --base ADDR    treat the file as raw code
      --slice N                           pick from a universal Mach-O
 

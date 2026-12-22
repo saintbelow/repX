@@ -5,7 +5,9 @@
 //!   evidence it came from.
 //! - [`workbench`]: one open file behind JSON requests, for the graphical and
 //!   terminal interfaces; includes reversible byte patches.
-//! - [`project`]: the names and comments an analyst gives a file.
+//! - [`project`]: the names, comments, types and bookmarks an analyst gives a
+//!   file.
+//! - [`workspace`]: a project folder of several files and their work.
 //!
 //! What this crate does not do: it never modifies or executes the binary beyond
 //! reversible in-memory patches a person asks for, and it never touches the
@@ -14,6 +16,7 @@
 pub mod findings;
 pub mod project;
 pub mod workbench;
+pub mod workspace;
 
 pub use findings::{analyze, Finding, Severity};
 pub use workbench::Workbench;

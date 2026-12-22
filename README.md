@@ -38,6 +38,7 @@ cargo build --release        # ./target/release/repx
 
 ```bash
 repx gui /bin/ls             # the workspace, in your browser
+repx project new case-17 ./a ./b.so   # a project: several files and their work
 repx tui /bin/ls             # the same, in a terminal
 repx scan /bin/ls            # layout, entropy, and what stands out
 repx id /bin/ls              # compiler, packer, libraries, crypto tables
@@ -83,8 +84,11 @@ Native code is decoded for **x86, x86-64 and AArch64**.
   ahead and step backwards; the process itself doesn't move.
 - **Compares builds** with `repx diff`: functions are paired by name, by
   identical code, then by likeness of instruction mix, calls and strings.
-- **Keeps your work.** Names and comments are saved per file and shared by the
-  GUI, the TUI and the command line.
+- **Reads through your types.** Import a C header and pseudo-C shows
+  `conn->hdr.len` and `items[i].tag` instead of offsets, with parameter names from
+  prototypes and enum names for constants. Layouts follow each target's compiler.
+- **Keeps your work.** Names, comments and types are saved per file and shared
+  by the GUI, the TUI and the command line.
 - **Patches safely.** Byte edits, removed instructions and flipped jumps can be
   undone, and are only ever written to a new file.
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
@@ -122,14 +126,19 @@ add your own.
 | AArch64 decoder | LLVM, on 853,000 instructions from real programs | every length agrees |
 | x86-64 decoder | LLVM, on 727,000 instructions from real programs | 99.99% of lengths agree; the rest are stray prefixes in data |
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
+| Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
+| Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
 | Archive readers | Python and LLVM | byte for byte |
 
 Eighteen more functions compile to vector code, which the decompiler shows as
-intrinsics; those can't be compiled back, so they are not counted. Run the checks
+intrinsics; those can't be compiled back, so they are not counted. With types, 42
+are vector code, and 18 on 32-bit x86 still read some memory by offset, which only
+a 32-bit computer can run. Run the checks
 yourself with [`decompile_check.py`](tools/decompile_check.py),
+[`types_check.py`](tools/types_check.py),
 [`emulate_check.py`](tools/emulate_check.py) and the examples in
 [`repx-core`](crates/repx-core/examples) and
 [`repx-debug`](crates/repx-debug/examples).

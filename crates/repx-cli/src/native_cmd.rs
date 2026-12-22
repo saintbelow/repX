@@ -46,7 +46,41 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
             image.arch()
         )));
     }
-    Ok(design::spin_while("analyzing", || Analysis::run(image)))
+    let hash = repx_core::triage(bytes).content_hash;
+    let mut a = design::spin_while("analyzing", || Analysis::run(image));
+    repx_assist::project::Project::open(hash).apply(&mut a);
+    if let Some(path) = &args.types {
+        let text = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
+        let d = a.types.lib.declare(&String::from_utf8_lossy(&text));
+        for p in d.problems.iter().take(5) {
+            eprintln!(
+                "{} {path}:{}: {}, so it was skipped",
+                design::paint_err("warn", "note:"),
+                p.line,
+                p.text
+            );
+        }
+        if d.problems.len() > 5 {
+            eprintln!(
+                "{} {} more were skipped",
+                design::paint_err("warn", "note:"),
+                d.problems.len() - 5
+            );
+        }
+    }
+    Ok(a)
+}
+
+/// [`open`], with the file's project to change.
+pub fn open_project(
+    bytes: &[u8],
+    args: &Args,
+) -> Result<(Analysis, repx_assist::project::Project), ExitCode> {
+    let a = open(bytes, args)?;
+    Ok((
+        a,
+        repx_assist::project::Project::open(repx_core::triage(bytes).content_hash),
+    ))
 }
 
 fn pick<'a>(a: &'a Analysis, args: &Args) -> Result<&'a Function, ExitCode> {

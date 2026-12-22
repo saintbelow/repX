@@ -12,7 +12,17 @@ Most commands accept `--json`. A file can be inside another, as in
 | Command | What it does |
 |---|---|
 | `gui [file]` | Opens the workspace in your browser. `--port N`, `--no-open`. |
+| `gui --project NAME` | Opens a project, at the file that was open last. |
 | `tui <file>` | The same in a terminal. Press `F1` for the keys. |
+| `project new NAME [FILE...]` | Makes a project, and adds files to it. |
+| `project list`, `show NAME` | Lists projects, or one project's files. |
+| `project add NAME FILE...`, `remove NAME HASH` | Adds or removes files. |
+
+A **project** is a folder with copies of its files and everything worked out
+about them: names, comments, types, signatures and bookmarks. Copy the folder to
+share it. New ones go in `~/.repx/workspaces/`; `--project` also takes a folder.
+In the GUI, File has New project, Open project and Recent projects, and a file
+opened while a project is open is added to it.
 
 Both show functions, strings and imports beside a linked listing and pseudo-C.
 These keys work in both:
@@ -27,10 +37,31 @@ These keys work in both:
 | `;` | comment |
 | `/` | filter the list |
 
-The GUI also has a details panel for the function at hand, a
-control-flow graph, a map of the whole file, and patches: edit
-bytes, remove an instruction, or flip a conditional jump. **Save patched copy**
-writes a new file. `Ctrl K` finds functions, addresses and commands.
+The GUI adds these, as IDA, Ghidra and x64dbg have them:
+
+| Key | Action |
+|---|---|
+| `Ctrl Z`, `Ctrl Shift Z` | undo, redo: names, comments, types, bookmarks and patches |
+| `y` | the type of the picked variable, or the function's signature |
+| `n` on a variable | rename it; click one in the pseudo-C to light up every use |
+| `Alt M`, `Ctrl M`, `Ctrl Shift M` | bookmark here, next bookmark, previous |
+| `Alt B`, `Alt T`, `Alt I`, `Alt S` | search bytes (`48 8b ?? 05`), text, a number, instruction text |
+| `F3`, `Shift F3` | next and previous result |
+| `Ctrl Enter` | forward, after going back |
+| `Shift P` | make a function start here |
+| `Shift F1` | declare types |
+
+The GUI also has a control-flow graph, a map of the whole file, and patches:
+edit bytes, remove an instruction, or flip a conditional jump. **Save patched
+copy** writes a new file. `Ctrl K` finds functions, addresses and commands.
+
+Beside the code are panels for the function's details, **Types** (declare C,
+see layouts, typed globals and signatures), **Calls** (callers and callees),
+**Found** (search results) and **Findings** (what `scan` and `id` report). The
+lists include exports, sections, symbols, bookmarks, comments and the project's
+files. **File ▸ Export** writes the whole program as pseudo-C, a listing, an
+address map, or its names, comments and types as JSON, which another copy of the
+file can take with **Take names and types from a file**.
 
 `theme` lists the palettes and `theme NAME` chooses one for the GUI, the terminal
 interface and command output. `theme auto` goes back to following your system.
@@ -91,6 +122,7 @@ it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program, and
 | `cfg <file> --func F` | Its control flow, as DOT or `--format text`. |
 | `callgraph <file>` | Who calls whom. `--func F --depth N` for a neighbourhood. |
 | `xrefs <file> <name>` | Everything that refers to a function, import or `0x` address. |
+| `search <file> bytes\|text\|value\|insn QUERY` | Finds a byte pattern (`'48 8b ?? 05'`, `4?` leaves half a byte open), ASCII or UTF-16 text, a number where code uses it or data holds it, or instruction text. `--len N` for more. |
 | `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
 
 `F` is a name or an address inside the function. Without `--func`, repX uses the
@@ -115,6 +147,43 @@ WebAssembly modules work with `disasm` and `callgraph`.
 | `hex <file> --at OFFSET --len N` | Hex dump. |
 | `graph <file or folder>...` | How files link and resolve each other. See [GRAPH.md](GRAPH.md). |
 
+## Types
+
+C types make pseudo-C read like the source: `*(i32 *)(a1 + 0x18)` becomes
+`conn->fd`. They are kept with the file's names and comments, so the GUI, the
+terminal interface and every command see them.
+
+| Command | What it does |
+|---|---|
+| `types <file> --import HEADER` | Declares a header's structures, unions, enums, typedefs, prototypes and `extern` variables. |
+| `types <file>` | Lists what is declared. `--show NAME` lays one out with offsets and padding; `--c` prints everything as C; `--remove NAME` takes one away. |
+| `signature <file> FUNC ['PROTOTYPE']` | Shows or sets a function's prototype, such as `'int parse(struct conn *c, size_t n)'`. `--remove` clears it. |
+| `local <file> --func F VAR` | Names (`--name`) or types (`--type 'struct conn *'`) a variable; `VAR` is its name in the pseudo-C. `--remove` restores it. |
+| `data <file> NAME\|0xADDR ['TYPE']` | Types a global and prints its value as a C initializer. |
+| `layout <header.h> [NAME...]` | Lays out a header's structures with no program: `--target` picks one of `x86_64-linux`, `x86_64-macos`, `x86_64-windows`, `aarch64-linux`, `aarch64-macos`, `aarch64-windows`, `i386-linux`, `i386-macos`, `i386-windows`. |
+
+`--types HEADER` adds a header for one run of `decompile` or any other command,
+without saving it.
+
+What declaring types does to pseudo-C:
+
+- A function whose name a prototype declares, or that was given one, gets its
+  parameter names and types, and its callers pass arguments by it.
+- Memory read through a typed pointer becomes a member, array element or
+  dereference; stores and addresses (`&c->hdr`) too. Typed globals become
+  `g_config.port`.
+- Types spread: to variables assigned from typed values, and to variables passed
+  where a prototype wants a pointer.
+- Arithmetic on typed pointers counts elements, as C does. Offsets that aren't
+  whole elements are written in bytes, through `char *`.
+- Constants compared with or stored into an enum read as its names.
+
+The preprocessor understands object-like `#define`, `#if`, `#ifdef` and
+`#pragma pack`, and defines what a compiler for the program's target defines
+(`__LP64__`, `_WIN32`, `__aarch64__` and the rest). It doesn't follow `#include`
+or expand macros with arguments: for a system header, import the output of
+`cc -E`. Declarations it can't read are skipped and listed.
+
 ## Archives
 
 | Command | What it does |
@@ -126,7 +195,8 @@ WebAssembly modules work with `disasm` and `callgraph`.
 
 | Path | Contents | Change it with |
 |---|---|---|
-| `~/.repx/projects/` | names and comments, one file per program | `REPX_PROJECTS` |
+| `~/.repx/projects/` | names, comments and types, one file per program | `REPX_PROJECTS` |
+| `~/.repx/workspaces/` | projects: files and their work, one folder each | `REPX_WORKSPACES` |
 | `~/.repx/settings.json` | the theme and other choices | `REPX_SETTINGS` |
 
 `NO_COLOR` turns off color. `REPX_THEME` picks a theme for one run.

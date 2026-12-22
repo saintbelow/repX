@@ -10,6 +10,7 @@ import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
 import { attachPicker, setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
+import { Work } from "./work.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -31,6 +32,11 @@ class Server {
   }
   async exported() { return (await fetch("api/export", { headers: this.headers })).blob(); }
   async settings() { return (await fetch("api/gui", { headers: this.headers })).json(); }
+  async projects() { return (await fetch("api/projects", { headers: this.headers })).json(); }
+  async project(request) {
+    const r = await fetch("api/project", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(request) });
+    return r.json();
+  }
   keep(settings) { fetch("api/settings", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(settings) }); }
 }
 class InPage {
@@ -38,7 +44,7 @@ class InPage {
   async call(request) {
     if (!this.w) return { error: "no file is open" };
     const reply = JSON.parse(this.w.call(JSON.stringify(request)));
-    if (request.do === "rename" || request.do === "comment") try { localStorage.setItem("repx:" + this.hash, this.w.project()); } catch { /* storage is off */ }
+    if (reply.edited) try { localStorage.setItem("repx:" + this.hash, this.w.project()); } catch { /* storage is off */ }
     return reply;
   }
   async open(file) {
@@ -116,7 +122,7 @@ class VList {
 
 // ---- state ----
 
-let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], hexAt = null;
+let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], ahead = [], hexAt = null, selVar = null;
 const status = (s) => { $("status").textContent = s; };
 async function ask(request, quietly) {
   const r = await api.call(request);
@@ -128,16 +134,31 @@ const big = (a) => BigInt(a);
 
 // ---- left: lists ----
 
+const PICS = { strings: "string", imports: "import", exports: "external", sections: "sections", symbols: "note", bookmarks: "bookmark", comments: "comment", project: "file" };
 const list = new VList($("list"), (r) => {
   const label = which === "strings" ? JSON.stringify(r.name) : r.name;
-  const e = el("div", "", icon(which === "strings" ? "string" : which === "imports" || r.thunk ? "import" : "function", which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named ? "c" : "u"), el("span", "a", r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", r.refs ? "×" + r.refs : ""));
-  e.title = clean(r.name);
+  const pic = r.thunk ? "import" : PICS[which] || "function";
+  const side = r.refs ? "×" + r.refs : r.size != null ? r.size.toLocaleString() : r.where ? r.where : r.active ? "open" : "";
+  const e = el("div", r.active ? "on" : "", icon(pic, which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named === false ? "u" : "c"), el("span", "a", which === "project" ? "" : r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", clean(side)));
+  e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "");
   return e;
-}, (i, how) => { list.select(i); if (how !== "key") quiet(go(list.rows[i].addr)); });
+}, (i, how) => {
+  list.select(i);
+  if (how === "key") return;
+  const r = list.rows[i];
+  if (r.project) quiet(work.switchTo(r.addr).catch((e) => toast(e.message, { icon: "warn", kind: "bad" })));
+  else quiet(go(r.addr));
+});
 
 let asked = 0, fresh = false;
 async function fill() {
   const mine = ++asked;
+  if (which === "project") {
+    const q = $("filter").value.toLowerCase(), rows = work.projectRows().filter((r) => r.name.toLowerCase().includes(q));
+    list.set(rows);
+    $("count").textContent = rows.length.toLocaleString();
+    return;
+  }
   const r = await ask({ do: "list", what: which, filter: $("filter").value });
   if (mine !== asked) return; // a newer filter won
   list.set(r.rows);
@@ -196,6 +217,8 @@ const listing = new VList($("listing"), (r, i) => {
   const e = el("div", "", margin, el("span", "a", r.a.slice(2).padStart(9) + " "));
   e.append(...drawn, " ", ...spans(pieces(r)));
   if (r.a === pc) { const h = dbg.hint(r.o); if (h) e.append(el("span", "hint", clean(h))); }
+  const mark = fn?.marks?.[r.a];
+  if (mark) { e.classList.add("marked"); e.append(el("span", "mark", icon("bookmark"), clean(mark))); }
   return e;
 }, (i, how, link) => {
   const r = listing.rows[i];
@@ -205,7 +228,7 @@ const listing = new VList($("listing"), (r, i) => {
 });
 
 const WORDS = new Set("if else while do return switch case break continue goto void noreturn char i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 v128".split(" "));
-function paintC(line, names = fn.names) {
+function paintC(line, names = fn?.names || {}) {
   const out = [["  ".repeat(line.i), ""]];
   for (const [t] of line.t.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*|[A-Za-z_][\w:.$]*|\d\w*|\s+|./gu)) {
     const c = t[0];
@@ -214,10 +237,17 @@ function paintC(line, names = fn.names) {
     else if (c >= "0" && c <= "9") out.push([t, "num"]);
     else if (WORDS.has(t)) out.push([t, "kw"]);
     else if (Object.hasOwn(names, t)) out.push([t, "call", names[t]]);
+    else if (fn?.vars?.some((v) => v.name === t)) out.push([t, "var" + (t === selVar ? " hot" : "")]);
     else out.push([clean(t), ""]);
   }
   return out;
 }
+$("pseudo").addEventListener("click", (e) => {
+  const v = e.target.closest(".var");
+  selVar = v ? v.textContent : null;
+  pseudo.paint();
+});
+const varAt = () => fn?.vars?.find((v) => v.name === selVar);
 const pseudo = new VList($("pseudo"), (r) => el("div", r.note ? "note" : "", ...(r.note ? [r.note] : spans(paintC(r)))),
   (i, how, link) => {
     const r = pseudo.rows[i];
@@ -291,6 +321,7 @@ async function load(addr, at) {
   about();
   mark();
   dbg.describe();
+  if (shownPane === "calls") quiet(work.showCalls());
   choose(listing.rows.some((r) => r.a === at) ? at : fn.addr, "load");
 }
 function heading() {
@@ -302,6 +333,7 @@ function heading() {
 async function go(q) {
   const w = await ask({ do: "locate", q });
   if (fn) trail.push({ f: fn.addr, at: sel, view });
+  ahead = [];
   if (w.kind === "import") { trail.pop(); sel = w.addr; await references(w.addr); return; }
   if (w.kind === "data") { setView("hex"); await showHex(w.addr); sel = w.addr; details(); await references(w.addr); return; }
   if (view === "hex") setView("read");
@@ -312,6 +344,14 @@ async function go(q) {
 async function back() {
   const t = trail.pop();
   if (!t) return status("No earlier location");
+  if (fn) ahead.push({ f: fn.addr, at: sel, view });
+  if (t.view !== view) setView(t.view);
+  await load(t.f, t.at);
+}
+async function forward() {
+  const t = ahead.pop();
+  if (!t) return status("No later location");
+  if (fn) trail.push({ f: fn.addr, at: sel, view });
   if (t.view !== view) setView(t.view);
   await load(t.f, t.at);
 }
@@ -388,6 +428,7 @@ async function details() {
 async function patch(change) {
   const at = sel;
   await ask(change ? { do: "patch", ...change } : { do: "undo" });
+  if (change) work.note(null, "patch");
   await load(fn.addr, at).catch(() => load(info.start, info.start));
   quiet(fill());
   status(change ? `Patched ${change.addr}. Your original file is unchanged.` : "Undone");
@@ -396,6 +437,7 @@ async function patch(change) {
 }
 async function rename(addr, name) {
   const r = await ask({ do: "rename", addr, name });
+  work.note(r);
   await Promise.all([fill(), load(fn.addr, sel)]);
   status(`${addr} is now ${r.name}`);
   toast(`Now called ${clean(r.name)}`, { icon: "rename", kind: "good" });
@@ -403,9 +445,28 @@ async function rename(addr, name) {
 
 // ---- the right-hand panels ----
 
+// More panels beside Details, each filled when shown.
+const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()]];
+for (const [id, label, pic] of PANES) {
+  const b = el("button", "", icon(pic), label);
+  b.setAttribute("role", "tab");
+  b.dataset.pane = id;
+  b.setAttribute("aria-selected", "false");
+  b.setAttribute("aria-controls", "pane-" + id);
+  $("info-tabs").append(b);
+  const p = el("div", "pane");
+  p.id = "pane-" + id;
+  p.setAttribute("role", "tabpanel");
+  p.hidden = true;
+  $("info").append(p);
+}
+let shownPane = "details";
 function pane(name) {
+  shownPane = name;
   for (const b of $("info-tabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.pane === name));
-  for (const p of ["details"]) { const e = $("pane-" + p), was = e.hidden; e.hidden = p !== name; if (was && !e.hidden) enter(e, { y: 14 }); }
+  for (const p of ["details", ...PANES.map((x) => x[0])]) { const e = $("pane-" + p), was = e.hidden; e.hidden = p !== name; if (was && !e.hidden) enter(e, { y: 14 }); }
+  PANES.find((x) => x[0] === name)?.[3]();
+  return $("pane-" + name);
 }
 for (const b of $("info-tabs").querySelectorAll("button")) b.addEventListener("click", () => pane(b.dataset.pane));
 // ---- prompts and keys ----
@@ -427,7 +488,7 @@ function prompt(label, value, act) {
   };
 }
 const promptRename = (a) => prompt(`Name for ${a} (empty restores the original)`, a === fn.addr && fn.named ? fn.name : "", (v) => rename(a, v));
-const promptComment = (a) => prompt(`Comment at ${a}`, listing.rows.find((r) => r.a === a)?.n || "", async (v) => { await ask({ do: "comment", addr: a, text: v }); await load(fn.addr, a); });
+const promptComment = (a) => prompt(`Comment at ${a}`, listing.rows.find((r) => r.a === a)?.n || "", async (v) => { work.note(await ask({ do: "comment", addr: a, text: v })); await load(fn.addr, a); });
 const promptBytes = (a, b) => prompt(`Bytes at ${a}, in hex`, b.match(/../g).join(" "), (v) => patch({ addr: a, bytes: v }));
 
 // ---- the debugger ----
@@ -473,7 +534,26 @@ function where(addr) {
 
 const debugging = (act) => () => { setView("debug"); return dbg.act(act); };
 const root = document.documentElement;
-const showList = (k) => document.querySelector(`[data-list="${k}"]`)?.click();
+const MORE = [["exports", "Exports", "external"], ["sections", "Sections", "sections"], ["symbols", "Symbols", "note"], ["bookmarks", "Bookmarks", "bookmark"], ["comments", "Comments", "comment"], ["project", "Project files", "project"]];
+const moreTab = el("button", "", icon("more"), el("span", "", "More"));
+moreTab.setAttribute("role", "tab");
+moreTab.setAttribute("aria-selected", "false");
+moreTab.setAttribute("aria-haspopup", "menu");
+document.querySelector("#side .tabs").append(moreTab);
+moreTab.addEventListener("click", () => {
+  const r = moreTab.getBoundingClientRect();
+  menu({ x: r.left, y: r.bottom }, MORE.map(([k, label, pic]) => ({ icon: pic, name: label, off: k === "project" && !work.project, act: () => showList(k) })), "Lists");
+});
+function showList(k) {
+  const b = document.querySelector(`[data-list="${k}"]`);
+  if (b) return b.click();
+  which = k;
+  fresh = true;
+  for (const o of document.querySelectorAll("[data-list]")) o.setAttribute("aria-selected", "false");
+  moreTab.setAttribute("aria-selected", "true");
+  moreTab.querySelector("span").textContent = MORE.find((m) => m[0] === k)?.[1] || "More";
+  quiet(fill());
+}
 let order = null, version = "";
 /** The next or previous function, by address. */
 async function neighbour(d) {
@@ -484,18 +564,94 @@ async function neighbour(d) {
 const noFile = () => !info, noFn = () => !fn, noSel = () => !sel, idle = () => !dbg.active;
 const moving = () => root.dataset.motion === "on" || (root.dataset.motion !== "off" && !matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+const work = new Work({
+  ask, go, status, jump, prompt, button,
+  api: () => api,
+  fn: () => fn,
+  sel: () => sel,
+  pane: (name) => $("pane-" + name),
+  show: (name) => pane(name),
+  showFile: (i) => show(i),
+  welcome: () => toWelcome(),
+  undoPatch: () => patch(null),
+  projectChanged: (p) => { projectHeader(p); quiet(refreshRecent()); if (which === "project") quiet(fill()); },
+  async reload() {
+    if (fn) await load(fn.addr, sel).catch(() => load(info.start, info.start));
+    await fill();
+    if (shownPane !== "details") pane(shownPane);
+  },
+});
+async function refreshRecent() {
+  const r = await work.recent();
+  recentMenu.length = 0;
+  recentMenu.push(...(r.length ? r.map((w) => ({ name: w.name, icon: "project", act: () => quiet(work.act({ act: "open", dir: w.dir }).catch((e) => toast(e.message, { icon: "warn", kind: "bad" }))) })) : [{ name: "None yet", off: () => true }]));
+}
+function projectHeader(p) {
+  document.body.classList.toggle("in-project", !!p);
+  const box = $("project-name");
+  if (!box) return; // made with the file's heading
+  if (p) { box.replaceChildren(icon("project"), clean(p.name)); box.title = clean(p.dir); } else box.replaceChildren();
+}
+function toWelcome() {
+  info = null; fn = null; sel = null; selVar = null;
+  for (const v of [listing, pseudo, list]) v.set([]);
+  $("desk").hidden = $("band").hidden = true;
+  $("welcome").hidden = false;
+  $("file").replaceChildren();
+  document.title = "repX";
+  quiet(work.welcome($("welcome").querySelector(".card")));
+}
+
 // Every command, written once. The menu bar, the toolbar and the finder are
 // all made from these, so a command shows the same name and keys everywhere.
 const C = {
-  open: { name: "Open…", keys: "Ctrl O", icon: "open", act: () => $("picker").click() },
+  newProject: { name: "New project…", icon: "project", off: () => !work.canProject, act: () => work.newProject() },
+  openProject: { name: "Open project…", keys: "Ctrl Shift O", icon: "project", off: () => !work.canProject, act: () => quiet(work.openProject()) },
+  renameProject: { name: "Rename project…", icon: "rename", off: () => !work.project, act: () => work.renameProject() },
+  closeProject: { name: "Close project", icon: "close", off: () => !work.project, act: () => quiet(work.closeProject()) },
+  open: { get name() { return work?.project ? "Add a file to the project…" : "Open a file…"; }, keys: "Ctrl O", icon: "open", act: () => $("picker").click() },
+  exportC: { name: "Pseudo-C (.c)", icon: "export", off: noFile, act: () => quiet(work.export("c")) },
+  exportAsm: { name: "Listing (.asm)", icon: "export", off: noFile, act: () => quiet(work.export("asm")) },
+  exportMap: { name: "Address map (.map)", icon: "export", off: noFile, act: () => quiet(work.export("map")) },
+  exportNames: { name: "Names, comments and types (.json)", icon: "export", off: noFile, act: () => quiet(work.export("names")) },
+  importNames: { name: "Take names and types from a file…", icon: "open", off: noFile, act: () => work.importNames() },
+  editUndo: { name: "Undo", keys: "Ctrl Z", icon: "undo", off: noFile, act: () => quiet(work.undo()) },
+  editRedo: { name: "Redo", keys: "Ctrl Shift Z", icon: "redo", off: noFile, act: () => quiet(work.redo()) },
+  setType: { get name() { return varAt() ? `Set type of ${selVar}…` : "Edit function signature…"; }, keys: "Y", icon: "type", off: noFn, act: () => (varAt() ? work.variable(varAt(), "type") : work.signature()) },
+  signature: { name: "Edit function signature…", icon: "function", off: noFn, act: () => work.signature() },
+  renameVar: { name: "Rename variable…", icon: "rename", off: () => !varAt(), act: () => work.variable(varAt(), "name") },
+  declare: { name: "Declare types…", keys: "Shift F1", icon: "type", off: noFile, act: () => work.declareTypes() },
+  typeGlobal: { name: "Set the type of data here…", icon: "bytes", off: noSel, act: () => quiet(work.typeGlobal(sel)) },
+  bookmark: { name: "Bookmark…", keys: "Alt M", icon: "bookmark", off: noSel, act: () => work.bookmark(sel) },
+  nextMark: { name: "Next bookmark", keys: "Ctrl M", icon: "down", off: noFile, act: () => quiet(work.nextMark(1)) },
+  prevMark: { name: "Previous bookmark", keys: "Ctrl Shift M", icon: "left", off: noFile, act: () => quiet(work.nextMark(-1)) },
+  makeFunc: { name: "Make a function here", keys: "Shift P", icon: "function", off: () => !sel || fn?.addr === sel, act: () => quiet(work.makeFunction(sel)) },
+  forward: { name: "Forward", keys: "Ctrl Enter", icon: "right", off: () => !ahead.length, act: () => quiet(forward()) },
+  callTree: { name: "Callers and callees", icon: "tree", off: noFn, act: () => pane("calls") },
+  searchBytes: { name: "Bytes…", keys: "Alt B", icon: "bytes", off: noFile, act: () => work.search("bytes") },
+  searchText: { name: "Text…", keys: "Alt T", icon: "string", off: noFile, act: () => work.search("text") },
+  searchValue: { name: "Number…", keys: "Alt I", icon: "search", off: noFile, act: () => work.search("value") },
+  searchInsn: { name: "Instruction text…", keys: "Alt S", icon: "read", off: noFile, act: () => work.search("insn") },
+  nextResult: { name: "Next result", keys: "F3", icon: "down", off: () => !work.results?.rows.length, act: () => quiet(work.step(1)) },
+  prevResult: { name: "Previous result", keys: "Shift F3", icon: "left", off: () => !work.results?.rows.length, act: () => quiet(work.step(-1)) },
+  exps: { name: "Exports", icon: "external", off: noFile, act: () => showList("exports") },
+  secs: { name: "Sections", icon: "sections", off: noFile, act: () => showList("sections") },
+  syms: { name: "Symbols", icon: "note", off: noFile, act: () => showList("symbols") },
+  marks: { name: "Bookmarks", icon: "bookmark", off: noFile, act: () => showList("bookmarks") },
+  notes: { name: "Comments", icon: "comment", off: noFile, act: () => showList("comments") },
+  files: { name: "Files in the project", icon: "project", off: () => !work.project, act: () => showList("project") },
+  detailsPane: { name: "Details", icon: "info", off: noFile, act: () => pane("details") },
+  typesPane: { name: "Types", icon: "type", off: noFile, act: () => pane("types") },
+  resultsPane: { name: "Search results", icon: "search", off: noFile, act: () => pane("results") },
+  findingsPane: { name: "Findings", icon: "shield", off: noFile, act: () => pane("findings") },
   save: { name: "Save patched copy…", keys: "Ctrl S", icon: "save", off: () => $("save").hidden, act: () => $("save").click() },
   hash: { name: "Copy file hash", icon: "copy", off: noFile, act: () => copy(info.hash) },
-  rename: { name: "Rename…", keys: "N", icon: "rename", off: noFn, act: () => promptRename(fn.addr) },
+  rename: { get name() { return varAt() ? `Rename ${selVar}…` : "Rename…"; }, keys: "N", icon: "rename", off: noFn, act: () => (varAt() ? work.variable(varAt(), "name") : promptRename(fn.addr)) },
   comment: { name: "Comment…", keys: ";", icon: "comment", off: noSel, act: () => promptComment(sel) },
   bytes: { name: "Edit bytes…", icon: "patch", off: () => !row(), act: () => promptBytes(sel, row().b) },
   invert: { name: "Invert jump", icon: "invert", off: () => row()?.f !== "branch", act: () => quiet(patch({ addr: sel, invert: true })) },
   nop: { name: "Remove instruction", icon: "nop", off: () => !row(), act: () => quiet(patch({ addr: sel, nop: true })) },
-  undo: { name: "Undo last patch", keys: "Ctrl Z", icon: "undo", off: () => $("save").hidden, act: () => quiet(patch(null)) },
+  undo: { name: "Undo last patch", icon: "undo", off: () => $("save").hidden, act: () => quiet(patch(null)) },
   copyAddr: { name: "Copy address", icon: "copy", off: noSel, act: () => copy(sel) },
   copyInsn: { name: "Copy instruction", icon: "copy", off: () => !row(), act: () => copy(`${row().m} ${row().o}`.trim()) },
   copyName: { name: "Copy function name", icon: "copy", off: noFn, act: () => copy(fn.name) },
@@ -536,13 +692,14 @@ const C = {
   about: { name: "About repX", icon: "info", act: () => sheet("About repX", el("p", "", `repX ${version}: a disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files.`), el("p", "dim", "MIT-licensed. Analyse only what you own or may examine.")) },
 };
 const themeMenu = [C.system, ...THEMES.flatMap((t) => [null, ...t.palettes.map((p) => ({ name: `${t.label}: ${p.label}`, on: () => root.dataset.palette === p.id, act: () => setTheme(p.id) }))])];
+const recentMenu = [{ name: "None yet", off: () => true }];
 const MENUS = [
   { name: "repX", app: true, items: [C.about, null, C.appearance, { name: "Theme", icon: "theme", sub: themeMenu }, null, C.sound, C.typing, C.motion, C.effects, null, C.shortcuts] },
-  { name: "File", icon: "file", items: [C.open, C.save, null, C.hash] },
-  { name: "Edit", icon: "rename", items: [C.rename, C.comment, null, C.bytes, C.invert, C.nop, C.undo, null, C.copyAddr, C.copyInsn, C.copyName] },
-  { name: "Jump", icon: "go", items: [C.goto, C.back, null, C.entry, C.main, C.next, C.prev, null, C.refs] },
-  { name: "Search", icon: "search", items: [C.find, C.filter, null, C.funcs, C.strs, C.imps] },
-  { name: "View", icon: "window", items: [C.read, C.graph, C.hex, C.debug] },
+  { name: "File", icon: "file", items: [C.newProject, C.openProject, { name: "Recent projects", icon: "project", sub: recentMenu }, C.renameProject, C.closeProject, null, C.open, C.save, null, { name: "Export", icon: "export", sub: [C.exportC, C.exportAsm, C.exportMap, C.exportNames] }, C.importNames, null, C.hash] },
+  { name: "Edit", icon: "rename", items: [C.editUndo, C.editRedo, null, C.rename, C.renameVar, C.setType, C.signature, C.comment, C.bookmark, null, C.makeFunc, C.typeGlobal, C.declare, null, C.bytes, C.invert, C.nop, C.undo, null, C.copyAddr, C.copyInsn, C.copyName] },
+  { name: "Jump", icon: "go", items: [C.goto, C.back, C.forward, null, C.entry, C.main, C.next, C.prev, null, C.nextMark, C.prevMark, null, C.refs, C.callTree] },
+  { name: "Search", icon: "search", items: [C.find, C.filter, null, C.searchBytes, C.searchText, C.searchValue, C.searchInsn, null, C.nextResult, C.prevResult] },
+  { name: "View", icon: "window", items: [C.read, C.graph, C.hex, C.debug, null, { name: "Lists", icon: "function", sub: [C.funcs, C.strs, C.imps, C.exps, C.secs, C.syms, C.marks, C.notes, C.files] }, { name: "Panels", icon: "window", sub: [C.detailsPane, C.typesPane, C.callTree, C.resultsPane, C.findingsPane] }] },
   { name: "Debug", icon: "debug", items: [C.emulate, null, C.go, C.pause, C.step, C.over, C.out, C.stepBack, C.rewind, null, C.breakpoint, C.runTo, null, C.end] },
   { name: "Help", icon: "info", search: true, items: [C.shortcuts, C.about] },
 ];
@@ -603,11 +760,23 @@ $("goto-input").addEventListener("input", look);
 $("goto-input").addEventListener("keydown", (e) => { const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d && found.length) { e.preventDefault(); pick = (pick + d + found.length) % found.length; paintFound(); } });
 $("goto").addEventListener("submit", async (e) => { e.preventDefault(); await look(); choice(pick); });
 
+/** Whether a key event is `keys`, as commands write them: "Ctrl Shift Z". */
+function pressed(e, k) {
+  const parts = k.split(" "), key = parts.pop();
+  if ((e.ctrlKey || e.metaKey) !== parts.includes("Ctrl") || e.shiftKey !== parts.includes("Shift") || e.altKey !== parts.includes("Alt")) return false;
+  // Letters by position: Alt changes what the key types on a Mac.
+  if (/^[A-Z]$/.test(key)) return e.code === "Key" + key;
+  return e.key === key;
+}
+// Keys that need more than one finger, or that are new: the rest are below.
+const BOUND = [C.open, C.save, C.openProject, C.editUndo, C.editRedo, C.setType, C.declare, C.bookmark, C.nextMark, C.prevMark, C.makeFunc, C.forward, C.searchBytes, C.searchText, C.searchValue, C.searchInsn, C.nextResult, C.prevResult];
+
 addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!$("finder").open) openFinder(); return; }
-  // Open, save and undo, before the browser takes the keys for itself.
-  const mod = { o: C.open, s: C.save, z: C.undo }[(e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.target.matches?.("input, textarea") ? e.key.toLowerCase() : ""];
-  if (mod) { e.preventDefault(); if (!mod.off?.()) mod.act(); return; }
+  // Commands with their own keys, before the browser takes them.
+  const typing = e.target.matches?.("input, textarea") || document.querySelector("dialog[open]");
+  const own = !typing && BOUND.find((c) => pressed(e, c.keys));
+  if (own) { e.preventDefault(); if (!own.off?.()) quiet(Promise.resolve(own.act())); return; }
   if (!info || $("prompt").open || $("finder").open || document.querySelector(".rx-pop:popover-open:not(.rx-peek)")) return;
   const f = { F2: () => dbg.toggle(sel), F4: () => dbg.act("to", { addr: sel }), F7: () => dbg.act(e.shiftKey ? "back" : "step"), F8: () => dbg.act("over"), F9: () => dbg.act(e.shiftKey ? "rewind" : e.ctrlKey ? "out" : "go") }[e.key];
   if (f && (e.key === "F2" || dbg.active)) { e.preventDefault(); return quiet(Promise.resolve(f())); }
@@ -615,7 +784,7 @@ addEventListener("keydown", (e) => {
   const act = {
     g: openFinder, "/": () => $("filter").focus(),
     Escape: () => quiet(back()), Backspace: () => quiet(back()),
-    x: () => quiet(references(row()?.t || sel || fn.addr)), n: () => promptRename(fn.addr), ";": () => sel && promptComment(sel),
+    x: () => quiet(references(row()?.t || sel || fn.addr)), n: () => C.rename.act(), ";": () => sel && promptComment(sel),
     p: () => dbg.active && dbg.act("pause"),
     "]": () => quiet(neighbour(1)), "[": () => quiet(neighbour(-1)), "?": shortcuts,
     1: () => setView("read"), 2: () => setView("graph"), 3: () => setView("hex"), 4: () => setView("debug"),
@@ -639,6 +808,11 @@ function codeMenu(at) {
     { icon: "emulate", name: "Emulate this function", off: dbg.active, act: () => { setView("debug"); quiet(Promise.resolve(dbg.start("emulate"))); } },
     null,
     { icon: "comment", name: "Comment", keys: ";", act: () => promptComment(sel) },
+    { icon: "bookmark", name: "Bookmark", keys: "Alt M", act: () => work.bookmark(sel) },
+    ...(varAt() ? [{ icon: "rename", name: `Rename ${clean(selVar)}`, keys: "N", act: () => work.variable(varAt(), "name") }, { icon: "type", name: `Set type of ${clean(selVar)}`, keys: "Y", act: () => work.variable(varAt(), "type") }] : []),
+    { icon: "function", name: "Edit function signature", act: () => work.signature() },
+    { icon: "function", name: "Make a function here", off: fn?.addr === sel, act: () => quiet(work.makeFunction(sel)) },
+    null,
     { icon: "patch", name: "Edit bytes", act: () => promptBytes(sel, r.b) },
     { icon: "invert", name: "Invert jump", off: r.f !== "branch", act: () => quiet(patch({ addr: sel, invert: true })) },
     { icon: "nop", name: "Remove instruction", act: () => quiet(patch({ addr: sel, nop: true })) },
@@ -694,6 +868,8 @@ for (const b of document.querySelectorAll("[data-list]")) b.addEventListener("cl
   which = b.dataset.list;
   fresh = true;
   for (const o of document.querySelectorAll("[data-list]")) o.setAttribute("aria-selected", String(o === b));
+  moreTab.setAttribute("aria-selected", "false");
+  moreTab.querySelector("span").textContent = "More";
   quiet(fill());
 });
 $("filter").addEventListener("input", () => quiet(fill()));
@@ -712,13 +888,15 @@ for (const g of document.querySelectorAll(".grip")) g.addEventListener("pointerd
 async function show(i) {
   info = i;
   order = null;
-  trail = []; fn = null; sel = null; pc = null;
+  trail = []; ahead = []; fn = null; sel = null; pc = null; selVar = null;
   dbg.reset();
   $("welcome").hidden = true;
   const first = $("desk").hidden;
   $("desk").hidden = $("band").hidden = false;
   if (first) { enter($("band"), { y: -20 }); stagger([$("side"), $("center"), $("info")], 90, { y: 50, delay: 60 }); }
-  $("file").replaceChildren(el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
+  $("file").replaceChildren(el("span", "", ), el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
+  $("file").firstChild.id = "project-name";
+  projectHeader(work.project);
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
   $("filter").value = "";
@@ -726,6 +904,7 @@ async function show(i) {
   pane("details");
   await fill();
   if (i.start) { await load(i.start, i.start); await references(i.start); }
+  if (which === "project") quiet(fill());
   status(`${i.functions.toLocaleString()} functions, ${i.imports} imports`);
   // The first file powers the workspace on; later ones just load.
   play(first ? "boot" : "open");
@@ -736,6 +915,7 @@ async function open(file) {
   $("why").textContent = "";
   const r = await api.open(file).catch((e) => ({ error: e.message }));
   if (r.error) { status(r.error); $("why").textContent = r.error; return; }
+  if (work.project) await work.refreshProject();
   await quiet(show(r));
 }
 for (const id of ["open", "open-2"]) $(id).addEventListener("click", () => $("picker").click());
@@ -770,9 +950,15 @@ try {
   for (const box of [$("views"), document.querySelector("#side .tabs"), $("info-tabs")]) flowTabs(box);
   tips();
   pointerLight();
+  await work.refreshProject();
+  quiet(refreshRecent());
   const i = await api.call({ do: "info" });
   if (!i.error) await quiet(show(i));
-  else { fluid($("welcome-fluid")); stagger(document.querySelectorAll("#welcome .card > *"), 70, { y: 26 }); }
+  else {
+    fluid($("welcome-fluid"));
+    stagger(document.querySelectorAll("#welcome .card > *"), 70, { y: 26 });
+    quiet(work.welcome($("welcome").querySelector(".card")));
+  }
 } catch (e) {
   $("why").textContent = "The analysis engine could not start: " + e.message;
 }

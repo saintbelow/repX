@@ -1,0 +1,359 @@
+// Projects, types, search, bookmarks, the call tree, findings and export, for
+// the workspace in app.js. Like the rest of the page, this only shows what the
+// workbench in Rust works out; text from the binary is always set as text.
+import { enter, icon, openDialog, toast } from "./liquid.js";
+
+const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
+const clean = (s) => String(s).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "·");
+const when = (secs) => (secs ? new Date(secs * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "");
+
+/** Save text as a file the browser downloads. */
+export function download(name, text, type = "text/plain") {
+  const a = el("a"), url = URL.createObjectURL(new Blob([text], { type }));
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** A dialog with a title, content and buttons: [label, act, primary]. */
+export function dialog(title, kids, buttons) {
+  const d = el("dialog", "sheet wide"), foot = el("div", "actions"), err = el("p", "error");
+  err.setAttribute("role", "alert");
+  for (const [label, act, primary] of buttons) {
+    const b = el("button", "rx-key" + (primary ? " primary" : ""), label);
+    b.type = "button";
+    b.addEventListener("click", async () => {
+      if (!act) return d.close();
+      try { if ((await act()) !== false) d.close(); } catch (e) { err.textContent = e.message; }
+    });
+    foot.append(b);
+  }
+  d.append(el("h2", "rx-label", title), ...kids, err, foot);
+  d.addEventListener("close", () => setTimeout(() => d.remove(), 400));
+  document.body.append(d);
+  openDialog(d, null);
+  return d;
+}
+
+export class Work {
+  /**
+   * `ui` gives what app.js knows: ask, api(), go, fn(), sel(), reload(),
+   * status, jump, button, prompt, pane(name) for a panel's box, show(name)
+   * to bring one forward, showFile(info), welcome(), projectChanged(p) and
+   * undoPatch().
+   */
+  constructor(ui) {
+    this.ui = ui;
+    this.project = null;
+    this.results = null;
+    this.done = []; // what Ctrl Z undoes: "edit" or "patch", newest last
+  }
+
+  // ---- projects ----
+
+  get canProject() { return !!this.ui.api()?.server; }
+
+  async projects() { return this.ui.api().projects(); }
+
+  async refreshProject() {
+    if (!this.canProject) return;
+    const p = await this.projects().catch(() => null);
+    this.project = p?.current || null;
+    this.ui.projectChanged(this.project);
+  }
+
+  async act(request) {
+    const r = await this.ui.api().project(request);
+    if (r.error) throw new Error(r.error);
+    this.project = r.current;
+    this.ui.projectChanged(this.project);
+    if (r.info) await this.ui.showFile(r.info); else if (request.act !== "rename") this.ui.welcome();
+    return r;
+  }
+
+  newProject() {
+    const name = el("input", "rx-field");
+    name.placeholder = "Firmware 2.1, Malware case 17…";
+    name.setAttribute("aria-label", "Project name");
+    const d = dialog("New project", [
+      el("p", "dim", "A project keeps several files, and everything you work out about them, in one folder you can copy or share."),
+      el("label", "", "Name", name),
+    ], [["Cancel"], ["Create", async () => {
+      await this.act({ act: "new", name: name.value });
+      toast(`Project ${clean(name.value.trim())} created. Add files to it with Open.`, { icon: "project", kind: "good" });
+    }, true]]);
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter") d.querySelector(".primary").click(); });
+    setTimeout(() => name.focus(), 50);
+  }
+
+  async openProject() {
+    const p = await this.projects();
+    const path = el("input", "rx-field");
+    path.placeholder = "or a project folder's path";
+    path.setAttribute("aria-label", "Project folder");
+    const list = el("ul", "picks");
+    let d;
+    for (const w of p.projects) {
+      const b = el("button", "pick", icon("project"), el("b", "", clean(w.name)), el("span", "dim", `${w.count} file${w.count === 1 ? "" : "s"} · ${when(w.created)}`), el("span", "dim mono", clean(w.dir)));
+      b.type = "button";
+      b.addEventListener("click", async () => { try { await this.act({ act: "open", dir: w.dir }); d.close(); } catch (e) { d.querySelector(".error").textContent = e.message; } });
+      list.append(el("li", "", b));
+    }
+    if (!p.projects.length) list.append(el("li", "dim", "No projects yet."));
+    d = dialog("Open a project", [list, el("label", "", "Folder", path), el("p", "dim mono", `New projects are kept in ${clean(p.root)}`)],
+      [["Cancel"], ["New project…", () => { this.newProject(); }], ["Open", async () => { if (!path.value.trim()) throw new Error("choose a project, or give a folder"); await this.act({ act: "open", dir: path.value }); }, true]]);
+  }
+
+  async recent() {
+    if (!this.canProject) return [];
+    return (await this.projects().catch(() => ({ projects: [] }))).projects.slice(0, 8);
+  }
+
+  closeProject() { return this.act({ act: "close" }); }
+  switchTo(hash) { return this.act({ act: "switch", hash }); }
+  renameProject() {
+    this.ui.prompt("Project name", this.project?.name || "", (v) => this.act({ act: "rename", name: v }));
+  }
+  removeFile(hash, title) {
+    dialog("Remove from the project", [el("p", "", `Remove ${clean(title)} from ${clean(this.project.name)}? Its copy in the project, and its names, comments and types, are deleted. The original file isn't touched.`)],
+      [["Cancel"], ["Remove", () => this.act({ act: "remove", hash }), true]]);
+  }
+
+  // ---- edits and history ----
+
+  /** After any reply: note an edit, so Ctrl Z can undo it. */
+  note(r, kind = "edit") { if (r?.edited || kind === "patch") this.done.push(kind); }
+
+  async undo() {
+    const kind = this.done.pop() || "edit";
+    if (kind === "patch") return this.ui.undoPatch();
+    await this.ui.ask({ do: "edit-undo" });
+    await this.ui.reload();
+    this.ui.status("Undone");
+  }
+
+  async redo() {
+    await this.ui.ask({ do: "edit-redo" });
+    this.done.push("edit");
+    await this.ui.reload();
+    this.ui.status("Redone");
+  }
+
+  async edit(request, message) {
+    const r = await this.ui.ask(request);
+    this.note(r);
+    await this.ui.reload();
+    if (message) { this.ui.status(message); toast(message, { icon: "check", kind: "good", ms: 2200, action: { name: "Undo", act: () => this.undo() } }); }
+    return r;
+  }
+
+  bookmark(addr) {
+    const old = this.ui.fn()?.marks?.[addr] || "";
+    this.ui.prompt(`Bookmark at ${addr} (empty removes it)`, old || this.ui.fn()?.name || "", (v) => this.edit({ do: "bookmark", addr, text: v }, v.trim() ? "Bookmarked" : "Bookmark removed"));
+  }
+
+  async nextMark(d) {
+    const rows = (await this.ui.ask({ do: "list", what: "bookmarks" })).rows;
+    if (!rows.length) return this.ui.status("No bookmarks yet: Alt M marks a place");
+    const at = BigInt(this.ui.sel() || this.ui.fn()?.addr || 0);
+    const sorted = rows.map((r) => r.addr).sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+    const t = d > 0 ? sorted.find((a) => BigInt(a) > at) || sorted[0] : [...sorted].reverse().find((a) => BigInt(a) < at) || sorted.at(-1);
+    await this.ui.go(t);
+  }
+
+  makeFunction(addr) { return this.edit({ do: "make-function", addr }, `A function now starts at ${addr}`); }
+
+  // ---- types ----
+
+  declareTypes(start = "") {
+    const box = el("textarea", "rx-field code");
+    box.rows = 14;
+    box.spellcheck = false;
+    box.value = start;
+    box.placeholder = "struct conn {\n    int fd;\n    char name[16];\n    struct conn *next;\n};\nint parse(struct conn *c, size_t n);";
+    const file = el("input");
+    file.type = "file";
+    file.accept = ".h,.hpp,.c,.i,.txt";
+    file.hidden = true;
+    file.addEventListener("change", async () => { if (file.files[0]) box.value = await file.files[0].text(); });
+    dialog("Declare types", [
+      el("p", "dim", "Structures, unions, enums, typedefs, function prototypes and extern variables, as C. Functions and globals with a declared name take its type. For system headers, paste the output of cc -E."),
+      box, file,
+    ], [["Cancel"], ["From a file…", () => { file.click(); return false; }], ["Declare", async () => {
+      const r = await this.ui.ask({ do: "declare", c: box.value });
+      this.note(r);
+      await this.ui.reload();
+      this.problems = r.problems;
+      this.ui.show("types");
+      const n = r.added.length, bad = r.problems.length;
+      toast(`${n} declared${bad ? `, ${bad} skipped` : ""}`, { icon: bad ? "warn" : "type", kind: bad ? "bad" : "good" });
+    }, true]]);
+  }
+
+  signature() {
+    const f = this.ui.fn();
+    if (!f) return;
+    const now = f.sig || f.pseudo.find((l) => l.a === f.addr)?.t || "";
+    this.ui.prompt(`Prototype of ${f.name}, as C (empty removes it)`, now, (v) => this.edit({ do: "signature", addr: f.addr, text: v }, v.trim() ? "Signature set" : "Signature removed"));
+  }
+
+  variable(v, what) {
+    const f = this.ui.fn();
+    if (!f || !v) return;
+    if (what === "type") this.ui.prompt(`Type of ${v.name}, as C (empty restores it)`, v.type, (t) => this.edit({ do: "local", func: f.addr, var: v.key, type: t }, `${v.name} is now ${t || "as found"}`));
+    else this.ui.prompt(`Name for ${v.name} (empty restores ${v.key})`, v.name === v.key ? "" : v.name, (n) => this.edit({ do: "local", func: f.addr, var: v.key, name: n }, n ? `Now called ${n}` : `Back to ${v.key}`));
+  }
+
+  async typeGlobal(addr) {
+    const d = await this.ui.ask({ do: "data", addr });
+    this.ui.prompt(`Type of ${d.name} at ${addr}, as C (empty removes it)`, d.type || "", async (t) => {
+      const r = await this.edit({ do: "data", addr, type: t });
+      if (r.value) this.showValue(r);
+    });
+  }
+
+  showValue(r) {
+    dialog(r.decl, [el("pre", "mono value", clean(r.value)), el("p", "dim", `${r.size} bytes at ${r.addr}`)], [["Close", null, true]]);
+  }
+
+  async showTypes() {
+    const box = this.ui.pane("types");
+    const t = await this.ui.ask({ do: "types" }, true).catch(() => null);
+    if (!t) return box.replaceChildren(el("p", "dim", "Open a file to declare types."));
+    const head = el("h2", "rx-label", icon("type"), `Types · ${t.target}`);
+    const acts = el("div", "actions", this.ui.button("Declare…", () => this.declareTypes(), "plus"), this.ui.button("Edit all…", () => this.declareTypes(t.c), "rename"));
+    const list = el("ul", "types");
+    for (const d of t.declared) {
+      const name = d.kind === "typedef" || d.kind === "function" || d.kind === "variable" ? d.name : `${d.kind} ${d.name}`;
+      const b = el("button", "go", el("span", "dim", d.kind + " "), clean(d.name));
+      b.addEventListener("click", async () => {
+        const r = await this.ui.ask({ do: "describe", name });
+        dialog(name, [el("pre", "mono layout", clean(r.text))], [["Remove", () => this.edit({ do: "undeclare", name }, `${name} removed`).then(() => this.showTypes())], ["Close", null, true]]);
+      });
+      list.append(el("li", "", b, el("span", "dim", d.size != null ? ` ${d.size} bytes` : "")));
+    }
+    if (!t.declared.length) list.append(el("li", "dim", "Nothing declared yet. Declare C structures and prototypes, and the pseudo-C reads through them."));
+    const out = [head, acts, list];
+    if (this.problems?.length) out.push(el("h2", "rx-label", icon("warn"), "Skipped"), el("ul", "", ...this.problems.slice(0, 40).map((p) => el("li", "note", clean(p)))));
+    if (t.signatures.length) out.push(el("h2", "rx-label", icon("function"), "Signatures"), el("ul", "", ...t.signatures.map((s) => el("li", "", this.ui.jump(s.addr, s.text, "mono")))));
+    if (t.globals.length) out.push(el("h2", "rx-label", icon("bytes"), "Typed globals"), el("ul", "", ...t.globals.map((g) => {
+      const b = el("button", "go mono", clean(`${g.type} ${g.name}`));
+      b.addEventListener("click", async () => this.showValue(await this.ui.ask({ do: "data", addr: g.addr })));
+      return el("li", "", b);
+    })));
+    box.replaceChildren(...out);
+  }
+
+  // ---- search ----
+
+  search(what) {
+    const label = { bytes: "Bytes, in hex: ?? matches any byte, 4? any low half", text: "Text, in ASCII or UTF-16", value: "A number, in hex (0x…) or decimal: where code uses it and where data holds it", insn: "Instruction text, such as `call` or `xor eax`" }[what];
+    const old = this.last?.[what] || "";
+    this.ui.prompt(label, old, async (q) => {
+      this.last = { ...this.last, [what]: q };
+      const r = await this.ui.ask({ do: "search", what, q, limit: 1000 });
+      this.results = { what, q, ...r, at: 0 };
+      this.ui.show("results");
+      this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found`);
+      if (r.rows.length) await this.ui.go(r.rows[0].addr).catch(() => {});
+    });
+  }
+
+  async step(d) {
+    const r = this.results;
+    if (!r?.rows.length) return this.ui.status("Search first: Alt B, Alt T or Alt I");
+    r.at = (r.at + d + r.rows.length) % r.rows.length;
+    this.showResults();
+    await this.ui.go(r.rows[r.at].addr);
+  }
+
+  showResults() {
+    const box = this.ui.pane("results"), r = this.results;
+    if (!r) return box.replaceChildren(el("p", "dim", "Search for bytes (Alt B), text (Alt T), a number (Alt I) or instruction text from the Search menu."));
+    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction" }[r.what];
+    const rows = r.rows.slice(0, 1000).map((h, i) => {
+      const b = this.ui.jump(h.addr, h.where, i === r.at ? "here" : "");
+      b.addEventListener("click", () => { r.at = i; });
+      return el("li", i === r.at ? "here" : "", b, el("span", "mono dim", " " + clean(h.text)));
+    });
+    box.replaceChildren(el("h2", "rx-label", icon("search"), `${r.rows.length}${r.more ? "+" : ""} for ${kind} `, el("span", "exact", clean(r.q))),
+      el("div", "actions", this.ui.button("Previous", () => this.step(-1), "left"), this.ui.button("Next", () => this.step(1), "right")),
+      el("ul", "results", ...rows));
+  }
+
+  // ---- calls ----
+
+  async showCalls() {
+    const box = this.ui.pane("calls"), f = this.ui.fn();
+    if (!f) return box.replaceChildren(el("p", "dim", "Open a function to see who calls it and what it calls."));
+    const c = await this.ui.ask({ do: "calls", addr: f.addr }, true).catch(() => null);
+    if (!c) return;
+    const side = (title, pic, rows, none) => [el("h2", "rx-label", icon(pic), `${title} · ${rows.length}`),
+      rows.length ? el("ul", "tree", ...rows.map((x) => el("li", x.import ? "import" : "", icon(x.import ? "import" : x.leaf ? "function" : "calls"), this.ui.jump(x.addr, x.name), el("span", "dim", x.times > 1 ? ` ×${x.times}` : "")))) : el("p", "dim", none)];
+    box.replaceChildren(el("h2", "rx-label", icon("tree"), "Call tree of ", el("span", "exact", clean(c.name))),
+      ...side("Called by", "back", c.callers, "Nothing here calls it directly."),
+      ...side("Calls", "right", c.callees, "It calls nothing."));
+  }
+
+  // ---- what stands out ----
+
+  async showFindings() {
+    const box = this.ui.pane("findings");
+    box.replaceChildren(el("p", "dim", "Looking…"));
+    const r = await this.ui.ask({ do: "findings" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim", "Open a file first."));
+    const sev = { warn: "bad", notice: "warn", info: "" };
+    const finds = r.findings.map((f) => el("li", "finding " + (sev[f.severity] ?? ""), el("b", "", clean(f.title)), el("span", "dim", ` ${f.severity}`), el("ul", "evidence", ...f.evidence.slice(0, 8).map((e) => el("li", "mono dim", clean(e))))));
+    const hits = (r.identify.hits || []).map((h) => el("li", "", el("b", "", clean(h.name)), el("span", "dim", ` ${h.kind}${h.version ? " " + h.version : ""} · ${h.confidence}`), el("ul", "evidence", ...h.evidence.slice(0, 4).map((e) => el("li", "mono dim", clean(e))))));
+    box.replaceChildren(el("h2", "rx-label", icon("shield"), `Findings · ${r.findings.length}`), finds.length ? el("ul", "", ...finds) : el("p", "dim", "Nothing stands out."),
+      el("h2", "rx-label", icon("identify"), `Identified · ${hits.length}`), hits.length ? el("ul", "", ...hits) : el("p", "dim", "No known compiler, packer or library."),
+      el("p", "dim", `Entropy ${r.entropy} bits per byte. Each finding lists what in the file it rests on.`));
+  }
+
+  // ---- export and import ----
+
+  async export(what) {
+    const r = await this.ui.ask({ do: "export", what });
+    download(r.name, r.text);
+    this.ui.status(`Saved ${r.name}`);
+  }
+
+  importNames() {
+    const f = el("input");
+    f.type = "file";
+    f.accept = ".json";
+    f.addEventListener("change", async () => {
+      if (!f.files[0]) return;
+      const r = await this.edit({ do: "import-names", text: await f.files[0].text() });
+      toast(`Took ${r.names} names and ${r.comments} comments`, { icon: "check", kind: "good" });
+    });
+    f.click();
+  }
+
+  // ---- the project list on the left ----
+
+  projectRows() {
+    return (this.project?.files || []).map((f) => ({ addr: f.hash, name: f.title, project: true, active: f.hash === this.project.active }));
+  }
+
+  /** The welcome card: recent projects and how to start. */
+  async welcome(card) {
+    const box = card.querySelector(".recent") || el("div", "recent");
+    box.replaceChildren();
+    if (!this.canProject) return;
+    const recent = await this.recent();
+    const acts = el("div", "actions", this.ui.button("New project…", () => this.newProject(), "project"), this.ui.button("Open project…", () => this.openProject(), "open"));
+    box.append(acts);
+    if (recent.length) {
+      box.append(el("h2", "rx-label", "Recent projects"), el("ul", "picks", ...recent.map((w) => {
+        const b = el("button", "pick", icon("project"), el("b", "", clean(w.name)), el("span", "dim", `${w.count} file${w.count === 1 ? "" : "s"}`));
+        b.type = "button";
+        b.addEventListener("click", () => this.act({ act: "open", dir: w.dir }).catch((e) => toast(e.message, { icon: "warn", kind: "bad" })));
+        return el("li", "", b);
+      })));
+    }
+    if (!box.isConnected) card.append(box);
+    enter(box, { y: 16 });
+  }
+}

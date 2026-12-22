@@ -15,6 +15,10 @@ Ordered by what helps most. Checked items are in the current code.
 - [x] GUI, TUI, and the same workspace in a web page, with shared themes
 - [x] Names, comments and reversible patches
 - [x] Identification of toolchains, packers, libraries, crypto and embedded files
+- [x] Types: structures, unions, enums and prototypes from C headers, laid out for
+  nine targets, read through by the decompiler
+- [x] Searching for byte patterns, text, numbers and instructions
+- [x] Projects of several files, kept in a folder that can be shared
 
 ## Next
 
@@ -24,15 +28,13 @@ Ordered by what helps most. Checked items are in the current code.
 - [ ] .NET: metadata and IL
 - [ ] PE resources, relocations and delay-loaded imports
 - [ ] Mach-O chained fixups, Objective-C classes and methods
-- [ ] Types: structures, arrays, and signatures you can edit
-- [ ] Searching for byte patterns and instructions
+- [ ] Structures on the stack, and types for floating-point returns
 
 ## Later
 
 - [ ] 32-bit ARM and Thumb, then RISC-V and MIPS
 - [ ] AVX-512 and SVE
 - [ ] A scripting interface
-- [ ] Sharing a project between people
 
 ## Not planned
 

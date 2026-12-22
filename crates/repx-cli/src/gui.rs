@@ -9,13 +9,14 @@
 use crate::serve::{error, json, query_param, read_request, respond, same_origin, Request};
 use crate::{design, native_cmd, settings, Args};
 use repx_assist::project::Project;
+use repx_assist::workspace::Workspace;
 use repx_assist::Workbench;
 use repx_core::Json;
 use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 15] = [
+const ASSETS: [(&str, &str, &str); 16] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -25,6 +26,11 @@ const ASSETS: [(&str, &str, &str); 15] = [
         "/app.js",
         "text/javascript; charset=utf-8",
         include_str!("../gui/app.js"),
+    ),
+    (
+        "/work.js",
+        "text/javascript; charset=utf-8",
+        include_str!("../gui/work.js"),
     ),
     (
         "/debug.js",
@@ -99,7 +105,13 @@ const MAX_FILE: usize = 1 << 30;
 struct Gui {
     port: u16,
     token: String,
-    bench: Mutex<Option<Workbench>>,
+    state: Mutex<State>,
+}
+
+/// The open project, if any, and the open file.
+struct State {
+    bench: Option<Workbench>,
+    project: Option<Workspace>,
 }
 
 /// 128 bits from the operating system, by way of the hasher keys std draws
@@ -115,7 +127,22 @@ pub(crate) fn token() -> String {
 }
 
 pub(crate) fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Workbench, String> {
-    let mut w = match args.and_then(|a| a.arch.as_deref().map(|n| (a, n))) {
+    let mut w = open_bench(title, bytes, args)?;
+    w.attach(Project::open(w.hash()));
+    Ok(w)
+}
+
+/// A file of a project, with the work kept in the project.
+fn load_member(ws: &Workspace, hash: u64) -> Result<Workbench, String> {
+    let m = ws.member(hash).ok_or("that file isn't in the project")?;
+    let bytes = ws.read(hash)?;
+    let mut w = open_bench(&m.title, &bytes, None)?;
+    w.attach(ws.project(hash));
+    Ok(w)
+}
+
+fn open_bench(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Workbench, String> {
+    Ok(match args.and_then(|a| a.arch.as_deref().map(|n| (a, n))) {
         Some((a, n)) => Workbench::open_raw(
             title,
             bytes,
@@ -123,9 +150,7 @@ pub(crate) fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Wor
             a.base.unwrap_or(0) as u64,
         )?,
         None => Workbench::open(title, bytes, args.and_then(|a| a.slice))?,
-    };
-    w.attach(Project::open(w.hash()));
-    Ok(w)
+    })
 }
 
 fn base_name(path: &str) -> &str {
@@ -158,9 +183,28 @@ pub fn run_gui(args: &Args) -> ExitCode {
         eprintln!("{} {m}", design::paint_err("err", "error:"));
         ExitCode::FAILURE
     };
-    let bench = match args.at(1) {
+    let project = match &args.project {
         None => None,
-        Some(p) => {
+        Some(q) => match Workspace::find(q) {
+            Ok(ws) => Some(ws),
+            Err(e) => return fail(e),
+        },
+    };
+    let bench = match (args.at(1), &project) {
+        (None, Some(ws)) => match ws.active.or_else(|| ws.files.first().map(|f| f.hash)) {
+            Some(h) => match design::spin_while("analyzing", || load_member(ws, h)) {
+                Ok(w) => Some(w),
+                Err(e) => return fail(e),
+            },
+            None => None,
+        },
+        (None, None) => None,
+        (Some(_), Some(_)) => {
+            return fail(
+                "give a file or --project, not both; add files with `repx project add`".into(),
+            )
+        }
+        (Some(p), None) => {
             let bytes = match crate::archive_cmd::read(p) {
                 Ok(b) => b,
                 Err(e) => return fail(e),
@@ -186,7 +230,7 @@ pub fn run_gui(args: &Args) -> ExitCode {
     let st = Arc::new(Gui {
         port,
         token: token(),
-        bench: Mutex::new(bench),
+        state: Mutex::new(State { bench, project }),
     });
     let url = format!("http://127.0.0.1:{port}/#{}", st.token);
     println!(
@@ -242,8 +286,10 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
 
 fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
     // A panic while analyzing one file must not take the server down.
-    let mut bench = st.bench.lock().unwrap_or_else(|e| e.into_inner());
+    let mut state = st.state.lock().unwrap_or_else(|e| e.into_inner());
+    let State { bench, project } = &mut *state;
     let typed = |t: &str| req.header("content-type").is_some_and(|c| c.starts_with(t));
+    let body = || Json::parse(&String::from_utf8_lossy(&req.body)).ok();
     match (req.method.as_str(), req.path.as_str()) {
         ("GET", "/api/gui") => {
             let mut j = settings::Choices::now().to_json();
@@ -252,11 +298,12 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                 v.push(("version".into(), Json::str(env!("CARGO_PKG_VERSION"))));
                 let theme = settings::theme().map_or(Json::Null, |p| Json::str(p.id));
                 v.push(("theme".into(), theme));
+                v.push(("projects".into(), Json::Bool(true)));
             }
             json(s, "200 OK", &j)
         }
         ("POST", "/api/settings") if typed("application/json") => {
-            let Ok(r) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
+            let Some(r) = body() else {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
             match settings::Choices::read(&r).save() {
@@ -268,15 +315,11 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
             let Some(w) = bench.as_mut() else {
                 return error(s, "200 OK", "no file is open");
             };
-            let Ok(r) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
+            let Some(r) = body() else {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
             let mut reply = w.call(&r);
-            let edits = matches!(
-                r.get("do").and_then(Json::as_str),
-                Some("rename" | "comment")
-            ) || matches!(r.get("act").and_then(Json::as_str), Some("approve"));
-            if edits && reply.get("error").is_none() {
+            if w.take_edited() {
                 if let Err(e) = w.project.save() {
                     reply = Json::Object(vec![(
                         "error".into(),
@@ -288,12 +331,53 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         }
         ("POST", "/api/open") if typed("application/octet-stream") => {
             let name = query_param(&req.query, "name").unwrap_or_default();
-            match load(base_name(&name), &req.body, None) {
+            // With a project open, a file opened is a file added to it.
+            let loaded = match project.as_mut() {
+                Some(ws) => ws
+                    .add(base_name(&name), &req.body)
+                    .and_then(|h| ws.set_active(h).map(|()| h))
+                    .and_then(|h| load_member(ws, h)),
+                None => load(base_name(&name), &req.body, None),
+            };
+            match loaded {
                 Ok(mut w) => {
                     let info = w.call(&Json::Object(vec![("do".into(), Json::str("info"))]));
                     *bench = Some(w);
                     json(s, "200 OK", &info)
                 }
+                Err(e) => error(s, "200 OK", &e),
+            }
+        }
+        ("GET", "/api/projects") => {
+            let list = Workspace::list()
+                .iter()
+                .map(|w| summary(w, false))
+                .collect();
+            let reply = Json::Object(vec![
+                ("projects".into(), Json::Array(list)),
+                (
+                    "current".into(),
+                    project.as_ref().map_or(Json::Null, |w| summary(w, true)),
+                ),
+                (
+                    "root".into(),
+                    Json::str(repx_assist::workspace::root().display().to_string()),
+                ),
+                (
+                    "open".into(),
+                    bench
+                        .as_ref()
+                        .map_or(Json::Null, |w| Json::str(format!("0x{:016x}", w.hash()))),
+                ),
+            ]);
+            json(s, "200 OK", &reply)
+        }
+        ("POST", "/api/project") if typed("application/json") => {
+            let Some(r) = body() else {
+                return error(s, "400 Bad Request", "body is not JSON");
+            };
+            match project_request(&r, bench, project) {
+                Ok(j) => json(s, "200 OK", &j),
                 Err(e) => error(s, "200 OK", &e),
             }
         }
@@ -303,4 +387,106 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         },
         _ => error(s, "404 Not Found", "no such API"),
     }
+}
+
+/// A project for the page: its name, folder and files.
+fn summary(w: &Workspace, files: bool) -> Json {
+    let hex = |v: u64| Json::str(format!("0x{v:016x}"));
+    let mut v = vec![
+        ("name".into(), Json::str(w.name.clone())),
+        ("dir".into(), Json::str(w.dir.display().to_string())),
+        ("count".into(), Json::U64(w.files.len() as u64)),
+        ("created".into(), Json::U64(w.created)),
+    ];
+    if files {
+        v.push((
+            "files".into(),
+            Json::Array(
+                w.files
+                    .iter()
+                    .map(|f| {
+                        Json::Object(vec![
+                            ("title".into(), Json::str(f.title.clone())),
+                            ("hash".into(), hex(f.hash)),
+                            ("added".into(), Json::U64(f.added)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ));
+        v.push(("active".into(), w.active.map_or(Json::Null, hex)));
+    }
+    Json::Object(v)
+}
+
+/// `{"act":"new|open|switch|remove|rename|close", …}`.
+fn project_request(
+    r: &Json,
+    bench: &mut Option<Workbench>,
+    project: &mut Option<Workspace>,
+) -> Result<Json, String> {
+    let text = |k: &str| {
+        r.get(k)
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+    let hash = || {
+        let h = text("hash");
+        u64::from_str_radix(h.strip_prefix("0x").unwrap_or(&h), 16)
+            .map_err(|_| "which file?".to_string())
+    };
+    let info = |w: &mut Workbench| w.call(&Json::Object(vec![("do".into(), Json::str("info"))]));
+    let reply = |p: &Option<Workspace>, b: &mut Option<Workbench>| {
+        Json::Object(vec![
+            (
+                "current".into(),
+                p.as_ref().map_or(Json::Null, |w| summary(w, true)),
+            ),
+            ("info".into(), b.as_mut().map_or(Json::Null, info)),
+        ])
+    };
+    match text("act").as_str() {
+        "new" => {
+            let ws = Workspace::create(&text("name"))?;
+            *bench = None;
+            *project = Some(ws);
+        }
+        "open" => {
+            let ws = Workspace::find(&text("dir"))?;
+            *bench = match ws.active.or_else(|| ws.files.first().map(|f| f.hash)) {
+                Some(h) => Some(load_member(&ws, h)?),
+                None => None,
+            };
+            *project = Some(ws);
+        }
+        "switch" => {
+            let ws = project.as_mut().ok_or("no project is open")?;
+            let h = hash()?;
+            *bench = Some(load_member(ws, h)?);
+            ws.set_active(h)?;
+        }
+        "remove" => {
+            let ws = project.as_mut().ok_or("no project is open")?;
+            let h = hash()?;
+            ws.remove(h)?;
+            if bench.as_ref().is_some_and(|w| w.hash() == h) {
+                *bench = match ws.active {
+                    Some(a) => Some(load_member(ws, a)?),
+                    None => None,
+                };
+            }
+        }
+        "rename" => project
+            .as_mut()
+            .ok_or("no project is open")?
+            .rename(&text("name"))?,
+        "close" => {
+            *project = None;
+            *bench = None;
+        }
+        a => return Err(format!("unknown project action {a:?}")),
+    }
+    Ok(reply(project, bench))
 }

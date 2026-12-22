@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- C types. `types --import` reads structures, unions, enums, typedefs,
+  prototypes and `extern` variables from a header; `signature`, `local` and `data`
+  apply them to functions, variables and globals; `layout` lays a header out with
+  no program. The decompiler reads memory through them as members, array elements
+  and enum names, names parameters from prototypes, spreads types along
+  assignments and calls, and counts typed pointer arithmetic in elements.
+- `tools/types_check.py`: layouts compared with clang on nine targets and on the
+  macOS SDK's headers, and typed pseudo-C compiled back and run.
+- Projects: `repx project` and `gui --project`, and New, Open and Recent
+  projects in the GUI. A project is a folder holding copies of its files and their
+  names, comments, types and bookmarks.
+- In the GUI: undo and redo for every edit; renaming and typing variables, with
+  every use lit; function signatures; bookmarks; making a function; typing
+  globals and reading their values; searching bytes with wildcards, text, numbers
+  and instruction text; exports, sections, symbols, bookmarks and comments lists;
+  Types, Calls, Found and Findings panels; forward as well as back; export to
+  pseudo-C, a listing, an address map or JSON, and importing names and types.
+
 ## 0.2.0
 
 repX becomes a full reverse-engineering platform.
