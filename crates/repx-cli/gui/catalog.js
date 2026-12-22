@@ -2594,6 +2594,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "TI MSP430 (TI_MSP430:LE:16:default)",
+"test": "sleigh_msp430",
+"m": "IDA MSP430; Ghidra TI_MSP430"
+},
+{
+"area": "cpus",
+"name": "TI MSP430X (TI_MSP430X:LE:32:default)",
+"test": "sleigh_msp430x",
+"m": "IDA MSP430; Ghidra TI_MSP430"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

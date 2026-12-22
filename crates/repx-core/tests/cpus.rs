@@ -564,6 +564,46 @@ const AVR: &[(&str, &str)] = &[
     ("cbr", "andi"),
 ];
 
+// MSP430: Ghidra shows every word operation with `.W` and spells some
+// emulated instructions where LLVM spells the real one, and the reverse.
+const MSP430: &[(&str, &str)] = &[
+    ("clr", "mov"),
+    ("add", "rla"),
+    ("addc", "rlc"),
+    ("rla", "add"),
+    ("inc", "add"),
+    ("incd", "add"),
+    ("dec", "sub"),
+    ("decd", "sub"),
+    ("tst", "cmp"),
+    ("inv", "xor"),
+    ("br", "mov"),
+    ("ret", "mov"),
+    ("pop", "mov"),
+    ("nop", "mov"),
+    ("adc", "addc"),
+    ("sbc", "subc"),
+    ("clrc", "bic"),
+    ("setc", "bis"),
+    ("clrz", "bic"),
+    ("setz", "bis"),
+    ("clrn", "bic"),
+    ("setn", "bis"),
+    ("dint", "bic"),
+    ("eint", "bis"),
+    ("jlo", "jnc"),
+    ("jhs", "jc"),
+    ("jeq", "jz"),
+    ("jne", "jnz"),
+    ("jnc", "jlo"),
+    ("jc", "jhs"),
+];
+
+fn msp430(m: &str) -> String {
+    let m = m.to_ascii_lowercase();
+    m.strip_suffix(".w").map_or(m.clone(), str::to_string)
+}
+
 #[test]
 fn sleigh_arm_le() {
     llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
@@ -637,6 +677,16 @@ fn sleigh_avr_extended() {
 #[test]
 fn sleigh_avr_xmega() {
     llvm("avrxmega", "avr8:LE:24:xmega", 1, AVR, lower, 57.0);
+}
+
+#[test]
+fn sleigh_msp430() {
+    llvm("msp430", "TI_MSP430:LE:16:default", 1, MSP430, msp430, 7.0);
+}
+
+#[test]
+fn sleigh_msp430x() {
+    llvm("msp430", "TI_MSP430X:LE:32:default", 1, MSP430, msp430, 7.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.
