@@ -33,10 +33,18 @@ against a target of 10,000. A feature counts as ready only when a test proves it
   functions, stack frames, built-in type libraries, the pseudo-C actions, patched
   bytes, problems, program and symbol trees, call and reference graphs, list
   columns and sorting, regular-expression and structural searches, listing and
-  bytes view options, and layouts. Left: the Relocations window, which waits for
-  relocation parsing
+  bytes view options, and layouts. Left: the Relocations window, now that
+  relocations are parsed
 - [ ] Phase 2: the debugger as far as x64dbg goes, Windows included; more file
-  formats; and many more CPUs, from Ghidra's SLEIGH processor specifications
+  formats; and many more CPUs, from Ghidra's SLEIGH processor specifications.
+  Done: x64dbg's breakpoints, tracing, memory, process and register tools on
+  macOS and Linux; Windows debugging through its own interface (counted once
+  Windows CI has run it); every structure of PE, .NET, ELF, Mach-O, Java, DEX,
+  firmware images and minidumps, and xz, 7z, bzip2 and Zstandard; 48 CPU
+  variants from Ghidra's specifications, each checked against LLVM or its
+  manual. Left: child processes, memory-execute breakpoints and protection
+  changes (beyond what the GDB protocol allows), the RISC-V vector extension,
+  more CPU variants, and lifting the new CPUs to pseudo-C
 - [x] Phase 3: merged into phase 2
 - [ ] Phase 4: analyzers: library signatures, RTTI, exception data, language
   metadata
