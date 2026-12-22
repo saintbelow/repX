@@ -40,6 +40,22 @@
   browser keeps Escape to leave full screen; in full screen Chrome and Edge leave
   Escape to repX. The desktop app keeps Escape for Back.
 
+- More CPUs, from Ghidra's SLEIGH processor specifications (vendored under
+  `third_party/ghidra/`, Apache-2.0). A SLEIGH compiler written for repX runs at
+  build time and embeds compact tables; a decoder follows Ghidra's matching,
+  printing and control flow. 48 language variants: ARM and Thumb-2, MIPS32/64,
+  RISC-V 32/64, PowerPC and Power ISA 64, SPARC V9, AVR8, MSP430/MSP430X,
+  Hexagon, Xtensa, SuperH, 68000/68020/68030/68040/CPU32/ColdFire, 8051/80390/
+  80251, Z80/Z180, 6502/65C02, eBPF and classic BPF, LoongArch, in both byte
+  orders. Every variant LLVM supports agrees with llvm-objdump on 100% of
+  instruction lengths and, after a short alias table, mnemonics, on clang-built
+  fixtures; the rest are checked against their manuals' opcode tables.
+  `disasm`, `funcs`, `cfg`, `xrefs` and the workspace work on all of them; ELF
+  machine numbers map to them, and `--arch` takes their names or any Ghidra
+  language id.
+- `repx cpus`: every CPU, its `--arch` name and its decoder.
+- Delay slots (MIPS, SPARC, SuperH) stay in the block of their branch.
+
 ### Fixed
 
 - Clicking a string, or anything else that isn't code, no longer switches the
