@@ -1,0 +1,3 @@
+LIBRARY ORDLIB.dll
+EXPORTS
+  byord @7 NONAME

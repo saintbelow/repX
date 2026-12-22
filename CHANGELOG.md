@@ -4,6 +4,18 @@
 
 ### Added
 
+- `repx structure FILE`, the `{"do":"structure"}` request, and View ▸ Panels ▸ File
+  structure: every header and table of a file as a tree with file offsets and sizes.
+  PE (Rich header, every data directory, Authenticode with the image digest
+  checked, resources with icons as pictures), .NET metadata and IL, ELF (dynamic
+  section, symbol versions, hash tables, notes, relocations for six CPUs, unwind
+  rules, core dumps, kernel modules), Mach-O (fixups, export trie, code signature
+  with page hashes checked, Objective-C and Swift metadata), the dyld shared
+  cache, Java classes, DEX, APK manifests, Android boot images, Intel HEX,
+  S-records, U-Boot, UEFI volumes and TE images, and Windows minidumps.
+- xz, `.lzma`, 7z, bzip2 and Zstandard in `repx members` and `extract`, with
+  decompressors written for repX; and the images of a dyld shared cache, the
+  regions of a HEX or S-record file and the parts of a U-Boot image as members.
 - Docked panels in the GUI, as in IDA and Ghidra: drag, split, float, close,
   reopen and maximize, with a layout of its own for each view.
 - A row of toolbars, and every command from one catalog

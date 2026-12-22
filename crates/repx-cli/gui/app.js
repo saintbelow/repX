@@ -17,6 +17,7 @@ import { AREAS, COMMANDS as CATALOG, FEATURES, KEYMAPS, TARGETS, TOOLBARS } from
 import { Prefs } from "./prefs.js";
 import { ProjectHome } from "./project.js";
 import { Views } from "./views.js";
+import { Structure } from "./structure.js"; // formats
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -817,6 +818,9 @@ const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Ca
   ["typelibs", "Type libraries", "library", () => views.typeLibraries()], ["notepad", "Notepad", "note", () => views.notepad()],
   ["proximity", "Proximity", "graph", () => views.graph("proximity", "proximity")], ["callgraph", "Call graph", "graph", () => views.graph("callgraph", "calls")],
   ["xrefsto", "References to", "xref", () => views.graph("xrefsto", "xrefs-to")], ["xrefsfrom", "References from", "xref", () => views.graph("xrefsfrom", "xrefs-from")]];
+// formats: the File structure panel (structure.js).
+const structure = new Structure((r, q) => ask(r, q));
+PANES.push(["structure", "File structure", "segments", () => structure.show($("pane-structure"))]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -836,6 +840,9 @@ const PANELS = [
   ["listing2", "Second listing", "read", "listing2"],
 ];
 const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger", structs: "details", enums: "details", frame: "details", patches: "details", problems: "details", tree: "lists", symbols: "lists", equates: "details", typelibs: "details", notepad: "details", proximity: "pseudo", callgraph: "listing", xrefsto: "pseudo", xrefsfrom: "pseudo", listing2: "pseudo" };
+// formats: the File structure panel docks beside Details.
+PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
+HOMES.structure = "details";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {

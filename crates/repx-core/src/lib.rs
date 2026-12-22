@@ -9,7 +9,10 @@
 //! - [`parse`]   — structural parsing into one normalized [`parse::Program`].
 //! - [`strings`] — printable-string extraction (ASCII + UTF-16LE).
 //! - [`search`]  — byte patterns with wildcards, text and numbers.
-//! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar.
+//! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar, xz, 7z,
+//!   bzip2, Zstandard and the dyld shared cache.
+//! - [`compress`] — the decompressors those need: LZMA, LZMA2, bzip2, Zstandard.
+//! - [`structure`] — every header and table of a file, as a tree with offsets.
 //! - [`image`]   — one virtual address space over any executable format.
 //! - [`analysis`] — functions, control flow, and cross-references.
 //! - [`lift`]    — machine code as expressions, independent of the CPU.
@@ -26,6 +29,7 @@
 
 pub mod analysis;
 pub mod arch;
+pub mod compress;
 pub mod container;
 pub mod decompile;
 pub mod diff;
@@ -46,6 +50,7 @@ pub mod regex;
 pub mod search;
 pub mod sleigh;
 pub mod strings;
+pub mod structure;
 pub mod types;
 pub mod wasm;
 

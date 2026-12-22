@@ -376,7 +376,30 @@ read in its majority mode.
 | `symbols <file> [filter]` | Symbol table. |
 | `strings <file> --min N` | ASCII and UTF-16 text with offsets. |
 | `hex <file> --at OFFSET --len N` | Hex dump. |
+| `structure <file> [PATH]` | Every header and table of the file as a tree, each with its file offset and size. `PATH` picks a part by names joined with `/`, such as `'Resources/VERSION'`; `--depth N` stops at a depth; `--json` prints the tree; `--out DIR` writes its pictures as PNG files. |
 | `graph <file or folder>...` | How files link and resolve each other. See [GRAPH.md](GRAPH.md). |
+
+### What `structure` shows
+
+The GUI shows the same tree in View ▸ Panels ▸ File structure, with icons and
+bitmaps as pictures. Anything marked `(!)` is wrong: a checksum that doesn't
+match, a table that runs past the end of the file.
+
+| Format | What it shows |
+|---|---|
+| PE | DOS stub and Rich header (checksum checked), COFF and optional headers, sections with entropy, imports by name and ordinal, delay-load and bound imports, exports and forwarders, base relocations, TLS callbacks, load configuration with Control Flow Guard tables, x64 unwind codes (ARM64 unwind headers), debug directory with the CodeView PDB path and GUID, Authenticode certificates and signers (the signed image digest recomputed and compared), overlay, and the PE checksum. |
+| PE resources | The type, name and language tree; version information, manifests, string tables, dialogs, menus, accelerators and message tables decoded; icons, cursors and bitmaps as PNG. |
+| .NET | CLR header, metadata streams, every metadata table with names and signatures, and each method body's header, locals, exception clauses and IL disassembled. |
+| ELF | Headers, segments and sections, the dynamic section, symbol versions, symbols, GNU and System V hash tables (every lookup checked), notes (build ID, ABI tag, GNU properties), relocations named for x86-64, AArch64, i386, ARM, MIPS and RISC-V, init and fini arrays, `.eh_frame` with CFA rules per address and `.eh_frame_hdr` checked, ARM `.ARM.exidx`. |
+| ELF core dumps | Each thread's registers, the process and command line, the auxiliary vector, mapped files and saved memory. |
+| Linux kernel modules | `.modinfo`, the `__versions` CRCs and the module name. |
+| Mach-O | Load commands, chained fixups or dyld info opcodes (rebase, bind, lazy, weak), the export trie, function starts, data in code, symbols, the code signature (CDHash, every page hash checked, entitlements, requirements, CMS), Objective-C classes, methods, ivars, properties, protocols, categories and selectors, Swift types with fields and cases. Universal files show each slice. |
+| dyld shared cache | Header, mappings and images. `members` lists the images and `extract` rebuilds one as a Mach-O of its own. |
+| Java class | Constant pool, fields, methods, attributes, and bytecode disassembled. |
+| Android | DEX (checksum and signature checked, every table, Dalvik bytecode disassembled), the binary XML of an APK's manifest as XML, boot images of header versions 0 to 4. |
+| Firmware | Intel HEX and S-records (checksums, regions, start address), U-Boot images (CRCs, parts), UEFI firmware volumes (FFS files and sections, nested volumes, LZMA sections unpacked), TE images. |
+| Windows minidumps | System, threads with registers, modules with versions and PDB records, memory ranges, the exception. |
+| Archives | xz streams with their blocks and checks, 7z folders and methods, and every member. |
 
 ## Types
 
@@ -421,6 +444,12 @@ or expand macros with arguments: for a system header, import the output of
 |---|---|
 | `members <file> [filter]` | Lists what is inside and what each part is. |
 | `extract <file>!<member> [-o OUT]` | Unpacks one member. Never overwrites a file. |
+
+These read ar (`.a`, `.lib`, `.deb`), ZIP (APK, JAR), gzip, tar, xz, `.lzma`, 7z,
+bzip2 and Zstandard, a dyld shared cache's images, the memory regions of an
+Intel HEX or S-record file, and the parts of a U-Boot image. The decompressors
+are repX's own: xz's checks, 7z's and bzip2's CRCs and zstd's checksum are
+verified. Encrypted 7z archives, 7z's BCJ2 and zstd dictionaries aren't read.
 
 ## Where things are kept
 

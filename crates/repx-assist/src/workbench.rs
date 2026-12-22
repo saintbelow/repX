@@ -21,6 +21,8 @@ mod edit;
 mod more;
 mod shown;
 mod views;
+// formats: the File structure panel's request.
+mod structure;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -236,6 +238,7 @@ impl Workbench {
             "undo" => self.undo(),
             "patches" => Ok(self.patch_list()),
             "debug" => self.debug(r),
+            "structure" => self.structure(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)

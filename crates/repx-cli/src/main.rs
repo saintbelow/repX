@@ -14,6 +14,7 @@ mod palettes;
 mod project_cmd;
 mod serve;
 mod settings;
+mod structure_cmd;
 mod tui;
 mod types_cmd;
 
@@ -121,6 +122,7 @@ fn main() -> ExitCode {
         "info" => with_file(&args, 1, |b, a| run_inspect(b, a, false)),
         "scan" => with_file(&args, 1, |b, a| run_inspect(b, a, true)),
         "sections" => with_file(&args, 1, run_sections),
+        "structure" | "struct" => with_file(&args, 1, structure_cmd::run_structure),
         "symbols" => with_file(&args, 1, run_symbols),
         "strings" => with_file(&args, 1, run_strings),
         "asm" => {
@@ -1460,11 +1462,16 @@ TYPES        kept with the file's names and comments
      --slice N                           pick from a universal Mach-O
 
 READ DATA
+  structure <file> [PATH]                every header and table, with offsets:
+                                         PE, ELF, Mach-O, .NET, Java, DEX, firmware,
+                                         dumps; PATH picks a part: Resources,
+                                         --depth N, --out DIR writes its pictures
   sections | symbols | strings <file>    symbols takes a filter, strings --min N
   hex <file>                             --at OFFSET --len N
   graph <file|dir>...                    how files link and resolve each other
 
-ARCHIVES     .a .lib .rlib .zip .apk .jar .gz .tar
+ARCHIVES     .a .lib .rlib .zip .apk .jar .gz .tar .xz .lzma .7z .bz2 .zst,
+             and the images of a dyld shared cache
   members <file> [filter]                list
   extract <file>!<member> [-o OUT]       unpack one; never overwrites
 

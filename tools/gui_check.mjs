@@ -1470,6 +1470,38 @@ scenario("a11y", async (p) => {
   assert(await p.js("document.querySelectorAll('#toolbar button').length > 50"), "the toolbar has the new tools");
 });
 
+// ---- formats: the File structure panel ----
+scenario("structure", async (p) => {
+  // Drop a signed, resource-rich Windows DLL into the project.
+  const b64 = readFileSync(join(FIX, "formats", "pe_full_x64.dll")).toString("base64");
+  await p.js(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], "pe_full_x64.dll")); dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return true; })()`);
+  await p.wait("document.getElementById('file').textContent.includes('pe_full_x64.dll')");
+  await p.command("p.structure");
+  await p.wait("document.querySelector('#pane-structure .st-tree')");
+  const t = await p.text("#pane-structure");
+  for (const part of ["PE32+ x86-64 DLL", "Rich header", "Imports", "Delay-load imports", "Exports", "TLS directory", "Load configuration", "Certificates", "Resources", "Overlay", "Checksum"]) assert(t.includes(part), `the panel shows ${part}`);
+  // Icons and the bitmap are drawn as images.
+  await p.wait("[...document.querySelectorAll('#pane-structure .st-gallery img')].length >= 4 && [...document.querySelectorAll('#pane-structure .st-gallery img')].every((i) => i.complete && i.naturalWidth > 0)");
+  const sizes = await p.js("[...document.querySelectorAll('#pane-structure .st-gallery img')].map((i) => i.naturalWidth).sort((a, b) => a - b).join(' ')");
+  assert(sizes === "8 16 32 48", `pictures of 8, 16, 32 and 48 pixels, not ${sizes}`);
+  // Version strings and the signer, found by the filter.
+  const find = (what) => p.js(`{ const q = document.querySelector('#pane-structure .st-head input'); q.value = ${JSON.stringify(what)}; q.dispatchEvent(new Event('input')); }`);
+  await find("CompanyName");
+  assert((await p.text("#pane-structure .st-hits")).includes("repX fixtures"), "the version strings are found");
+  await find("Code Signing");
+  assert((await p.text("#pane-structure .st-hits")).includes("CN=repX Fixture Code Signing"), "the signer is found");
+  // Opening a node shows what is below it: the manifest as text.
+  await find("");
+  await p.js("[...document.querySelectorAll('#pane-structure details > summary')].find((s) => s.textContent.startsWith('Resources')).click()");
+  await p.js("[...document.querySelectorAll('#pane-structure details')].find((d) => d.querySelector('summary').textContent.startsWith('MANIFEST')).querySelector('summary').click()");
+  // Each level fills in when it opens.
+  for (let i = 0; i < 4; i++) {
+    await sleep(150);
+    await p.js("[...document.querySelectorAll('#pane-structure details')].find((d) => d.querySelector('summary').textContent.startsWith('MANIFEST')).querySelectorAll('details:not([open]) > summary').forEach((s) => s.click())");
+  }
+  await p.wait("[...document.querySelectorAll('#pane-structure pre.st-text')].some((x) => x.textContent.includes('asInvoker'))");
+});
+
 scenario("quit.ask", async (p) => {
   // Two questions; cancelling either keeps repX running.
   for (const cancelAt of [1, 2]) {

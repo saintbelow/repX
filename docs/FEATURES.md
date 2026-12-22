@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**690 ready, 168 planned so far, toward 10,000.**
+**802 ready, 108 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 356 | 38 | 1800 |
-| Windows, columns and filters | 37 | 8 | 700 |
-| Formats and structures | 34 | 61 | 1200 |
+| Commands and actions | 357 | 38 | 1800 |
+| Windows, columns and filters | 38 | 8 | 700 |
+| Formats and structures | 144 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 28 | 17 | 700 |
 | Decompiler | 8 | 8 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 1 | 250 |
 | Interface | 33 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **690** | **168** | **10,000** |
+| **All** | **802** | **108** | **10,000** |
 
 ## Commands and actions
 
@@ -170,6 +170,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Locals | ready | IDA Debugger ▸ Locals |
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
+| View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
 | View ▸ Lists ▸ Functions | ready | IDA Functions window |
 | View ▸ Lists ▸ Strings | ready | IDA Strings window; Ghidra Defined Strings |
 | View ▸ Lists ▸ Imports | ready | IDA Imports |
@@ -466,6 +467,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Lists filter as you type | ready | IDA quick filter |
 | Columns chosen per list | ready |  |
 | Sort any list by any column | ready |  |
+| File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
@@ -518,67 +520,117 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | tar with pax records | ready |  |
 | Archives with lying headers are errors | ready |  |
 | Damaged files never panic | ready |  |
-| PE imports by name and ordinal | phase 2 | IDA Imports |
-| PE delay-load imports | phase 2 | Ghidra PE delay imports |
-| PE bound imports | phase 2 |  |
-| PE exports with forwarders | phase 2 | IDA Exports |
-| PE base relocations | phase 2 | Ghidra Relocation Table |
-| PE TLS directory and callbacks | phase 2 | IDA TLS callbacks |
-| PE load configuration and CFG tables | phase 2 |  |
-| PE exception directory (.pdata unwind info) | phase 2 |  |
-| PE debug directory and CodeView PDB path | phase 2 |  |
-| PE Authenticode certificates | phase 2 |  |
-| PE Rich header | phase 2 |  |
-| PE resources: tree | phase 2 | Resource Hacker |
-| PE resources: version information | phase 2 |  |
-| PE resources: manifests | phase 2 |  |
-| PE resources: icons and bitmaps | phase 2 |  |
-| PE resources: string tables | phase 2 |  |
-| PE resources: dialogs and menus | phase 2 |  |
-| PE overlay data | phase 2 |  |
-| PE checksum verification | phase 2 |  |
-| .NET CLR header | phase 2 | dnSpy |
-| .NET metadata tables | phase 2 |  |
-| .NET IL method bodies | phase 2 |  |
-| ELF dynamic section | phase 2 |  |
-| ELF symbol versions | phase 2 |  |
-| ELF GNU hash table | phase 2 |  |
-| ELF notes: build id, ABI tag, properties | phase 2 |  |
-| ELF relocations for x86-64 | phase 2 |  |
-| ELF relocations for AArch64 | phase 2 |  |
-| ELF relocations for i386 | phase 2 |  |
-| ELF relocations for ARM | phase 2 |  |
-| ELF relocations for MIPS | phase 2 |  |
-| ELF relocations for RISC-V | phase 2 |  |
-| ELF .init_array and .fini_array | phase 2 |  |
-| ELF .eh_frame and .eh_frame_hdr | phase 2 |  |
-| ELF core dumps | phase 2 |  |
-| Linux kernel modules (.ko) | phase 2 |  |
-| Mach-O chained fixups | phase 2 |  |
-| Mach-O dyld info opcodes (rebase, bind, lazy, weak) | phase 2 |  |
-| Mach-O export trie | phase 2 |  |
-| Mach-O function starts | phase 2 |  |
-| Mach-O data in code | phase 2 |  |
-| Mach-O entitlements | phase 2 |  |
-| Mach-O code directory hashes | phase 2 |  |
-| Mach-O Objective-C classes and methods | phase 2 |  |
-| Mach-O Objective-C selectors and protocols | phase 2 |  |
-| Mach-O Swift metadata | phase 2 |  |
-| dyld shared cache | phase 2 |  |
-| Java class files | phase 2 | JADX |
-| Android DEX | phase 2 | JADX |
-| Android APK manifest (binary XML) | phase 2 |  |
-| Android boot images | phase 2 |  |
-| Intel HEX | phase 2 | IDA Intel HEX loader |
-| Motorola S-record | phase 2 |  |
-| U-Boot uImage | phase 2 |  |
-| UEFI firmware volumes | phase 2 |  |
-| UEFI PE images (TE) | phase 2 |  |
+| File structure as a tree with offsets and sizes (repx structure) | ready |  |
+| Base64 for pictures in the structure tree | ready |  |
+| Dates and LEB128 numbers as formats store them | ready |  |
+| File structure in the workbench's JSON API | ready |  |
+| PE imports by name and ordinal | ready | IDA Imports |
+| PE delay-load imports | ready | Ghidra PE delay imports |
+| PE bound imports | ready |  |
+| PE exports with forwarders | ready | IDA Exports |
+| PE base relocations | ready | Ghidra Relocation Table |
+| PE TLS directory and callbacks | ready | IDA TLS callbacks |
+| PE load configuration and CFG tables | ready |  |
+| PE exception directory (.pdata unwind info) | ready |  |
+| PE debug directory and CodeView PDB path | ready |  |
+| PE Authenticode certificates | ready | sigcheck |
+| PE Authenticode image digest checked against the file | ready | signtool verify |
+| DER, X.509 and PKCS #7 reader | ready |  |
+| PE Rich header | ready | PE-bear Rich header |
+| PE resources: tree | ready | Resource Hacker |
+| PE resources: version information | ready |  |
+| PE resources: manifests | ready |  |
+| PE resources: icons, as PNG | ready | Resource Hacker |
+| PE resources: bitmaps, as PNG | ready |  |
+| PE resources: string tables | ready |  |
+| PE resources: dialogs | ready |  |
+| PE resources: menus | ready |  |
+| PE resources: menu templates with pop-ups and separators | ready |  |
+| PE overlay data | ready |  |
+| PE checksum verification | ready |  |
+| PE checksum arithmetic | ready |  |
+| PE32 headers and directories | ready |  |
+| PE hostile input read safely | ready |  |
+| PNG writer for icons and bitmaps | ready |  |
+| .NET CLR header | ready | dnSpy |
+| .NET metadata tables | ready | dnSpy |
+| .NET IL method bodies | ready |  |
+| .NET IL disassembler | ready | ILSpy; ildasm |
+| .NET IL opcode table and compressed integers | ready |  |
+| .NET hostile input read safely | ready |  |
+| ELF dynamic section | ready | readelf -d |
+| ELF symbol versions | ready | readelf -V |
+| ELF GNU hash table, every lookup checked | ready |  |
+| ELF System V hash table, every lookup checked | ready |  |
+| ELF hash functions | ready |  |
+| ELF notes: build id, ABI tag, properties | ready | readelf -n |
+| ELF relocations for x86-64 | ready | readelf -r |
+| ELF relocations for AArch64 | ready |  |
+| ELF relocations for i386 | ready |  |
+| ELF relocations for ARM | ready |  |
+| ELF relocations for MIPS, MIPS64's three types an entry included | ready |  |
+| ELF relocations for RISC-V | ready |  |
+| ELF relocation type names per psABI | ready |  |
+| ELF .init_array and .fini_array | ready |  |
+| ELF .eh_frame: CIEs, FDEs and CFA rules per address | ready | llvm-dwarfdump --eh-frame |
+| ELF .eh_frame_hdr search table checked | ready |  |
+| CFA programs with remembered state | ready |  |
+| ARM exception index (.ARM.exidx) and EHABI unwind opcodes | ready | readelf -u |
+| ELF core dumps | ready | gdb core files |
+| Linux kernel modules (.ko) | ready | modinfo |
+| ELF headers of seven CPUs | ready |  |
+| ELF shared objects hostile input read safely | ready |  |
+| ELF objects, cores and modules hostile input read safely | ready |  |
+| Mach-O load commands | ready | otool -l |
+| Mach-O chained fixups | ready | dyld_info -fixups |
+| Mach-O chained pointer formats | ready |  |
+| Mach-O dyld info opcodes (rebase, bind, lazy, weak) | ready | llvm-objdump --bind |
+| Mach-O export trie | ready | dyld_info -exports |
+| Mach-O function starts | ready | dyld_info -function_starts |
+| Mach-O data in code | ready |  |
+| Mach-O entitlements | ready | codesign -d --entitlements |
+| Mach-O code directory hashes | ready | codesign -dvvv |
+| Mach-O Objective-C classes and methods | ready | class-dump |
+| Mach-O Objective-C selectors and protocols | ready | otool -oV |
+| Mach-O Swift metadata | ready | swift-reflection-dump |
+| dyld shared cache | ready | dyld_shared_cache_util -list |
+| dyld shared cache: extract an image | ready | dyld_shared_cache_util -extract |
+| Mach-O hostile input read safely | ready |  |
+| Swift metadata and dyld caches hostile input read safely | ready |  |
+| Java class files: constant pool, fields, methods, attributes | ready | JADX; javap |
+| Java bytecode disassembler | ready | javap -c |
+| Android DEX | ready | JADX |
+| Android DEX checksum and signature checked | ready | dexdump |
+| Dalvik bytecode disassembler | ready | baksmali |
+| Android APK manifest (binary XML) | ready | aapt2 dump xmltree |
+| Android boot images | ready | unpack_bootimg |
+| Intel HEX | ready | IDA Intel HEX loader |
+| Intel HEX and S-record checksums and address records | ready |  |
+| Motorola S-record | ready |  |
+| U-Boot uImage | ready | dumpimage |
+| UEFI firmware volumes | ready | UEFITool |
+| UEFI LZMA-compressed sections opened | ready | UEFITool |
+| UEFI PE images (TE) | ready |  |
+| Mini-dumps (Windows .dmp) | ready | WinDbg |
+| Java, DEX and Android hostile input read safely | ready |  |
+| Firmware and dump hostile input read safely | ready |  |
+| xz: checks, blocks and the index | ready | xz -l |
+| xz branch and delta filters | ready |  |
+| xz concatenated streams | ready |  |
+| LZMA and .lzma streams | ready |  |
+| LZMA decoder refuses damaged data | ready |  |
+| CRC-64 | ready |  |
+| 7z archives with packed headers | ready | 7-Zip |
+| 7z methods: LZMA, copy, bzip2, deflate | ready | 7-Zip |
+| 7z filter chains (BCJ) | ready |  |
+| bzip2 | ready | bzip2 -d |
+| bzip2 CRC | ready |  |
+| Zstandard | ready | zstd -d |
+| Zstandard raw and RLE blocks | ready |  |
+| XXH64 | ready |  |
+| Decompressors hostile input read safely | ready |  |
+| Zstandard and 7z hostile input read safely | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
-| Mini-dumps (Windows .dmp) | phase 2 |  |
-| 7z and xz archives | phase 2 |  |
-| bzip2 | phase 2 |  |
-| Zstandard | phase 2 |  |
 
 ## CPUs and instruction sets
 

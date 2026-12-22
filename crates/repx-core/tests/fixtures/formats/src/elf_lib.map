@@ -1,0 +1,7 @@
+LIBREPX_1.0 {
+  global: repx_add; counter; table; imported; greeting; repx_pick;
+  local: *;
+};
+LIBREPX_2.0 {
+  global: repx_mul;
+} LIBREPX_1.0;

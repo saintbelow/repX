@@ -65,9 +65,17 @@ repx decompile 'app.apk!lib/arm64-v8a/libfoo.so' --func JNI_OnLoad
 | Drivers, firmware stages, loaders | the same formats: `.sys`, `.efi`, `.ko`, `dyld`, `ld.so` | same |
 | Object files | ELF `.o`, COFF `.obj`, Mach-O `.o`, import stubs | same, with relocations applied |
 | WebAssembly | modules | every instruction, call graph |
-| Archives | `.a`, `.lib`, `.rlib`, ZIP, APK, JAR, gzip, tar | open anything inside |
+| Archives | `.a`, `.lib`, `.rlib`, ZIP, APK, JAR, gzip, tar, xz, `.lzma`, 7z, bzip2, zstd | open anything inside |
+| Apple | universal binaries, the dyld shared cache | extract any image |
 | Raw code | shellcode, memory dumps | with `--arch` and `--base` |
-| Java class, DEX | | identified only |
+| .NET, Java class, DEX, APK manifest | | structure, IL, bytecode and Dalvik disassembled |
+| Firmware | Intel HEX, S-records, U-Boot, UEFI volumes and TE images, Android boot images | structure, regions and parts |
+| Crash dumps | ELF core dumps, Windows minidumps | threads, registers, modules |
+
+`repx structure` shows every header and table of these as a tree with file
+offsets: a PE's Rich header, resources (icons as pictures), Authenticode signers;
+an ELF's symbol versions, relocations and unwind rules; a Mach-O's fixups, code
+signature and Objective-C and Swift metadata. See [docs/CLI.md](docs/CLI.md).
 
 Native code is decoded for **x86, x86-64 and AArch64** by repX's own decoders,
 and through Ghidra's SLEIGH specifications for **32-bit ARM and Thumb-2, MIPS,

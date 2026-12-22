@@ -1308,6 +1308,14 @@ export const COMMANDS = [
 "m": "x64dbg Log"
 },
 {
+"id": "p.structure",
+"name": "File structure",
+"menu": "View/Panels",
+"icon": "segments",
+"on": true,
+"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
+},
+{
 "id": "funcs",
 "name": "Functions",
 "menu": "View/Lists",
@@ -3654,367 +3662,673 @@ export const FEATURES = [
 },
 {
 "area": "formats",
+"name": "File structure as a tree with offsets and sizes (repx structure)",
+"test": "tree_paths_and_text",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Base64 for pictures in the structure tree",
+"test": "base64_matches_the_rfc_vectors",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Dates and LEB128 numbers as formats store them",
+"test": "dates_and_leb128_read_as_their_formats_say",
+"m": ""
+},
+{
+"area": "formats",
+"name": "File structure in the workbench's JSON API",
+"test": "workbench_structure_request",
+"m": ""
+},
+{
+"area": "windows",
+"name": "File structure panel: the tree, pictures, text and a filter",
+"test": "gui:structure",
+"m": "PE-bear; CFF Explorer; ImHex"
+},
+{
+"area": "formats",
 "name": "PE imports by name and ordinal",
-"phase": 2,
+"test": "pe_imports_by_name_and_ordinal",
 "m": "IDA Imports"
 },
 {
 "area": "formats",
 "name": "PE delay-load imports",
-"phase": 2,
+"test": "pe_delay_load_imports",
 "m": "Ghidra PE delay imports"
 },
 {
 "area": "formats",
 "name": "PE bound imports",
-"phase": 2,
+"test": "pe_bound_imports",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE exports with forwarders",
-"phase": 2,
+"test": "pe_exports_with_forwarders",
 "m": "IDA Exports"
 },
 {
 "area": "formats",
 "name": "PE base relocations",
-"phase": 2,
+"test": "pe_base_relocations",
 "m": "Ghidra Relocation Table"
 },
 {
 "area": "formats",
 "name": "PE TLS directory and callbacks",
-"phase": 2,
+"test": "pe_tls_directory_and_callbacks",
 "m": "IDA TLS callbacks"
 },
 {
 "area": "formats",
 "name": "PE load configuration and CFG tables",
-"phase": 2,
+"test": "pe_load_config_and_cfg_tables",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE exception directory (.pdata unwind info)",
-"phase": 2,
+"test": "pe_exception_directory_unwind_codes",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE debug directory and CodeView PDB path",
-"phase": 2,
+"test": "pe_debug_directory_codeview_pdb",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE Authenticode certificates",
-"phase": 2,
+"test": "pe_authenticode_signers_and_digest",
+"m": "sigcheck"
+},
+{
+"area": "formats",
+"name": "PE Authenticode image digest checked against the file",
+"test": "pe_authenticode_digest_detects_tampering",
+"m": "signtool verify"
+},
+{
+"area": "formats",
+"name": "DER, X.509 and PKCS #7 reader",
+"test": "der_lengths_tags_and_oids",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE Rich header",
-"phase": 2,
-"m": ""
+"test": "pe_rich_header_entries_and_checksum",
+"m": "PE-bear Rich header"
 },
 {
 "area": "formats",
 "name": "PE resources: tree",
-"phase": 2,
+"test": "pe_resource_tree",
 "m": "Resource Hacker"
 },
 {
 "area": "formats",
 "name": "PE resources: version information",
-"phase": 2,
+"test": "pe_resource_version_info",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: manifests",
-"phase": 2,
+"test": "pe_resource_manifest",
 "m": ""
 },
 {
 "area": "formats",
-"name": "PE resources: icons and bitmaps",
-"phase": 2,
+"name": "PE resources: icons, as PNG",
+"test": "pe_resource_icons_as_png",
+"m": "Resource Hacker"
+},
+{
+"area": "formats",
+"name": "PE resources: bitmaps, as PNG",
+"test": "pe_resource_bitmaps_as_png",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: string tables",
-"phase": 2,
+"test": "pe_resource_string_tables",
 "m": ""
 },
 {
 "area": "formats",
-"name": "PE resources: dialogs and menus",
-"phase": 2,
+"name": "PE resources: dialogs",
+"test": "pe_resource_dialogs",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE resources: menus",
+"test": "pe_resource_menus",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE resources: menu templates with pop-ups and separators",
+"test": "menu_template_with_a_popup_and_a_separator",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE overlay data",
-"phase": 2,
+"test": "pe_overlay_data",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE checksum verification",
-"phase": 2,
+"test": "pe_checksum_verification",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE checksum arithmetic",
+"test": "pe_checksum_of_a_tiny_buffer",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE32 headers and directories",
+"test": "pe32_headers_and_directories",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE hostile input read safely",
+"test": "pe_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PNG writer for icons and bitmaps",
+"test": "png_encoder_writes_stored_zlib_with_checksums",
 "m": ""
 },
 {
 "area": "formats",
 "name": ".NET CLR header",
-"phase": 2,
+"test": "dotnet_clr_header",
 "m": "dnSpy"
 },
 {
 "area": "formats",
 "name": ".NET metadata tables",
-"phase": 2,
-"m": ""
+"test": "dotnet_metadata_tables",
+"m": "dnSpy"
 },
 {
 "area": "formats",
 "name": ".NET IL method bodies",
-"phase": 2,
+"test": "dotnet_il_method_bodies",
+"m": ""
+},
+{
+"area": "formats",
+"name": ".NET IL disassembler",
+"test": "dotnet_il_disassembly",
+"m": "ILSpy; ildasm"
+},
+{
+"area": "formats",
+"name": ".NET IL opcode table and compressed integers",
+"test": "compressed_integers_and_every_opcode_has_a_name",
+"m": ""
+},
+{
+"area": "formats",
+"name": ".NET hostile input read safely",
+"test": "dotnet_hostile_input_never_panics",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF dynamic section",
-"phase": 2,
-"m": ""
+"test": "elf_dynamic_section",
+"m": "readelf -d"
 },
 {
 "area": "formats",
 "name": "ELF symbol versions",
-"phase": 2,
+"test": "elf_symbol_versions",
+"m": "readelf -V"
+},
+{
+"area": "formats",
+"name": "ELF GNU hash table, every lookup checked",
+"test": "elf_gnu_hash_table",
 "m": ""
 },
 {
 "area": "formats",
-"name": "ELF GNU hash table",
-"phase": 2,
+"name": "ELF System V hash table, every lookup checked",
+"test": "elf_sysv_hash_table",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF hash functions",
+"test": "elf_hash_functions_match_their_references",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF notes: build id, ABI tag, properties",
-"phase": 2,
-"m": ""
+"test": "elf_notes_build_id_abi_tag_properties",
+"m": "readelf -n"
 },
 {
 "area": "formats",
 "name": "ELF relocations for x86-64",
-"phase": 2,
-"m": ""
+"test": "elf_relocations_x86_64",
+"m": "readelf -r"
 },
 {
 "area": "formats",
 "name": "ELF relocations for AArch64",
-"phase": 2,
+"test": "elf_relocations_aarch64",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for i386",
-"phase": 2,
+"test": "elf_relocations_i386",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for ARM",
-"phase": 2,
+"test": "elf_relocations_arm",
 "m": ""
 },
 {
 "area": "formats",
-"name": "ELF relocations for MIPS",
-"phase": 2,
+"name": "ELF relocations for MIPS, MIPS64's three types an entry included",
+"test": "elf_relocations_mips",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF relocations for RISC-V",
-"phase": 2,
+"test": "elf_relocations_riscv",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF relocation type names per psABI",
+"test": "relocation_names_per_psabi",
 "m": ""
 },
 {
 "area": "formats",
 "name": "ELF .init_array and .fini_array",
-"phase": 2,
+"test": "elf_init_and_fini_arrays",
 "m": ""
 },
 {
 "area": "formats",
-"name": "ELF .eh_frame and .eh_frame_hdr",
-"phase": 2,
+"name": "ELF .eh_frame: CIEs, FDEs and CFA rules per address",
+"test": "elf_eh_frame_cfa_rules",
+"m": "llvm-dwarfdump --eh-frame"
+},
+{
+"area": "formats",
+"name": "ELF .eh_frame_hdr search table checked",
+"test": "elf_eh_frame_hdr_table",
 "m": ""
+},
+{
+"area": "formats",
+"name": "CFA programs with remembered state",
+"test": "cfa_program_with_remember_and_restore",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ARM exception index (.ARM.exidx) and EHABI unwind opcodes",
+"test": "elf_arm_exception_index",
+"m": "readelf -u"
 },
 {
 "area": "formats",
 "name": "ELF core dumps",
-"phase": 2,
-"m": ""
+"test": "elf_core_dump_registers_and_files",
+"m": "gdb core files"
 },
 {
 "area": "formats",
 "name": "Linux kernel modules (.ko)",
-"phase": 2,
+"test": "elf_kernel_module_info",
+"m": "modinfo"
+},
+{
+"area": "formats",
+"name": "ELF headers of seven CPUs",
+"test": "elf_headers_of_every_target",
 "m": ""
 },
 {
 "area": "formats",
+"name": "ELF shared objects hostile input read safely",
+"test": "elf_hostile_shared_objects",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ELF objects, cores and modules hostile input read safely",
+"test": "elf_hostile_objects_cores_and_modules",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Mach-O load commands",
+"test": "macho_load_commands",
+"m": "otool -l"
+},
+{
+"area": "formats",
 "name": "Mach-O chained fixups",
-"phase": 2,
+"test": "macho_chained_fixups",
+"m": "dyld_info -fixups"
+},
+{
+"area": "formats",
+"name": "Mach-O chained pointer formats",
+"test": "chained_pointer_formats_decode",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O dyld info opcodes (rebase, bind, lazy, weak)",
-"phase": 2,
-"m": ""
+"test": "macho_dyld_info_opcodes",
+"m": "llvm-objdump --bind"
 },
 {
 "area": "formats",
 "name": "Mach-O export trie",
-"phase": 2,
-"m": ""
+"test": "macho_export_trie",
+"m": "dyld_info -exports"
 },
 {
 "area": "formats",
 "name": "Mach-O function starts",
-"phase": 2,
-"m": ""
+"test": "macho_function_starts",
+"m": "dyld_info -function_starts"
 },
 {
 "area": "formats",
 "name": "Mach-O data in code",
-"phase": 2,
+"test": "macho_data_in_code",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mach-O entitlements",
-"phase": 2,
-"m": ""
+"test": "macho_entitlements",
+"m": "codesign -d --entitlements"
 },
 {
 "area": "formats",
 "name": "Mach-O code directory hashes",
-"phase": 2,
-"m": ""
+"test": "macho_code_directory_hashes",
+"m": "codesign -dvvv"
 },
 {
 "area": "formats",
 "name": "Mach-O Objective-C classes and methods",
-"phase": 2,
-"m": ""
+"test": "macho_objc_classes_and_methods",
+"m": "class-dump"
 },
 {
 "area": "formats",
 "name": "Mach-O Objective-C selectors and protocols",
-"phase": 2,
-"m": ""
+"test": "macho_objc_selectors_and_protocols",
+"m": "otool -oV"
 },
 {
 "area": "formats",
 "name": "Mach-O Swift metadata",
-"phase": 2,
-"m": ""
+"test": "macho_swift_types",
+"m": "swift-reflection-dump"
 },
 {
 "area": "formats",
 "name": "dyld shared cache",
-"phase": 2,
+"test": "dyld_shared_cache_images",
+"m": "dyld_shared_cache_util -list"
+},
+{
+"area": "formats",
+"name": "dyld shared cache: extract an image",
+"test": "dyld_shared_cache_extracts_an_image",
+"m": "dyld_shared_cache_util -extract"
+},
+{
+"area": "formats",
+"name": "Mach-O hostile input read safely",
+"test": "macho_hostile_input_never_panics",
 "m": ""
 },
 {
 "area": "formats",
-"name": "Java class files",
-"phase": 2,
-"m": "JADX"
+"name": "Swift metadata and dyld caches hostile input read safely",
+"test": "macho_swift_and_cache_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Java class files: constant pool, fields, methods, attributes",
+"test": "java_class_constant_pool_and_members",
+"m": "JADX; javap"
+},
+{
+"area": "formats",
+"name": "Java bytecode disassembler",
+"test": "java_bytecode_disassembly",
+"m": "javap -c"
 },
 {
 "area": "formats",
 "name": "Android DEX",
-"phase": 2,
+"test": "dex_classes_and_dalvik_bytecode",
 "m": "JADX"
 },
 {
 "area": "formats",
+"name": "Android DEX checksum and signature checked",
+"test": "dex_header_checksum_and_signature",
+"m": "dexdump"
+},
+{
+"area": "formats",
+"name": "Dalvik bytecode disassembler",
+"test": "dex_classes_and_dalvik_bytecode",
+"m": "baksmali"
+},
+{
+"area": "formats",
 "name": "Android APK manifest (binary XML)",
-"phase": 2,
-"m": ""
+"test": "android_binary_xml_manifest",
+"m": "aapt2 dump xmltree"
 },
 {
 "area": "formats",
 "name": "Android boot images",
-"phase": 2,
-"m": ""
+"test": "android_boot_images",
+"m": "unpack_bootimg"
 },
 {
 "area": "formats",
 "name": "Intel HEX",
-"phase": 2,
+"test": "intel_hex_records_and_regions",
 "m": "IDA Intel HEX loader"
 },
 {
 "area": "formats",
+"name": "Intel HEX and S-record checksums and address records",
+"test": "hex_records_checksums_and_bases",
+"m": ""
+},
+{
+"area": "formats",
 "name": "Motorola S-record",
-"phase": 2,
+"test": "motorola_srecords",
 "m": ""
 },
 {
 "area": "formats",
 "name": "U-Boot uImage",
-"phase": 2,
-"m": ""
+"test": "uboot_images_crcs_and_parts",
+"m": "dumpimage"
 },
 {
 "area": "formats",
 "name": "UEFI firmware volumes",
-"phase": 2,
-"m": ""
+"test": "uefi_volume_files_and_sections",
+"m": "UEFITool"
+},
+{
+"area": "formats",
+"name": "UEFI LZMA-compressed sections opened",
+"test": "uefi_lzma_section_decompressed",
+"m": "UEFITool"
 },
 {
 "area": "formats",
 "name": "UEFI PE images (TE)",
-"phase": 2,
-"m": ""
-},
-{
-"area": "formats",
-"name": "Raw firmware with a chosen base",
-"phase": 2,
+"test": "te_image_header_relocations_and_debug",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mini-dumps (Windows .dmp)",
-"phase": 2,
+"test": "minidump_threads_modules_and_exception",
+"m": "WinDbg"
+},
+{
+"area": "formats",
+"name": "Java, DEX and Android hostile input read safely",
+"test": "java_dex_and_android_hostile_input_never_panics",
 "m": ""
 },
 {
 "area": "formats",
-"name": "7z and xz archives",
-"phase": 2,
+"name": "Firmware and dump hostile input read safely",
+"test": "firmware_and_dump_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "xz: checks, blocks and the index",
+"test": "xz_stream_checks_and_blocks",
+"m": "xz -l"
+},
+{
+"area": "formats",
+"name": "xz branch and delta filters",
+"test": "xz_branch_and_delta_filters",
+"m": ""
+},
+{
+"area": "formats",
+"name": "xz concatenated streams",
+"test": "xz_concatenated_streams",
+"m": ""
+},
+{
+"area": "formats",
+"name": "LZMA and .lzma streams",
+"test": "lzma_alone_streams",
+"m": ""
+},
+{
+"area": "formats",
+"name": "LZMA decoder refuses damaged data",
+"test": "lzma_decodes_a_known_stream_and_refuses_damage",
+"m": ""
+},
+{
+"area": "formats",
+"name": "CRC-64",
+"test": "crc64_matches_the_check_value",
+"m": ""
+},
+{
+"area": "formats",
+"name": "7z archives with packed headers",
+"test": "sevenz_lzma2_with_a_packed_header",
+"m": "7-Zip"
+},
+{
+"area": "formats",
+"name": "7z methods: LZMA, copy, bzip2, deflate",
+"test": "sevenz_methods_lzma_copy_bzip2_deflate",
+"m": "7-Zip"
+},
+{
+"area": "formats",
+"name": "7z filter chains (BCJ)",
+"test": "sevenz_branch_filter_chain",
 "m": ""
 },
 {
 "area": "formats",
 "name": "bzip2",
-"phase": 2,
+"test": "bzip2_streams_and_crcs",
+"m": "bzip2 -d"
+},
+{
+"area": "formats",
+"name": "bzip2 CRC",
+"test": "bzip2_crc_and_a_known_stream",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Zstandard",
+"test": "zstd_compressed_frames",
+"m": "zstd -d"
+},
+{
+"area": "formats",
+"name": "Zstandard raw and RLE blocks",
+"test": "zstd_raw_and_rle_blocks",
+"m": ""
+},
+{
+"area": "formats",
+"name": "XXH64",
+"test": "xxh64_matches_its_reference_values",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Decompressors hostile input read safely",
+"test": "packed_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Zstandard and 7z hostile input read safely",
+"test": "zstd_and_7z_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Raw firmware with a chosen base",
 "phase": 2,
 "m": ""
 },
@@ -7029,6 +7343,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Log",
 "test": "gui:debug.state",
 "m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ File structure",
+"test": "gui:structure",
+"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
 },
 {
 "area": "commands",

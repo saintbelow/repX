@@ -143,6 +143,7 @@
     {"id": "p.locals", "name": "Locals", "menu": "View/Panels", "icon": "data", "on": true, "test": "gui:debug.state", "m": "IDA Debugger ▸ Locals"},
     {"id": "p.signals", "name": "Signals", "menu": "View/Panels", "icon": "exception", "on": true, "test": "gui:debug.state", "m": "x64dbg Options ▸ Exceptions"},
     {"id": "p.log", "name": "Log", "menu": "View/Panels", "icon": "terminal", "x64": "Alt L", "on": true, "tb": "debug", "test": "gui:debug.state", "m": "x64dbg Log"},
+    {"id": "p.structure", "name": "File structure", "menu": "View/Panels", "icon": "segments", "on": true, "test": "gui:structure", "m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"},
     {"id": "funcs", "name": "Functions", "menu": "View/Lists", "icon": "function", "ida": "Shift F3", "test": "gui:lists", "m": "IDA Functions window"},
     {"id": "strs", "name": "Strings", "menu": "View/Lists", "icon": "string", "ida": "Shift F12", "test": "gui:lists", "m": "IDA Strings window; Ghidra Defined Strings"},
     {"id": "imps", "name": "Imports", "menu": "View/Lists", "icon": "import", "test": "gui:lists", "m": "IDA Imports"},

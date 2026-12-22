@@ -1,0 +1,15 @@
+macho_dyld_x86_64 [x86_64]:
+    -fixups:
+        segment         section          address             type   target
+        __DATA          __la_symbol_ptr  0x100001000         rebase  0x1000006D0
+        __DATA          __la_symbol_ptr  0x100001008         rebase  0x1000006DC
+        __DATA          __la_symbol_ptr  0x100001010         rebase  0x1000006E8
+        __DATA          __data           0x100001020         rebase  0x1000005D0
+        __DATA          __data           0x100001030         rebase  0x1000006F2
+        __DATA          __data           0x100001038         rebase  0x1000006F7
+        __DATA          __data           0x100001040         rebase  0x1000006FB
+        __DATA          __got            0x100001050           bind  libSystem/dyld_stub_binder
+        __DATA          __la_symbol_ptr  0x100001000      lazy-bind  libSystem/_free
+        __DATA          __la_symbol_ptr  0x100001008      lazy-bind  libSystem/_malloc
+        __DATA          __la_symbol_ptr  0x100001010      lazy-bind  libSystem/_printf
+        __DATA          __data           0x100001020           bind  libSystem/dyld_stub_binder

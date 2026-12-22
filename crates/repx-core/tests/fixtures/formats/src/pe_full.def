@@ -1,0 +1,8 @@
+LIBRARY pe_full.dll
+EXPORTS
+  add_numbers
+  mul_numbers @5
+  hidden_by_ordinal @9 NONAME
+  shared_value DATA
+  fwd_sleep = KERNEL32.Sleep
+  fwd_beep = USER32.MessageBeep
