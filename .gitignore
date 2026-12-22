@@ -22,3 +22,5 @@ Cargo.lock.orig
 
 # landing page build output (site/build.sh)
 /site/sample/
+/site/workspace/
+__pycache__/

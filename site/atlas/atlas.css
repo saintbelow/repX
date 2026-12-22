@@ -1,0 +1,56 @@
+/* The menu, windows, keycaps, tabs, list rows and status bar live in ../style.css. */
+.menubar [aria-current="page"] { font-weight: 800; text-decoration: underline; }
+.layers { margin: 0 0 8px; }
+.layers button, #metric-label, #labels-heading, #state { text-transform: uppercase; }
+.layers button[aria-pressed="true"] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--inv-fg);
+  font-weight: 700;
+  text-shadow: none;
+}
+#atlas .win-sub { margin-bottom: 20px; font-size: 13px; }
+.atlas-workspace, .details-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(26ch, 1fr);
+  gap: 22px;
+}
+.atlas-workspace .pane-box, .details-grid .pane-box { margin-top: 0; }
+.map-pane { min-width: 0; }
+.result-bar { align-items: center; padding-bottom: 5px; }
+#metric-label { margin-right: .6ch; font-size: 12px; font-weight: 400; }
+#metric { font-variant-numeric: tabular-nums; }
+.result-actions, .map-tools > div { display: flex; gap: 2px; }
+.atlas-screen { position: relative; height: clamp(315px, 43vh, 520px); background: var(--bg); }
+#earth { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#earth:active { cursor: grabbing; }
+.map-tools {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px;
+  flex-wrap: wrap; padding-top: 5px; border-top: 1px solid var(--faint); font-size: 12px;
+}
+.location-pane { min-width: 0; }
+.location-pane .field { display: flex; gap: 1ch; align-items: baseline; margin: 0 0 8px; font-size: 13px; }
+.field input { min-width: 0; width: 100%; border-radius: 0; }
+.country-list { height: clamp(170px, 29vh, 350px); }
+.country-row { font-size: 13px; justify-content: space-between; gap: 1ch; }
+.country-row .fn-n { white-space: normal; }
+.selection { min-height: 3em; margin: 9px 0 0; font-size: 13px; }
+.labels {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start; max-height: 11.8em; overflow-y: auto; scrollbar-color: var(--dim) transparent;
+}
+.labels .fn-row { font-size: 13px; align-items: baseline; }
+.label-pane .small-note, .source p { margin: 6px 0; font-size: 13px; }
+.source a { font-size: 13px; }
+#state { font-weight: 800; }
+.win.max .atlas-screen { height: max(320px, calc(100dvh - 285px)); }
+@media (max-width: 780px) {
+  .atlas-workspace, .details-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .atlas-screen { height: clamp(260px, 46vh, 410px); }
+  .country-list { height: 12em; }
+}
+@media (max-width: 440px) {
+  .layers button { padding-inline: 4px; font-size: 12px; }
+  .labels { grid-template-columns: minmax(0, 1fr); }
+  .result-actions button, .map-tools .key { padding-inline: 2px; }
+}

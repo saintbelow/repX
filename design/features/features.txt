@@ -1,0 +1,563 @@
+# Every feature that isn't a workspace command, one per line:
+#   area | name | test:RUST_TEST, gui:SCENARIO or "phase N" | what it mirrors
+# A feature counts as ready only when the test named exists; tools/design.py
+# checks. Areas: windows, formats, cpus, analysis, decompiler, types, debugger,
+# search, interop, scripting, ui, repx. Planned areas are listed in full when
+# their phase begins; docs/FEATURES.md shows the target for each.
+
+# ---- windows ----
+windows | Lists window: functions, strings, imports and more | gui:lists | IDA Functions window; Ghidra Symbol Tree
+windows | Listing | gui:panels | IDA IDA View; Ghidra Listing; x64dbg Disassembly
+windows | Pseudo-C | gui:panels | IDA Pseudocode; Ghidra Decompiler
+windows | Control-flow graph | gui:desktops | IDA graph view; Ghidra Function Graph
+windows | Bytes | gui:desktops | IDA Hex View; Ghidra Bytes; x64dbg Dump
+windows | Details of the function at hand | gui:panels |
+windows | Types | gui:types | IDA Local Types; Ghidra Data Type Manager
+windows | Callers and callees | gui:calls | IDA Function calls
+windows | Search results | gui:search | IDA Search results
+windows | Findings and identification | gui:panels | Detect It Easy
+windows | Undo history | gui:history | IDA Undo history
+windows | Project | gui:project.home | Ghidra Project window
+windows | Debugger start | gui:debug |
+windows | Registers | gui:debug | x64dbg Registers
+windows | Call stack | gui:debug | x64dbg Call Stack
+windows | Memory | gui:debug | x64dbg Dump
+windows | Stack | gui:debug | x64dbg Stack
+windows | Output | gui:debug | x64dbg Log
+windows | Threads | gui:debug | x64dbg Threads
+windows | Modules | gui:debug | x64dbg Symbols
+windows | Functions list | gui:lists | IDA Functions
+windows | Strings list | gui:lists | IDA Strings
+windows | Imports list | gui:lists | IDA Imports
+windows | Exports list | gui:lists | IDA Exports
+windows | Sections list | gui:lists | IDA Segments
+windows | Symbols list | gui:lists | IDA Names
+windows | Bookmarks list | gui:lists | Ghidra Bookmarks
+windows | Comments list | gui:lists | Ghidra Comments
+windows | Project files list | gui:lists |
+windows | Lists filter as you type | gui:lists | IDA quick filter
+windows | Relocations window | gui:relocations | Ghidra Relocation Table
+windows | Relocations at the program's addresses: object files by section, PE by image base | test:relocations_are_listed_with_their_addresses |
+windows | Columns chosen per list | gui:lists.columns
+windows | Sort any list by any column | gui:lists.columns
+windows | Memory map | phase 2 | x64dbg Memory Map
+windows | Handles | phase 2 | x64dbg Handles
+windows | SEH chain | phase 2 | x64dbg SEH
+windows | Watch | phase 2 | x64dbg Watch
+windows | Trace | phase 2 | x64dbg Trace
+windows | Breakpoints table | phase 2 | x64dbg Breakpoints
+windows | Script console | phase 5 | IDA Output window
+
+# ---- formats: ready ----
+formats | ELF headers, entry point and segments | test:parses_header_and_entry | IDA ELF loader; Ghidra ELF loader
+formats | ELF segment permissions | test:parses_segment_perms |
+formats | ELF section names from .shstrtab | test:names_sections_via_shstrtab |
+formats | ELF symbols by binding and definition | test:symbols_classified_by_binding_and_definition |
+formats | ELF layout of every toolchain target | test:layout_matches_toolchain_target |
+formats | ELF hostile offsets read safely | test:hostile_offsets_do_not_panic |
+formats | ELF truncated files read safely | test:truncation_never_panics |
+formats | PE entry point and sections | test:parses_entry_and_section | IDA PE loader; Ghidra PE loader
+formats | PE with bad header offsets read safely | test:bad_pe_offset_is_safe |
+formats | PE entry by image base and RVAs | test:pe_entry_uses_image_base_and_rvas |
+formats | Mach-O segments, sections, entry and dylibs | test:parses_segment_section_entry_and_dylib | IDA Mach-O loader; Ghidra Mach-O loader
+formats | Mach-O code signature superblob | test:code_signature_points_at_a_superblob |
+formats | Mach-O truncated load commands read safely | test:truncated_commands_do_not_panic |
+formats | Universal Mach-O slices | test:real_fat_binary_slices_if_present | IDA fat binary picker
+formats | Universal Mach-O slice table | test:fat_slice_table_parsed |
+formats | Object files with relocations applied | test:object_files_are_linked_enough_to_read |
+formats | Format detection: ELF x86-64 | test:elf_x86_64_le_64 |
+formats | Format detection: ELF AArch64 | test:elf_aarch64 |
+formats | Format detection: PE x86-64 | test:pe_x86_64 |
+formats | Format detection: Mach-O arm64 | test:macho_arm64_le |
+formats | Format detection: universal Mach-O against Java class | test:fat_vs_java_class_disambiguation |
+formats | Format detection: WebAssembly, DEX and ar | test:wasm_and_dex_and_ar |
+formats | Format detection never fails on tiny or junk input | test:tiny_and_garbage |
+formats | WebAssembly module structure | test:parses_module_structure | Ghidra WebAssembly loader
+formats | WebAssembly program view | test:program_view |
+formats | WebAssembly hostile input read safely | test:hostile_input_never_panics |
+formats | LEB128 numbers | test:leb_and_sleb_edge_cases |
+formats | ZIP deflate: stored, fixed and overlapping blocks | test:inflate_stored_fixed_and_overlapping |
+formats | ZIP deflate never panics on noise | test:inflate_never_panics_on_noise |
+formats | CRC-32 | test:crc32_matches_the_standard_check_value |
+formats | ar archives in every dialect | test:ar_names_in_every_dialect |
+formats | tar with pax records | test:pax_records |
+formats | Archives with lying headers are errors | test:lying_headers_are_errors |
+formats | Damaged files never panic | test:damaged_files_never_panic |
+
+# ---- formats: file structure, phase 2 (formats) ----
+formats | File structure as a tree with offsets and sizes (repx structure) | test:tree_paths_and_text |
+formats | Base64 for pictures in the structure tree | test:base64_matches_the_rfc_vectors |
+formats | Dates and LEB128 numbers as formats store them | test:dates_and_leb128_read_as_their_formats_say |
+formats | File structure in the workbench's JSON API | test:workbench_structure_request |
+windows | File structure panel: the tree, pictures, text and a filter | gui:structure | PE-bear; CFF Explorer; ImHex
+formats | PE imports by name and ordinal | test:pe_imports_by_name_and_ordinal | IDA Imports
+formats | PE delay-load imports | test:pe_delay_load_imports | Ghidra PE delay imports
+formats | PE bound imports | test:pe_bound_imports |
+formats | PE exports with forwarders | test:pe_exports_with_forwarders | IDA Exports
+formats | PE base relocations | test:pe_base_relocations | Ghidra Relocation Table
+formats | PE TLS directory and callbacks | test:pe_tls_directory_and_callbacks | IDA TLS callbacks
+formats | PE load configuration and CFG tables | test:pe_load_config_and_cfg_tables |
+formats | PE exception directory (.pdata unwind info) | test:pe_exception_directory_unwind_codes |
+formats | PE debug directory and CodeView PDB path | test:pe_debug_directory_codeview_pdb |
+formats | PE Authenticode certificates | test:pe_authenticode_signers_and_digest | sigcheck
+formats | PE Authenticode image digest checked against the file | test:pe_authenticode_digest_detects_tampering | signtool verify
+formats | DER, X.509 and PKCS #7 reader | test:der_lengths_tags_and_oids |
+formats | PE Rich header | test:pe_rich_header_entries_and_checksum | PE-bear Rich header
+formats | PE resources: tree | test:pe_resource_tree | Resource Hacker
+formats | PE resources: version information | test:pe_resource_version_info |
+formats | PE resources: manifests | test:pe_resource_manifest |
+formats | PE resources: icons, as PNG | test:pe_resource_icons_as_png | Resource Hacker
+formats | PE resources: bitmaps, as PNG | test:pe_resource_bitmaps_as_png |
+formats | PE resources: string tables | test:pe_resource_string_tables |
+formats | PE resources: dialogs | test:pe_resource_dialogs |
+formats | PE resources: menus | test:pe_resource_menus |
+formats | PE resources: menu templates with pop-ups and separators | test:menu_template_with_a_popup_and_a_separator |
+formats | PE overlay data | test:pe_overlay_data |
+formats | PE checksum verification | test:pe_checksum_verification |
+formats | PE checksum arithmetic | test:pe_checksum_of_a_tiny_buffer |
+formats | PE32 headers and directories | test:pe32_headers_and_directories |
+formats | PE hostile input read safely | test:pe_hostile_input_never_panics |
+formats | PNG writer for icons and bitmaps | test:png_encoder_writes_stored_zlib_with_checksums |
+formats | .NET CLR header | test:dotnet_clr_header | dnSpy
+formats | .NET metadata tables | test:dotnet_metadata_tables | dnSpy
+formats | .NET IL method bodies | test:dotnet_il_method_bodies |
+formats | .NET IL disassembler | test:dotnet_il_disassembly | ILSpy; ildasm
+formats | .NET IL opcode table and compressed integers | test:compressed_integers_and_every_opcode_has_a_name |
+formats | .NET hostile input read safely | test:dotnet_hostile_input_never_panics |
+formats | ELF dynamic section | test:elf_dynamic_section | readelf -d
+formats | ELF symbol versions | test:elf_symbol_versions | readelf -V
+formats | ELF GNU hash table, every lookup checked | test:elf_gnu_hash_table |
+formats | ELF System V hash table, every lookup checked | test:elf_sysv_hash_table |
+formats | ELF hash functions | test:elf_hash_functions_match_their_references |
+formats | ELF notes: build id, ABI tag, properties | test:elf_notes_build_id_abi_tag_properties | readelf -n
+formats | ELF relocations for x86-64 | test:elf_relocations_x86_64 | readelf -r
+formats | ELF relocations for AArch64 | test:elf_relocations_aarch64 |
+formats | ELF relocations for i386 | test:elf_relocations_i386 |
+formats | ELF relocations for ARM | test:elf_relocations_arm |
+formats | ELF relocations for MIPS, MIPS64's three types an entry included | test:elf_relocations_mips |
+formats | ELF relocations for RISC-V | test:elf_relocations_riscv |
+formats | ELF relocation type names per psABI | test:relocation_names_per_psabi |
+formats | ELF .init_array and .fini_array | test:elf_init_and_fini_arrays |
+formats | ELF .eh_frame: CIEs, FDEs and CFA rules per address | test:elf_eh_frame_cfa_rules | llvm-dwarfdump --eh-frame
+formats | ELF .eh_frame_hdr search table checked | test:elf_eh_frame_hdr_table |
+formats | CFA programs with remembered state | test:cfa_program_with_remember_and_restore |
+formats | ARM exception index (.ARM.exidx) and EHABI unwind opcodes | test:elf_arm_exception_index | readelf -u
+formats | ELF core dumps | test:elf_core_dump_registers_and_files | gdb core files
+formats | Linux kernel modules (.ko) | test:elf_kernel_module_info | modinfo
+formats | ELF headers of seven CPUs | test:elf_headers_of_every_target |
+formats | ELF shared objects hostile input read safely | test:elf_hostile_shared_objects |
+formats | ELF objects, cores and modules hostile input read safely | test:elf_hostile_objects_cores_and_modules |
+formats | Mach-O load commands | test:macho_load_commands | otool -l
+formats | Mach-O chained fixups | test:macho_chained_fixups | dyld_info -fixups
+formats | Mach-O chained pointer formats | test:chained_pointer_formats_decode |
+formats | Mach-O dyld info opcodes (rebase, bind, lazy, weak) | test:macho_dyld_info_opcodes | llvm-objdump --bind
+formats | Mach-O export trie | test:macho_export_trie | dyld_info -exports
+formats | Mach-O function starts | test:macho_function_starts | dyld_info -function_starts
+formats | Mach-O data in code | test:macho_data_in_code |
+formats | Mach-O entitlements | test:macho_entitlements | codesign -d --entitlements
+formats | Mach-O code directory hashes | test:macho_code_directory_hashes | codesign -dvvv
+formats | Mach-O Objective-C classes and methods | test:macho_objc_classes_and_methods | class-dump
+formats | Mach-O Objective-C selectors and protocols | test:macho_objc_selectors_and_protocols | otool -oV
+formats | Mach-O Swift metadata | test:macho_swift_types | swift-reflection-dump
+formats | dyld shared cache | test:dyld_shared_cache_images | dyld_shared_cache_util -list
+formats | dyld shared cache: extract an image | test:dyld_shared_cache_extracts_an_image | dyld_shared_cache_util -extract
+formats | Mach-O hostile input read safely | test:macho_hostile_input_never_panics |
+formats | Swift metadata and dyld caches hostile input read safely | test:macho_swift_and_cache_hostile_input_never_panics |
+formats | Java class files: constant pool, fields, methods, attributes | test:java_class_constant_pool_and_members | JADX; javap
+formats | Java bytecode disassembler | test:java_bytecode_disassembly | javap -c
+formats | Android DEX | test:dex_classes_and_dalvik_bytecode | JADX
+formats | Android DEX checksum and signature checked | test:dex_header_checksum_and_signature | dexdump
+formats | Dalvik bytecode disassembler | test:dex_classes_and_dalvik_bytecode | baksmali
+formats | Android APK manifest (binary XML) | test:android_binary_xml_manifest | aapt2 dump xmltree
+formats | Android boot images | test:android_boot_images | unpack_bootimg
+formats | Intel HEX | test:intel_hex_records_and_regions | IDA Intel HEX loader
+formats | Intel HEX and S-record checksums and address records | test:hex_records_checksums_and_bases |
+formats | Motorola S-record | test:motorola_srecords |
+formats | U-Boot uImage | test:uboot_images_crcs_and_parts | dumpimage
+formats | UEFI firmware volumes | test:uefi_volume_files_and_sections | UEFITool
+formats | UEFI LZMA-compressed sections opened | test:uefi_lzma_section_decompressed | UEFITool
+formats | UEFI PE images (TE) | test:te_image_header_relocations_and_debug |
+formats | Mini-dumps (Windows .dmp) | test:minidump_threads_modules_and_exception | WinDbg
+formats | Java, DEX and Android hostile input read safely | test:java_dex_and_android_hostile_input_never_panics |
+formats | Firmware and dump hostile input read safely | test:firmware_and_dump_hostile_input_never_panics |
+formats | xz: checks, blocks and the index | test:xz_stream_checks_and_blocks | xz -l
+formats | xz branch and delta filters | test:xz_branch_and_delta_filters |
+formats | xz concatenated streams | test:xz_concatenated_streams |
+formats | LZMA and .lzma streams | test:lzma_alone_streams |
+formats | LZMA decoder refuses damaged data | test:lzma_decodes_a_known_stream_and_refuses_damage |
+formats | CRC-64 | test:crc64_matches_the_check_value |
+formats | 7z archives with packed headers | test:sevenz_lzma2_with_a_packed_header | 7-Zip
+formats | 7z methods: LZMA, copy, bzip2, deflate | test:sevenz_methods_lzma_copy_bzip2_deflate | 7-Zip
+formats | 7z filter chains (BCJ) | test:sevenz_branch_filter_chain |
+formats | bzip2 | test:bzip2_streams_and_crcs | bzip2 -d
+formats | bzip2 CRC | test:bzip2_crc_and_a_known_stream |
+formats | Zstandard | test:zstd_compressed_frames | zstd -d
+formats | Zstandard raw and RLE blocks | test:zstd_raw_and_rle_blocks |
+formats | XXH64 | test:xxh64_matches_its_reference_values |
+formats | Decompressors hostile input read safely | test:packed_hostile_input_never_panics |
+formats | Zstandard and 7z hostile input read safely | test:zstd_and_7z_hostile_input_never_panics |
+
+# ---- formats: planned (phase 3) ----
+formats | Raw firmware with a chosen base | phase 2 |
+
+# ---- cpus ----
+cpus | x86-64 instruction lengths agree with LLVM | test:x86_encodings | IDA x86 processor module
+cpus | AArch64 instructions agree with LLVM | test:aarch64_encodings | IDA ARM64 processor module
+cpus | Decoders never panic on random bytes | test:decoders_survive_random_bytes |
+cpus | WebAssembly instructions with depth and names | test:disassembles_with_depth_names_and_offsets |
+cpus | Raw code with a chosen architecture | test:raw_code_needs_an_architecture |
+# cpus: Ghidra's SLEIGH specifications, compiled by repX at build time.
+# One line per language variant (Ghidra language id), ready when its check
+# against LLVM or the processor manual passes.
+cpus | SLEIGH specifications compiled into embedded tables | test:sleigh_every_language_loads | Ghidra SLEIGH
+cpus | SLEIGH tables round-trip and refuse damaged data | test:sleigh_tables_round_trip |
+cpus | SLEIGH decoders never panic on random bytes | test:sleigh_random_bytes_never_panic |
+cpus | Branches, calls and returns read from SLEIGH p-code | test:sleigh_text_and_flow_follow_the_pcode | Ghidra flow analysis
+cpus | Word-addressed code keeps byte addresses | test:sleigh_word_addressed_targets_are_bytes |
+cpus | Addresses wrap at the code space size, as in Ghidra | test:sleigh_addresses_wrap_at_the_code_space |
+cpus | Every CPU and its --arch name, with Ghidra ids | test:cpus_lists_the_decoders_and_raw_code_takes_any_of_them |
+cpus | MIPS32 big-endian (MIPS:BE:32:default) | test:sleigh_mips_be32 | IDA MIPS; Ghidra MIPS
+cpus | MIPS32 little-endian (MIPS:LE:32:default) | test:sleigh_mips_le32 | IDA MIPS; Ghidra MIPS
+cpus | MIPS64 big-endian (MIPS:BE:64:default) | test:sleigh_mips_be64 | IDA MIPS; Ghidra MIPS
+cpus | MIPS64 little-endian (MIPS:LE:64:default) | test:sleigh_mips_le64 | IDA MIPS; Ghidra MIPS
+cpus | Delay slots stay with their branch | test:sleigh_mips_functions_and_delay_slots | Ghidra delay slots
+cpus | 32-bit ARM, little-endian (ARM:LE:32:v8) | test:sleigh_arm_le | IDA ARM; Ghidra ARM
+cpus | 32-bit ARM, big-endian (ARM:BE:32:v8) | test:sleigh_arm_be | IDA ARM; Ghidra ARM
+cpus | Thumb-2, little-endian (ARM:LE:32:v8T) | test:sleigh_thumb_le | IDA ARM; Ghidra ARM
+cpus | Thumb-2, big-endian (ARM:BE:32:v8T) | test:sleigh_thumb_be | IDA ARM; Ghidra ARM
+cpus | ARM or Thumb chosen for an image from its symbols | test:sleigh_arm_images_pick_arm_or_thumb |
+cpus | RISC-V RV32GC (RISCV:LE:32:default) | test:sleigh_riscv32 | IDA RISC-V; Ghidra RISCV
+cpus | RISC-V RV64GC (RISCV:LE:64:default) | test:sleigh_riscv64 | IDA RISC-V; Ghidra RISCV
+cpus | RISC-V functions found and ended by their returns | test:sleigh_riscv_functions_are_found |
+cpus | PowerPC 32-bit big-endian (PowerPC:BE:32:default) | test:sleigh_ppc_be32 | IDA PowerPC; Ghidra PowerPC
+cpus | PowerPC 32-bit little-endian (PowerPC:LE:32:default) | test:sleigh_ppc_le32 | IDA PowerPC; Ghidra PowerPC
+cpus | Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT) | test:sleigh_ppc_be64 | IDA PowerPC; Ghidra PowerPC
+cpus | Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | test:sleigh_ppc_le64 | IDA PowerPC; Ghidra PowerPC
+cpus | SPARC V9, 32-bit addresses (sparc:BE:32:default) | test:sleigh_sparc32 | IDA SPARC; Ghidra Sparc
+cpus | SPARC V9, 64-bit (sparc:BE:64:default) | test:sleigh_sparc64 | IDA SPARC; Ghidra Sparc
+cpus | AVR8 (avr8:LE:16:default) | test:sleigh_avr | IDA AVR; Ghidra Atmel
+cpus | AVR8 with EIND, 22-bit code (avr8:LE:16:extended) | test:sleigh_avr_extended | IDA AVR; Ghidra Atmel
+cpus | AVR XMEGA (avr8:LE:24:xmega) | test:sleigh_avr_xmega | IDA AVR; Ghidra Atmel
+cpus | TI MSP430 (TI_MSP430:LE:16:default) | test:sleigh_msp430 | IDA MSP430; Ghidra TI_MSP430
+cpus | TI MSP430X (TI_MSP430X:LE:32:default) | test:sleigh_msp430x | IDA MSP430; Ghidra TI_MSP430
+cpus | Qualcomm Hexagon V69 (Hexagon:LE:32:default) | test:sleigh_hexagon | IDA Hexagon; Ghidra Hexagon
+cpus | eBPF little-endian (eBPF:LE:64:default) | test:sleigh_ebpf_le | IDA eBPF; Ghidra eBPF
+cpus | eBPF big-endian (eBPF:BE:64:default) | test:sleigh_ebpf_be | IDA eBPF; Ghidra eBPF
+cpus | LoongArch32 (Loongarch:LE:32:ilp32d) | test:sleigh_loongarch32 | Ghidra Loongarch
+cpus | LoongArch64 (Loongarch:LE:64:lp64d) | test:sleigh_loongarch64 | IDA LoongArch; Ghidra Loongarch
+cpus | Intel 8051 (8051:BE:16:default) | test:sleigh_8051_opcode_map | IDA 8051; Ghidra 8051
+cpus | Dallas 80390 in flat mode (80390:BE:24:default) | test:sleigh_80390_flat_mode | Ghidra 8051
+cpus | Intel 80251 binary mode, 8051 set (80251:BE:24:default) | test:sleigh_80251_binary_mode | Ghidra 8051
+cpus | MOS 6502 (6502:LE:16:default) | test:sleigh_6502_opcode_map | IDA M6502; Ghidra 6502
+cpus | WDC 65C02 (65C02:LE:16:default) | test:sleigh_65c02_additions | IDA M65C02; Ghidra 6502
+cpus | Zilog Z80 (z80:LE:16:default) | test:sleigh_z80_opcode_map | IDA Z80; Ghidra Z80
+cpus | Zilog Z180 (z180:LE:16:default) | test:sleigh_z180_additions | IDA Z180; Ghidra Z80
+cpus | SuperH SH-4/SH-4A big-endian (SuperH4:BE:32:default) | test:sleigh_superh4_be | IDA SuperH; Ghidra SuperH4
+cpus | SuperH SH-4/SH-4A little-endian (SuperH4:LE:32:default) | test:sleigh_superh4_le | IDA SuperH; Ghidra SuperH4
+cpus | SuperH SH-2 (SuperH:BE:32:SH-2) | test:sleigh_superh_sh2 | IDA SuperH; Ghidra SuperH
+cpus | SuperH SH-1 (SuperH:BE:32:SH-1) | test:sleigh_superh_sh1 | IDA SuperH; Ghidra SuperH
+cpus | SuperH SH-2A (SuperH:BE:32:SH-2A) | test:sleigh_superh_sh2a | IDA SuperH; Ghidra SuperH
+cpus | Motorola 68040 (68000:BE:32:default) | test:sleigh_68040 | IDA 680x0; Ghidra 68000
+cpus | Motorola 68030 (68000:BE:32:MC68030) | test:sleigh_68030 | IDA 680x0; Ghidra 68000
+cpus | Motorola 68020 (68000:BE:32:MC68020) | test:sleigh_68020 | IDA 680x0; Ghidra 68000
+cpus | Motorola CPU32 (68000:BE:32:CPU32) | test:sleigh_cpu32 | IDA 680x0; Ghidra 68000
+cpus | Freescale ColdFire (68000:BE:32:Coldfire) | test:sleigh_coldfire | IDA ColdFire; Ghidra 68000
+cpus | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | test:sleigh_xtensa_le | IDA Xtensa; Ghidra Xtensa
+cpus | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | test:sleigh_xtensa_be | IDA Xtensa; Ghidra Xtensa
+cpus | Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | test:sleigh_classic_bpf | Ghidra BPF
+cpus | RISC-V vector extension | phase 2 |
+cpus | x86 AVX-512 | phase 2 |
+cpus | x86 AMX | phase 2 |
+cpus | AArch64 SVE and SVE2 | phase 2 |
+cpus | AArch64 SME | phase 2 |
+
+# ---- analysis ----
+analysis | Functions from symbols, unwind data and flow | test:native_code_is_disassembled_with_names_resolved | IDA auto-analysis
+analysis | Call graph | test:native_call_graph_follows_calls | IDA Function calls; Ghidra Function Call Graph
+analysis | Loops with two entries keep their labels | test:a_loop_with_two_entries_keeps_its_label |
+analysis | Analysis never panics on random code | test:analysis_and_decompiler_survive_random_code |
+analysis | Control-flow graph counts and complexity | test:cyclomatic_of_diamond_is_two |
+analysis | WebAssembly call map | test:call_map_matches_call_info |
+analysis | WebAssembly calls and call graph | test:calls_and_call_graph |
+analysis | Entropy | test:uniform_256_is_eight_bits |
+analysis | Strings: ASCII | test:finds_ascii_runs_over_threshold | IDA Strings
+analysis | Strings: UTF-16 | test:finds_utf16le |
+analysis | Findings: writable and executable segments | test:flags_wx_and_entry_outside_code_for_elf |
+analysis | Findings: capabilities from imports | test:capabilities_from_imports_and_libraries |
+analysis | Findings: UPX markers | test:upx_markers_by_section_and_string |
+analysis | Findings: high entropy | test:high_entropy_from_triage |
+analysis | Findings: indicators in strings | test:string_indicators |
+analysis | Findings: URLs | test:urls_are_extracted_not_quoted |
+analysis | Identify compilers | test:real_object_names_its_compiler | Detect It Easy
+analysis | Identify Go builds and versions | test:go_buildinfo_with_version |
+analysis | Identify Rust builds | test:rust_from_rustc_path |
+analysis | Identify crypto tables in both byte orders | test:crypto_tables_in_both_byte_orders | IDA findcrypt
+analysis | Identify library versions | test:library_versions |
+analysis | Carve embedded files | test:carves_validated_embedded_files_only | binwalk
+analysis | Identify installers and packers | test:installers_and_packers_lead_the_playbook |
+analysis | Identify WebAssembly producers | test:wasm_producers_and_abi |
+analysis | File graph: links across files | test:real_objects_resolve_across_files |
+analysis | File graph: two-level namespace bindings | test:two_level_bindings_beat_name_matches |
+analysis | Function diff between builds | test:a_build_matches_itself_function_for_function | BinDiff; Ghidra Version Tracking
+analysis | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID
+analysis | MSVC RTTI and vtables | phase 4 | IDA ClassInformer
+analysis | Itanium RTTI and vtables | phase 4 |
+analysis | C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |
+analysis | Go function names from pclntab | phase 4 | GoReSym
+analysis | Rust panic locations and demangling | phase 4 |
+analysis | Swift demangling | phase 4 |
+analysis | C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler
+analysis | Delphi metadata | phase 4 | IDR
+analysis | Calling convention detection | phase 4 |
+analysis | Stack frame analysis | test:stack_frames_and_the_stack_pointer | IDA stack view
+analysis | No-return functions from callees | phase 4 |
+analysis | Switch tables of every compiler | phase 4 |
+analysis | Tail calls | phase 4 |
+analysis | Thunks and trampolines | phase 4 |
+analysis | Constants and magic numbers | phase 4 |
+analysis | Pointer tables in data | phase 4 |
+analysis | Firmware base address discovery | phase 6 |
+
+# ---- decompiler ----
+decompiler | Pseudo-C tested by recompiling (534 of 534) | test:analysis_and_decompiler_survive_random_code | IDA Hex-Rays; Ghidra Decompiler
+decompiler | Parameter names and types from prototypes | test:signatures_name_and_type_parameters | IDA Set type
+decompiler | Members, arrays, enums and typed globals | test:members_arrays_enums_and_globals |
+decompiler | Typed pointer arithmetic in elements | test:pointer_steps_count_elements |
+decompiler | Output unchanged without types | test:without_types_nothing_changes |
+decompiler | Structures on the stack | test:structures_on_the_stack | IDA stack variables
+decompiler | Floating-point return values | test:floating_point_return_values
+decompiler | for loops | phase 4 |
+decompiler | Bit-field reads and writes | phase 4 |
+decompiler | Unions picked by use | phase 4 |
+decompiler | Variadic calls by format string | phase 4 |
+decompiler | C++ this and virtual calls | phase 4 |
+decompiler | Inline memcpy and memset as calls | phase 4 |
+decompiler | Ternary expressions | phase 4 |
+decompiler | Fewer gotos | phase 4 |
+decompiler | Split and merge variables by hand | test:variables_split_and_mapped_by_hand | IDA Split variable
+
+# ---- types ----
+types | Layouts for nine targets | test:layouts_follow_the_target | IDA Local types; Ghidra Data Type Manager
+types | Packing, alignment and flexible arrays | test:packing_alignment_and_flexible_arrays |
+types | Typedefs, enums and prototypes | test:typedefs_enums_and_prototypes |
+types | C printed back reads the same | test:printing_reads_back_the_same |
+types | Preprocessor: #define, #if, #pragma pack | test:the_preprocessor_handles_what_headers_use |
+types | Bad declarations skipped and reported | test:bad_declarations_are_skipped_and_reported |
+types | Members at offsets, through unions | test:members_at_offsets |
+types | Types for variables use only what exists | test:reading_a_type_for_a_variable_uses_only_what_exists |
+types | Removing keeps what depends on it | test:removing_keeps_what_depends_on_it |
+types | Hostile headers never panic | test:hostile_input_never_panics |
+types | Values as C initializers | test:values_read_as_initializers |
+types | Target macros for #if | test:headers_see_the_target |
+types | Types kept in the project | test:types_persist_and_reapply |
+types | Signatures, variables and globals by request | test:types_signatures_and_variables |
+types | Built-in type libraries: C library | test:type_libraries_declare_only_what_is_called | IDA til files
+types | Built-in type libraries: POSIX | test:calls_decompile_typed_from_type_libraries
+types | Built-in type libraries: Win32 | test:type_libraries_give_win32_prototypes
+
+# ---- debugger ----
+debugger | Emulation that steps both ways | test:emulation_steps_both_ways_and_stops_where_told | x64dbg trace; rr
+debugger | Complete state as JSON | test:state_is_complete_json |
+debugger | Live processes | test:a_live_process | x64dbg; IDA debugger
+debugger | gdb remote protocol | test:talks_to_a_gdb_style_server | IDA remote gdb debugger
+debugger | Debugging by request | test:debugging_by_request |
+debugger | Debugging from a script | test:debugging_from_a_script | x64dbg scripts
+debugger | Emulating in the terminal both ways | test:emulating_a_function_in_both_directions |
+debugger | Memory map | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Memory Map
+debugger | Modules list | test:live_debugging_features | x64dbg Symbols
+debugger | Threads list and switching | test:live_debugging_features | x64dbg Threads
+debugger | Conditional breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Breakpoint condition
+debugger | Log breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Log text
+debugger | Hit counts | test:conditional_breakpoints_count_log_and_pause | x64dbg Hit count
+debugger | Hardware breakpoints | test:live_debugging_features | x64dbg Hardware breakpoints
+debugger | Memory access breakpoints, up to 32 bytes on watch registers | test:data_breakpoints_watch_reads_and_writes | x64dbg Memory breakpoints
+debugger | Library load breakpoints | test:live_debugging_features | x64dbg DLL breakpoints
+debugger | Signals stop, and pass to the program or not | test:live_debugging_features | x64dbg Exceptions
+debugger | Enable and disable breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Breakpoints ▸ Enable
+debugger | Attach to a running process | test:live_debugging_features | x64dbg File ▸ Attach
+debugger | Detach | test:live_debugging_features | x64dbg Detach
+debugger | Restart | test:a_session_restarts_with_its_breakpoints | x64dbg Restart
+debugger | Set the instruction pointer here | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Set New Origin
+debugger | Trace into with a log | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Trace into
+debugger | Trace over with a log | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Trace over
+debugger | Coverage from a run | test:tracing_records_coverage_and_stops_on_a_condition | Lighthouse
+debugger | Dump memory to a file | gui:debug.memory | x64dbg Dump memory
+debugger | Search memory | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Find pattern in memory
+debugger | Fill memory | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Fill
+debugger | Patch memory, then the file | phase 2 | x64dbg Patches
+# ---- debugger: x64dbg's level (repx-debug expr, points, session/more, remote/more, system, frame) ----
+debugger | Expressions of registers, sized memory, symbols and C operators | test:expressions_read_registers_memory_and_symbols | x64dbg expressions
+debugger | Conditions with comparisons, and (&&), or | test:conditions_compare_and_combine | x64dbg Break condition
+debugger | Log text with {expressions} in hex, decimal, text or names | test:log_text_shows_values | x64dbg string formatting
+debugger | Malformed expressions are errors, never crashes | test:bad_expressions_are_errors |
+debugger | Breakpoint commands run when it pauses | test:conditional_breakpoints_count_log_and_pause | x64dbg Command text
+debugger | One-shot breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Single shoot
+debugger | Pause only from the Nth hit | test:conditional_breakpoints_count_log_and_pause | IDA pass count
+debugger | Breakpoints as records with JSON for the GUI | test:breakpoints_edit_and_describe_themselves |
+debugger | Stop on reads alone, on writes, or on either | test:data_breakpoints_watch_reads_and_writes | x64dbg Hardware ▸ Access
+debugger | A range split over the CPU's watch registers | test:ranges_split_into_watch_registers | x64dbg Memory ▸ Write
+debugger | Write watchpoints on the real CPU | test:live_debugging_features | x64dbg Hardware ▸ Write
+debugger | Watchpoint stops as Apple's server reports them | test:apple_watchpoint_stops_name_the_address |
+debugger | Stepping past a watched write reported before it happens | test:live_debugging_features |
+debugger | Breakpoint on a library function by name | test:breakpoints_on_imports_and_library_names | x64dbg bp kernel32.CreateFileW
+debugger | A library's symbols, read from its file | test:live_debugging_features | x64dbg Symbols
+debugger | Breakpoints made before starting keep their settings | test:debugger_windows_by_request |
+debugger | Signals passed without stopping, as GDB does for timers | test:live_debugging_features | GDB handle nostop pass
+debugger | Signal choices sent to gdbserver | test:regions_allocation_and_registers_over_the_protocol | GDB QPassSignals
+debugger | A passed signal goes to the thread that stopped | test:continuing_passes_signals_and_keeps_threads_suspended |
+debugger | Suspend a thread while the others run | test:continuing_passes_signals_and_keeps_threads_suspended | x64dbg Threads ▸ Suspend
+debugger | Thread names | test:regions_allocation_and_registers_over_the_protocol | x64dbg Threads ▸ Name
+debugger | Pause when a thread starts, on gdbserver | ci:live-debugging | x64dbg Events ▸ Thread start
+debugger | Pause when a library loads | test:live_debugging_features | x64dbg Events ▸ DLL load
+debugger | Pause at the entry point, or where the system first stops | test:live_debugging_features | x64dbg Events ▸ Entry breakpoint
+debugger | Libraries on Linux from gdbserver's svr4 list | test:linux_libraries_come_from_svr4 |
+debugger | Processes to attach to, from /proc or libproc | test:this_process_is_listed_with_its_open_files | x64dbg Attach list
+debugger | The memory map from /proc on Linux | test:maps_lines_become_regions |
+debugger | The memory map from the server | test:regions_allocation_and_registers_over_the_protocol | x64dbg Memory Map
+debugger | Allocate and free memory, where Apple's server can | test:live_debugging_features | x64dbg Allocate memory
+debugger | Servers that can't do something say so | test:unsupported_requests_say_so |
+debugger | Environment variables for a launched program | test:live_debugging_features | x64dbg Change command line
+debugger | Step N instructions | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg sti N
+debugger | Skip an instruction | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Skip next instruction
+debugger | Run until an expression is true | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Run until expression
+debugger | Stop a trace part way | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Trace ▸ Stop
+debugger | Run to user code, from a library or the loader | test:live_debugging_features | x64dbg Run to user code
+debugger | Snapshot registers and memory, and compare | test:memory_map_search_fill_alloc_and_snapshots | IDA memory snapshot
+debugger | Snapshots as files | test:patterns_and_snapshots_round_trip |
+debugger | Search for bytes with wildcards, or text | test:patterns_and_snapshots_round_trip | x64dbg Find pattern
+debugger | Disassemble any address in the process, named | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Disassembly
+debugger | Words of memory with what each points to | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Dump ▸ Address
+debugger | Flip flags, set vector registers | test:registers_flags_and_vectors_can_be_changed | x64dbg Registers
+debugger | Registers by any name: eax, al, w0, lr, zf | test:registers_flags_and_vectors_can_be_changed |
+debugger | Locals: the decompiler's variables with their values | test:frame_offsets_match_the_emulator | IDA Locals
+debugger | The stack frame worked out at any instruction | test:frame_offsets_match_the_emulator |
+debugger | x64dbg's commands in a command line | test:the_command_line_drives_the_session | x64dbg command bar
+debugger | x64dbg's commands at repx debug's prompt | test:x64dbg_commands_at_the_debug_prompt | x64dbg command bar
+debugger | Comments and labels while debugging, kept in the project | gui:debug.state | x64dbg comments database
+debugger | Coverage colouring in the listing and graph | gui:debug.run | Lighthouse
+debugger | Animate into and over | gui:debug.run | x64dbg Animate
+debugger | Dumps as words, dwords, qwords, floats, doubles, addresses, code | gui:debug.memory | x64dbg Dump formats
+debugger | Edit breakpoints in their window's table | gui:debug.points | x64dbg Breakpoints window
+debugger | The register and flag menus | gui:debug.state | x64dbg Registers menu
+debugger | Watch expressions | gui:debug.state | x64dbg Watch
+debugger | FPU, SSE and AVX registers, as the server describes them | test:regions_allocation_and_registers_over_the_protocol | x64dbg FPU registers
+debugger | Handles | test:this_process_is_listed_with_its_open_files | x64dbg Handles
+debugger | SEH chain | ci:live-debugging-windows-32 | x64dbg SEH
+debugger | Launching on Windows | test:a_windows_program_launches_stops_and_exits | x64dbg
+debugger | Live debugging on ARM64 Linux | phase 2 |
+
+# ---- windows: the debugger on Windows, through the system's own interface ----
+# Tests named for a live program run on Windows only, in CI's test and
+# live-debugging-windows jobs; the decoders' tests run everywhere.
+debugger | One session over any back end: the gdb protocol or Windows' own | test:a_session_drives_any_target |
+debugger | Windows: breakpoints as int3, hidden from reads and stepped over | test:int3_breakpoints_stop_are_hidden_and_stepped_over | x64dbg INT3 breakpoints
+debugger | Windows: one step with the trap flag, other threads held | test:the_trap_flag_steps_one_instruction | x64dbg Step into
+debugger | Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too | test:debug_registers_stop_on_execution_and_writes | x64dbg Hardware breakpoints
+debugger | Windows: exceptions stop first-chance, then go to the program or are swallowed | test:exceptions_are_passed_on_or_swallowed | x64dbg Run (pass exceptions); Run (swallow exception)
+debugger | Windows: exceptions named, with what a bad access touched | test:exceptions_are_named_and_given_a_signal | x64dbg exception log
+debugger | Windows: debug strings in the output, and a log of debug events | test:debug_strings_and_events_are_kept | x64dbg Log
+debugger | Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps | test:the_memory_map_is_labelled | x64dbg Memory Map
+debugger | Windows: allocate, protect and free the program's memory | test:memory_is_allocated_protected_and_freed | x64dbg Allocate memory
+debugger | Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag | test:hiding_the_debugger_clears_the_peb | x64dbg Hide debugger (PEB)
+debugger | Windows: x64 exception handlers of each frame, found with .pdata | test:seh_on_x64_lists_each_frames_handler | 
+debugger | Windows: x64 frames unwound through prologs, epilogs and chained unwind data | test:x64_frames_unwind_through_pdata_to_their_handlers |
+debugger | Windows: a looping or broken SEH chain is reported, not followed | test:the_x86_seh_chain_is_followed_to_its_end |
+debugger | Windows: XMM, segment and debug registers by name | test:registers_are_read_and_changed_by_name | x64dbg Registers
+debugger | Windows: arguments with spaces and quotes reach the program intact | test:protections_and_command_lines |
+debugger | Windows: attach, pause and detach, leaving nothing behind | test:attaching_pausing_and_detaching | x64dbg Attach; Detach
+debugger | Windows: 32-bit programs under WOW64 | ci:live-debugging-windows-32 | x32dbg
+debugger | Windows: steps worked out here match the CPU | ci:live-debugging-windows | 
+
+# ---- search ----
+search | Byte patterns with wildcards | test:patterns | IDA binary search; x64dbg find pattern
+search | Text in ASCII and UTF-16, and numbers in data | test:text_values_and_regions | IDA text search
+search | Bytes, text, numbers and instruction text by request | test:search_finds_bytes_text_values_and_instructions |
+search | Search all files of a project | phase 5 |
+
+# ---- interop ----
+interop | JSON for every command | test:info_json_is_one_object_with_program |
+interop | Call graphs as JSON, DOT and GraphML | test:callgraph_in_every_format |
+interop | File graphs exported well formed | test:exports_are_well_formed_and_escaped |
+interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
+interop | Damaged project files stay inside their folder | test:a_damaged_project_file_cannot_escape_its_folder |
+interop | Names, comments and types between copies | test:calls_lists_findings_export_and_functions |
+interop | Import PDB symbols | phase 5 | IDA Load PDB
+interop | Import DWARF | phase 5 | IDA DWARF plugin
+interop | Import IDA and Ghidra name exports | phase 5 |
+interop | HTML report | phase 5 |
+interop | SARIF findings | phase 5 |
+
+# ---- scripting ----
+scripting | `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe
+scripting | Script console in the workspace | phase 5 | IDA Output window
+scripting | Python client | phase 5 |
+
+# ---- ui ----
+ui | Workspace in the browser, guarded by a token | test:gui_needs_its_token_and_its_own_origin |
+ui | Terminal workspace | test:shows_list_listing_and_pseudo_c_side_by_side |
+ui | Terminal: following and going back | test:following_and_going_back |
+ui | Terminal: filter, rename, comment and references | test:filter_rename_comment_and_xrefs |
+ui | Terminal: hostile text can't reach the terminal | test:hostile_text_cannot_reach_the_terminal |
+ui | Themes kept with sound choices | test:sound_choices_are_kept_and_volume_is_capped |
+ui | Docked panels | gui:panels | IDA desktops; Ghidra windows
+ui | A desktop per view | gui:desktops |
+ui | Toolbars | gui:toolbars |
+ui | Keyboard maps of IDA, Ghidra and x64dbg | gui:keymaps |
+ui | Preferences | gui:preferences |
+ui | Code size | gui:zoom |
+ui | Project home | gui:project.home |
+ui | Undo and redo for every edit | gui:history | IDA undo
+ui | Command palette | gui:commands | IDA Ctrl Shift P
+ui | Catalog of every feature | gui:catalog |
+ui | Several files at once | gui:project.home |
+ui | Every list item has a menu: its ⋯ button and right-click | gui:items | IDA and Ghidra context menus
+ui | Choose what clicking an item does: open it, ask, go to its uses or show its bytes | gui:items |
+ui | Open an item in the listing, pseudo-C, graph or bytes | gui:items | Ghidra Show in
+ui | Go to where a string or global is used | gui:items | IDA Jump to xref
+ui | Back as a browser has it: Backspace, Alt ← and the mouse's back button | gui:navigation |
+ui | Full screen keeps Escape for repX in Chrome and Edge (hold Esc to leave) | gui:navigation |
+ui | Desktop window: AppKit and WebKit on macOS, Chrome or Edge in app mode elsewhere | ci:desktop |
+ui | The desktop window owns Escape and full screen, and asks before closing | ci:desktop |
+ui | Save dialogs and file choosers of the desktop window | ci:desktop |
+ui | repX.app for macOS, with its icon, signed ad hoc | test:app_icon_plist_and_menu_entry_are_well_formed |
+ui | A menu entry and icon for Linux desktops | test:app_icon_plist_and_menu_entry_are_well_formed |
+ui | Layouts saved by name | gui:layouts | IDA Save desktop
+ui | Two listings of one file side by side | gui:jumps | IDA new IDA View
+ui | Synchronised views across panels | gui:listing.options | IDA Synchronize with
+ui | Font choice | gui:layouts
+ui | Screen-reader labels for every tool | gui:a11y
+
+# ---- repX's own ----
+repx | Fork a live process into the emulator, rejoin untouched | test:emulation_steps_both_ways_and_stops_where_told |
+repx | Findings that list their evidence | test:scan_reports_findings_as_text_and_json |
+repx | Never identifies its own signature table | test:id_does_not_identify_its_own_signature_table |
+repx | Value history across a recorded run | phase 6 |
+repx | Decrypt strings by emulating the decoder | phase 6 |
+repx | Solve for the input that takes a branch | phase 6 |
+repx | Fuzz one function in the emulator | phase 6 |
+repx | Coverage colouring of graph and pseudo-C | phase 6 |
+
+# Phase 1: data, operands, structures and enums.
+types | A constant shown as hex, decimal, signed, octal, binary or characters | test:a_constant_is_shown_each_way | IDA Operand type; Ghidra Convert
+types | A constant shown as an enum's member, or as the flags that make it up | test:operand_formats_strings_names_and_type_editing | IDA M; Ghidra Set Equate
+types | A displacement shown as a structure's field, nested and in arrays | test:a_constant_is_shown_each_way | IDA T
+types | How each constant is shown is kept in the project, and undone like any edit | test:operand_formats_strings_names_and_type_editing |
+types | Data defined as bytes, words, dwords, qwords, floats, doubles or pointers | gui:data | IDA D; Ghidra Data
+types | A C string or UTF-16 string made from where it ends | test:making_strings | IDA A
+types | Arrays of any type | gui:data | IDA *
+types | Undefine data | gui:data | IDA U
+types | Typed data marked in the bytes, with its declaration | gui:data |
+types | Any byte picked in the bytes, for data to start there | gui:data |
+types | Structure fields: add, rename, change type, move, remove | test:operand_formats_strings_names_and_type_editing | IDA Structures; Ghidra Structure Editor
+types | Enum members: add, rename, change value, remove | test:operand_formats_strings_names_and_type_editing | IDA Enums; Ghidra Enum Editor
+types | New structures and enums from the panels | gui:structures |
+types | Structure layouts: offset, size and type of every field, bit-fields too | test:operand_formats_strings_names_and_type_editing |
+types | An edit that wouldn't compile is refused and changes nothing | test:operand_formats_strings_names_and_type_editing |
+windows | Names: everything named, with its kind | gui:data | IDA Names
+windows | Defined data, with type and value | gui:data | Ghidra Defined Data
+windows | Structures | gui:structures | IDA Structures
+windows | Enums | gui:structures | IDA Enums
+windows | Right-click menu in the bytes | gui:data |
+
+# Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
+# (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.

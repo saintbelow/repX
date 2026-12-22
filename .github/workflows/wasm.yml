@@ -1,18 +1,17 @@
 name: WASM
 
-# Builds the repx-core → WebAssembly bridge that rsaha.tech loads for
-# in-browser and Edge triage. Uploads the pkg/ as an artifact on every change,
-# and publishes @saintbelow/repx-wasm to npm when a GitHub Release is published.
+# Builds and tests the WebAssembly module the website uses. Publishing to npm
+# happens in release.yml.
 on:
   push:
     branches: [main]
     paths:
       - "crates/repx-asm/**"
       - "crates/repx-core/**"
+      - "crates/repx-assist/**"
       - "crates/repx-wasm/**"
       - ".github/workflows/wasm.yml"
-  release:
-    types: [published]
+  pull_request:
 
 jobs:
   build:
@@ -24,22 +23,11 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
       - uses: jetli/wasm-pack-action@v0.4.0
-
-      # Native unit test of the bridge (the #[wasm_bindgen] fns are plain Rust
-      # off-wasm), then the actual wasm build.
+        with: { version: v0.15.1 }
+      # The exported functions are plain Rust off wasm32, so test them there.
       - run: cargo test -p repx-wasm
       - run: wasm-pack build crates/repx-wasm --target web --release --scope saintbelow --out-dir pkg
-
       - uses: actions/upload-artifact@v4
         with:
           name: repx-wasm-pkg
           path: crates/repx-wasm/pkg
-
-      - name: Publish @saintbelow/repx-wasm to npm
-        if: github.event_name == 'release'
-        working-directory: crates/repx-wasm/pkg
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > .npmrc
-          npm publish --access public

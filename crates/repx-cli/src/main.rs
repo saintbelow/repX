@@ -4,13 +4,23 @@
 //! the pieces that already work: the asm<->rust pipeline, the IR/CFG graph, and
 //! the trnX node registry. Run `repx help` for the command list.
 
+mod app;
+mod archive_cmd;
+mod debug_cmd;
 mod design;
-mod remx_cmd;
+mod gui;
+mod native_cmd;
+mod palettes;
+mod project_cmd;
 mod serve;
+mod settings;
+mod structure_cmd;
+mod tui;
+mod types_cmd;
 
 use repx_core::ir::{Cfg, EdgeKind};
 use repx_core::parse::Program;
-use repx_core::{inspect, strings, Inspection};
+use repx_core::{inspect, strings, Inspection, Json};
 use std::process::ExitCode;
 use std::time::Duration;
 use trnx_node::{Capability, NodeRegistry};
@@ -38,8 +48,18 @@ fn default_sigpipe() {
 fn default_sigpipe() {}
 
 fn main() -> ExitCode {
-    default_sigpipe();
-    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let mut raw: Vec<String> = std::env::args().skip(1).collect();
+    // Opened as repX.app: the workspace, in its window.
+    if app::launched_as_app(&raw) {
+        raw = vec!["app".into()];
+    }
+    // Long-running commands outlive the connections they write to.
+    if !matches!(
+        raw.first().map(String::as_str),
+        Some("gui" | "app" | "serve" | "tui")
+    ) {
+        default_sigpipe();
+    }
     // Split flags (--json, --min N, substring filters) from positionals.
     let args = Args::parse(&raw);
     if !args.errors.is_empty() {
@@ -56,18 +76,44 @@ fn main() -> ExitCode {
         .unwrap_or("help");
 
     match cmd {
-        "explain" => with_file(&args, 1, run_explain),
-        "models" => remx_cmd::run_models(&args),
-        "ask" => remx_cmd::run_ask(&args),
-        "chat" => remx_cmd::run_chat(&args),
-        "remember" => remx_cmd::run_remember(&args),
-        "memory" => remx_cmd::run_memory(&args),
+        "members" => with_file(&args, 1, archive_cmd::run_members),
+        "extract" => with_file(&args, 1, archive_cmd::run_extract),
+        "debug" => with_file(&args, 1, debug_cmd::run_debug),
+        "diff" => native_cmd::run_diff(&args),
+        "gui" => gui::run_gui(&args),
+        "app" => app::run_app(&args),
+        "project" => project_cmd::run(&args),
+        "tui" => with_file(&args, 1, native_cmd::run_tui),
+        "theme" => settings::run_theme(&args),
         "serve" => serve::run_serve(&args),
         "id" | "identify" => with_file(&args, 1, run_id),
         "hex" => with_file(&args, 1, run_hex),
         "graph" => run_graph(&args),
-        "disasm" => with_file(&args, 1, run_disasm),
-        "callgraph" => with_file(&args, 1, run_callgraph),
+        "disasm" => with_file(&args, 1, |b, a| {
+            if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
+                run_disasm(b, a)
+            } else {
+                native_cmd::run_disasm(b, a)
+            }
+        }),
+        "funcs" => with_file(&args, 1, native_cmd::run_funcs),
+        "cfg" => with_file(&args, 1, native_cmd::run_cfg),
+        "decompile" | "dec" => with_file(&args, 1, native_cmd::run_decompile),
+        "types" => with_file(&args, 1, types_cmd::run_types),
+        "layout" => types_cmd::run_layout(&args),
+        "search" => with_file(&args, 1, types_cmd::run_search),
+        "signature" | "sig" => with_file(&args, 1, types_cmd::run_signature),
+        "local" => with_file(&args, 1, types_cmd::run_local),
+        "data" => with_file(&args, 1, types_cmd::run_data),
+        "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
+        "cpus" => native_cmd::run_cpus(&args),
+        "callgraph" => with_file(&args, 1, |b, a| {
+            if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
+                run_callgraph(b, a)
+            } else {
+                native_cmd::run_callgraph(b, a)
+            }
+        }),
         "banner" => {
             design::spin_for("warming up repX", Duration::from_millis(700));
             design::print_banner();
@@ -76,6 +122,7 @@ fn main() -> ExitCode {
         "info" => with_file(&args, 1, |b, a| run_inspect(b, a, false)),
         "scan" => with_file(&args, 1, |b, a| run_inspect(b, a, true)),
         "sections" => with_file(&args, 1, run_sections),
+        "structure" | "struct" => with_file(&args, 1, structure_cmd::run_structure),
         "symbols" => with_file(&args, 1, run_symbols),
         "strings" => with_file(&args, 1, run_strings),
         "asm" => {
@@ -122,13 +169,6 @@ struct Args {
     min: Option<usize>,
     /// Fat/universal Mach-O slice to parse instead of the host-preferred one.
     slice: Option<usize>,
-    // `explain` options
-    ask: Option<String>,
-    model: Option<String>,
-    endpoint: Option<String>,
-    offline: bool,
-    prompt_only: bool,
-    allow_remote: bool,
     // `hex` options
     at: Option<usize>,
     len: Option<usize>,
@@ -137,23 +177,40 @@ struct Args {
     detail: bool,
     // `disasm` / `callgraph` options
     func: Option<String>,
+    arch: Option<String>,
+    base: Option<usize>,
     depth: Option<usize>,
-    // remX (`ask`, `chat`, `serve`, `explain`) options
+    // `note` / `notes` options
     file: Option<String>,
-    max: Option<usize>,
-    temp: Option<f32>,
-    ctx: Option<usize>,
-    threads: Option<usize>,
-    seed: Option<u64>,
-    precise: bool,
-    save: bool,
-    // `memory` options
     forget: Option<u64>,
-    export: Option<String>,
     // `serve` options
     port: Option<u16>,
     site: Option<String>,
-    no_model: bool,
+    no_open: bool,
+    /// `app --install`, `app --bundle DIR`, `app --check`.
+    install: bool,
+    bundle: Option<String>,
+    check: bool,
+    // `extract` options
+    out: Option<String>,
+    // `debug` options
+    emulate: Option<String>,
+    connect: Option<String>,
+    attach: Option<String>,
+    // type options
+    /// `--types FILE`: C declarations for this run only.
+    types: Option<String>,
+    import: Option<String>,
+    remove: Option<String>,
+    show: Option<String>,
+    c: bool,
+    name: Option<String>,
+    ty: Option<String>,
+    target: Option<String>,
+    /// `gui --project NAME|DIR`.
+    project: Option<String>,
+    /// Everything after `--`.
+    rest: Vec<String>,
     errors: Vec<String>,
 }
 
@@ -171,9 +228,13 @@ impl Args {
             };
             match arg.as_str() {
                 "--json" => a.json = true,
-                "--offline" => a.offline = true,
-                "--prompt" => a.prompt_only = true,
-                "--allow-remote" => a.allow_remote = true,
+                // Accepted for scripts from older repX; repX is offline.
+                "--offline" | "--no-model" => {}
+                "--no-open" => a.no_open = true,
+                "--install" => a.install = true,
+                "--bundle" => a.bundle = value("--bundle"),
+                "--check" => a.check = true,
+                "-o" | "--out" => a.out = value("--out"),
                 "--min" => {
                     a.min = value("--min").and_then(|v| parse_num(&mut a.errors, "--min", &v))
                 }
@@ -187,26 +248,14 @@ impl Args {
                 "--format" => a.format = value("--format"),
                 "--detail" => a.detail = true,
                 "--func" => a.func = value("--func"),
+                "--arch" => a.arch = value("--arch"),
+                "--base" => {
+                    a.base = value("--base").and_then(|v| parse_num(&mut a.errors, "--base", &v))
+                }
                 "--depth" => {
                     a.depth = value("--depth").and_then(|v| parse_num(&mut a.errors, "--depth", &v))
                 }
-                "--ask" => a.ask = value("--ask"),
                 "--file" => a.file = value("--file"),
-                "--max" => {
-                    a.max = value("--max").and_then(|v| parse_num(&mut a.errors, "--max", &v))
-                }
-                "--ctx" => {
-                    a.ctx = value("--ctx").and_then(|v| parse_num(&mut a.errors, "--ctx", &v))
-                }
-                "--threads" => {
-                    a.threads =
-                        value("--threads").and_then(|v| parse_num(&mut a.errors, "--threads", &v))
-                }
-                "--seed" => {
-                    a.seed = value("--seed")
-                        .and_then(|v| parse_num(&mut a.errors, "--seed", &v))
-                        .map(|n| n as u64)
-                }
                 "--forget" => {
                     a.forget = value("--forget")
                         .and_then(|v| parse_num(&mut a.errors, "--forget", &v))
@@ -223,22 +272,31 @@ impl Args {
                             p
                         })
                 }
-                "--temp" => {
-                    a.temp = value("--temp").and_then(|v| match v.parse::<f32>() {
-                        Ok(t) if (0.0..=2.0).contains(&t) => Some(t),
-                        _ => {
-                            a.errors.push(format!("--temp expects 0..2, got {v:?}"));
-                            None
+                "--site" => a.site = value("--site"),
+                "--emulate" => a.emulate = value("--emulate"),
+                "--types" => a.types = value("--types"),
+                "--import" => a.import = value("--import"),
+                "--show" => a.show = value("--show"),
+                "--c" => a.c = true,
+                "--name" => a.name = value("--name"),
+                "--type" => a.ty = value("--type"),
+                "--target" => a.target = value("--target"),
+                "--project" => a.project = value("--project"),
+                // Takes a name for `types`; alone elsewhere.
+                "--remove" => {
+                    a.remove = Some(match it.clone().next() {
+                        Some(v)
+                            if !v.starts_with("--")
+                                && a.positional.first().map(String::as_str) == Some("types") =>
+                        {
+                            it.next().cloned().unwrap_or_default()
                         }
+                        _ => String::new(),
                     })
                 }
-                "--export" => a.export = value("--export"),
-                "--site" => a.site = value("--site"),
-                "--precise" => a.precise = true,
-                "--save" => a.save = true,
-                "--no-model" => a.no_model = true,
-                "--model" => a.model = value("--model"),
-                "--endpoint" => a.endpoint = value("--endpoint"),
+                "--connect" => a.connect = value("--connect"),
+                "--attach" => a.attach = value("--attach"),
+                "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
                 s if s.starts_with("--") => a.errors.push(format!("unknown option {s}")),
@@ -279,10 +337,10 @@ fn with_file(args: &Args, path_idx: usize, f: impl FnOnce(&[u8], &Args) -> ExitC
             return ExitCode::FAILURE;
         }
     };
-    match std::fs::read(path) {
+    match archive_cmd::read(path) {
         Ok(b) => f(&b, args),
         Err(e) => {
-            eprintln!("{} cannot read {path}: {e}", design::paint("err", "error:"));
+            eprintln!("{} {e}", design::paint("err", "error:"));
             ExitCode::FAILURE
         }
     }
@@ -316,19 +374,56 @@ fn inspect_args(bytes: &[u8], args: &Args) -> Result<Inspection, ExitCode> {
 
 fn run_inspect(bytes: &[u8], args: &Args, full: bool) -> ExitCode {
     let path = args.at(1).unwrap_or("<file>");
-    if full && !args.json {
-        design::spin_for(&format!("analyzing {path}"), Duration::from_millis(500));
-    }
-    let ins = match inspect_args(bytes, args) {
+    let work = || inspect_args(bytes, args);
+    let ins = match if full && !args.json {
+        design::spin_while(&format!("analyzing {path}"), work)
+    } else {
+        work()
+    } {
         Ok(i) => i,
         Err(code) => return code,
     };
+    let findings = if full {
+        repx_assist::analyze(&ins, &strings::extract(bytes, 5))
+    } else {
+        vec![]
+    };
     if args.json {
-        println!("{}", ins.to_json().to_string_pretty(2));
+        let mut j = ins.to_json();
+        if full {
+            if let Json::Object(v) = &mut j {
+                v.push((
+                    "findings".into(),
+                    Json::Array(findings.iter().map(|f| f.to_json()).collect()),
+                ));
+            }
+        }
+        println!("{}", j.to_string_pretty(2));
     } else {
         print_inspection(path, &ins, full);
+        if full {
+            print_findings(&findings);
+        }
     }
     ExitCode::SUCCESS
+}
+
+/// The deterministic findings: what is worth a person's attention, with
+/// evidence. Shown by `scan`.
+fn print_findings(findings: &[repx_assist::Finding]) {
+    let field = |k: &str| design::paint("accent", k);
+    println!("{} {}", field("findings:"), findings.len());
+    for f in findings {
+        let sev = match f.severity {
+            repx_assist::Severity::Warning => design::paint("warn", "warn  "),
+            repx_assist::Severity::Notice => design::paint("accent2", "notice"),
+            repx_assist::Severity::Info => design::paint("muted", "info  "),
+        };
+        println!("  {sev} {:<20} {}", f.id, f.title);
+        for e in &f.evidence {
+            println!("         {} {}", design::paint("muted", "·"), e);
+        }
+    }
 }
 
 fn print_inspection(path: &str, ins: &Inspection, full: bool) {
@@ -546,184 +641,6 @@ fn run_strings(bytes: &[u8], args: &Args) -> ExitCode {
         min
     );
     ExitCode::SUCCESS
-}
-
-/// `repx explain`: deterministic findings, then (optionally) a local model's
-/// proposals over the same facts.
-fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
-    use repx_assist::prompt::Budget;
-    let path = args.at(1).unwrap_or("<file>");
-    let ins = match inspect_args(bytes, args) {
-        Ok(i) => i,
-        Err(code) => return code,
-    };
-    let found = strings::extract(bytes, 5);
-    let findings = repx_assist::analyze(&ins, &found);
-    let ident = repx_core::ident::identify(bytes, &ins);
-    let prompt = repx_assist::prompt::build_prompt_with(
-        path,
-        &ins,
-        &found,
-        &findings,
-        Some(&ident),
-        args.ask.as_deref(),
-        Budget::default(),
-    );
-
-    if args.prompt_only {
-        println!(
-            "=== system ===\n{}\n\n=== user ===\n{}",
-            prompt.system, prompt.user
-        );
-        eprintln!(
-            "{} {} chars — printed only, nothing was sent",
-            design::paint_err("muted", "prompt  :"),
-            prompt.len()
-        );
-        return ExitCode::SUCCESS;
-    }
-
-    let answer = (!args.offline).then(|| ask_model(args, &prompt));
-    // An explicit question that went unanswered is a failure; plain explain
-    // still succeeded because the findings stand on their own.
-    let code = match &answer {
-        Some(Err(_)) if args.ask.is_some() => ExitCode::FAILURE,
-        _ => ExitCode::SUCCESS,
-    };
-
-    if args.json {
-        use repx_core::Json;
-        let assistant = match &answer {
-            None => Json::Null,
-            Some(Ok((model, text))) => Json::Object(vec![
-                ("model".into(), Json::str(model.clone())),
-                ("text".into(), Json::str(text.clone())),
-            ]),
-            Some(Err(e)) => Json::Object(vec![("error".into(), Json::str(e.to_string()))]),
-        };
-        let out = Json::Object(vec![
-            ("file".into(), Json::str(path)),
-            (
-                "findings".into(),
-                Json::Array(findings.iter().map(|f| f.to_json()).collect()),
-            ),
-            ("assistant".into(), assistant),
-        ]);
-        println!("{}", out.to_string_pretty(2));
-        return code;
-    }
-
-    let d = &ins.triage.detection;
-    let field = |k: &str| design::paint("accent", k);
-    println!("{} {}", field("explain :"), path);
-    let arch = ins.program.as_ref().map(|p| p.arch).unwrap_or(d.arch);
-    println!(
-        "{} {} · {} · {} bytes",
-        field("target  :"),
-        d.format,
-        arch,
-        ins.triage.size
-    );
-    println!(
-        "{} {} {}",
-        field("findings:"),
-        findings.len(),
-        design::paint("muted", "(rule-based, offline)")
-    );
-    for f in &findings {
-        let sev = match f.severity {
-            repx_assist::Severity::Warning => design::paint("warn", "warn  "),
-            repx_assist::Severity::Notice => design::paint("accent2", "notice"),
-            repx_assist::Severity::Info => design::paint("muted", "info  "),
-        };
-        println!("  {sev} {:<20} {}", f.id, f.title);
-        for e in &f.evidence {
-            println!("         {} {}", design::paint("muted", "·"), e);
-        }
-    }
-
-    match answer {
-        None => {}
-        Some(Ok((model, text))) => {
-            println!();
-            println!("{} {}", field("assistant:"), model);
-            println!(
-                "           {}",
-                design::paint(
-                    "warn",
-                    "proposals only — check each against the evidence before acting"
-                )
-            );
-            println!("{}", design::paint("muted", &"─".repeat(64)));
-            println!("{text}");
-        }
-        Some(Err(e)) => {
-            println!();
-            println!(
-                "{} {} {e}",
-                field("assistant:"),
-                design::paint("err", "unavailable —")
-            );
-            println!(
-                "           {}",
-                design::paint(
-                    "muted",
-                    "the findings above stand on their own. For model analysis, start a local\n           \
-                     OpenAI-compatible server (e.g. `ollama serve`) or pass --offline to skip."
-                )
-            );
-        }
-    }
-    code
-}
-
-/// Answer with remX in-process when a local model resolves and no
-/// `--endpoint`/`$REPX_ENDPOINT` was given; otherwise use an
-/// OpenAI-compatible server (flags, then env, then defaults).
-fn ask_model(
-    args: &Args,
-    prompt: &repx_assist::Prompt,
-) -> Result<(String, String), repx_assist::AssistError> {
-    use repx_assist::client::{DEFAULT_ENDPOINT, DEFAULT_TIMEOUT};
-    use repx_assist::{AssistError, Model, OpenAiCompat};
-    let endpoint_given = args.endpoint.is_some() || std::env::var_os("REPX_ENDPOINT").is_some();
-    if !endpoint_given {
-        let spec = remx_cmd::model_spec(args);
-        if remx::catalog::resolve(&spec).is_ok() {
-            let local = remx_cmd::load(args, &spec).map_err(AssistError::Local)?;
-            let label = local.label.clone();
-            let text =
-                design::spin_while(&format!("remX · {label} is reading the facts"), || {
-                    local.complete(prompt)
-                })?;
-            return Ok((local.name(), text));
-        }
-    }
-    let endpoint = args
-        .endpoint
-        .clone()
-        .or_else(|| std::env::var("REPX_ENDPOINT").ok())
-        .unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
-    let (model, auto) = match args
-        .model
-        .clone()
-        .or_else(|| std::env::var("REPX_MODEL").ok())
-    {
-        Some(m) => (m, false),
-        None => {
-            let models =
-                OpenAiCompat::list_models(&endpoint, args.allow_remote, Duration::from_secs(5))?;
-            (models.into_iter().next().ok_or(AssistError::NoModel)?, true)
-        }
-    };
-    let mut client = OpenAiCompat::new(&endpoint, &model, args.allow_remote)?;
-    client.timeout = DEFAULT_TIMEOUT;
-    let text = design::spin_while(&format!("asking {model}"), || client.complete(prompt))?;
-    let mut name = client.name();
-    if auto {
-        name.push_str("  (auto-selected; set --model or REPX_MODEL)");
-    }
-    Ok((name, text))
 }
 
 /// `repx id`: what built this, what's inside, and where to start.
@@ -1353,6 +1270,10 @@ fn run_callgraph(bytes: &[u8], args: &Args) -> ExitCode {
         args.depth.unwrap_or(2) as u32,
         args.len.unwrap_or(400),
     );
+    print_callgraph(&g, args)
+}
+
+fn print_callgraph(g: &repx_core::graph::Graph, args: &Args) -> ExitCode {
     match args
         .format
         .as_deref()
@@ -1488,70 +1409,76 @@ fn demo_nodes() {
 }
 
 fn print_help() {
-    print_help_main();
+    design::print_banner();
     println!(
-        "\nremX — repX's own offline model engine (GGUF; no server, no network)\n\
-         \x20 repx models                     models remX can run (~/.repx/models, Ollama's store) by tier\n\
-         \x20 repx ask <question…>            ask remX; --file F adds the binary's facts\n\
-         \x20 repx chat [--file F]            conversation (/save, /remember, /reset, /exit)\n\
-         \x20 repx remember <note…> [--file F]  teach remX: recalled into later prompts\n\
-         \x20 repx memory [--forget N] [--export F]  list, prune, or export as fine-tuning data\n\
-         \x20 repx serve [--port 8000]        web UI + remX API on 127.0.0.1\n\
-         \x20   --model M     path, name (qwen3-coder:30b), tier (nano|small|base|large) or auto\n\
-         \x20   --max N  --temp T  --ctx N  --threads N  --seed N  --precise (f32 math, slower)\n\
-         \x20   --save        ask: keep the answer in memory (asks first on a terminal)\n\
-         \x20 explain uses remX when a local model exists and no --endpoint is given."
+        "repx {VERSION}: reverse engineering for programs, libraries and object files\n{HELP}"
     );
 }
 
-fn print_help_main() {
-    design::print_banner();
-    println!(
-        "repx {VERSION} — open-source reverse-engineering toolkit (foundation)\n\
-         author: Rishi Saha · MIT\n\
-         \n\
-         USAGE:\n\
-         \x20 repx <command> [args] [--json]\n\
-         \n\
-         START HERE:\n\
-         \x20 id    <file>          what built it, packers, libraries, crypto, embedded\n\
-         \x20                       files — plus a step-by-step playbook\n\
-         \x20 disasm <file.wasm>    WebAssembly: module summary + function table;\n\
-         \x20                       `--func N|name` for a listing (offsets, depth, calls)\n\
-         \x20 callgraph <file.wasm> decoded call graph; `--func` + `--depth` for a\n\
-         \x20                       neighborhood; `--format text|json|dot|graphml`\n\
-         \x20 graph <file|dir>...   how a set of files connects: links, cross-file\n\
-         \x20                       symbol resolution, shared toolchains/crypto\n\
-         \x20                       `--format text|json|dot|graphml`, `--detail`\n\
-         \n\
-         INSPECT:\n\
-         \x20 info  <file>          format, arch, layout, hash + structural summary\n\
-         \x20 scan  <file>          full triage: adds entropy + magic-byte dump\n\
-         \x20 sections <file>       list sections (addr, size, perms)\n\
-         \x20 symbols  <file> [sub] list symbols, optional name-substring filter\n\
-         \x20 strings  <file>       printable strings (ASCII+UTF-16), `--min N`\n\
-         \x20 hex   <file>          xxd-style dump: `--at OFF` (hex ok) `--len N`\n\
-         \n\
-         ASSIST (findings always offline; model is local-only by default):\n\
-         \x20 explain <file>        rule-based findings + local-model proposals\n\
-         \x20   --ask \"question\"    ask something specific instead of a general explanation\n\
-         \x20   --offline           findings only, never contact a model\n\
-         \x20   --prompt            print the exact prompt that would be sent, send nothing\n\
-         \x20   --model M           model id (env REPX_MODEL; default: first the server lists)\n\
-         \x20   --endpoint URL      OpenAI-compatible server (env REPX_ENDPOINT;\n\
-         \x20                       default http://127.0.0.1:11434/v1, i.e. Ollama)\n\
-         \x20   --allow-remote      permit a non-loopback endpoint (sends analysis off-box)\n\
-         \n\
-         DEMOS:\n\
-         \x20 asm                   live asm<->rust hash pipeline & cross-check\n\
-         \x20 ir                    emit a sample control-flow graph as Graphviz DOT\n\
-         \x20 nodes                 demo the trnX node registry & scheduling\n\
-         \x20 banner                print the animated repX banner\n\
-         \n\
-         \x20 --json                machine-readable output (info/scan/sections/symbols/strings)\n\
-         \x20 --slice N             pick slice N of a fat/universal Mach-O (default: host arch)\n\
-         \x20 version | help\n\
-         \n\
-         Analyze only binaries you own or are authorized to examine. See SECURITY.md."
-    );
-}
+const HELP: &str = "
+USAGE
+  repx <command> <file> [options]        a file can be inside another:
+                                         app.apk!lib/x86_64/libfoo.so
+
+WORK IN
+  gui [file]              the workspace, in your browser, on this computer
+  gui --project NAME      with a project: several files and their work
+  app [file]              the workspace in a window of its own (takes --project too)
+  app --install           add repX to Applications (macOS) or the app menu (Linux)
+  tui <file>              the same in a terminal
+  project new NAME [FILE...] | list | add NAME FILE... | show NAME
+
+ORIENT
+  id <file>               compiler, packer, libraries, crypto, embedded files
+  info | scan <file>      format and layout; scan adds entropy and findings
+
+RUN IT
+  debug <file> [-- ARGS]         start it, stopped at its entry point
+  debug <file> --emulate FUNC [NUMBER]...    run one function inside repX; it can
+                                 step backwards, and nothing runs for real
+  debug <file> --connect HOST:PORT           use gdbserver, QEMU or a probe
+  debug <file> --attach PID      debug a running program (Windows)
+
+READ CODE
+  funcs <file> [filter]   functions
+  disasm <file>           a function's instructions        --func NAME|0xADDR
+  decompile <file>        a function as pseudo-C           --func NAME|0xADDR
+  cfg <file>              its control flow                 --format dot|text
+  callgraph <file>        who calls whom                   --func --depth N
+  xrefs <file> <name>     everything that refers to a function, import or address
+  search <file> bytes|text|value|insn QUERY   bytes take ?? for any byte
+  diff <old> <new>        functions that changed between two builds
+  cpus [filter]           the CPUs repX decodes, with their --arch names
+     --types HEADER                      read with these C declarations too
+
+TYPES        kept with the file's names and comments
+  types <file>            what is declared; --import HEADER, --show NAME,
+                          --c to print it all, --remove NAME
+  signature <file> FUNC ['int f(struct conn *c)']    a function's prototype
+  local <file> --func F VAR [--name N] [--type T]    name or type a variable
+  data <file> NAME|0xADDR ['struct config']          type a global, read it
+  layout <header.h> [NAME...] [--target T]           offsets and sizes
+     --arch NAME --base ADDR             treat the file as raw code (names: cpus)
+     --slice N                           pick from a universal Mach-O
+
+READ DATA
+  structure <file> [PATH]                every header and table, with offsets:
+                                         PE, ELF, Mach-O, .NET, Java, DEX, firmware,
+                                         dumps; PATH picks a part: Resources,
+                                         --depth N, --out DIR writes its pictures
+  sections | symbols | strings <file>    symbols takes a filter, strings --min N
+  hex <file>                             --at OFFSET --len N
+  graph <file|dir>...                    how files link and resolve each other
+
+ARCHIVES     .a .lib .rlib .zip .apk .jar .gz .tar .xz .lzma .7z .bz2 .zst,
+             and the images of a dyld shared cache
+  members <file> [filter]                list
+  extract <file>!<member> [-o OUT]       unpack one; never overwrites
+
+OTHER
+  theme [NAME]                           colours for every interface; lists them
+  serve [--port N] [--site DIR]          the website and Malware Atlas, locally
+  asm | ir | nodes | banner | version    demos and version
+
+  --json works with most commands; callgraph and graph also take
+  --format json|dot|graphml. Analyze only what you own or may examine.";

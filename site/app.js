@@ -12,43 +12,27 @@
 import init, {
   inspect_json,
   inspect_slice_json,
-  explain_json,
+  findings_json,
   ident_json,
   triage_json,
   strings_json,
   version,
   GraphBuilder,
   WasmModule,
-  remx_system,
-  file_prompt,
-  content_hash,
+  Workbench,
 } from "./pkg/repx_wasm.js";
+import { $, h, store, fx, FX_KEYS, applyTheme, setFx, graphViews, scrollMode, ensureOpen, showWindow } from "./desktop.js";
 import { mountGraph } from "./graph-view.js";
+import { fluid } from "./fluid.js";
+import { startTrace } from "./hero.js";
+import { enter, rise, stagger, toast } from "./liquid.js";
+import { THEMES } from "./themes.js";
 
 const MAX_BYTES = 256 * 1024 * 1024;
 const MAX_PROJECT_FILES = 2000;
 const MAX_LABEL = "256 MiB"; // MAX_BYTES, as people say it
 const MAX_SYMBOL_ROWS = 500;
 const HEX_ROWS = 32;
-const $ = (id) => document.getElementById(id);
-
-/** Build an element. String children become text nodes, never markup. */
-function h(tag, props = {}, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (v == null || v === false) continue;
-    if (k === "class") el.className = v;
-    else if (k === "dataset") Object.assign(el.dataset, v);
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? "" : String(v));
-  }
-  for (const kid of kids.flat(Infinity)) {
-    if (kid == null || kid === false) continue;
-    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
-  }
-  return el;
-}
-
 const hex = (n) => `0x${n.toString(16)}`;
 const parseOffset = (s) => {
   const t = String(s).trim().toLowerCase();
@@ -62,97 +46,6 @@ function fmtBytes(n) {
   if (n < 1e9) return `${(n / 1e6).toFixed(1)} MB`;
   return `${(n / 1e9).toFixed(2)} GB`;
 }
-
-// Browser storage is a per-viewer convenience only; it may be unavailable.
-const store = {
-  get(k) {
-    try {
-      return localStorage.getItem(k);
-    } catch {
-      return null;
-    }
-  },
-  set(k, v) {
-    try {
-      localStorage.setItem(k, v);
-    } catch {
-      /* private mode / blocked: theme just won't persist */
-    }
-  },
-};
-
-// ---------- theme ----------
-
-const themeButtons = [...document.querySelectorAll("[data-set-theme]")];
-const lightQuery = matchMedia("(prefers-color-scheme: light)");
-
-/** Graph views redraw with the theme's colors (they read CSS variables). */
-const graphViews = new Set();
-
-function applyTheme(name) {
-  document.documentElement.dataset.theme = name;
-  const effective = name === "auto" ? (lightQuery.matches ? "paper" : "green") : name;
-  for (const b of themeButtons) b.setAttribute("aria-pressed", String(b.dataset.setTheme === effective));
-  for (const v of graphViews) v.redraw();
-}
-
-for (const b of themeButtons) {
-  b.addEventListener("click", () => {
-    applyTheme(b.dataset.setTheme);
-    store.set("repx-theme", b.dataset.setTheme);
-  });
-}
-lightQuery.addEventListener("change", () => {
-  if (document.documentElement.dataset.theme === "auto") applyTheme("auto");
-});
-applyTheme(store.get("repx-theme") || "auto");
-
-// ---------- FX switchboard ----------
-// Each effect is an attribute on <html> (data-scan / data-glow / data-refresh
-// / data-motion = on|off) that the stylesheet keys on. Defaults follow the
-// OS: reduced motion turns off motion + refresh band, increased contrast
-// turns off scanlines + glow. Choices persist per viewer.
-
-const FX_KEYS = ["scan", "glow", "refresh", "motion"];
-
-function fxDefaults() {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const contrast = matchMedia("(prefers-contrast: more)").matches;
-  return { scan: !contrast, glow: !contrast, refresh: !reduce, motion: !reduce };
-}
-
-const fx = (() => {
-  let saved = {};
-  try {
-    saved = JSON.parse(store.get("repx-fx") || "{}") || {};
-  } catch {
-    saved = {};
-  }
-  return { ...fxDefaults(), ...saved };
-})();
-
-function applyFx() {
-  for (const k of FX_KEYS) document.documentElement.dataset[k] = fx[k] ? "on" : "off";
-  for (const box of document.querySelectorAll("[data-fx]")) box.checked = !!fx[box.dataset.fx];
-  for (const v of graphViews) v.redraw();
-}
-
-function setFx(changes) {
-  Object.assign(fx, changes);
-  store.set("repx-fx", JSON.stringify(fx));
-  applyFx();
-}
-
-for (const box of document.querySelectorAll("[data-fx]")) {
-  box.addEventListener("change", () => setFx({ [box.dataset.fx]: box.checked }));
-}
-for (const b of document.querySelectorAll("[data-fx-all]")) {
-  b.addEventListener("click", () => setFx(Object.fromEntries(FX_KEYS.map((k) => [k, b.dataset.fxAll === "on"]))));
-}
-applyFx();
-
-/** Smooth scrolling only while motion is on. */
-const scrollMode = () => (fx.motion ? "smooth" : "auto");
 
 // ---------- elements & state ----------
 
@@ -204,21 +97,21 @@ async function boot() {
     await init();
     ready = true;
     const ms = Math.max(1, Math.round(performance.now() - t0));
-    flag.textContent = "OK";
+    flag.textContent = `repx-core ${version()}, ready in ${ms} ms`;
     flag.className = "ok";
+    startTrace(Workbench).catch(() => { $("trace").hidden = true; });
     engineMessage(`engine ready · repx-core ${version()} · webassembly · ${ms} ms`);
-    $("ver").textContent = `ENGINE repx-core ${version()} wasm`;
-    setState("READY");
-    remxProbe();
+    $("ver").textContent = `repx-core ${version()}, WebAssembly`;
+    setState("Ready");
     const want = new URLSearchParams(location.search).get("sample");
     if (want === "wasm") loadSampleWasm();
     else if (want != null) loadSample();
   } catch (err) {
-    flag.textContent = "FAIL";
+    flag.textContent = "could not start";
     flag.className = "fail";
     engineMessage(`couldn't load the WebAssembly engine (${err.message}). Run site/build.sh and serve site/ over http.`, true);
-    $("ver").textContent = "ENGINE unavailable";
-    setState("ERROR");
+    $("ver").textContent = "engine unavailable";
+    setState("Error");
   }
 }
 
@@ -226,7 +119,7 @@ function run(slice) {
   const { bytes } = current;
   current.slice = slice;
   current.inspection = JSON.parse(slice >= 0 ? inspect_slice_json(bytes, slice) : inspect_json(bytes));
-  current.findings = JSON.parse(explain_json(bytes, slice)).findings;
+  current.findings = JSON.parse(findings_json(bytes, slice)).findings;
   current.ident = JSON.parse(ident_json(bytes, slice));
 }
 
@@ -238,7 +131,7 @@ function analyze(name, buffer, fromProject = false) {
   }
   engineMessage("analyzing…");
   els.drop.dataset.state = "busy";
-  setState("BUSY");
+  setState("Busy");
   // A timeout, not requestAnimationFrame: rAF never fires in background tabs.
   setTimeout(() => {
     try {
@@ -250,10 +143,10 @@ function analyze(name, buffer, fromProject = false) {
       openWasm();
       current.ms = performance.now() - t0;
       render();
-      setState("READY");
+      setState("Ready");
     } catch (err) {
       engineMessage(`analysis failed: ${err.message}`, true);
-      setState("ERROR");
+      setState("Error");
     } finally {
       els.drop.dataset.state = "idle";
     }
@@ -370,7 +263,7 @@ function showFileGraphSelection(n) {
       {},
       h("span", { class: "hit-name" }, `[${n.kind}] ${n.label}`),
       attrs.length ? ` · ${attrs.join(" · ")}` : "",
-      off != null ? [" ", gotoButton(off, Number(n.attrs.size) || 16, "[ SHOW BYTES ]")] : null,
+      off != null ? [" ", gotoButton(off, Number(n.attrs.size) || 16, "Show bytes")] : null,
     ),
   );
 }
@@ -460,7 +353,7 @@ function renderPlaybook() {
 }
 
 function copyButton(text) {
-  const btn = h("button", { type: "button", class: "copy", "aria-label": `copy: ${text}` }, "COPY");
+  const btn = h("button", { type: "button", class: "copy", "aria-label": `copy: ${text}` }, "Copy");
   btn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -468,7 +361,7 @@ function copyButton(text) {
     } catch {
       btn.textContent = "N/A";
     }
-    setTimeout(() => (btn.textContent = "COPY"), 1200);
+    setTimeout(() => (btn.textContent = "Copy"), 1200);
   });
   return btn;
 }
@@ -620,7 +513,7 @@ function renderSymbols() {
   const rows = shown.map((s) => [s.value, s.kind, s.defined ? "def" : h("span", { class: "tag-und" }, "UND"), s.global ? "global" : "local", s.name]);
   const note =
     matches.length > shown.length
-      ? h("p", { class: "table-note" }, `showing ${shown.length} of ${matches.length} — filter to narrow, or [ SAVE JSON ] for all.`)
+      ? h("p", { class: "table-note" }, `showing ${shown.length} of ${matches.length} — filter to narrow, or Save JSON for all.`)
       : q
         ? h("p", { class: "table-note" }, `${matches.length} of ${all.length} match.`)
         : null;
@@ -913,7 +806,7 @@ function renderListing() {
   if (L.truncated) {
     note.replaceChildren(
       `first ${CODE_LINES.toLocaleString()} lines shown. `,
-      h("button", { type: "button", class: "goto", onclick: () => ((code.full = true), renderListing()) }, "[ SHOW ALL ]"),
+      h("button", { type: "button", class: "goto", onclick: () => ((code.full = true), renderListing()) }, "Show all"),
     );
   } else {
     note.textContent = L.lines.length
@@ -979,7 +872,7 @@ function showCallSelection(n) {
       h("span", { class: "hit-name" }, `[${n.kind}] ${n.label}`),
       ` · #${a.index}${a.type ? ` ${a.type}` : ""}${a.size ? ` · ${a.size} B` : ""} · calls ${calls} · called by ${callers} (in view)`,
       a.indirect_calls ? ` · ${a.indirect_calls} indirect` : "",
-      Number(a.index) !== code.fn ? [" ", h("button", { type: "button", class: "goto", "data-fn": a.index }, "[ OPEN ]")] : null,
+      Number(a.index) !== code.fn ? [" ", h("button", { type: "button", class: "goto", "data-fn": a.index }, "Open")] : null,
     ),
   );
 }
@@ -1033,11 +926,11 @@ $("fn-copy").addEventListener("click", async () => {
   const btn = $("fn-copy");
   try {
     await navigator.clipboard.writeText(text);
-    btn.textContent = "[ COPIED ]";
+    btn.textContent = "Copied";
   } catch {
-    btn.textContent = "[ N/A ]";
+    btn.textContent = "n/a";
   }
-  setTimeout(() => (btn.textContent = "[ COPY ]"), 1200);
+  setTimeout(() => (btn.textContent = "Copy"), 1200);
 });
 $("cg-depth").addEventListener("change", (e) => {
   code.depth = Number(e.target.value);
@@ -1088,9 +981,9 @@ $("folder").addEventListener("change", async () => {
 
 els.sample.addEventListener("click", loadSample);
 $("sample-wasm").addEventListener("click", loadSampleWasm);
-$("ask-remx").addEventListener("click", () => {
+$("ask-repx").addEventListener("click", () => {
   showWindow("shell", "#term-in");
-  runCommand("ask Explain what this binary is and what it does, then propose next steps.");
+  runCommand("ask what does this program do?");
 });
 
 $("sample-graph").addEventListener("click", async () => {
@@ -1216,7 +1109,7 @@ const tick0 = () => new Promise((r) => setTimeout(r, 0));
 
 async function buildProject(items) {
   if (!ready) return;
-  setState("BUSY");
+  setState("Busy");
   els.drop.dataset.state = "busy";
   const builder = new GraphBuilder();
   const kept = [];
@@ -1254,7 +1147,7 @@ async function buildProject(items) {
   } catch (err) {
     builder.free();
     engineMessage(`couldn't build the graph: ${err.message}`, true);
-    setState("ERROR");
+    setState("Error");
     els.drop.dataset.state = "idle";
     return;
   }
@@ -1262,7 +1155,7 @@ async function buildProject(items) {
   if (!kept.length) {
     builder.free();
     engineMessage(`no recognized files among ${list.length} — nothing to graph.`, true);
-    setState("READY");
+    setState("Ready");
     return;
   }
   if (project) project.builder.free();
@@ -1271,7 +1164,7 @@ async function buildProject(items) {
   project = { title: sameRoot ? `${root}/ (${kept.length} files)` : `${kept.length} files`, items: kept, skipped, builder, detail: false };
   rebuildProjectGraph();
   showProject();
-  setState("READY");
+  setState("Ready");
 }
 
 function rebuildProjectGraph() {
@@ -1337,7 +1230,7 @@ function showProjectSelection(n) {
   box.replaceChildren(h("div", {},
     h("p", { class: "hit-name" }, `[${n.kind}] ${n.label}`),
     attrs.length ? h("dl", { class: "facts" }, attrs) : null,
-    n.kind === "binary" ? h("p", {}, h("button", { type: "button", class: "key small", onclick: () => openProjectNode(n) }, "[ INSPECT FILE ]")) : null,
+    n.kind === "binary" ? h("p", {}, h("button", { type: "button", class: "key small", onclick: () => openProjectNode(n) }, "Inspect file")) : null,
     Object.entries(groups).map(([key, list]) =>
       h(
         "div",
@@ -1407,430 +1300,6 @@ for (const btn of document.querySelectorAll("[data-export]")) {
     else if (kind === "png" && projectView) download("repx-graph.png", await projectView.toPNG());
   });
 }
-
-// ---------- keyboard ----------
-
-// ---------- windows ----------
-// Progressive enhancement: each <section class="win"> gets a title bar with
-// [_] minimize (roll up), [□] maximize (fill the screen; Esc restores) and
-// [×] close, plus a chip in the taskbar to bring it back. Minimized/closed
-// states persist per viewer.
-
-const windows = [];
-const winSaved = (() => {
-  try {
-    return JSON.parse(store.get("repx-windows") || "{}") || {};
-  } catch {
-    return {};
-  }
-})();
-
-function stateOf(w) {
-  if (w.el.hidden) return "closed";
-  if (w.el.classList.contains("max")) return "max";
-  return w.el.classList.contains("min") ? "min" : "open";
-}
-
-function persistWindows() {
-  const s = {};
-  for (const w of windows) {
-    const st = stateOf(w);
-    if (st === "min" || st === "closed") s[w.id] = st;
-  }
-  store.set("repx-windows", JSON.stringify(s));
-}
-
-/** Canvases need a new size after their window changes shape. */
-function relayout() {
-  setTimeout(() => {
-    for (const v of graphViews) {
-      v.resize();
-      v.fit();
-    }
-  }, 0);
-}
-
-function button(w, act) {
-  return w.el.querySelector(`.wbtn[data-act="${act}"]`);
-}
-
-function setMin(w, on, save = true) {
-  if (on && w.el.classList.contains("max")) setMax(w, false);
-  w.el.classList.toggle("min", on);
-  const b = button(w, "min");
-  b.textContent = on ? "▔" : "_";
-  b.title = on ? "Restore" : "Minimize";
-  b.setAttribute("aria-label", `${on ? "Restore" : "Minimize"} ${w.short}`);
-  b.setAttribute("aria-expanded", String(!on));
-  if (!on) relayout();
-  if (save) persistWindows();
-  renderTaskbar();
-}
-
-function setMax(w, on) {
-  if (on) {
-    for (const o of windows) if (o !== w && o.el.classList.contains("max")) setMax(o, false);
-    w.el.hidden = false;
-    w.el.classList.remove("min");
-  }
-  w.el.classList.toggle("max", on);
-  document.body.classList.toggle("has-max", windows.some((o) => o.el.classList.contains("max")));
-  const b = button(w, "max");
-  b.textContent = on ? "▣" : "□";
-  b.title = on ? "Restore size" : "Maximize";
-  b.setAttribute("aria-label", `${on ? "Restore size of" : "Maximize"} ${w.short}`);
-  b.setAttribute("aria-pressed", String(on));
-  relayout();
-  renderTaskbar();
-  if (on) b.focus({ preventScroll: true });
-}
-
-function setClosed(w, on, save = true) {
-  if (on && w.el.classList.contains("max")) setMax(w, false);
-  w.el.hidden = on;
-  if (!on) relayout();
-  if (save) persistWindows();
-  renderTaskbar();
-}
-
-/** Open (and un-minimize) a window, scroll to it, and focus its chrome. */
-function showWindow(id, focusSel) {
-  const w = windows.find((x) => x.id === id);
-  if (!w) return;
-  if (stateOf(w) === "closed") setClosed(w, false);
-  if (stateOf(w) === "min") setMin(w, false);
-  if (stateOf(w) !== "max") w.el.scrollIntoView({ block: "start", behavior: scrollMode() });
-  const target = focusSel ? w.el.querySelector(focusSel) : button(w, "min");
-  if (target) target.focus({ preventScroll: true });
-}
-
-/** Make sure a window is visible without moving focus (used by flows). */
-function ensureOpen(id) {
-  const w = windows.find((x) => x.id === id);
-  if (!w) return;
-  if (stateOf(w) === "closed") setClosed(w, false);
-  if (stateOf(w) === "min") setMin(w, false);
-}
-
-function renderTaskbar() {
-  const bar = $("taskbar");
-  if (!bar) return;
-  bar.replaceChildren(
-    ...windows.map((w) => {
-      const st = stateOf(w);
-      const chip = h(
-        "button",
-        { type: "button", class: "task", "data-win": w.id, "data-state": st, title: `${w.label} — ${st}`, "aria-label": `${w.short} window, ${st}` },
-        w.label.replace(" · ", " "),
-      );
-      chip.addEventListener("click", () => (stateOf(w) === "max" ? setMax(w, false) : showWindow(w.id)));
-      return chip;
-    }),
-  );
-}
-
-function initWindows() {
-  for (const el of document.querySelectorAll("section.win")) {
-    const title = el.querySelector(":scope > .win-title");
-    if (!title) continue;
-    const label = title.textContent.replace(/[[\]]/g, "").trim(); // "1 · INSPECT"
-    const short = label.split("·").pop().trim();
-    const body = h("div", { class: "win-body", id: `${el.id}-body` });
-    for (const node of [...el.childNodes]) if (node !== title) body.append(node);
-    const w = { el, id: el.id, label, short };
-    const mk = (act, text, name, extra = {}) =>
-      h("button", { type: "button", class: "wbtn", "data-act": act, title: name, "aria-label": `${name} ${short}`, ...extra }, text);
-    const ctl = h(
-      "span",
-      { class: "win-ctl", role: "group", "aria-label": `${short} window controls` },
-      mk("min", "_", "Minimize", { "aria-expanded": "true", "aria-controls": body.id }),
-      mk("max", "□", "Maximize", { "aria-pressed": "false" }),
-      mk("close", "×", "Close"),
-    );
-    el.append(h("div", { class: "win-bar" }, title, ctl), body);
-    ctl.addEventListener("click", (e) => {
-      const act = e.target.closest("[data-act]")?.dataset.act;
-      if (act === "min") setMin(w, !el.classList.contains("min"));
-      else if (act === "max") setMax(w, !el.classList.contains("max"));
-      else if (act === "close") {
-        setClosed(w, true);
-        document.querySelector(`.task[data-win="${w.id}"]`)?.focus();
-      }
-    });
-    title.addEventListener("dblclick", () => setMax(w, !el.classList.contains("max")));
-    windows.push(w);
-    if (winSaved[w.id] === "min") setMin(w, true, false);
-    else if (winSaved[w.id] === "closed") setClosed(w, true, false);
-  }
-  renderTaskbar();
-}
-
-initWindows();
-
-
-// ---------- remX (the model) ----------
-// Two ways to run repX's own model engine, same commands either way:
-//  - server: `repx serve` answers on this origin (/api/remx) with a model
-//    from disk — any tier, including 30B — and keeps the memory file;
-//  - browser: a GGUF the user picks runs in a Web Worker in this tab
-//    (wasm, single thread: the nano/small tier), memory in localStorage.
-// Nothing is sent anywhere else: the page's CSP only allows this origin.
-
-const remx = {
-  mode: "none", // "server" | "browser" | "none"
-  status: null,
-  worker: null,
-  busy: false,
-  history: [], // [{role, content}] of the current conversation
-  fileKey: null, // which loaded file the conversation is about
-  abort: null,
-  reqId: 0,
-};
-
-function remxChip() {
-  const chip = $("remx-chip");
-  if (!chip) return;
-  const st = remx.status;
-  let text = "REMX: OFF";
-  if (remx.mode === "server" && st) {
-    text = st.state === "ready" ? `REMX: ${st.model} · ${st.tier}` : st.state === "loading" ? `REMX: LOADING ${st.model}` : "REMX: NO MODEL";
-  } else if (remx.mode === "browser" && st) {
-    text = `REMX: ${st.name} · ${st.info.tier} (tab)`;
-  }
-  chip.textContent = text + (remx.busy ? " · THINKING" : "");
-  chip.dataset.state = remx.busy ? "busy" : remx.mode;
-}
-
-async function remxProbe() {
-  try {
-    const r = await fetch("api/remx", { cache: "no-store" });
-    if (r.ok) {
-      remx.status = await r.json();
-      remx.mode = "server";
-      if (remx.status.state === "loading") setTimeout(remxProbe, 2000);
-    }
-  } catch {
-    /* static hosting: no API */
-  }
-  remxChip();
-}
-
-function remxReady() {
-  if (remx.mode === "server") return remx.status && remx.status.state === "ready";
-  return remx.mode === "browser";
-}
-
-function remxHowTo() {
-  if (remx.mode === "server" && remx.status) {
-    return remx.status.state === "loading"
-      ? `remX is still loading ${remx.status.model} — try again in a moment`
-      : `the repx server has no model (${remx.status.reason || "none found"}). Put a GGUF in ~/.repx/models or \`ollama pull\` one, then restart \`repx serve\` — or \`model load\` one into this tab.`;
-  }
-  return "no model yet. Either run `repx serve` (uses models on disk, up to 30B) and reload, or `model load` to pick a small .gguf (e.g. Qwen3-0.6B-Q8_0.gguf) to run in this tab.";
-}
-
-// --- browser mode ---
-
-function remxWorker() {
-  if (!remx.worker) {
-    remx.worker = new Worker(new URL("./remx-worker.js", import.meta.url), { type: "module" });
-  }
-  return remx.worker;
-}
-
-function remxLoadFile(file) {
-  const w = remxWorker();
-  out(`loading ${file.name} (${fmtBytes(file.size)}) into this tab…`, "ln-dim");
-  remx.busy = true;
-  remxChip();
-  const t0 = performance.now();
-  return new Promise((resolve) => {
-    const onMsg = (e) => {
-      const m = e.data;
-      if (m.type !== "loaded" && m.type !== "error") return;
-      w.removeEventListener("message", onMsg);
-      remx.busy = false;
-      if (m.type === "loaded") {
-        remx.mode = "browser";
-        remx.status = { name: m.name, describe: m.describe, info: m.info };
-        remx.history = [];
-        out(`remX ready in ${Math.round(performance.now() - t0)} ms · ${m.describe}`, "ln-hi");
-        if (m.info.params > 4e9) out("this is a large model for a browser tab; expect slow answers — `repx serve` runs it natively", "ln-dim");
-      } else {
-        err(`couldn't load the model: ${m.message}`);
-      }
-      remxChip();
-      resolve();
-    };
-    w.addEventListener("message", onMsg);
-    w.postMessage({ type: "load", file, ctx: 2048 });
-  });
-}
-
-// --- local memory (browser mode; the server keeps its own file) ---
-
-function memLoad() {
-  try {
-    return JSON.parse(store.get("repx-remx-memory") || "[]") || [];
-  } catch {
-    return [];
-  }
-}
-
-function memRecall(query, hash, k = 5) {
-  const words = (t) => (t.toLowerCase().match(/[\p{L}\p{N}_]{2,}/gu) || []);
-  const q = new Set(words(query));
-  return memLoad()
-    .map((n) => ({ n, score: words(`${n.question || ""} ${n.text}`).filter((w) => q.has(w)).length + (hash && n.hash === hash ? 5 : 0) }))
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, k)
-    .map((x) => x.n);
-}
-
-function memContext(query, hash) {
-  const hits = memRecall(query, hash);
-  if (!hits.length) return "";
-  return "\n\n## Analyst memory\nNotes the analyst saved earlier (human-approved; may be outdated):\n" +
-    hits.map((n) => `- [#${n.id}${n.file ? `, about ${n.file}` : ""}] ${n.question ? `Q: ${n.question} A: ` : ""}${n.text.slice(0, 600)}`).join("\n");
-}
-
-async function remxRemember(note) {
-  if (remx.mode === "server") {
-    const r = await fetch("api/remx/remember", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
-    const j = await r.json();
-    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-    return j.id;
-  }
-  const notes = memLoad();
-  const id = notes.reduce((m, n) => Math.max(m, n.id), 0) + 1;
-  notes.push({ id, at: Date.now(), ...note });
-  store.set("repx-remx-memory", JSON.stringify(notes));
-  return id;
-}
-
-// --- asking ---
-
-/** Stream remX's answer into the shell. */
-async function remxAsk(question) {
-  if (remx.busy) return err("remX is busy — `stop` to interrupt");
-  if (!remxReady()) return err(remxHowTo());
-  const compact = remx.mode === "browser";
-  const key = current ? `${current.name}:${current.bytes.length}` : null;
-  if (remx.fileKey !== key) {
-    remx.history = []; // a new file starts a new conversation
-    remx.fileKey = key;
-  }
-  const hash = current ? content_hash(current.bytes) : null;
-  let messages;
-  if (!remx.history.length) {
-    const sys = remx_system(!!current, compact) + (compact ? memContext(question, hash) : "");
-    const user = current ? file_prompt(current.bytes, current.slice ?? -1, current.name, question, compact) : question;
-    remx.history = [{ role: "system", content: sys }, { role: "user", content: user }];
-  } else {
-    remx.history.push({ role: "user", content: question });
-  }
-  const line = h("div", { class: "ln-ai" });
-  const meta = h("div", { class: "ln-dim" }, "remX is reading…");
-  term.append(meta, line);
-  term.scrollTop = term.scrollHeight;
-  remx.busy = true;
-  remxChip();
-  const t0 = performance.now();
-  let answer = "";
-  let firstToken = 0;
-  const onEvent = (ev) => {
-    if (ev.prefill) {
-      meta.textContent = `remX is reading the ${current ? "file's facts" : "question"}… ${ev.prefill[0]}/${ev.prefill[1]} tokens`;
-    } else if (ev.t !== undefined) {
-      if (!firstToken) {
-        firstToken = performance.now();
-        meta.textContent = `remX · ${remx.mode === "server" ? remx.status.model : remx.status.name} · proposals only`;
-      }
-      answer += ev.t;
-      line.textContent = answer.replace(/^<think>[\s\S]*?<\/think>\s*/, "");
-      term.scrollTop = term.scrollHeight;
-    } else if (ev.done !== undefined) {
-      const d = ev.done || {};
-      const secs = (performance.now() - (firstToken || t0)) / 1000;
-      const tps = d.gen_tokens && secs > 0 ? (d.gen_tokens / secs).toFixed(1) : "?";
-      out(`read ${d.prompt_tokens - (d.cached_tokens || 0)} tokens in ${(((firstToken || performance.now()) - t0) / 1000).toFixed(1)}s · wrote ${d.gen_tokens} at ${tps} tok/s${d.stop === "length" ? " · hit the length limit" : d.stop === "cancelled" ? " · stopped" : ""}`, "ln-dim");
-    } else if (ev.error) {
-      err(`remX: ${ev.error}`);
-    }
-  };
-  try {
-    if (remx.mode === "server") {
-      remx.abort = new AbortController();
-      const r = await fetch("api/remx/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: remx.history, max_tokens: 1024, hash }),
-        signal: remx.abort.signal,
-      });
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf("\n")) >= 0) {
-          const ln = buf.slice(0, nl).trim();
-          buf = buf.slice(nl + 1);
-          if (ln) onEvent(JSON.parse(ln));
-        }
-      }
-    } else {
-      const w = remxWorker();
-      const id = ++remx.reqId;
-      await new Promise((resolve, reject) => {
-        const onMsg = (e) => {
-          const m = e.data;
-          if (m.id !== id) return;
-          if (m.type === "error") {
-            w.removeEventListener("message", onMsg);
-            reject(new Error(m.message));
-            return;
-          }
-          onEvent(m.ev);
-          if (m.ev.done !== undefined) {
-            w.removeEventListener("message", onMsg);
-            resolve();
-          }
-        };
-        w.addEventListener("message", onMsg);
-        w.postMessage({ type: "chat", id, messages: remx.history, max: 512, temp: 0.7 });
-      });
-    }
-    remx.history.push({ role: "assistant", content: line.textContent });
-    remx.last = { question, answer: line.textContent, file: current ? current.name : null, hash };
-  } catch (e) {
-    if (e.name === "AbortError") out("stopped", "ln-dim");
-    else err(`remX: ${e.message}`);
-    remx.history.pop(); // drop the unanswered question
-  } finally {
-    remx.busy = false;
-    remx.abort = null;
-    remxChip();
-  }
-}
-
-function remxStop() {
-  if (!remx.busy) return out("nothing running", "ln-dim");
-  if (remx.abort) remx.abort.abort();
-  if (remx.worker) remx.worker.postMessage({ type: "cancel" });
-}
-
-const modelPicker = h("input", { type: "file", accept: ".gguf", class: "visually-hidden", id: "model-file" });
-document.body.append(modelPicker);
-modelPicker.addEventListener("change", async () => {
-  const f = modelPicker.files[0];
-  modelPicker.value = "";
-  if (f) await remxLoadFile(f);
-});
 
 // ---------- shell ----------
 // The CLI, in the page: same engine, commands act on what INSPECT has loaded.
@@ -1989,9 +1458,9 @@ const COMMANDS = {
       });
     },
   },
-  explain: {
-    usage: "explain",
-    about: "rule-based findings (offline)",
+  scan: {
+    usage: "scan",
+    about: "what stands out, with evidence",
     run() {
       if (!needFile()) return;
       if (!current.findings.length) return out("no rules fired", "ln-dim");
@@ -2125,83 +1594,13 @@ const COMMANDS = {
       if (!cross.length) out("  (no links between your files)", "ln-dim");
     },
   },
-  ask: {
-    usage: "ask <question>",
-    about: "ask remX (uses the loaded file's facts)",
-    run: (args) => (args.length ? remxAsk(args.join(" ")) : err("ask: what? e.g. `ask what does this binary do?`")),
-  },
-  newchat: {
-    usage: "newchat",
-    about: "start a new remX conversation",
-    run() {
-      remx.history = [];
-      if (remx.worker) remx.worker.postMessage({ type: "reset" });
-      out("new conversation", "ln-dim");
-    },
-  },
-  stop: { usage: "stop", about: "interrupt remX", run: () => remxStop() },
-  model: {
-    usage: "model [load]",
-    about: "remX status, or load a .gguf into this tab",
-    async run(args) {
-      if ((args[0] || "") === "load") {
-        if (remx.busy) return err("remX is busy");
-        modelPicker.click();
-        return;
-      }
-      await remxProbe();
-      if (remx.mode === "server" && remx.status) {
-        const st = remx.status;
-        out(`remX via repx serve · ${st.state}`, "ln-hi");
-        if (st.state === "ready") {
-          out(`  ${st.describe}`);
-          out(`  tier ${st.tier} · ${st.threads} threads · runs natively on this machine`, "ln-dim");
-        } else out(`  ${st.reason || st.model || ""}`, "ln-dim");
-      } else if (remx.mode === "browser") {
-        out(`remX in this tab · ${remx.status.describe}`, "ln-hi");
-        out("  wasm, one thread · `model load` swaps the model", "ln-dim");
-      } else {
-        out("remX is off", "ln-hi");
-        out(`  ${remxHowTo()}`, "ln-dim");
-      }
-    },
-  },
-  remember: {
-    usage: "remember <note>",
-    about: "teach remX (recalled in later answers)",
-    async run(args) {
-      const text = args.join(" ").trim();
-      if (!text && remx.last) {
-        const id = await remxRemember({ question: remx.last.question, text: remx.last.answer, file: remx.last.file, hash: remx.last.hash });
-        return out(`saved the last answer as #${id}`, "ln-dim");
-      }
-      if (!text) return err("remember <note>   (or `remember` alone to keep remX's last answer)");
-      const id = await remxRemember({ text, file: current ? current.name : null, hash: current ? content_hash(current.bytes) : null });
-      out(`remembered #${id}${remx.mode === "server" ? " (in repx serve's memory file)" : " (in this browser)"}`, "ln-dim");
-    },
-  },
-  memory: {
-    usage: "memory",
-    about: "what remX has been taught",
-    async run() {
-      let notes;
-      if (remx.mode === "server") {
-        const r = await fetch("api/remx/memory", { cache: "no-store" });
-        notes = (await r.json()).notes;
-      } else notes = memLoad();
-      if (!notes.length) return out("nothing yet — `remember <note>`", "ln-dim");
-      for (const n of notes) out(`#${n.id}${n.file ? ` [${n.file}]` : ""} ${n.question ? `Q: ${n.question} → ` : ""}${n.text.replace(/\s+/g, " ").slice(0, 160)}`);
-    },
-  },
   theme: {
-    usage: "theme <grn|amb|cyn|ppr|auto>",
-    about: "switch the CRT",
+    usage: "theme <name|auto>",
+    about: "change the colours, e.g. theme amber; theme alone lists them",
     run(args) {
-      const map = { grn: "green", amb: "amber", cyn: "cyan", ppr: "paper", auto: "auto", green: "green", amber: "amber", cyan: "cyan", paper: "paper" };
-      const t = map[(args[0] || "").toLowerCase()];
-      if (!t) return err("theme: grn | amb | cyn | ppr | auto");
-      applyTheme(t);
-      store.set("repx-theme", t);
+      if (!args[0]) {
+        for (const t of THEMES) out(`${t.label.padEnd(8)} ${t.palettes.map((p) => p.id.split("/")[1]).join(" · ")}`);
+      } else if (!applyTheme(args[0].toLowerCase())) err(`no theme called ${args[0]}; type theme for the list`);
     },
   },
   fx: {
@@ -2271,30 +1670,18 @@ termIn.addEventListener("keydown", (e) => {
   } else if (e.key === "l" && e.ctrlKey) {
     e.preventDefault();
     term.replaceChildren();
-  } else if ((e.key === "c" && e.ctrlKey && !termIn.value) || (e.key === "Escape" && remx.busy)) {
-    if (remx.busy) {
-      e.preventDefault();
-      remxStop();
-    }
   }
 });
 
 out("repX shell — the CLI, in your browser. Type `help`.", "ln-hi");
 out("Load a file in INSPECT (or type `sample`), then try: id · info · symbols · strings 8 · hex 0x40", "ln-dim");
 out("WebAssembly (try `sample wasm`): funcs · disasm <name> · calls <name>", "ln-dim");
-out("remX, the model: ask <question> · model · remember <note> — offline, nothing leaves this machine", "ln-dim");
+out("Questions (try `ask what does this program do?`) are answered from the code, in this page", "ln-dim");
 
 // ---------- keyboard ----------
 
 const jumps = { 1: "inspect", 2: "shell", 3: "explain", 4: "features", 5: "status", 6: "start" };
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !e.defaultPrevented) {
-    const maxed = windows.find((w) => w.el.classList.contains("max"));
-    if (maxed) {
-      setMax(maxed, false);
-      return;
-    }
-  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target;
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement || t.isContentEditable) return;
@@ -2311,5 +1698,20 @@ document.addEventListener("keydown", (e) => {
     else codeForward();
   }
 });
+
+// ---------- motion ----------
+
+if ($("hero-fluid")) fluid($("hero-fluid"));
+stagger(document.querySelectorAll(".boot > div:first-child > *"), 85, { y: 30 });
+enter($("trace"), { y: 60, delay: 180 });
+rise(document.querySelectorAll(".facts-row li, .win, .cards li, .ways > div, .svc li, .measured tr, .motd"));
+// The section being read is marked in the header.
+const links = new Map([...document.querySelectorAll('#sections a[href^="#"]')].map((a) => [a.hash.slice(1), a]));
+const reading = new IntersectionObserver((all) => {
+  for (const e of all) if (e.isIntersecting) for (const [id, a] of links) { if (id === e.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }
+}, { rootMargin: "-35% 0px -60% 0px" });
+for (const id of links.keys()) reading.observe($(id));
+if (document.querySelector(".boot")) reading.observe(document.querySelector(".boot"));
+for (const b of document.querySelectorAll(".copy-way")) b.addEventListener("click", () => navigator.clipboard?.writeText(b.closest("div").querySelector("code").textContent).then(() => toast("Copied. Paste it in a terminal.", { icon: "copy", kind: "good", ms: 2400 }), () => {}));
 
 boot();

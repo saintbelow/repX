@@ -1,0 +1,760 @@
+
+Disassembly of section .text:
+
+0000000000000000 <add3>:
+       0: d2 21 85 7c  	mulld 4, 5, 4
+       4: 14 1a 64 7c  	add 3, 4, 3
+       8: 20 00 80 4e  	blr
+		...
+      18: 00 00 00 60  	nop
+      1c: 00 00 00 60  	nop
+
+0000000000000020 <loop_sum>:
+      20: 00 00 4c 3c  	addis 2, 12, 0
+      24: 00 00 42 38  	addi 2, 2, 0
+      28: 01 00 04 2c  	cmpwi	4, 1
+      2c: 80 03 80 41  	bt	0, 0x3ac <loop_sum+0x38c>
+      30: 60 ff a0 38  	li 5, -160
+      34: 20 00 86 78  	clrldi	6, 4, 32
+      38: 00 00 e0 38  	li 7, 0
+      3c: e8 ff a1 fb  	std 29, -24(1)
+      40: f0 ff c1 fb  	std 30, -16(1)
+      44: 99 2f 01 7f  	stxvd2x 56, 1, 5
+      48: 70 ff a0 38  	li 5, -144
+      4c: 99 2f 21 7f  	stxvd2x 57, 1, 5
+      50: 80 ff a0 38  	li 5, -128
+      54: 99 2f 41 7f  	stxvd2x 58, 1, 5
+      58: 90 ff a0 38  	li 5, -112
+      5c: 99 2f 61 7f  	stxvd2x 59, 1, 5
+      60: a0 ff a0 38  	li 5, -96
+      64: 99 2f 81 7f  	stxvd2x 60, 1, 5
+      68: b0 ff a0 38  	li 5, -80
+      6c: 99 2f a1 7f  	stxvd2x 61, 1, 5
+      70: c0 ff a0 38  	li 5, -64
+      74: 99 2f c1 7f  	stxvd2x 62, 1, 5
+      78: d0 ff a0 38  	li 5, -48
+      7c: 99 2f e1 7f  	stxvd2x 63, 1, 5
+      80: 00 00 a0 38  	li 5, 0
+      84: a0 02 82 41  	bt	2, 0x324 <loop_sum+0x304>
+      88: 10 00 04 28  	cmplwi	4, 16
+      8c: 8c 03 43 10  	vspltisw 2, 3
+      90: 8c 03 62 10  	vspltisw 3, 2
+      94: 00 00 00 39  	li 8, 0
+      98: f0 01 80 41  	bt	0, 0x288 <loop_sum+0x268>
+      9c: 76 00 c7 54  	rlwinm 7, 6, 0, 1, 27
+      a0: 00 00 82 3d  	addis 12, 2, 0
+      a4: 00 00 a2 3f  	addis 29, 2, 0
+      a8: 8c 03 c8 10  	vspltisw 6, 8
+      ac: 38 00 83 38  	addi 4, 3, 56
+      b0: d7 24 84 f0  	xxlxor 36, 36, 36
+      b4: 8c 03 a6 10  	vspltisw 5, 6
+      b8: 8c 03 0a 10  	vspltisw 0, 10
+      bc: f0 ff 07 38  	addi 0, 7, -16
+      c0: 00 00 8c 39  	addi 12, 12, 0
+      c4: 00 00 bd 3b  	addi 29, 29, 0
+      c8: 8c 03 2e 10  	vspltisw 1, 14
+      cc: c8 ff a0 38  	li 5, -56
+      d0: d0 ff 20 39  	li 9, -48
+      d4: d8 ff 40 39  	li 10, -40
+      d8: e0 ff 60 39  	li 11, -32
+      dc: 02 e1 1e 78  	rldicl 30, 0, 60, 4
+      e0: 98 66 00 7c  	lxvd2x 0, 0, 12
+      e4: 99 ee 40 7e  	lxvd2x 50, 0, 29
+      e8: f0 ff 00 38  	li 0, -16
+      ec: 8c 03 04 11  	vspltisw 8, 4
+      f0: 8c 03 2c 11  	vspltisw 9, 12
+      f4: 80 30 46 11  	vadduwm 10, 6, 6
+      f8: d7 5c 6b f1  	xxlxor 43, 43, 43
+      fc: 01 00 9e 39  	addi 12, 30, 1
+     100: f8 ff c0 3b  	li 30, -8
+     104: d7 64 8c f1  	xxlxor 44, 44, 44
+     108: d7 6c ad f1  	xxlxor 45, 45, 45
+     10c: d7 74 ce f1  	xxlxor 46, 46, 46
+     110: d7 7c ef f1  	xxlxor 47, 47, 47
+     114: d7 84 10 f2  	xxlxor 48, 48, 48
+     118: d7 8c 31 f2  	xxlxor 49, 49, 49
+     11c: a6 03 89 7d  	mtctr 12
+     120: e8 ff 80 39  	li 12, -24
+     124: 51 02 e0 f0  	xxswapd	39, 0
+     128: 00 00 00 60  	nop
+     12c: 00 00 00 60  	nop
+     130: ae 4c 24 7c  	lfdx 1, 4, 9
+     134: ae 2c 04 7c  	lfdx 0, 4, 5
+     138: 80 18 67 12  	vadduwm 19, 7, 3
+     13c: d7 14 07 f3  	xxlxor 56, 39, 34
+     140: 80 28 e7 13  	vadduwm 31, 7, 5
+     144: 80 00 c7 13  	vadduwm 30, 7, 0
+     148: d7 14 73 f2  	xxlxor 51, 51, 34
+     14c: d7 14 ff f3  	xxlxor 63, 63, 34
+     150: d7 14 de f3  	xxlxor 62, 62, 34
+     154: 51 0a 81 f3  	xxswapd	60, 1
+     158: 51 02 a0 f3  	xxswapd	61, 0
+     15c: ae 54 04 7c  	lfdx 0, 4, 10
+     160: ae 5c 24 7c  	lfdx 1, 4, 11
+     164: 89 98 7c 12  	vmuluwm 19, 28, 19
+     168: 80 40 98 13  	vadduwm 28, 24, 8
+     16c: 89 c0 bd 13  	vmuluwm 29, 29, 24
+     170: 51 02 60 f3  	xxswapd	59, 0
+     174: 51 0a 41 f3  	xxswapd	58, 1
+     178: ae 64 04 7c  	lfdx 0, 4, 12
+     17c: ae 04 24 7c  	lfdx 1, 4, 0
+     180: 89 e0 9b 13  	vmuluwm 28, 27, 28
+     184: 89 f8 fa 13  	vmuluwm 31, 26, 31
+     188: 80 30 58 13  	vadduwm 26, 24, 6
+     18c: 80 48 18 13  	vadduwm 24, 24, 9
+     190: 97 99 73 f2  	xxmrglw 51, 51, 51
+     194: 97 e9 bd f3  	xxmrglw 61, 61, 61
+     198: c4 95 73 12  	vsld 19, 19, 18
+     19c: c4 95 bd 13  	vsld 29, 29, 18
+     1a0: 51 02 20 f3  	xxswapd	57, 0
+     1a4: 51 0a 61 f3  	xxswapd	59, 1
+     1a8: ae f4 04 7c  	lfdx 0, 4, 30
+     1ac: 89 d0 59 13  	vmuluwm 26, 25, 26
+     1b0: 89 f0 db 13  	vmuluwm 30, 27, 30
+     1b4: c4 93 73 12  	vsrad 19, 19, 18
+     1b8: c4 93 bd 13  	vsrad 29, 29, 18
+     1bc: c0 98 6b 11  	vaddudm 11, 11, 19
+     1c0: c0 e8 84 10  	vaddudm 4, 4, 29
+     1c4: 97 e1 7c f2  	xxmrglw 51, 60, 60
+     1c8: 51 02 20 f3  	xxswapd	57, 0
+     1cc: ae 24 00 7c  	lfdx 0, 0, 4
+     1d0: 40 00 84 38  	addi 4, 4, 64
+     1d4: c4 95 73 12  	vsld 19, 19, 18
+     1d8: 89 c0 39 13  	vmuluwm 25, 25, 24
+     1dc: 80 08 07 13  	vadduwm 24, 7, 1
+     1e0: 80 50 e7 10  	vadduwm 7, 7, 10
+     1e4: c4 93 73 12  	vsrad 19, 19, 18
+     1e8: d7 14 18 f3  	xxlxor 56, 56, 34
+     1ec: c0 98 8c 11  	vaddudm 12, 12, 19
+     1f0: 51 02 60 f3  	xxswapd	59, 0
+     1f4: 89 c0 7b 13  	vmuluwm 27, 27, 24
+     1f8: 97 f9 7f f2  	xxmrglw 51, 63, 63
+     1fc: c4 95 73 12  	vsld 19, 19, 18
+     200: c4 93 73 12  	vsrad 19, 19, 18
+     204: c0 98 ad 11  	vaddudm 13, 13, 19
+     208: 97 d1 7a f2  	xxmrglw 51, 58, 58
+     20c: c4 95 73 12  	vsld 19, 19, 18
+     210: c4 93 73 12  	vsrad 19, 19, 18
+     214: c0 98 ce 11  	vaddudm 14, 14, 19
+     218: 97 f1 7e f2  	xxmrglw 51, 62, 62
+     21c: c4 95 73 12  	vsld 19, 19, 18
+     220: c4 93 73 12  	vsrad 19, 19, 18
+     224: c0 98 ef 11  	vaddudm 15, 15, 19
+     228: 97 c9 79 f2  	xxmrglw 51, 57, 57
+     22c: c4 95 73 12  	vsld 19, 19, 18
+     230: c4 93 73 12  	vsrad 19, 19, 18
+     234: c0 98 10 12  	vaddudm 16, 16, 19
+     238: 97 d9 7b f2  	xxmrglw 51, 59, 59
+     23c: c4 95 73 12  	vsld 19, 19, 18
+     240: c4 93 73 12  	vsrad 19, 19, 18
+     244: c0 98 31 12  	vaddudm 17, 17, 19
+     248: e8 fe 00 42  	bdnz 0x130 <loop_sum+0x110>
+     24c: c0 20 8b 10  	vaddudm 4, 11, 4
+     250: 40 30 27 7c  	cmpld	7, 6
+     254: c0 20 8c 10  	vaddudm 4, 12, 4
+     258: c0 20 8d 10  	vaddudm 4, 13, 4
+     25c: c0 20 8e 10  	vaddudm 4, 14, 4
+     260: c0 20 8f 10  	vaddudm 4, 15, 4
+     264: c0 20 90 10  	vaddudm 4, 16, 4
+     268: c0 20 91 10  	vaddudm 4, 17, 4
+     26c: 57 22 a4 f0  	xxswapd	37, 36
+     270: c0 28 84 10  	vaddudm 4, 4, 5
+     274: 56 22 04 f0  	xxswapd	0, 36
+     278: 66 00 05 7c  	mffprd	5, 0
+     27c: e0 00 82 41  	bt	2, 0x35c <loop_sum+0x33c>
+     280: 0e 00 c4 70  	andi. 4, 6, 14
+     284: a0 00 82 41  	bt	2, 0x324 <loop_sum+0x304>
+     288: 00 00 82 3c  	addis 4, 2, 0
+     28c: 78 3b e9 7c  	mr	9, 7
+     290: 7c 00 c7 54  	rlwinm 7, 6, 0, 1, 30
+     294: 66 01 48 7c  	mtfprd	2, 8
+     298: 00 00 84 38  	addi 4, 4, 0
+     29c: e6 01 09 7c  	mtfprwz	0, 9
+     2a0: 98 26 20 7c  	lxvd2x 1, 0, 4
+     2a4: 64 17 24 79  	sldi 4, 9, 2
+     2a8: 14 22 83 7c  	add 4, 3, 4
+     2ac: 90 02 01 f0  	xxspltw 0, 0, 1
+     2b0: 51 0a a1 f0  	xxswapd	37, 1
+     2b4: 66 01 25 7c  	mtfprd	1, 5
+     2b8: 50 38 a9 7c  	sub	5, 7, 9
+     2bc: fe ff a5 38  	addi 5, 5, -2
+     2c0: 93 2c a0 f0  	xxlor 37, 0, 37
+     2c4: 42 f8 a5 78  	rldicl 5, 5, 63, 1
+     2c8: 01 00 a5 38  	addi 5, 5, 1
+     2cc: a6 03 a9 7c  	mtctr 5
+     2d0: 00 00 a2 3c  	addis 5, 2, 0
+     2d4: 00 00 a5 38  	addi 5, 5, 0
+     2d8: 99 2e 00 7c  	lxvd2x 32, 0, 5
+     2dc: 51 08 82 f0  	xxmrghd	36, 2, 1
+     2e0: ae 24 00 7c  	lfdx 0, 0, 4
+     2e4: d7 14 c5 f0  	xxlxor 38, 37, 34
+     2e8: 80 18 a5 10  	vadduwm 5, 5, 3
+     2ec: 08 00 84 38  	addi 4, 4, 8
+     2f0: 51 02 20 f0  	xxswapd	33, 0
+     2f4: 89 30 21 10  	vmuluwm 1, 1, 6
+     2f8: 97 09 21 f0  	xxmrglw 33, 33, 33
+     2fc: c4 05 21 10  	vsld 1, 1, 0
+     300: c4 03 21 10  	vsrad 1, 1, 0
+     304: c0 08 84 10  	vaddudm 4, 4, 1
+     308: d8 ff 00 42  	bdnz 0x2e0 <loop_sum+0x2c0>
+     30c: 57 22 44 f0  	xxswapd	34, 36
+     310: 40 30 27 7c  	cmpld	7, 6
+     314: c0 10 44 10  	vaddudm 2, 4, 2
+     318: 56 12 02 f0  	xxswapd	0, 34
+     31c: 66 00 05 7c  	mffprd	5, 0
+     320: 3c 00 82 41  	bt	2, 0x35c <loop_sum+0x33c>
+     324: 64 17 e4 78  	sldi 4, 7, 2
+     328: 14 1a 64 7c  	add 3, 4, 3
+     32c: 50 30 87 7c  	sub	4, 6, 7
+     330: a6 03 89 7c  	mtctr 4
+     334: fc ff 63 38  	addi 3, 3, -4
+     338: 00 00 00 60  	nop
+     33c: 00 00 00 60  	nop
+     340: 04 00 83 84  	lwzu 4, 4(3)
+     344: 03 00 e6 68  	xori 6, 7, 3
+     348: 01 00 e7 38  	addi 7, 7, 1
+     34c: d6 31 84 7c  	mullw 4, 4, 6
+     350: b4 07 84 7c  	extsw 4, 4
+     354: 14 22 a5 7c  	add 5, 5, 4
+     358: e8 ff 00 42  	bdnz 0x340 <loop_sum+0x320>
+     35c: d0 ff 60 38  	li 3, -48
+     360: f0 ff c1 eb  	ld 30, -16(1)
+     364: e8 ff a1 eb  	ld 29, -24(1)
+     368: 99 1e e1 7f  	lxvd2x 63, 1, 3
+     36c: c0 ff 60 38  	li 3, -64
+     370: 99 1e c1 7f  	lxvd2x 62, 1, 3
+     374: b0 ff 60 38  	li 3, -80
+     378: 99 1e a1 7f  	lxvd2x 61, 1, 3
+     37c: a0 ff 60 38  	li 3, -96
+     380: 99 1e 81 7f  	lxvd2x 60, 1, 3
+     384: 90 ff 60 38  	li 3, -112
+     388: 99 1e 61 7f  	lxvd2x 59, 1, 3
+     38c: 80 ff 60 38  	li 3, -128
+     390: 99 1e 41 7f  	lxvd2x 58, 1, 3
+     394: 70 ff 60 38  	li 3, -144
+     398: 99 1e 21 7f  	lxvd2x 57, 1, 3
+     39c: 60 ff 60 38  	li 3, -160
+     3a0: 99 1e 01 7f  	lxvd2x 56, 1, 3
+     3a4: 78 2b a3 7c  	mr	3, 5
+     3a8: 20 00 80 4e  	blr
+     3ac: 00 00 60 38  	li 3, 0
+     3b0: 20 00 80 4e  	blr
+		...
+
+00000000000003c0 <classify>:
+     3c0: 00 00 4c 3c  	addis 2, 12, 0
+     3c4: 00 00 42 38  	addi 2, 2, 0
+     3c8: 78 1b 64 7c  	mr	4, 3
+     3cc: ff ff 60 38  	li 3, -1
+     3d0: 07 00 04 28  	cmplwi	4, 7
+     3d4: 20 00 81 4d  	bclr	12, 1
+     3d8: 20 00 83 78  	clrldi	3, 4, 32
+     3dc: 00 00 82 3c  	addis 4, 2, 0
+     3e0: 00 00 84 38  	addi 4, 4, 0
+     3e4: ae 18 64 7c  	lbzx 3, 4, 3
+     3e8: 20 00 80 4e  	blr
+		...
+     3f8: 00 00 00 60  	nop
+     3fc: 00 00 00 60  	nop
+
+0000000000000400 <bits>:
+     400: 38 18 65 54  	slwi 5, 3, 3
+     404: 7e d9 86 54  	srwi 6, 4, 5
+     408: 01 00 87 60  	ori 7, 4, 1
+     40c: d0 00 84 7c  	neg 4, 4
+     410: 78 2b c5 7c  	or 5, 6, 5
+     414: ff 00 c0 3c  	lis 6, 255
+     418: 34 00 e7 7c  	cntlzw	7, 7
+     41c: ff 00 c6 60  	ori 6, 6, 255
+     420: 38 30 66 7c  	and 6, 3, 6
+     424: 78 2a c5 7c  	xor 5, 6, 5
+     428: f4 02 66 7c  	popcntw 6, 3
+     42c: 00 01 63 60  	ori 3, 3, 256
+     430: ff ff 03 39  	addi 8, 3, -1
+     434: ff 00 a5 68  	xori 5, 5, 255
+     438: 78 18 03 7d  	andc 3, 8, 3
+     43c: ff 00 a5 6c  	xoris 5, 5, 255
+     440: f4 02 63 7c  	popcntw 3, 3
+     444: 3e c8 a5 54  	rotlwi	5, 5, 25
+     448: 14 1a 66 7c  	add 3, 6, 3
+     44c: 14 3a 63 7c  	add 3, 3, 7
+     450: 14 2a 63 7c  	add 3, 3, 5
+     454: 20 00 63 38  	addi 3, 3, 32
+     458: 38 20 63 7c  	and 3, 3, 4
+     45c: 20 00 63 78  	clrldi	3, 3, 32
+     460: 20 00 80 4e  	blr
+		...
+
+0000000000000470 <wide>:
+     470: d2 19 a4 7c  	mulld 5, 4, 3
+     474: 42 9b 63 78  	rldicl 3, 3, 51, 13
+     478: 14 1a 65 7c  	add 3, 5, 3
+     47c: 24 3e 85 78  	sldi 5, 4, 7
+     480: 01 00 84 60  	ori 4, 4, 1
+     484: 50 18 65 7c  	sub	3, 3, 5
+     488: 1b 03 a0 3c  	lis 5, 795
+     48c: 51 d1 a5 60  	ori 5, 5, 53585
+     490: 92 23 83 7c  	divdu 4, 3, 4
+     494: 0a 11 a5 78  	rldic 5, 5, 34, 4
+     498: b5 9c a5 64  	oris 5, 5, 40117
+     49c: 69 9c a5 60  	ori 5, 5, 40041
+     4a0: 12 28 a3 7c  	mulhdu 5, 3, 5
+     4a4: 50 18 c5 7c  	sub	6, 3, 5
+     4a8: 42 f8 c6 78  	rldicl 6, 6, 63, 1
+     4ac: 14 2a a6 7c  	add 5, 6, 5
+     4b0: 0f 00 c0 3c  	lis 6, 15
+     4b4: c2 6c a5 78  	rldicl 5, 5, 45, 19
+     4b8: 43 42 c6 60  	ori 6, 6, 16963
+     4bc: d2 31 a5 7c  	mulld 5, 5, 6
+     4c0: 50 18 65 7c  	sub	3, 3, 5
+     4c4: 14 1a 64 7c  	add 3, 4, 3
+     4c8: 20 00 80 4e  	blr
+		...
+     4d8: 00 00 00 60  	nop
+     4dc: 00 00 00 60  	nop
+
+00000000000004e0 <sdiv>:
+     4e0: 00 00 04 28  	cmplwi	4, 0
+     4e4: 1c 00 82 41  	bt	2, 0x500 <sdiv+0x20>
+     4e8: d6 23 a3 7c  	divw 5, 3, 4
+     4ec: d6 21 85 7c  	mullw 4, 5, 4
+     4f0: 50 18 64 7c  	sub	3, 3, 4
+     4f4: 14 2a 63 7c  	add 3, 3, 5
+     4f8: b4 07 63 7c  	extsw 3, 3
+     4fc: 20 00 80 4e  	blr
+     500: 00 00 60 38  	li 3, 0
+     504: b4 07 63 7c  	extsw 3, 3
+     508: 20 00 80 4e  	blr
+		...
+     518: 00 00 00 60  	nop
+     51c: 00 00 00 60  	nop
+
+0000000000000520 <fmath>:
+     520: 00 00 4c 3c  	addis 2, 12, 0
+     524: 00 00 42 38  	addi 2, 2, 0
+     528: a6 01 05 7c  	mtfprwa	0, 5
+     52c: 8c 03 43 10  	vspltisw 2, 3
+     530: 00 00 62 3c  	addis 3, 2, 0
+     534: e2 13 60 f0  	xvcvsxwdp 3, 34
+     538: e0 05 00 f0  	xscvsxddp 0, 0
+     53c: c0 19 00 f0  	xsdivdp 0, 0, 3
+     540: 00 00 63 c0  	lfs 3, 0(3)
+     544: 08 11 01 f0  	xsmaddadp 0, 1, 2
+     548: 18 19 00 f0  	xscmpudp 0, 0, 3
+     54c: 18 00 81 40  	bf	1, 0x564 <fmath+0x44>
+     550: 8c 03 41 10  	vspltisw 2, 1
+     554: e2 13 60 f0  	xvcvsxwdp 3, 34
+     558: 00 18 42 f0  	xsaddsp 2, 2, 3
+     55c: c0 11 21 f0  	xsdivdp 1, 1, 2
+     560: 40 09 00 f0  	xssubdp 0, 0, 1
+     564: a6 02 08 7c  	mflr 0
+     568: e1 ff 21 f8  	stdu 1, -32(1)
+     56c: 90 00 20 fc  	fmr 1, 0
+     570: 30 00 01 f8  	std 0, 48(1)
+     574: 01 00 00 48  	bl 0x574 <fmath+0x54>
+     578: 00 00 00 60  	nop
+     57c: 00 00 62 3c  	addis 3, 2, 0
+     580: 00 00 03 c0  	lfs 0, 0(3)
+     584: 80 01 21 f0  	xsmuldp 1, 1, 0
+     588: 20 00 21 38  	addi 1, 1, 32
+     58c: 10 00 01 e8  	ld 0, 16(1)
+     590: a6 03 08 7c  	mtlr 0
+     594: 20 00 80 4e  	blr
+		...
+     5a4: 00 00 00 60  	nop
+     5a8: 00 00 00 60  	nop
+     5ac: 00 00 00 60  	nop
+
+00000000000005b0 <fconv>:
+     5b0: 00 00 4c 3c  	addis 2, 12, 0
+     5b4: 00 00 42 38  	addi 2, 2, 0
+     5b8: a6 01 03 7c  	mtfprwa	0, 3
+     5bc: e6 01 24 7c  	mtfprwz	1, 4
+     5c0: 00 00 62 3c  	addis 3, 2, 0
+     5c4: 00 00 43 c0  	lfs 2, 0(3)
+     5c8: e0 04 00 f0  	xscvsxdsp 0, 0
+     5cc: a0 0c 20 f0  	xscvuxdsp 1, 1
+     5d0: 88 10 20 f0  	xsmsubasp 1, 0, 2
+     5d4: 20 00 80 4e  	blr
+		...
+     5e4: 00 00 00 60  	nop
+     5e8: 00 00 00 60  	nop
+     5ec: 00 00 00 60  	nop
+
+00000000000005f0 <mem>:
+     5f0: 00 00 4c 3c  	addis 2, 12, 0
+     5f4: 00 00 42 38  	addi 2, 2, 0
+     5f8: 00 00 83 98  	stb 4, 0(3)
+     5fc: 02 00 83 b0  	sth 4, 2(3)
+     600: 04 00 a3 90  	stw 5, 4(3)
+     604: 01 00 83 88  	lbz 4, 1(3)
+     608: 03 00 c3 88  	lbz 6, 3(3)
+     60c: 14 22 86 7c  	add 4, 6, 4
+     610: 08 00 83 98  	stb 4, 8(3)
+     614: 78 1e a4 54  	rlwinm 4, 5, 3, 25, 28
+     618: 00 00 a2 3c  	addis 5, 2, 0
+     61c: 09 00 63 88  	lbz 3, 9(3)
+     620: 00 00 a5 38  	addi 5, 5, 0
+     624: 64 17 63 78  	sldi 3, 3, 2
+     628: 2a 21 65 7c  	stdx 3, 5, 4
+     62c: 20 00 80 4e  	blr
+		...
+     63c: 00 00 00 60  	nop
+
+0000000000000640 <indirect>:
+     640: 00 00 4c 3c  	addis 2, 12, 0
+     644: 00 00 42 38  	addi 2, 2, 0
+     648: a6 02 08 7c  	mflr 0
+     64c: e8 ff a1 fb  	std 29, -24(1)
+     650: f0 ff c1 fb  	std 30, -16(1)
+     654: c1 ff 21 f8  	stdu 1, -64(1)
+     658: a6 03 69 7c  	mtctr 3
+     65c: 78 23 9e 7c  	mr	30, 4
+     660: 01 00 84 38  	addi 4, 4, 1
+     664: 18 00 41 f8  	std 2, 24(1)
+     668: 78 1b 6c 7c  	mr	12, 3
+     66c: 50 00 01 f8  	std 0, 80(1)
+     670: 02 00 be 38  	addi 5, 30, 2
+     674: 78 f3 c3 7f  	mr	3, 30
+     678: 21 04 80 4e  	bctrl
+     67c: 18 00 41 e8  	ld 2, 24(1)
+     680: 78 1b 7d 7c  	mr	29, 3
+     684: 78 f3 c3 7f  	mr	3, 30
+     688: 02 00 80 38  	li 4, 2
+     68c: 03 00 a0 38  	li 5, 3
+     690: 01 00 00 48  	bl 0x690 <indirect+0x50>
+     694: 14 ea 63 7c  	add 3, 3, 29
+     698: 40 00 21 38  	addi 1, 1, 64
+     69c: 10 00 01 e8  	ld 0, 16(1)
+     6a0: f0 ff c1 eb  	ld 30, -16(1)
+     6a4: e8 ff a1 eb  	ld 29, -24(1)
+     6a8: a6 03 08 7c  	mtlr 0
+     6ac: 20 00 80 4e  	blr
+		...
+     6bc: 00 00 00 60  	nop
+
+00000000000006c0 <recurse>:
+     6c0: 02 00 23 2c  	cmpdi	3, 2
+     6c4: 01 00 80 38  	li 4, 1
+     6c8: 34 01 80 41  	bt	0, 0x7fc <recurse+0x13c>
+     6cc: 09 00 23 28  	cmpldi	3, 9
+     6d0: b8 ff e1 fa  	std 23, -72(1)
+     6d4: c0 ff 01 fb  	std 24, -64(1)
+     6d8: c8 ff 21 fb  	std 25, -56(1)
+     6dc: d0 ff 41 fb  	std 26, -48(1)
+     6e0: d8 ff 61 fb  	std 27, -40(1)
+     6e4: e0 ff 81 fb  	std 28, -32(1)
+     6e8: e8 ff a1 fb  	std 29, -24(1)
+     6ec: f0 ff c1 fb  	std 30, -16(1)
+     6f0: 0c 00 80 40  	bf	0, 0x6fc <recurse+0x3c>
+     6f4: 78 1b 65 7c  	mr	5, 3
+     6f8: b0 00 00 48  	b 0x7a8 <recurse+0xe8>
+     6fc: ff ff c3 38  	addi 6, 3, -1
+     700: 01 00 00 39  	li 8, 1
+     704: 01 00 20 39  	li 9, 1
+     708: 01 00 40 39  	li 10, 1
+     70c: 01 00 60 39  	li 11, 1
+     710: 01 00 80 39  	li 12, 1
+     714: 01 00 00 38  	li 0, 1
+     718: 01 00 c0 3b  	li 30, 1
+     71c: 24 07 c7 78  	rldicr 7, 6, 0, 60
+     720: f8 ff 87 38  	addi 4, 7, -8
+     724: 50 18 a7 7c  	sub	5, 3, 7
+     728: c2 e8 84 78  	rldicl 4, 4, 61, 3
+     72c: 01 00 84 38  	addi 4, 4, 1
+     730: a6 03 89 7c  	mtctr 4
+     734: 01 00 80 38  	li 4, 1
+     738: 00 00 00 60  	nop
+     73c: 00 00 00 60  	nop
+     740: ff ff a3 3b  	addi 29, 3, -1
+     744: fe ff 83 3b  	addi 28, 3, -2
+     748: fd ff 63 3b  	addi 27, 3, -3
+     74c: fc ff 43 3b  	addi 26, 3, -4
+     750: fb ff 23 3b  	addi 25, 3, -5
+     754: fa ff 03 3b  	addi 24, 3, -6
+     758: f9 ff e3 3a  	addi 23, 3, -7
+     75c: d2 21 83 7c  	mulld 4, 3, 4
+     760: d2 41 1d 7d  	mulld 8, 29, 8
+     764: d2 49 3c 7d  	mulld 9, 28, 9
+     768: d2 51 5b 7d  	mulld 10, 27, 10
+     76c: d2 59 7a 7d  	mulld 11, 26, 11
+     770: d2 61 99 7d  	mulld 12, 25, 12
+     774: d2 01 18 7c  	mulld 0, 24, 0
+     778: d2 f1 d7 7f  	mulld 30, 23, 30
+     77c: f8 ff 63 38  	addi 3, 3, -8
+     780: c0 ff 00 42  	bdnz 0x740 <recurse+0x80>
+     784: d2 21 68 7c  	mulld 3, 8, 4
+     788: 40 38 26 7c  	cmpld	6, 7
+     78c: d2 19 69 7c  	mulld 3, 9, 3
+     790: d2 19 6a 7c  	mulld 3, 10, 3
+     794: d2 19 6b 7c  	mulld 3, 11, 3
+     798: d2 19 6c 7c  	mulld 3, 12, 3
+     79c: d2 19 60 7c  	mulld 3, 0, 3
+     7a0: d2 19 9e 7c  	mulld 4, 30, 3
+     7a4: 38 00 82 41  	bt	2, 0x7dc <recurse+0x11c>
+     7a8: 02 00 60 38  	li 3, 2
+     7ac: 00 00 c0 38  	li 6, 0
+     7b0: 10 28 63 7c  	subc	3, 5, 3
+     7b4: 95 01 c6 7c  	addze. 6, 6
+     7b8: 9e 18 60 7c  	iseleq	3, 0, 3
+     7bc: 01 00 63 38  	addi 3, 3, 1
+     7c0: a6 03 69 7c  	mtctr 3
+     7c4: 00 00 00 60  	nop
+     7c8: 00 00 00 60  	nop
+     7cc: 00 00 00 60  	nop
+     7d0: d2 21 85 7c  	mulld 4, 5, 4
+     7d4: ff ff a5 38  	addi 5, 5, -1
+     7d8: f8 ff 00 42  	bdnz 0x7d0 <recurse+0x110>
+     7dc: f0 ff c1 eb  	ld 30, -16(1)
+     7e0: e8 ff a1 eb  	ld 29, -24(1)
+     7e4: e0 ff 81 eb  	ld 28, -32(1)
+     7e8: d8 ff 61 eb  	ld 27, -40(1)
+     7ec: d0 ff 41 eb  	ld 26, -48(1)
+     7f0: c8 ff 21 eb  	ld 25, -56(1)
+     7f4: c0 ff 01 eb  	ld 24, -64(1)
+     7f8: b8 ff e1 ea  	ld 23, -72(1)
+     7fc: 78 23 83 7c  	mr	3, 4
+     800: 20 00 80 4e  	blr
+		...
+
+0000000000000810 <calls>:
+     810: 00 00 4c 3c  	addis 2, 12, 0
+     814: 00 00 42 38  	addi 2, 2, 0
+     818: a6 02 08 7c  	mflr 0
+     81c: 71 ff 21 f8  	stdu 1, -144(1)
+     820: 30 00 60 38  	li 3, 48
+     824: a0 00 01 f8  	std 0, 160(1)
+     828: 70 00 81 fb  	std 28, 112(1)
+     82c: 00 00 82 3f  	addis 28, 2, 0
+     830: 68 00 61 fb  	std 27, 104(1)
+     834: 78 00 a1 fb  	std 29, 120(1)
+     838: 00 00 62 3f  	addis 27, 2, 0
+     83c: 00 00 bc 3b  	addi 29, 28, 0
+     840: 99 1f a1 7f  	stxvd2x 61, 1, 3
+     844: 40 00 60 38  	li 3, 64
+     848: 80 00 c1 fb  	std 30, 128(1)
+     84c: 8c 03 a4 13  	vspltisw 29, 4
+     850: 00 00 c0 3b  	li 30, 0
+     854: 99 1f c1 7f  	stxvd2x 62, 1, 3
+     858: 50 00 60 38  	li 3, 80
+     85c: 99 1f e1 7f  	stxvd2x 63, 1, 3
+     860: 00 00 62 3c  	addis 3, 2, 0
+     864: 8c 03 c3 13  	vspltisw 30, 3
+     868: 00 00 63 38  	addi 3, 3, 0
+     86c: 98 1e 00 7c  	lxvd2x 0, 0, 3
+     870: 51 02 e0 f3  	xxswapd	63, 0
+     874: 34 00 00 48  	b 0x8a8 <calls+0x98>
+     878: 0b 00 60 38  	li 3, 11
+     87c: 01 00 00 48  	bl 0x87c <calls+0x6c>
+     880: 00 00 00 60  	nop
+     884: 00 00 80 38  	li 4, 0
+     888: 00 00 00 60  	nop
+     88c: 00 00 00 60  	nop
+     890: 01 00 de 3b  	addi 30, 30, 1
+     894: 00 00 7b 80  	lwz 3, 0(27)
+     898: 08 00 3e 28  	cmpldi	30, 8
+     89c: 14 22 63 7c  	add 3, 3, 4
+     8a0: 00 00 7b 90  	stw 3, 0(27)
+     8a4: 58 01 82 41  	bt	2, 0x9fc <calls+0x1ec>
+     8a8: 03 00 3e 2c  	cmpdi	30, 3
+     8ac: 24 00 81 41  	bt	1, 0x8d0 <calls+0xc0>
+     8b0: 02 00 1e 2c  	cmpwi	30, 2
+     8b4: 3c 00 80 40  	bf	0, 0x8f0 <calls+0xe0>
+     8b8: 00 00 1e 28  	cmplwi	30, 0
+     8bc: 17 00 60 38  	li 3, 23
+     8c0: b8 ff 82 41  	bt	2, 0x878 <calls+0x68>
+     8c4: 5c 00 00 48  	b 0x920 <calls+0x110>
+     8c8: 00 00 00 60  	nop
+     8cc: 00 00 00 60  	nop
+     8d0: 06 00 1e 2c  	cmpwi	30, 6
+     8d4: 2c 00 80 40  	bf	0, 0x900 <calls+0xf0>
+     8d8: 04 00 1e 28  	cmplwi	30, 4
+     8dc: 30 00 82 40  	bf	2, 0x90c <calls+0xfc>
+     8e0: 3b 00 60 38  	li 3, 59
+     8e4: 3c 00 00 48  	b 0x920 <calls+0x110>
+     8e8: 00 00 00 60  	nop
+     8ec: 00 00 00 60  	nop
+     8f0: 24 00 82 40  	bf	2, 0x914 <calls+0x104>
+     8f4: 25 00 60 38  	li 3, 37
+     8f8: 28 00 00 48  	b 0x920 <calls+0x110>
+     8fc: 00 00 00 60  	nop
+     900: 1c 00 82 40  	bf	2, 0x91c <calls+0x10c>
+     904: 4f 00 60 38  	li 3, 79
+     908: 18 00 00 48  	b 0x920 <calls+0x110>
+     90c: 3d 00 60 38  	li 3, 61
+     910: 10 00 00 48  	b 0x920 <calls+0x110>
+     914: 29 00 60 38  	li 3, 41
+     918: 08 00 00 48  	b 0x920 <calls+0x110>
+     91c: 53 00 60 38  	li 3, 83
+     920: 01 00 00 48  	bl 0x920 <calls+0x110>
+     924: 00 00 00 60  	nop
+     928: 04 00 3e 28  	cmpldi	30, 4
+     92c: 14 00 80 40  	bf	0, 0x940 <calls+0x130>
+     930: 00 00 80 38  	li 4, 0
+     934: 00 00 60 38  	li 3, 0
+     938: 88 00 00 48  	b 0x9c0 <calls+0x1b0>
+     93c: 00 00 00 60  	nop
+     940: 64 07 c3 7b  	rldicr 3, 30, 0, 61
+     944: d7 14 42 f0  	xxlxor 34, 34, 34
+     948: 84 fc 7f 10  	vmr	3, 31
+     94c: fc ff 63 38  	addi 3, 3, -4
+     950: 82 f0 63 78  	rldicl 3, 3, 62, 2
+     954: 01 00 83 38  	addi 4, 3, 1
+     958: 82 f0 c3 7b  	rldicl 3, 30, 62, 2
+     95c: a6 03 89 7c  	mtctr 4
+     960: 40 10 63 78  	rldicl 3, 3, 2, 1
+     964: 78 eb a4 7f  	mr	4, 29
+     968: 00 00 00 60  	nop
+     96c: 00 00 00 60  	nop
+     970: 00 00 00 60  	nop
+     974: 00 00 00 60  	nop
+     978: 00 00 00 60  	nop
+     97c: 00 00 00 60  	nop
+     980: 98 26 00 7c  	lxvd2x 0, 0, 4
+     984: d7 f4 83 f0  	xxlxor 36, 35, 62
+     988: 80 e8 63 10  	vadduwm 3, 3, 29
+     98c: 10 00 84 38  	addi 4, 4, 16
+     990: 51 02 a0 f0  	xxswapd	37, 0
+     994: 89 20 85 10  	vmuluwm 4, 5, 4
+     998: 80 10 44 10  	vadduwm 2, 4, 2
+     99c: e4 ff 00 42  	bdnz 0x980 <calls+0x170>
+     9a0: 57 12 62 f0  	xxswapd	35, 34
+     9a4: 40 18 3e 7c  	cmpld	30, 3
+     9a8: 80 18 42 10  	vadduwm 2, 2, 3
+     9ac: 93 12 62 f0  	xxspltw 35, 34, 2
+     9b0: 80 18 42 10  	vadduwm 2, 2, 3
+     9b4: 56 12 02 f0  	xxswapd	0, 34
+     9b8: e6 00 04 7c  	mffprwz	4, 0
+     9bc: d4 fe 82 41  	bt	2, 0x890 <calls+0x80>
+     9c0: 64 17 65 78  	sldi 5, 3, 2
+     9c4: 50 f0 c3 7c  	sub	6, 30, 3
+     9c8: 14 2a bd 7c  	add 5, 29, 5
+     9cc: a6 03 c9 7c  	mtctr 6
+     9d0: fc ff a5 38  	addi 5, 5, -4
+     9d4: 00 00 00 60  	nop
+     9d8: 00 00 00 60  	nop
+     9dc: 00 00 00 60  	nop
+     9e0: 04 00 c5 84  	lwzu 6, 4(5)
+     9e4: 03 00 67 68  	xori 7, 3, 3
+     9e8: 01 00 63 38  	addi 3, 3, 1
+     9ec: d6 39 c6 7c  	mullw 6, 6, 7
+     9f0: 14 22 86 7c  	add 4, 6, 4
+     9f4: ec ff 00 42  	bdnz 0x9e0 <calls+0x1d0>
+     9f8: 98 fe ff 4b  	b 0x890 <calls+0x80>
+     9fc: b4 07 7e 7c  	extsw 30, 3
+     a00: 01 00 9e 38  	addi 4, 30, 1
+     a04: 02 00 be 38  	addi 5, 30, 2
+     a08: 78 f3 c3 7f  	mr	3, 30
+     a0c: 01 00 00 48  	bl 0xa0c <calls+0x1fc>
+     a10: 78 1b 7d 7c  	mr	29, 3
+     a14: 78 f3 c3 7f  	mr	3, 30
+     a18: 02 00 80 38  	li 4, 2
+     a1c: 03 00 a0 38  	li 5, 3
+     a20: 01 00 00 48  	bl 0xa20 <calls+0x210>
+     a24: 14 ea 63 7c  	add 3, 3, 29
+     a28: 01 00 00 48  	bl 0xa28 <calls+0x218>
+     a2c: 00 00 00 60  	nop
+     a30: 02 00 7b e8  	lwa 3, 0(27)
+     a34: 1b 03 a0 3c  	lis 5, 795
+     a38: 51 d1 a5 60  	ori 5, 5, 53585
+     a3c: 4d 00 83 1c  	mulli 4, 3, 77
+     a40: 42 9b 63 78  	rldicl 3, 3, 51, 13
+     a44: 0a 11 a5 78  	rldic 5, 5, 34, 4
+     a48: b5 9c a5 64  	oris 5, 5, 40117
+     a4c: 14 22 63 7c  	add 3, 3, 4
+     a50: 69 9c a5 60  	ori 5, 5, 40041
+     a54: 63 6a 80 3c  	lis 4, 27235
+     a58: 80 d9 63 38  	addi 3, 3, -9856
+     a5c: 81 bd 84 60  	ori 4, 4, 48513
+     a60: 12 28 a3 7c  	mulhdu 5, 3, 5
+     a64: 4a 00 84 78  	rldic 4, 4, 32, 1
+     a68: 8e a9 84 64  	oris 4, 4, 43406
+     a6c: 07 f6 84 60  	ori 4, 4, 62983
+     a70: 50 18 c5 7c  	sub	6, 3, 5
+     a74: 12 20 83 7c  	mulhdu 4, 3, 4
+     a78: 42 f8 c6 78  	rldicl 6, 6, 63, 1
+     a7c: 14 2a a6 7c  	add 5, 6, 5
+     a80: 0f 00 c0 3c  	lis 6, 15
+     a84: c2 6c a5 78  	rldicl 5, 5, 45, 19
+     a88: 43 42 c6 60  	ori 6, 6, 16963
+     a8c: 42 d9 84 78  	rldicl 4, 4, 59, 5
+     a90: d2 31 a5 7c  	mulld 5, 5, 6
+     a94: 50 18 65 7c  	sub	3, 3, 5
+     a98: 14 1a 64 7c  	add 3, 4, 3
+     a9c: 01 00 00 48  	bl 0xa9c <calls+0x28c>
+     aa0: 00 00 00 60  	nop
+     aa4: 00 00 7b 80  	lwz 3, 0(27)
+     aa8: 7e 07 64 54  	clrlwi	4, 3, 29
+     aac: 01 00 60 38  	li 3, 1
+     ab0: 02 00 04 28  	cmplwi	4, 2
+     ab4: 58 00 80 41  	bt	0, 0xb0c <calls+0x2fc>
+     ab8: 78 23 83 7c  	mr	3, 4
+     abc: 50 00 82 41  	bt	2, 0xb0c <calls+0x2fc>
+     ac0: ff ff a3 38  	addi 5, 3, -1
+     ac4: 04 00 04 28  	cmplwi	4, 4
+     ac8: d2 19 a5 7c  	mulld 5, 5, 3
+     acc: 3c 00 80 41  	bt	0, 0xb08 <calls+0x2f8>
+     ad0: fe ff c3 38  	addi 6, 3, -2
+     ad4: d2 31 a5 7c  	mulld 5, 5, 6
+     ad8: 30 00 82 41  	bt	2, 0xb08 <calls+0x2f8>
+     adc: fd ff c3 38  	addi 6, 3, -3
+     ae0: 06 00 04 28  	cmplwi	4, 6
+     ae4: d2 31 a5 7c  	mulld 5, 5, 6
+     ae8: 20 00 80 41  	bt	0, 0xb08 <calls+0x2f8>
+     aec: fc ff c3 38  	addi 6, 3, -4
+     af0: 07 00 04 28  	cmplwi	4, 7
+     af4: d2 31 a5 7c  	mulld 5, 5, 6
+     af8: 10 00 82 40  	bf	2, 0xb08 <calls+0x2f8>
+     afc: fb ff 63 38  	addi 3, 3, -5
+     b00: d2 19 65 7c  	mulld 3, 5, 3
+     b04: 08 00 00 48  	b 0xb0c <calls+0x2fc>
+     b08: 78 2b a3 7c  	mr	3, 5
+     b0c: 01 00 00 48  	bl 0xb0c <calls+0x2fc>
+     b10: 00 00 00 60  	nop
+     b14: ff 00 a0 3c  	lis 5, 255
+     b18: 00 00 7b 80  	lwz 3, 0(27)
+     b1c: ff 00 a5 60  	ori 5, 5, 255
+     b20: 38 18 64 54  	slwi 4, 3, 3
+     b24: f4 02 67 7c  	popcntw 7, 3
+     b28: 38 28 65 7c  	and 5, 3, 5
+     b2c: 78 2a 84 7c  	xor 4, 4, 5
+     b30: 00 01 65 60  	ori 5, 3, 256
+     b34: ff ff c5 38  	addi 6, 5, -1
+     b38: ff 00 84 68  	xori 4, 4, 255
+     b3c: 78 28 c5 7c  	andc 5, 6, 5
+     b40: ff 00 84 6c  	xoris 4, 4, 255
+     b44: 00 00 c2 3c  	addis 6, 2, 0
+     b48: f4 02 a5 7c  	popcntw 5, 5
+     b4c: 3e c8 84 54  	rotlwi	4, 4, 25
+     b50: 00 00 66 98  	stb 3, 0(6)
+     b54: 00 00 c6 38  	addi 6, 6, 0
+     b58: 02 00 66 b0  	sth 3, 2(6)
+     b5c: 14 2a a7 7c  	add 5, 7, 5
+     b60: 14 22 85 7c  	add 4, 5, 4
+     b64: 3c 00 84 38  	addi 4, 4, 60
+     b68: 76 07 85 54  	rlwinm 5, 4, 0, 29, 27
+     b6c: b8 1e 84 54  	rlwinm 4, 4, 3, 26, 28
+     b70: 04 00 a6 90  	stw 5, 4(6)
+     b74: 01 00 66 88  	lbz 3, 1(6)
+     b78: 03 00 a6 88  	lbz 5, 3(6)
+     b7c: 14 1a 65 7c  	add 3, 5, 3
+     b80: 00 00 bc 38  	addi 5, 28, 0
+     b84: 08 00 66 98  	stb 3, 8(6)
+     b88: 09 00 66 88  	lbz 3, 9(6)
+     b8c: 80 00 c1 eb  	ld 30, 128(1)
+     b90: 78 00 a1 eb  	ld 29, 120(1)
+     b94: 70 00 81 eb  	ld 28, 112(1)
+     b98: 68 00 61 eb  	ld 27, 104(1)
+     b9c: 64 17 63 78  	sldi 3, 3, 2
+     ba0: 2a 21 65 7c  	stdx 3, 5, 4
+     ba4: 50 00 60 38  	li 3, 80
+     ba8: 99 1e e1 7f  	lxvd2x 63, 1, 3
+     bac: 40 00 60 38  	li 3, 64
+     bb0: 99 1e c1 7f  	lxvd2x 62, 1, 3
+     bb4: 30 00 60 38  	li 3, 48
+     bb8: 99 1e a1 7f  	lxvd2x 61, 1, 3
+     bbc: 90 00 21 38  	addi 1, 1, 144
+     bc0: 10 00 01 e8  	ld 0, 16(1)
+     bc4: a6 03 08 7c  	mtlr 0
+     bc8: 20 00 80 4e  	blr
+		...

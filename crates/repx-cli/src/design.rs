@@ -4,13 +4,14 @@
 //! `repx` binary is self-contained. Color is disabled automatically when
 //! `NO_COLOR` is set or stdout is not a TTY, keeping piped output clean.
 
-use std::collections::HashMap;
+use crate::palettes::{Palette, Rgb};
+use crate::settings;
 use std::io::{IsTerminal, Write};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 const BANNER: &str = include_str!("../../../designs-assets/banner.txt");
 const SPINNER: &str = include_str!("../../../designs-assets/spinner.txt");
-const PALETTE: &str = include_str!("../../../designs-assets/palette.txt");
 
 /// Whether ANSI color should be emitted to stdout right now.
 pub fn color_enabled() -> bool {
@@ -20,19 +21,66 @@ pub fn color_enabled() -> bool {
     std::io::stdout().is_terminal()
 }
 
-/// Parse `palette.txt` into name -> SGR code.
-fn palette() -> HashMap<&'static str, &'static str> {
-    let mut m = HashMap::new();
-    for line in PALETTE.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if let Some((name, code)) = line.split_once('=') {
-            m.insert(name.trim(), code.trim());
-        }
+/// Whether the terminal says it can show any colour.
+fn truecolor() -> bool {
+    std::env::var("COLORTERM").is_ok_and(|c| c.contains("truecolor") || c.contains("24bit"))
+}
+
+/// The parameters that select a foreground (38) or background (48) colour,
+/// as the nearest of 256 where that is all the terminal has.
+pub fn sgr(layer: u8, (r, g, b): Rgb) -> String {
+    if truecolor() {
+        return format!("{layer};2;{r};{g};{b}");
     }
-    m
+    let cube = |v: u8| {
+        if v < 48 {
+            0
+        } else if v < 115 {
+            1
+        } else {
+            (v as u16 - 35) / 40
+        }
+    };
+    let level = |i: u16| if i == 0 { 0 } else { 55 + i as i32 * 40 };
+    let c = [r, g, b].map(cube);
+    let far = |x: [i32; 3]| -> i32 {
+        x.iter()
+            .zip([r, g, b])
+            .map(|(a, b)| (a - b as i32).pow(2))
+            .sum()
+    };
+    let grey = ((r as u16 + g as u16 + b as u16) / 3).saturating_sub(3) / 10;
+    let grey = grey.min(23);
+    let n = if far([8 + grey as i32 * 10; 3]) < far(c.map(level)) {
+        232 + grey
+    } else {
+        16 + 36 * c[0] + 6 * c[1] + c[2]
+    };
+    format!("{layer};5;{n}")
+}
+
+/// `text` in an exact colour, when colour is on.
+pub fn color(c: Rgb, text: &str) -> String {
+    if color_enabled() {
+        format!("\x1b[{}m{text}\x1b[0m", sgr(38, c))
+    } else {
+        text.to_string()
+    }
+}
+
+/// What the names used around the CLI mean in the chosen theme.
+fn named(name: &str) -> Option<Rgb> {
+    static NOW: OnceLock<&'static Palette> = OnceLock::new();
+    let p = NOW.get_or_init(settings::palette);
+    Some(match name {
+        "accent" => p.accent,
+        "accent2" => p.call,
+        "ok" => p.second,
+        "warn" => p.jump,
+        "err" => p.ret,
+        "muted" => p.dim,
+        _ => return None,
+    })
 }
 
 /// Wrap `text` in the palette color named `name`, honoring `color_enabled()`.
@@ -40,11 +88,7 @@ pub fn paint(name: &str, text: &str) -> String {
     if !color_enabled() {
         return text.to_string();
     }
-    let pal = palette();
-    match pal.get(name) {
-        Some(code) => format!("\x1b[{code}m{text}\x1b[0m"),
-        None => text.to_string(),
-    }
+    named(name).map_or_else(|| text.to_string(), |c| color(c, text))
 }
 
 /// Print the banner, colorized when possible.
@@ -147,8 +191,8 @@ pub fn paint_err(name: &str, text: &str) -> String {
     if std::env::var_os("NO_COLOR").is_some() || !std::io::stderr().is_terminal() {
         return text.to_string();
     }
-    match palette().get(name) {
-        Some(code) => format!("\x1b[{code}m{text}\x1b[0m"),
+    match named(name) {
+        Some(c) => format!("\x1b[{}m{text}\x1b[0m", sgr(38, c)),
         None => text.to_string(),
     }
 }

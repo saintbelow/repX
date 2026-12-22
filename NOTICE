@@ -1,0 +1,9 @@
+repX
+Copyright (c) Rishi Saha. Licensed under the MIT License (see LICENSE).
+
+This product includes software developed at National Security Agency
+(https://www.nsa.gov): the Ghidra SLEIGH processor specifications in
+third_party/ghidra/Processors/ (the *.slaspec, *.sinc, *.ldefs, *.pspec and
+*.cspec files listed in third_party/ghidra/README.md), from Ghidra release
+Ghidra_12.2_build, licensed under the Apache License, Version 2.0. See
+third_party/ghidra/LICENSE and third_party/ghidra/NOTICE.

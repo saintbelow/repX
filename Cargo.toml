@@ -4,12 +4,12 @@ members = [
     "crates/repx-asm",
     "crates/repx-core",
     "crates/trnx-node",
+    "crates/repx-debug",
     "crates/repx-assist",
-    "crates/remx",
     "crates/repx-cli",
     "crates/repx-wasm",
 ]
-# The native toolchain (asm/core/trnx/assist/remx/cli) stays zero-dependency and builds
+# The native toolchain (asm/core/trnx/assist/cli) stays zero-dependency and builds
 # offline. repx-wasm is the only crate that pulls third-party deps
 # (wasm-bindgen/serde), so it is intentionally excluded from the default set —
 # a bare `cargo build`/`cargo test` never touches it. Build it explicitly with
@@ -18,18 +18,29 @@ default-members = [
     "crates/repx-asm",
     "crates/repx-core",
     "crates/trnx-node",
+    "crates/repx-debug",
     "crates/repx-assist",
-    "crates/remx",
     "crates/repx-cli",
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 authors = ["Rishi Saha"]
 repository = "https://github.com/saintbelow/repX"
 rust-version = "1.80"
+
+# Tests analyze whole binaries, repX's own included.
+[profile.dev]
+opt-level = 1
+
+# repx-core's build script compiles the vendored SLEIGH specifications.
+[profile.dev.build-override]
+opt-level = 2
+
+[profile.release.build-override]
+opt-level = 2
 
 [profile.release]
 opt-level = 3

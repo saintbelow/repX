@@ -51,6 +51,124 @@ jobs:
       - run: cargo test
       - run: cargo run -p repx-cli -- version
 
+  decompiler:
+    name: decompiler output still computes the same thing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: cargo build --release -p repx-cli
+      - run: python3 tools/decompile_check.py
+      - run: cargo build --release -p repx-core --example emulate_check
+      - run: python3 tools/emulate_check.py
+
+  live-debugging:
+    name: live debugging against the real CPU (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gdbserver
+      - run: cc -O2 -w -o audit tools/audit.c
+      - name: The debug server answers
+        env: { REPX_TRACE: "1" }
+        run: cargo run --release -p repx-debug --example audit -- ./audit 2
+      - run: cargo run --release -p repx-debug --example audit -- ./audit 3000
+      - run: cargo run --release -p repx-debug --example audit -- ./audit 3000 5
+      # debugger: breakpoints of every kind, signals, threads, memory, attaching
+      - run: cargo run --release -p repx-debug --example audit -- ./audit features
+
+  live-debugging-windows:
+    name: live debugging on Windows, through its own debugging interface
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The debugger against this test binary, started again as the program:
+      # breakpoints, steps, debug registers, exceptions, memory, handles,
+      # SEH, hiding, attaching and detaching.
+      - run: cargo test -p repx-debug --lib windows -- --nocapture
+      - run: clang -O2 -w -o audit.exe tools/audit.c
+      - run: cargo run --release -p repx-debug --example audit -- ./audit.exe 2
+      - run: cargo run --release -p repx-debug --example audit -- ./audit.exe 3000
+      - run: cargo run --release -p repx-debug --example audit -- ./audit.exe 3000 5
+
+  live-debugging-windows-32:
+    name: live debugging of a 32-bit program on 64-bit Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # WOW64: registers from WOW64_CONTEXT, and the SEH chain from FS:[0].
+      - run: clang --target=i686-pc-windows-msvc -O2 -w -o audit32.exe tools/audit.c
+      - run: cargo run --release -p repx-debug --example audit -- ./audit32.exe 2
+      - run: cargo run --release -p repx-debug --example audit -- ./audit32.exe 1000 3
+
+  nix:
+    name: nix build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      - run: nix build --print-build-logs && ./result/bin/repx version
+
+  gui:
+    name: workspace in a real browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo build -p repx-cli
+      # Chrome comes with the runner; every scenario must pass with no error
+      # in the page's console.
+      - run: REPX_BIN=target/debug/repx node tools/gui_check.mjs
+
+  desktop:
+    name: desktop window (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p repx-cli
+      # The workspace must start in repx app's own window: AppKit and WebKit on
+      # macOS, Chrome in app mode on Linux (on a virtual display).
+      - if: runner.os == 'macOS'
+        run: |
+          target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+          target/debug/repx app --bundle out && codesign --verify out/repX.app && plutil -lint out/repX.app/Contents/Info.plist
+      - if: runner.os == 'Linux'
+        run: REPX_BROWSER="$(command -v google-chrome)" xvfb-run -a target/debug/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+
+  scripts:
+    name: site, GUI and npm scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: for f in site/*.js site/atlas/*.js crates/repx-cli/gui/*.js npm/*.mjs npm/repx/bin/*.js; do node --check "$f"; done
+      - run: cd tools && python3 -m unittest test_atlas
+      - run: python3 tools/design.py --check
+      - run: python3 tools/check_docs.py
+      - run: sh -n packaging/install.sh && shellcheck packaging/install.sh
+
   msrv:
     name: msrv (1.80)
     runs-on: ubuntu-latest

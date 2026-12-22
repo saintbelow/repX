@@ -14,6 +14,7 @@ use crate::arch::{Arch, Endianness, WordSize};
 use crate::format::{self, Format};
 use core::fmt;
 
+pub mod coff;
 pub mod elf;
 pub mod macho;
 pub mod pe;
@@ -129,6 +130,15 @@ pub struct Program {
     /// Dynamic library dependencies (ELF `DT_NEEDED`, Mach-O `LC_LOAD_DYLIB`,
     /// PE import DLLs).
     pub libraries: Vec<String>,
+    /// File offset the image starts at (non-zero for a fat Mach-O slice).
+    pub file_base: u64,
+    /// Function starts the format itself records: Mach-O
+    /// `LC_FUNCTION_STARTS`, ELF `.eh_frame_hdr`, PE `.pdata` and TLS
+    /// callbacks. Virtual addresses; survives symbol stripping.
+    pub starts: Vec<u64>,
+    /// Import slots and stubs: virtual address -> imported name (GOT, IAT,
+    /// Mach-O symbol pointers and stubs).
+    pub slots: Vec<(u64, String)>,
     /// Heuristics used, caveats, and reasons a field is missing.
     pub notes: Vec<String>,
 }
@@ -148,6 +158,9 @@ impl Program {
             sections: Vec::new(),
             symbols: Vec::new(),
             libraries: Vec::new(),
+            file_base: 0,
+            starts: Vec::new(),
+            slots: Vec::new(),
             notes: Vec::new(),
         }
     }
@@ -196,6 +209,7 @@ pub fn parse(bytes: &[u8]) -> Option<Program> {
         Format::MachO => macho::parse_thin(bytes, 0),
         Format::MachOFat => macho::parse_fat_preferred(bytes),
         Format::Pe => pe::parse(bytes, &det),
+        Format::Coff => coff::parse(bytes, &det),
         Format::Wasm => crate::wasm::to_program(bytes),
         _ => None,
     }

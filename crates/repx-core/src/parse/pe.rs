@@ -5,13 +5,15 @@
 //! permissions), and the import directory for linked DLLs. RVAs are mapped to
 //! file offsets through the section table. Header-only and bounds-checked.
 
-use super::{Perms, Program, Section};
+use super::{Perms, Program, Section, SymKind, Symbol};
 use crate::arch::Endianness::Little;
 use crate::format::Detection;
 use crate::read::{cstr_at, fixed_name, u16_at, u32_at, u64_at};
 
 const DIR_IMPORT: usize = 1; // DataDirectory index of the import table
 const MAX_IMPORTS: usize = 4096;
+const MAX_THUNKS: usize = 65_536;
+const MAX_FUNCS: usize = 500_000;
 
 pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
     let mut p = Program::from_detection(det);
@@ -62,6 +64,29 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
         if import_rva != 0 {
             parse_imports(b, &mut p, import_rva, sect_base, num_sections);
         }
+    }
+    let dir = |i: usize| -> Option<(u32, u32)> {
+        if i >= num_dirs {
+            return None;
+        }
+        let (rva, size) = (
+            u32_at(b, dirs_off + i * 8, Little)?,
+            u32_at(b, dirs_off + i * 8 + 4, Little)?,
+        );
+        (rva != 0).then_some((rva, size))
+    };
+    let at = |rva: u32| rva_to_off(b, rva as u64, sect_base, num_sections);
+    if let Some((rva, size)) = dir(0) {
+        parse_exports(b, &mut p, rva, size, &at);
+    }
+    if let Some((rva, _)) = dir(13) {
+        parse_delay_imports(b, &mut p, rva, &at);
+    }
+    if let Some((rva, size)) = dir(3) {
+        parse_pdata(b, &mut p, rva, size, &at);
+    }
+    if let Some((rva, _)) = dir(9) {
+        tls_callbacks(b, &mut p, rva, pe32plus, &at);
     }
 
     if u32_at(b, coff + 8, Little).unwrap_or(0) != 0 {
@@ -122,14 +147,217 @@ fn parse_imports(b: &[u8], p: &mut Program, import_rva: u32, sect_base: usize, n
         if name_rva == 0 && first_thunk == 0 {
             break;
         }
-        if let Some(noff) = rva_to_off(b, name_rva as u64, sect_base, n) {
-            if let Some(name) = cstr_at(b, noff) {
-                if !name.is_empty() {
-                    p.libraries.push(name);
-                }
-            }
+        let dll = rva_to_off(b, name_rva as u64, sect_base, n)
+            .and_then(|o| cstr_at(b, o))
+            .filter(|s| !s.is_empty());
+        if let Some(name) = &dll {
+            p.libraries.push(name.clone());
+        }
+        // The lookup table keeps names after binding; fall back to the IAT.
+        let iat = u32_at(b, desc_off + 16, Little).unwrap_or(0);
+        let names = if first_thunk != 0 { first_thunk } else { iat };
+        let wide = p.word_size == crate::arch::WordSize::Bits64;
+        let step = if wide { 8u64 } else { 4 };
+        for k in 0..MAX_THUNKS as u64 {
+            let Some(o) = rva_to_off(b, names as u64 + k * step, sect_base, n) else {
+                break;
+            };
+            let v = if wide {
+                u64_at(b, o, Little)
+            } else {
+                u32_at(b, o, Little).map(u64::from)
+            };
+            let Some(v) = v.filter(|&v| v != 0) else {
+                break;
+            };
+            let by_ordinal = v >> (step * 8 - 1) == 1;
+            let name = if by_ordinal {
+                Some(format!("{}#{}", dll.as_deref().unwrap_or("?"), v & 0xffff))
+            } else {
+                rva_to_off(b, v & 0x7fff_ffff, sect_base, n)
+                    .and_then(|o| cstr_at(b, o + 2))
+                    .filter(|s| !s.is_empty())
+            };
+            let Some(name) = name else { continue };
+            let slot = p
+                .image_base
+                .unwrap_or(0)
+                .wrapping_add(iat as u64 + k * step);
+            p.slots.push((slot, name.clone()));
+            p.symbols.push(Symbol {
+                name,
+                value: slot,
+                size: 0,
+                kind: SymKind::Function,
+                global: true,
+                defined: false,
+                lib_ordinal: None,
+            });
         }
         idx += 1;
+    }
+}
+
+type RvaMap<'a> = &'a dyn Fn(u32) -> Option<usize>;
+
+/// Delay-load imports: their address-table slots are called through like
+/// any import's, once the helper has filled them.
+fn parse_delay_imports(b: &[u8], p: &mut Program, rva: u32, at: RvaMap) {
+    let base = p.image_base.unwrap_or(0);
+    let wide = p.word_size == crate::arch::WordSize::Bits64;
+    let step = if wide { 8u32 } else { 4 };
+    for i in 0..1024u32 {
+        let Some(d) = at(rva.wrapping_add(i * 32)) else {
+            break;
+        };
+        let f = |k: usize| u32_at(b, d + 4 * k, Little).unwrap_or(0);
+        let attrs = f(0);
+        if (0..8).all(|k| f(k) == 0) {
+            break;
+        }
+        // Old descriptors hold addresses, not RVAs.
+        let fix = |v: u32| {
+            if attrs & 1 != 0 || v == 0 {
+                v
+            } else {
+                (v as u64).wrapping_sub(base) as u32
+            }
+        };
+        let Some(dll) = at(fix(f(1))).and_then(|o| cstr_at(b, o)) else {
+            continue;
+        };
+        p.libraries.push(dll.clone());
+        let (iat, names) = (fix(f(3)), fix(f(4)));
+        for k in 0..MAX_THUNKS as u32 {
+            let Some(o) = at(names.wrapping_add(k * step)) else {
+                break;
+            };
+            let v = if wide {
+                u64_at(b, o, Little)
+            } else {
+                u32_at(b, o, Little).map(u64::from)
+            };
+            let Some(v) = v.filter(|&v| v != 0) else {
+                break;
+            };
+            let name = if v >> (step * 8 - 1) == 1 {
+                format!("{dll}#{}", v & 0xffff)
+            } else {
+                match at(fix(v as u32 & 0x7fff_ffff)).and_then(|o| cstr_at(b, o + 2)) {
+                    Some(n) if !n.is_empty() => n,
+                    _ => continue,
+                }
+            };
+            let slot = base.wrapping_add(iat as u64 + (k * step) as u64);
+            p.slots.push((slot, name.clone()));
+            p.symbols.push(Symbol {
+                name,
+                value: slot,
+                size: 0,
+                kind: SymKind::Function,
+                global: true,
+                defined: false,
+                lib_ordinal: None,
+            });
+        }
+    }
+}
+
+fn parse_exports(b: &[u8], p: &mut Program, rva: u32, size: u32, at: RvaMap) {
+    let Some(d) = at(rva) else { return };
+    let field = |o: usize| u32_at(b, d + o, Little).unwrap_or(0);
+    let (n_funcs, n_names) = (field(20), field(24));
+    let (Some(funcs), Some(names), Some(ords)) = (at(field(28)), at(field(32)), at(field(36)))
+    else {
+        return;
+    };
+    let base = p.image_base.unwrap_or(0);
+    for i in 0..(n_names as usize).min(MAX_THUNKS) {
+        let name = u32_at(b, names + i * 4, Little)
+            .and_then(at)
+            .and_then(|o| cstr_at(b, o));
+        let (Some(name), Some(ord)) = (name, u16_at(b, ords + i * 2, Little)) else {
+            break;
+        };
+        if ord as u32 >= n_funcs {
+            continue;
+        }
+        let Some(f) = u32_at(b, funcs + ord as usize * 4, Little) else {
+            break;
+        };
+        // An address inside the export directory is a forwarder string.
+        if f == 0 || (f >= rva && f < rva.saturating_add(size)) {
+            continue;
+        }
+        let code = p
+            .sections
+            .iter()
+            .any(|s| s.perms.x && (f as u64) >= s.addr && (f as u64) < s.addr + s.size);
+        p.symbols.push(Symbol {
+            name,
+            value: base.wrapping_add(f as u64),
+            size: 0,
+            kind: if code {
+                SymKind::Function
+            } else {
+                SymKind::Object
+            },
+            global: true,
+            defined: true,
+            lib_ordinal: None,
+        });
+    }
+}
+
+/// The exception directory lists every non-leaf function on x64 and ARM64.
+fn parse_pdata(b: &[u8], p: &mut Program, rva: u32, size: u32, at: RvaMap) {
+    let x64 = p.arch == crate::arch::Arch::X86_64;
+    let stride = match p.arch {
+        crate::arch::Arch::X86_64 => 12,
+        crate::arch::Arch::AArch64 => 8,
+        _ => return,
+    };
+    let Some(off) = at(rva) else { return };
+    let base = p.image_base.unwrap_or(0);
+    for i in 0..(size as usize / stride).min(MAX_FUNCS) {
+        let Some(begin) = u32_at(b, off + i * stride, Little).filter(|&v| v != 0) else {
+            break;
+        };
+        // UNW_FLAG_CHAININFO marks a fragment of another function.
+        let chained = x64
+            && u32_at(b, off + i * stride + 8, Little)
+                .and_then(at)
+                .and_then(|u| b.get(u))
+                .is_some_and(|v| v >> 3 & 4 != 0);
+        if !chained {
+            p.starts.push(base.wrapping_add(begin as u64));
+        }
+    }
+}
+
+/// TLS callbacks run before the entry point, which is why malware likes them.
+fn tls_callbacks(b: &[u8], p: &mut Program, rva: u32, wide: bool, at: RvaMap) {
+    let base = p.image_base.unwrap_or(0);
+    let ptr = |o: usize| {
+        if wide {
+            u64_at(b, o, Little)
+        } else {
+            u32_at(b, o, Little).map(u64::from)
+        }
+    };
+    let step = if wide { 8 } else { 4 };
+    let list = at(rva)
+        .and_then(|d| ptr(d + 3 * step))
+        .and_then(|va| at(u32::try_from(va.checked_sub(base)?).ok()?));
+    let Some(list) = list else { return };
+    let mut n = 0;
+    while let Some(cb) = ptr(list + n * step).filter(|&v| v != 0 && n < 64) {
+        p.starts.push(cb);
+        n += 1;
+    }
+    if n > 0 {
+        p.notes
+            .push(format!("{n} TLS callback(s) run before the entry point"));
     }
 }
 

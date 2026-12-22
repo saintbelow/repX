@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" data-theme="crt" data-palette="crt/phosphor">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <title>Design · repX</title>
+  <meta name="description" content="repX's design system: three themes, eighteen palettes, one icon set, and how everything moves.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='5' fill='%230e1013'/%3E%3Cpath d='M6 6l16 16' stroke='%237d9dff' stroke-width='4'/%3E%3Cpath d='M22 6L6 22' stroke='%233ddc97' stroke-width='4' stroke-dasharray='8.3 6'/%3E%3C/svg%3E">
+  <script src="../early.js"></script>
+  <link rel="stylesheet" href="../themes.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="brochure.css">
+  <script type="module" src="brochure.js"></script>
+</head>
+<body>
+  <a class="skip" href="#palettes">Skip to the palettes</a>
+  <header class="menubar">
+    <a class="brand" href="../index.html" aria-label="repX home"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="m1" d="M5 5l18 18"/><path class="m2" d="M23 5l-6.2 6.2M11.2 16.8L5 23"/></svg>repX</a>
+    <nav id="sections" aria-label="Sections">
+      <a href="#palettes"><svg class="ic" data-ic="theme" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3zM7.2 12h.01M9 7.7h.01M14 6.9h.01"/></svg>Palettes</a>
+      <a href="#icons"><svg class="ic" data-ic="map" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/><path d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM11 7.8 6 16.2M13 7.8l5 8.4M7 18h10"/></svg>Icons</a>
+      <a href="#sounds"><svg class="ic" data-ic="sound" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>Sounds</a>
+      <a href="#motion"><svg class="ic" data-ic="liquid" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5.8 13c2-1.5 4 1.5 6.2 0s4.2-1.5 6.3.2a6.5 6.5 0 1 1-12.5-.2z"/><path d="M12 3c4 4.8 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 7.8 12 3zM9 14.8a3 3 0 0 0 3 3"/></svg>Motion</a>
+      <a href="#parts"><svg class="ic" data-ic="options" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 4.5h4v5h-4zM6 14.5h4v5H6z"/><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5h4v5h-4zM6 14.5h4v5H6z"/></svg>Parts</a>
+      <a href="#type"><svg class="ic" data-ic="read" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 3h6a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-6z"/><path d="M4 6h5M4 12h5M4 18h3M12 3v18M15 6h5M15 12h3M15 18h5"/></svg>Type</a>
+    </nav>
+    <button id="themes" class="rx-key" type="button" aria-haspopup="dialog"><svg class="ic" data-ic="theme" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3zM7.2 12h.01M9 7.7h.01M14 6.9h.01"/></svg>Theme</button>
+  </header>
+
+  <main id="top">
+    <canvas id="hero-fluid" class="rx-fluid" aria-hidden="true"></canvas>
+    <section class="cover">
+      <svg class="cover-mark" viewBox="0 0 28 28" aria-hidden="true"><path class="m1" d="M5 5l18 18"/><path class="m2" d="M23 5l-6.2 6.2M11.2 16.8L5 23"/></svg>
+      <h1>One tool, three materials</h1>
+      <p class="lede">The workspace, the terminal and this site are drawn from the same set of parts. Pick a palette below and the whole page becomes it.</p>
+      <div id="materials" class="materials"></div>
+    </section>
+
+    <section id="palettes" class="sheet">
+      <h2><svg class="ic" data-ic="theme" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3zM7.2 12h.01M9 7.7h.01M14 6.9h.01"/></svg>Palettes</h2>
+      <p class="win-sub">Every colour has a job, and the job is the same in all eighteen: a call is a call whichever palette you use. Text has a contrast of at least 7:1 and everything else you read at least 4.5:1.</p>
+      <div id="palette-list"></div>
+    </section>
+
+    <section id="icons" class="sheet">
+      <h2><svg class="ic" data-ic="map" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/><path d="M12 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM5 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM19 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM11 7.8 6 16.2M13 7.8l5 8.4M7 18h10"/></svg>Icons</h2>
+      <p class="win-sub">Drawn for repX on a 24-unit grid, in two tones. Each theme sets the line: round for Modern, square for CRT, fine for Analog. Select one to copy it as SVG.</p>
+      <label class="field"><svg class="ic" data-ic="search" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13z"/><path d="M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM20 20l-4.8-4.8"/></svg><input id="icon-find" type="search" placeholder="Find an icon" aria-label="Find an icon" autocomplete="off" spellcheck="false"></label>
+      <div id="icon-list"></div>
+    </section>
+
+    <section id="sounds" class="sheet">
+      <h2><svg class="ic" data-ic="sound" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>Sounds</h2>
+      <p class="win-sub">Every sound repX makes, for every theme. Nothing is recorded: the browser makes each one from a few numbers in <code>design/sounds.json</code> as it plays. CRT and Analog start with sound on, Modern starts quiet, and the speaker in the menu bar mutes. Press a theme to hear its version.</p>
+      <div id="sound-list"></div>
+    </section>
+
+    <section id="motion" class="sheet">
+      <h2><svg class="ic" data-ic="liquid" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5.8 13c2-1.5 4 1.5 6.2 0s4.2-1.5 6.3.2a6.5 6.5 0 1 1-12.5-.2z"/><path d="M12 3c4 4.8 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 7.8 12 3zM9 14.8a3 3 0 0 0 3 3"/></svg>Motion</h2>
+      <p class="win-sub">Things move like liquid: they stretch toward where they are going and settle on a spring. The work happens first and the movement follows, so nothing waits for it. If your system asks for less motion, everything simply appears.</p>
+      <div id="springs" class="springs"></div>
+      <div class="demos">
+        <div class="demo rx-lit"><h3>Pour</h3><p>A popup comes out of what opened it.</p><button id="demo-pour" class="key" type="button"><svg class="ic" data-ic="liquid" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M5.8 13c2-1.5 4 1.5 6.2 0s4.2-1.5 6.3.2a6.5 6.5 0 1 1-12.5-.2z"/><path d="M12 3c4 4.8 6.5 8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 11 8 7.8 12 3zM9 14.8a3 3 0 0 0 3 3"/></svg>Pour a popup</button></div>
+        <div class="demo rx-lit"><h3>Flow</h3><p>A marker stretches to the next choice.</p><div id="demo-tabs" class="tabs" role="group" aria-label="Example"><button type="button" aria-pressed="true">Read</button><button type="button" aria-pressed="false">Graph</button><button type="button" aria-pressed="false">Bytes</button><button type="button" aria-pressed="false">Debug</button></div></div>
+        <div class="demo rx-lit"><h3>Run</h3><p>The program's place glides between instructions.</p><div id="demo-run"></div></div>
+        <div class="demo rx-lit"><h3>Rise</h3><p>A notice says what happened, and can undo it.</p><button id="demo-toast" class="key ghost" type="button"><svg class="ic" data-ic="info" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.5M12 7.6h.01"/></svg>Show a notice</button></div>
+        <div class="demo rx-lit"><h3>Menu</h3><p>Right-click here, or press the button.</p><button id="demo-menu" class="key ghost" type="button"><svg class="ic" data-ic="more" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>Open the menu</button></div>
+        <div class="demo rx-lit"><h3>Ink</h3><p>A new palette spreads from where you chose it.</p><button id="demo-ink" class="key ghost" type="button"><svg class="ic" data-ic="theme" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3z"/><path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2.1 0-1.5-1.2-1.8-1.2-3 0-1.1.9-1.9 2-1.9h2.4A3.6 3.6 0 0 0 21 10.4C21 6.3 17 3 12 3zM7.2 12h.01M9 7.7h.01M14 6.9h.01"/></svg>Next palette</button></div>
+      </div>
+    </section>
+
+    <section id="parts" class="sheet">
+      <h2><svg class="ic" data-ic="options" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 4.5h4v5h-4zM6 14.5h4v5H6z"/><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5h4v5h-4zM6 14.5h4v5H6z"/></svg>Parts</h2>
+      <div class="parts">
+        <div><h3>Keys</h3><p class="line"><button class="rx-key primary" type="button"><svg class="ic" data-ic="go" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M7 4.5v15L19 12z"/><path d="M7 4.5v15L19 12z"/></svg>Continue</button> <button class="rx-key" type="button"><svg class="ic" data-ic="over" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M10.2 18a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 0 0-3.6 0"/><path d="M4 13a8 8 0 0 1 14.8-4.2M19.5 3.5v5.8h-5.8M10.2 18a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 0 0-3.6 0"/></svg>Over</button> <button class="rx-key" type="button" disabled><svg class="ic" data-ic="pause" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M6.5 5h3.5v14H6.5zM14 5h3.5v14H14z"/><path d="M6.5 5h3.5v14H6.5zM14 5h3.5v14H14z"/></svg>Pause</button></p></div>
+        <div><h3>Lamps</h3><p class="line"><span><i class="rx-lamp" data-on="go"></i> running</span> <span><i class="rx-lamp" data-on="stop"></i> stopped</span> <span><i class="rx-lamp" data-on="end"></i> ended</span></p></div>
+        <div><h3>Gauges</h3><p class="line" id="gauges"></p></div>
+        <div><h3>Fields</h3><p class="line"><input class="rx-field" value="0x400190" aria-label="Example field" spellcheck="false"> <kbd>F9</kbd> <kbd>Ctrl K</kbd></p></div>
+      </div>
+    </section>
+
+    <section id="type" class="sheet">
+      <h2><svg class="ic" data-ic="read" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M14 3h6a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-6z"/><path d="M4 6h5M4 12h5M4 18h3M12 3v18M15 6h5M15 12h3M15 18h5"/></svg>Type</h2>
+      <p class="win-sub">Type comes from your system, so nothing is downloaded. Code is always set in a monospaced face; each theme chooses its own voice for everything else.</p>
+      <div class="specimen"><p class="type-display">Reverse engineering</p><p class="type-ui">Open a program and read its code as assembly or C.</p><p class="type-mono"><span class="t-b">call</span> hash_name <span class="t-d">; 0x400000</span></p></div>
+    </section>
+  </main>
+  <footer class="statusbar" aria-label="Status"><span id="now"></span><span class="sb-keys">design/tokens.json · design/icons.json · tools/design.py</span></footer>
+</body>
+</html>

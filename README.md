@@ -1,249 +1,320 @@
-<!-- designs-assets/banner.txt is the canonical ASCII logo; keep in sync -->
-```
-   ██████╗ ███████╗██████╗ ██╗  ██╗
-   ██╔══██╗██╔════╝██╔══██╗╚██╗██╔╝
-   ██████╔╝█████╗  ██████╔╝ ╚███╔╝
-   ██╔══██╗██╔══╝  ██╔═══╝  ██╔██╗
-   ██║  ██║███████╗██║     ██╔╝ ██╗
-   ╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝  ╚═╝
-```
+<div align="center">
 
-# repX — an open, AI-assisted reverse-engineering toolkit
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/banner-light.svg">
+  <img alt="repX: reverse engineering, end to end, on your own machine"
+       src="docs/media/banner-dark.svg">
+</picture>
 
-**Author:** Rishi Saha · **License:** MIT · **Status:** `v0.1` foundation (this repo)
+**A disassembler, a decompiler, a debugger that steps both ways, and every structure of the
+files you open, in one Rust binary with no third-party dependencies.**
+The workspace docks, toolbars and keys work the way IDA, Ghidra and x64dbg do.
 
-repX is an open-source reverse-engineering and binary-analysis framework. The
-long-term vision is a multi-architecture toolkit with a high-density IR graph, a
-native **assembly ↔ Rust** runtime pipeline, static and dynamic analysis, and an
-optional local AI assistant driven by prompts (and eventually voice). `repX` is
-the **mainframe**; `trnX` is the interconnected **node network** that shares work
-and a growing analysis library across machines (workstations, Raspberry Pis,
-cloud runners).
+[![CI](https://github.com/saintbelow/repX/actions/workflows/ci.yml/badge.svg)](https://github.com/saintbelow/repX/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-7d9dff)](LICENSE)
+[![Dependencies: none](https://img.shields.io/badge/dependencies-none-3ddc97)](Cargo.toml)
+[![Features](https://img.shields.io/badge/features-820%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
+[![CPUs](https://img.shields.io/badge/CPUs-51-3ddc97)](#what-it-reads)
+[![Platforms](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)](#install)
 
-This repository is the **honest foundation** — not the finished product. It
-already builds and runs real code. See the [Reality check](#reality-check) below
-so nobody is misled about what exists today versus what is a research goal.
+[See it work](#see-it-work) · [Install](#install) · [Start here](#start-here) ·
+[The workspace](#the-workspace) · [What it reads](#what-it-reads) ·
+[What it does](#what-it-does) · [How it is checked](#how-it-is-checked) ·
+[Docs](#documentation)
 
----
+</div>
 
-## What works right now
+## See it work
 
-- **remX — repX's own model engine** (`crates/remx`, `repx ask` / `chat` /
-  `serve`) — a from-scratch, dependency-free Rust inference engine that runs
-  open-weight GGUF models inside repX: memory-mapped loading, quantized
-  integer kernels (AArch64 `sdot` in inline asm, NEON, wasm SIMD), byte-level
-  BPE, grouped-query attention, RoPE, and mixture-of-experts routing. It runs
-  Llama, Qwen2/3 and Qwen3-MoE models from `~/.repx/models` or Ollama's store
-  with no server and no network, from a 0.6B model in a browser tab up to
-  Qwen3-Coder-30B-A3B on a laptop. Verified token-for-token against Ollama
-  (240/240 greedy tokens in precise mode on the 30B MoE). It doesn't train
-  models; it **grows** through memory the analyst approves (`repx remember`,
-  `--save`), recalled into later prompts and exportable as fine-tuning data.
-  Details, tiers, speeds and the serve API: [`docs/REMX.md`](docs/REMX.md).
-- **Identification + playbook** (`repx id`, `repx-core::ident`) — the "what is
-  this, and where do I start?" pass, in one static scan:
-  - **toolchain/runtime**: Go (with version), Rust (rustc commit), C++,
-    Swift/Objective-C, .NET, Java/DEX, PyInstaller, Electron, Node SEA/pkg,
-    Nim, Delphi, AutoIt, kernel modules, and compilers from their embedded
-    banners (GCC, clang, MSVC Rich header);
-  - **packers & installers** (UPX, MPRESS, ASPack, PECompact, NSIS, Inno Setup,
-    and commercial protectors — flagged only);
-  - **library versions** (OpenSSL/LibreSSL/BoringSSL, zlib, libcurl, libpng,
-    Lua…) for vulnerability lookups;
-  - **crypto constant tables** (AES, SHA-1/2, MD5, CRC-32, ChaCha/Salsa,
-    Blowfish, Base64) to cross-reference into crypto code;
-  - **embedded files**, binwalk-style: executables, archives and compressed
-    streams, images, certificates/PEM, filesystems, device trees — validated
-    *past* the magic (chunk chains walked, xz header CRCs checked) because every
-    decoder carries its format's magic as a constant. Certificates inside a
-    Mach-O code signature are labeled as such, not reported as content.
+![A tour of repX: a program opened from a project, a call followed, the graph, the command palette, a string's menu, a structure, the bytes, four themes, then the program debugged live](docs/media/tour.webp)
 
-  Each hit cites evidence and an offset; the playbook turns them into ordered
-  next steps (unpack first, decompile managed code, recover Go names…). The
-  signature table is stored XOR-masked so repX never matches itself.
-- **Relationship graphs** (`repx graph`, `repx-core::graph`) — point it at
-  files or whole folders (app bundles, firmware dumps, plugin dirs) and get a
-  directed graph of how they connect: which file loads which library, which
-  file's imports another file actually defines (Mach-O bindings decoded from
-  two-level-namespace ordinals, verified against `nm -m`; ELF by name,
-  preferring direct dependencies), and shared toolchain/crypto/library nodes
-  that cluster files built the same way. Exports JSON (stable schema), DOT,
-  and GraphML for Graphviz, Gephi, yEd, and Cytoscape. No call edges for
-  native code yet (that needs a native disassembler); WebAssembly gets real
-  ones, below. Contract and embedding guide: [`docs/GRAPH.md`](docs/GRAPH.md).
-- **WebAssembly disassembly + call graphs** (`repx disasm`, `repx callgraph`,
-  `repx-core::wasm`) — repX's first instruction decoder. WebAssembly is fully
-  specified, so repX decodes *every* instruction: MVP, sign-extension,
-  saturating truncation, bulk memory, reference types, multi-value, tail
-  calls, exception handling (legacy `try` and `try_table`), threads/atomics,
-  and SIMD immediates. Listings carry file offsets, block depth, and resolved
-  call targets with names from the `name` section; the `producers` section
-  says which toolchain built the module (rustc, clang, Emscripten,
-  wasm-bindgen…), and imports reveal the ABI (WASI, Emscripten, wasm-bindgen,
-  Go). Call graphs come from decoded `call`s; indirect calls are counted,
-  never guessed. GC-proposal opcodes stop decoding of that function and say
-  so. Checked on 58 real modules (rustc/wasm-bindgen, Emscripten, clang,
-  QuickJS, tree-sitter, a 25 MB TTS engine with threads and SIMD):
-  66,639 of 66,639 function bodies decode to their exact end, and imports and
-  exports match V8's `WebAssembly.Module` exactly on all 58.
-- **`repx hex`** — xxd-style dump at any offset (`--at 0x…`), labeled with the
-  section or segment it falls in.
-- **`repx` CLI** — static triage of a binary: container format, CPU architecture,
-  word size, endianness, size, content hash, entropy, and magic bytes.
-- **Structural parsing** (`repx-core::parse`) — ELF, Mach-O (thin + fat), PE,
-  and WebAssembly are parsed into one normalized model: entry point, segments with RWX
-  permissions, named sections, symbol tables (defined vs. imported, local vs.
-  global), and linked libraries. `repx sections`/`symbols`/`strings` expose it,
-  and `--json` emits it for other tools. Every parser is bounds-checked and
-  fuzz-style tested so hostile or truncated input can't crash it. Not yet:
-  relocations, PE exports/resources, Mach-O chained fixups (see ROADMAP).
-- **Native ASM ↔ Rust pipeline** (`repx-asm`) — a hand-written FNV-1a-64 hash
-  primitive implemented in **AArch64 and x86-64 assembly**, called directly from
-  Rust via `global_asm!`, with a pure-Rust reference and cross-check tests. This
-  is the seed of the "instructions over asm and rust back and forth" idea.
-- **Format & architecture detection** (`repx-core::format`) — ELF, PE/COFF,
-  Mach-O (thin + fat), WebAssembly, Java class, ZIP-family (APK/JAR), and `ar`
-  archives, decoded from documented magic numbers — no external crates.
-- **IR / CFG skeleton** (`repx-core::ir`) — a typed control-flow graph with a
-  `to_dot()` Graphviz exporter, the seed of the "IR graph".
-- **`trnX` node registry** (`trnx-node`) — in-memory node registration,
-  heartbeats, capabilities, and least-recently-used worker selection.
-- **Assistant** (`repx-assist`, `repx explain`) — two separable halves. First,
-  deterministic rules that run fully offline and cite evidence: W^X memory,
-  UPX markers, entry point outside code, capability-revealing imports (network,
-  exec, dynamic loading, anti-debug, cross-process memory, crypto), and
-  URL/IP/shell strings. Second, an optional **local** model (any
-  OpenAI-compatible server: Ollama, LM Studio, llama.cpp, vLLM) that answers
-  with *proposals* over those facts. Loopback-only unless you pass
-  `--allow-remote`. Binary strings are fenced as untrusted data against prompt
-  injection, and `--prompt` shows exactly what would be sent. It never patches
-  or runs anything.
-- **`designs-assets/`** — ASCII logo, spinner frames, and color palette consumed
-  by an animated, `NO_COLOR`-aware terminal renderer (the "fun like Claude Code"
-  layer).
+<sub>Recorded by [`tools/tour.mjs`](tools/tour.mjs) from repX itself: headless Chrome drives
+the workspace on [`beacon`](tools/beacon.c), a small program in this repository,
+then debugs it on the real CPU. Nothing is staged. [Full size, as MP4](docs/media/tour.mp4).</sub>
 
-The **native toolchain** (`repx-asm`/`repx-core`/`trnx-node`/`repx-assist`/`remx`/`repx-cli`)
-has zero third-party dependencies — it compiles against `std` plus the Rust `global_asm!`
-intrinsic and builds offline. The only crate that pulls dependencies is the
-optional **`repx-wasm`** bridge (`wasm-bindgen`/`serde`), which is excluded from the
-default workspace set so a bare `cargo build`/`cargo test` stays dependency-free.
+Your files never leave your machine. Reading a file never runs it; only the debugger does,
+and only when you ask.
 
-- **WebAssembly bridge** (`repx-wasm`) — compiles `repx-core`, the
-  `repx-assist` rule engine and remX to `wasm32` (~750 KB) and exposes
-  `triage_json`, `inspect_json`/`inspect_slice_json` (same shape as
-  `repx info --json`), `explain_json` (offline findings), `ident_json`
-  (identification + playbook), `strings_json`, a `GraphBuilder` class
-  (`add(name, bytes)` → `toJson`/`toDot`/`toGraphml`), and a `WasmModule`
-  class (`infoJson`, `disasmJson`, `callgraphJson`, `xrefsJson`, `findFunc`)
-  that decodes a module once and then disassembles on demand, and a
-  `RemxEngine` class that runs a GGUF model in the page step by step.
-  This powers a **live, in-browser triage demo** on rsaha.tech (the file
-  never leaves your machine) and a Vercel Edge API. Built and published
-  (`@saintbelow/repx-wasm`) by `.github/workflows/wasm.yml`; see
-  [`docs/SERVERLESS_API.md`](docs/SERVERLESS_API.md).
-- **Landing page** (`site/`) — a phosphor-terminal page (green/amber/cyan CRT
-  themes, plus a green-bar line-printer theme for light mode) with a
-  drag-and-drop inspector running the bridge above entirely client-side:
-  identification and playbook with copyable commands, facts, findings,
-  sections/segments/symbols, and a hex viewer you can jump into from any
-  section or hit. Drop a `.wasm` and the CODE view opens: a filterable
-  function table, listings with clickable call targets, back/forward,
-  callers/callees, and the call graph around the current function. Drop
-  several files or a folder and it becomes an interactive network (drag,
-  zoom, search, filter, inspect any file, export); the renderer,
-  `site/graph-view.js`, is standalone and embeddable. Every pane is a window
-  (minimize, maximize, close, taskbar), there's an in-page `repx` shell on
-  the same engine, and the CRT effects (scanlines, glow, refresh band,
-  motion) each switch off. remX lives in the shell (`ask`, `model`,
-  `remember`) and behind **[ ASK REMX ]**: under `repx serve` it uses the
-  model from disk, on static hosting a model loaded into a Web Worker. No
-  third-party requests; a strict Content-Security-Policy
-  only allows its own origin. Binary-derived text is rendered with
-  `textContent` only, tested with hostile ELFs whose symbol names and compiler
-  banners are HTML payloads.
-  `site/build.sh && python3 -m http.server -d site 8000`.
+## Install
 
-GitHub Actions builds & tests on Linux/macOS/Windows and ships cross-architecture
-`repx` binaries (linux/macOS x86-64 + aarch64, windows x86-64) on every `v*` tag.
+| With | Command |
+|---|---|
+| npm | `npm install -g @saintbelow/repx` |
+| Homebrew | `brew install saintbelow/tap/repx` |
+| pip, pipx, uv | `pipx install repx-cli` |
+| macOS and Linux | `curl -fsSL https://github.com/saintbelow/repX/releases/latest/download/install.sh \| sh` |
+| Windows | `irm https://github.com/saintbelow/repX/releases/latest/download/install.ps1 \| iex` |
+| Scoop | `scoop install https://github.com/saintbelow/repX/releases/latest/download/repx.json` |
+| Containers | `docker run --rm -v "$PWD:/work:ro" ghcr.io/saintbelow/repx scan ./program` |
+| Nix | `nix run github:saintbelow/repX` |
+| Cargo | `cargo install --git https://github.com/saintbelow/repX repx-cli` |
 
-## Quick start
+The [releases page](https://github.com/saintbelow/repX/releases) also has plain
+binaries, `.deb`, `.rpm`, `.apk` and Arch packages, and `repX.app` for both kinds of Mac.
+Every installer delivers the same binaries, checked by SHA-256;
+[packaging](packaging/README.md) says how each is made. To build it yourself:
 
 ```bash
-cargo build
-cargo test                       # includes the asm-vs-reference hash check
-cargo run -p repx-cli -- banner  # animated logo
-cargo run -p repx-cli -- id    /bin/ls             # what is it + next steps
-cargo run -p repx-cli -- hex   /bin/ls --at 0x4000 --len 64
-cargo run -p repx-cli -- graph /Applications/Firefox.app/Contents/MacOS   # how files connect
-cargo run -p repx-cli -- graph some/dir --format dot | dot -Tsvg -o graph.svg
-cargo run -p repx-cli -- info  /bin/ls             # format + structure summary
-cargo run -p repx-cli -- scan  /bin/ls             # adds entropy + magic
-cargo run -p repx-cli -- info  /bin/ls --slice 0   # pick a fat-binary slice
-cargo run -p repx-cli -- sections /bin/ls
-cargo run -p repx-cli -- symbols  /bin/ls open     # name-substring filter
-cargo run -p repx-cli -- strings  /bin/ls --min 8
-cargo run -p repx-cli -- info  /bin/ls --json      # machine-readable
-cargo run -p repx-cli -- explain /usr/bin/curl --offline   # rule-based findings
-cargo run -p repx-cli -- explain /usr/bin/curl --prompt    # see the exact model prompt
-cargo run -p repx-cli -- disasm   app.wasm                # functions, producers, decode health
-cargo run -p repx-cli -- disasm   app.wasm --func main    # one function's listing
-cargo run -p repx-cli -- callgraph app.wasm --func main --depth 2 --format dot
-cargo run -p repx-cli -- models                    # GGUF models remX can run, by tier
-cargo run -p repx-cli -- ask "what is this?" --file /bin/ls   # remX, offline
-cargo run -p repx-cli -- chat                      # conversation with memory
-cargo run -p repx-cli -- serve                     # web UI + remX on 127.0.0.1:8000
-cargo run -p repx-cli -- nodes                     # trnX registry demo
+git clone https://github.com/saintbelow/repX && cd repX
+cargo build --release        # ./target/release/repx
 ```
 
-With a local model server running (e.g. `ollama serve`), drop `--offline`:
-`repx explain <file> [--model qwen3-coder:30b] [--ask "does it phone home?"]`.
+## Start here
 
-## Workspace layout
-
-```
-repX/
-├── crates/
-│   ├── repx-asm/     ASM<->Rust native pipeline (hand-written primitives)
-│   ├── repx-core/    detection, parsing, wasm disassembler, id, graphs, JSON, IR
-│   ├── repx-assist/  rule findings, remX/HTTP model clients, memory, prompts
-│   ├── remx/         remX: GGUF model engine (kernels, tokenizer, MoE)
-│   ├── trnx-node/    trnX node-network skeleton
-│   ├── repx-cli/     the `repx` mainframe entry point
-│   └── repx-wasm/    repx-core → WebAssembly bridge (powers rsaha.tech)
-├── designs-assets/   ASCII art, spinner frames, palette, renderer inputs
-├── site/             landing page + in-browser inspector (build.sh → pkg/)
-└── docs/             VISION.md · ARCHITECTURE.md · ROADMAP.md · GRAPH.md
+```bash
+repx gui /bin/ls             # the workspace, in your browser
+repx app /bin/ls             # the same, in a window of its own
+repx app --install           # add repX to your Applications or app menu
+repx project new case-17 ./a ./b.so   # a project: several files and their work
+repx tui /bin/ls             # the workspace in a terminal
+repx scan /bin/ls            # layout, entropy, and what stands out
+repx id /bin/ls              # compiler, packer, libraries, crypto tables
+repx decompile /bin/ls       # the entry function as pseudo-C
+repx xrefs /bin/ls malloc    # everything that calls malloc
+repx structure app.dll       # every header and table, with file offsets
+repx debug ./program         # run it, stopped at its entry point
 ```
 
-## Reality check
+A file can be inside another file, for any command:
 
-The `/mars` brief for this project is deliberately huge. Being honest about
-feasibility is the fastest path to actually shipping. Roughly:
+```bash
+repx members app.apk
+repx decompile 'app.apk!lib/arm64-v8a/libfoo.so' --func JNI_OnLoad
+```
 
-| Vision item | Status / honest note |
+`repx help` lists every command, and [docs/CLI.md](docs/CLI.md) explains them.
+
+## The workspace
+
+Every view is a docked panel: drag a tab to split or float it, double-click to fill the
+window. Read, Graph, Bytes and Debug each keep their own layout. Every picture here was
+taken by [`tools/tour.mjs`](tools/tour.mjs); click one to see it full size.
+
+| Read: listing, pseudo-C and details, linked | Graph: the control-flow graph |
 |---|---|
-| ASM ↔ Rust native pipeline | **Real & working** in `repx-asm` (small, will grow). |
-| Multi-format loader (ELF/PE/Mach-O/APK/…) | **Working for ELF/Mach-O/PE**: segments, sections, symbols, libraries. Relocations, PE exports/resources, APK members are next. |
-| High-density IR graph | **Skeleton exists**; needs a lifter to fill it. WebAssembly call graphs are real today. |
-| Multi-architecture disassembly | **WebAssembly: working** (every instruction; checked against V8 on 58 real modules). **Native ISAs: planned** (v0.3), realistically on `capstone`/`iced`-style backends. |
-| Dynamic analysis / own VM | **Research.** A real sandbox/emulator is a large, separate effort. |
-| `trnX` distributed node network | **Skeleton**; transport, auth, discovery are TODO. |
-| Local LLM assistant to explain/patch binaries | **Explain works**, on remX in-process (or any loopback OpenAI-compatible server): offline rules + model proposals. Model output is proposals, and it can still misread facts. Proposal *approval* and patching are not built yet. |
-| Own model ("repx-slm") | **remX engine works** (runs Llama/Qwen/Qwen3-MoE GGUF natively and in the browser, verified against Ollama). It does **not** train models: weights come from open-weight releases under their licenses; repX's model grows through analyst-approved memory, exportable for fine-tuning. |
-| Voice capture control | **Planned** (later; wraps a speech-to-text engine). |
-| "SLM fully developed through assembly" | **Partly, honestly scoped.** remX's inference engine is repX's own Rust code with hand-written assembly in its hottest kernel (`sdot`); a whole model in assembly is still not practical, and training one is a separate, GPU-scale effort. |
-| "Model that patches any binary however it likes" | **Reframed for safety & realism:** the assistant *proposes* patches; a human approves them, and repX applies well-scoped, reversible edits. Never autonomous, never unbounded. |
-| "Ex-terminator of Ghidra/IDA/x64dbg" | Treat as motivation, not a v1 deliverable. Those tools represent many thousands of engineer-years. |
+| [![The listing, pseudo-C and details of dispatch](docs/media/read.webp)](docs/media/read.webp) | [![The control-flow graph of main](docs/media/graph.webp)](docs/media/graph.webp) |
+| **Debug: beacon running for real, stopped in `dispatch`** | **The memory map of the live process** |
+| [![Live debugging with registers, stack, memory and call stack](docs/media/debug.webp)](docs/media/debug.webp) | [![The memory map, registers and stack](docs/media/memory-map.webp)](docs/media/memory-map.webp) |
+| **Structures, laid out per target, read by the pseudo-C** | **Every structure of a file, icons included** |
+| [![A structure's fields and the pseudo-C reading through them](docs/media/structures.webp)](docs/media/structures.webp) | [![The File structure panel on a DLL](docs/media/structure.webp)](docs/media/structure.webp) |
 
-None of that is a reason not to build — it's the map for building the right
-things in the right order. See `docs/ROADMAP.md`.
+<details>
+<summary><b>More of the workspace</b>: bytes, menus, the palette, Preferences, call graphs,
+breakpoints, the catalog, 51 CPUs and the start screen</summary>
+<br>
+
+| Bytes: an array defined in place, and what reads it | A menu on every item |
+|---|---|
+| [![The bytes view with an array defined](docs/media/bytes.webp)](docs/media/bytes.webp) | [![The menu of a string](docs/media/item-menu.webp)](docs/media/item-menu.webp) |
+| **Go to anything, or run any command** | **Preferences: themes, keys, toolbars** |
+| [![The command palette](docs/media/palette.webp)](docs/media/palette.webp) | [![Preferences](docs/media/preferences.webp)](docs/media/preferences.webp) |
+| **Callers and callees around a function** | **Breakpoints with conditions, logs and counts** |
+| [![The proximity graph](docs/media/proximity.webp)](docs/media/proximity.webp) | [![The breakpoints window](docs/media/breakpoints.webp)](docs/media/breakpoints.webp) |
+| **RISC-V, decoded from Ghidra's specification** | **What repX can do: every feature, and its test** |
+| [![RISC-V code](docs/media/riscv.webp)](docs/media/riscv.webp) | [![The feature catalog](docs/media/catalog.webp)](docs/media/catalog.webp) |
+| **The start: open a file, or a recent project** | |
+| [![The start screen](docs/media/welcome.webp)](docs/media/welcome.webp) | |
+
+</details>
+
+### Three looks, eighteen palettes
+
+| Modern | CRT | Analog |
+|---|---|---|
+| [![Modern, light](docs/media/theme-light.webp)](docs/media/theme-light.webp) | [![CRT, phosphor](docs/media/theme-crt.webp)](docs/media/theme-crt.webp) | [![Analog, bench](docs/media/theme-analog.webp)](docs/media/theme-analog.webp) |
+
+The GUI, the terminal interface and the website share the themes. In the GUI each also
+has its own menu bar and its own sounds: glass and soft ticks for Modern, an Amiga
+Workbench strip and PC-speaker beeps for CRT, an engraved panel and relay clicks for
+Analog. Choose one in Preferences or with `repx theme amber`;
+[docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
+
+### Works the way you already do
+
+- **Keymaps** give every command its IDA, Ghidra or x64dbg key, or your own:
+  `P` makes a function in IDA's, `L` renames in Ghidra's, `Ctrl G` goes to in x64dbg's.
+- **Toolbars** for files, navigation, editing, search, views, types, data, operands, the
+  debugger and the layout, each one shown or hidden as you like.
+- **A desktop app.** `repx app` opens the workspace in a window of its own: AppKit and
+  WebKit on macOS, Edge or Chrome in app mode elsewhere.
+- **Projects** keep several files and every name, comment, type and bookmark in one
+  folder you can copy. Undo reaches every edit.
+
+## What it reads
+
+| Kind | Formats | Depth |
+|---|---|---|
+| Programs and libraries | ELF, PE, Mach-O (thin and universal) | code, imports, exports, symbols, unwind data |
+| Drivers, firmware stages, loaders | the same formats: `.sys`, `.efi`, `.ko`, `dyld`, `ld.so` | same |
+| Object files | ELF `.o`, COFF `.obj`, Mach-O `.o`, import stubs | same, with relocations applied |
+| WebAssembly | modules | every instruction, call graph |
+| Archives | `.a`, `.lib`, `.rlib`, ZIP, APK, JAR, gzip, tar, xz, `.lzma`, 7z, bzip2, zstd | open anything inside |
+| Apple | universal binaries, the dyld shared cache | extract any image |
+| Raw code | shellcode, memory dumps | with `--arch` and `--base` |
+| .NET, Java class, DEX, APK manifest | | structure, IL, bytecode and Dalvik disassembled |
+| Firmware | Intel HEX, S-records, U-Boot, UEFI volumes and TE images, Android boot images | structure, regions and parts |
+| Crash dumps | ELF core dumps, Windows minidumps | threads, registers, modules |
+
+`repx structure` and the File structure panel show every header and table as a tree with
+file offsets: a PE's Rich header, resources (icons as pictures), Authenticode signers; an
+ELF's symbol versions, relocations and unwind rules; a Mach-O's fixups, code signature and
+Objective-C and Swift metadata.
+
+<details>
+<summary><b>51 CPUs</b>: x86, x86-64 and AArch64 by repX's own decoders, 48 more through
+Ghidra's SLEIGH specifications</summary>
+<br>
+
+| Family | Variants | Checked against |
+|---|---|---|
+| x86, x86-64, AArch64 | repX's own decoders; these also decompile and emulate | LLVM, on 1.5 million instructions of real programs |
+| ARM and Thumb | ARMv8, Thumb-2, little and big endian | LLVM |
+| MIPS | MIPS32 and MIPS64, both byte orders | LLVM |
+| RISC-V | RV32GC and RV64GC | LLVM |
+| PowerPC | 32-bit, and Power ISA 64-bit, both byte orders | LLVM |
+| SPARC | V8 and V9 | LLVM |
+| Microcontrollers and DSPs | AVR8, MSP430 and MSP430X, Hexagon | LLVM |
+| Kernel and newer | eBPF, classic BPF, LoongArch 32 and 64 | LLVM, or the specification |
+| Classic and embedded | 8051 family, 6502 and 65C02, Z80 and Z180, SuperH, 68000 to ColdFire, Xtensa | the processor manuals' opcode tables |
+
+Each of the 26 variants LLVM knows agrees with its disassembly on every instruction length
+and mnemonic, at `-O0` and `-O2`; the other 22 are checked against their manuals.
+`repx cpus` lists them with their `--arch` names. Functions, flow graphs and references
+work on all of them; pseudo-C and emulation are for x86, x86-64 and AArch64.
+
+</details>
+
+## What it does
+
+```mermaid
+flowchart LR
+  F[A file] --> P[Parsers<br/>ELF · PE · Mach-O · wasm · .NET · DEX · firmware]
+  P --> D[Decoders<br/>x86 · AArch64 · 48 SLEIGH CPUs]
+  D --> A[Analysis<br/>functions · flow · references · types]
+  A --> C[Decompiler<br/>pseudo-C through your types]
+  A --> W[Workbench<br/>one JSON API]
+  E[Emulator and debugger<br/>gdb-remote · Windows · two-way steps] --> W
+  W --> G[Workspace<br/>browser · desktop app]
+  W --> T[Terminal UI and CLI]
+```
+
+- **Finds functions** from symbols, unwind tables and control flow, so stripped files work
+  too. Follows jump tables and names calls through import stubs.
+- **Decompiles** to C-like code with recovered variables, arguments, strings, loops and
+  `switch`. Import a C header, or declare types as you go, and pseudo-C shows
+  `conn->hdr.len` and `items[i].tag` instead of offsets. Built-in libc, POSIX and Win32
+  prototypes type the calls a program makes.
+- **Shows constants and data as you choose**, as IDA does: hex, decimal, characters, an
+  enum's member, a structure's field, an equate; strings, arrays and structures defined
+  in place. The Structures and Enums panels edit types field by field.
+- **Debugs** a running program on macOS and Linux, whatever gdbserver and QEMU can reach,
+  or one function emulated inside repX. On Windows it uses the system's own debugging
+  interface. Copy a paused process into the emulator to run ahead and step backwards;
+  the process itself doesn't move.
+- **Has x64dbg's tools**: breakpoints with conditions, logs, hit counts and commands;
+  hardware and memory watchpoints; library-load and exception breakpoints; tracing with
+  coverage colouring; attach and detach; the memory map, five dumps, threads, handles,
+  watch and locals; a command line.
+- **Flags what stands out.** `repx scan` reports network, process and file capabilities,
+  packers, high entropy, embedded addresses and odd entry points, each with its evidence.
+- **Compares builds** with `repx diff`: functions are paired by name, by identical code,
+  then by likeness of instruction mix, calls and strings.
+- **Patches safely.** Byte edits, removed instructions and flipped jumps can be undone,
+  and are only ever written to a new file.
+- **Identifies** compilers, packers, libraries, crypto tables and embedded files.
+
+[FEATURES.md](docs/FEATURES.md) lists every feature, each proven by a test, with what it
+matches in IDA, Ghidra and x64dbg: 820 ready now, toward 10,000.
+
+<details>
+<summary><b>Debugger speed</b>: repX against LLDB on the same program</summary>
+<br>
+
+Medians of five rounds on one Apple silicon Mac, with repX and LLDB both using Apple's
+debugserver on the same program:
+
+| Operation | repX | LLDB |
+|---|---|---|
+| Step one instruction | 12 µs | 2,879 µs |
+| Continue to a breakpoint | 1.8 ms | 4.4 ms |
+| Start a program | 63 ms | 90 ms |
+
+repX is faster at stepping because it works most steps out itself, then writes the result
+to the process before it next runs. The CPU takes any step repX can't compute exactly.
+Repeat the measurement with [`tools/debug_bench.py`](tools/debug_bench.py). IDA, Ghidra
+and x64dbg were not measured.
+
+</details>
+
+## How it is checked
+
+| Part | Compared with | Result |
+|---|---|---|
+| AArch64 decoder | LLVM, on 853,000 instructions from real programs | every length agrees |
+| x86-64 decoder | LLVM, on 727,000 instructions from real programs | 99.99% of lengths agree; the rest are stray prefixes in data |
+| 48 SLEIGH CPU variants | LLVM's disassembly for 26, processor manuals for 22 | every length and mnemonic agrees |
+| Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
+| Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
+| Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
+| File structures | llvm-readelf, llvm-dwarfdump, Apple's dyld_info and codesign | relocations, unwind rows, fixups and code hashes agree |
+| Hostile files | every truncation and thousands of mutations of each format's fixture | no parser panics or hangs |
+| The graphical workspace | headless Chrome, driving every command through its menus and keys | 58 scenarios; no error in the page's console |
+| The desktop app | its window: AppKit and WebKit on macOS, Chrome in app mode on Linux | the workspace starts in it |
+| Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
+| Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
+| Debugger features | the real CPU, on macOS and Linux, on a program written to exercise them | 20 of 20, from conditional breakpoints to attaching |
+| Windows debugging | the real CPU on Windows, 64-bit and 32-bit programs | breakpoints, steps, debug registers, exceptions, memory, hiding, attaching |
+| WebAssembly decoder | V8, on 58 modules | all 66,639 functions |
+| Archive readers | Python and LLVM | byte for byte |
+
+Eighteen more functions compile to vector code, which the decompiler shows as intrinsics;
+those can't be compiled back, so they are not counted. With types, 42 are vector code,
+and 18 on 32-bit x86 still read some memory by offset, which only a 32-bit computer can
+run. Run the checks yourself with [`decompile_check.py`](tools/decompile_check.py),
+[`types_check.py`](tools/types_check.py), [`gui_check.mjs`](tools/gui_check.mjs),
+[`emulate_check.py`](tools/emulate_check.py) and the examples in
+[`repx-core`](crates/repx-core/examples) and [`repx-debug`](crates/repx-debug/examples).
+
+## What it doesn't do
+
+- **Debug everywhere yet.** Live debugging is tested on macOS, on x86-64 Linux with
+  gdbserver, with QEMU, and on x86-64 Windows for 64-bit and 32-bit programs. ARM64
+  Windows can emulate and connect, not launch. macOS doesn't allow debugging its own
+  programs.
+- **Decode** AVX-512, AMX or SVE, or lift the SLEIGH CPUs to pseudo-C and emulate them.
+- **Decompile** Java, Android or .NET bytecode; it disassembles it.
+- **Unpack** packed programs. It tells you which packer was used.
+- **Guess.** It has no language model and draws no conclusions it can't point to in the
+  bytes. Naming and understanding stay with you.
+
+Pseudo-C is for reading, not for recompiling a whole program. The
+[roadmap](docs/ROADMAP.md) has the order of work.
+
+## Documentation
+
+- [Commands](docs/CLI.md)
+- [Every feature](docs/FEATURES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Design system](docs/DESIGN.md)
+- [Packaging](packaging/README.md)
+- [Graph format](docs/GRAPH.md)
+- [WebAssembly and web API](docs/SERVERLESS_API.md)
+- [Malware Atlas](docs/ATLAS.md)
+- [Roadmap](docs/ROADMAP.md) and [vision](docs/VISION.md)
+- [Changelog](CHANGELOG.md)
 
 ## Responsible use
 
-repX is dual-use security software for **authorized** reverse engineering,
-malware research, CTFs, and interoperability work. Analyze only binaries you own
-or are explicitly permitted to examine. See `SECURITY.md`.
+repX is for authorized reverse engineering: your own software, malware research, security
+audits, interoperability and CTFs. Analyze only what you own or have permission to
+examine. See [SECURITY.md](SECURITY.md).
 
-## Contributing
+## License
 
-Open source and PRs welcome — see `CONTRIBUTING.md`.
+[MIT](LICENSE). Written by Rishi Saha. Contributions are welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+The processor specifications in [`third_party/ghidra/`](third_party/ghidra/README.md)
+(Ghidra's `*.slaspec`, `*.sinc`, `*.ldefs`, `*.pspec` and `*.cspec` files) come from
+Ghidra and are under the Apache License 2.0; see [NOTICE](NOTICE).

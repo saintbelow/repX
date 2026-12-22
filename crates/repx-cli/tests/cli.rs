@@ -22,60 +22,13 @@ fn repx_env(args: &[&str], env: &[(&str, &str)]) -> Output {
         .env_remove("REPX_MODEL")
         .env("REPX_MODELS", "/nonexistent/repx-models")
         .env("OLLAMA_MODELS", "/nonexistent/ollama")
-        .env("REPX_MEMORY", "/nonexistent/repx-memory.jsonl");
+        .env("REPX_MEMORY", "/nonexistent/repx-memory.jsonl")
+        // Nor a developer's saved settings.
+        .env("REPX_SETTINGS", "/nonexistent/repx/settings.json");
     for (k, v) in env {
         c.env(k, v);
     }
     c.output().expect("spawn repx")
-}
-
-/// One-shot fake OpenAI-compatible server on an ephemeral loopback port.
-fn fake_model(content: &str) -> (String, std::thread::JoinHandle<String>) {
-    use std::io::{Read, Write};
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let addr = listener.local_addr().unwrap();
-    let body =
-        format!(r#"{{"choices":[{{"message":{{"role":"assistant","content":{content:?}}}}}]}}"#);
-    let handle = std::thread::spawn(move || {
-        let (mut s, _) = listener.accept().unwrap();
-        let mut req = Vec::new();
-        let mut buf = [0u8; 8192];
-        loop {
-            let n = s.read(&mut buf).unwrap();
-            req.extend_from_slice(&buf[..n]);
-            let t = String::from_utf8_lossy(&req);
-            if let Some(h) = t.find("\r\n\r\n") {
-                let len: usize = t
-                    .lines()
-                    .find_map(|l| l.strip_prefix("Content-Length: "))
-                    .and_then(|v| v.trim().parse().ok())
-                    .unwrap_or(0);
-                if req.len() >= h + 4 + len {
-                    break;
-                }
-            }
-            if n == 0 {
-                break;
-            }
-        }
-        let resp = format!(
-            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        );
-        s.write_all(resp.as_bytes()).unwrap();
-        String::from_utf8_lossy(&req).into_owned()
-    });
-    (format!("http://{addr}/v1"), handle)
-}
-
-/// A loopback URL with (almost certainly) nothing listening.
-fn closed_endpoint() -> String {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    format!("http://127.0.0.1:{port}/v1")
 }
 
 fn stdout(o: &Output) -> String {
@@ -126,119 +79,6 @@ fn errors_exit_nonzero() {
     assert!(!repx(&["info", "/definitely/not/here"]).status.success());
     assert!(!repx(&["info", FIXTURE, "--slice", "1"]).status.success()); // not fat
     assert!(!repx(&["no-such-command"]).status.success());
-}
-
-#[test]
-fn explain_offline_reports_findings_without_contacting_a_model() {
-    let o = repx(&["explain", FIXTURE, "--offline"]);
-    assert!(o.status.success());
-    let s = stdout(&o);
-    assert!(s.contains("relocatable-object"), "{s}");
-    assert!(
-        !s.contains("assistant:"),
-        "offline must not try a model: {s}"
-    );
-}
-
-#[test]
-fn explain_prompt_prints_and_sends_nothing() {
-    // Point at a closed port: --prompt must succeed without connecting.
-    let o = repx(&[
-        "explain",
-        FIXTURE,
-        "--prompt",
-        "--endpoint",
-        &closed_endpoint(),
-    ]);
-    assert!(o.status.success());
-    let s = stdout(&o);
-    assert!(
-        s.contains("=== system ===") && s.contains("FACTS (from repX static parsing)"),
-        "{s}"
-    );
-    assert!(s.contains("<<<REPX_UNTRUSTED_DATA"), "{s}");
-}
-
-#[test]
-fn explain_uses_model_and_reports_proposals() {
-    let (endpoint, server) =
-        fake_model("## Summary\nA tiny test object.\n## Proposals\n1. [annotate] main");
-    let o = repx(&[
-        "explain",
-        FIXTURE,
-        "--endpoint",
-        &endpoint,
-        "--model",
-        "fake-1",
-    ]);
-    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    let s = stdout(&o);
-    assert!(s.contains("assistant: fake-1 @ http://127.0.0.1:"), "{s}");
-    assert!(s.contains("proposals only"), "{s}");
-    assert!(s.contains("A tiny test object."), "{s}");
-    let req = server.join().unwrap();
-    assert!(req.contains("\"model\":\"fake-1\""), "{req}");
-    assert!(
-        req.contains("relocatable-object"),
-        "findings must reach the model: {req}"
-    );
-}
-
-#[test]
-fn explain_json_includes_findings_and_assistant() {
-    let (endpoint, _server) = fake_model("ok");
-    let o = repx(&[
-        "explain",
-        FIXTURE,
-        "--json",
-        "--endpoint",
-        &endpoint,
-        "--model",
-        "m",
-    ]);
-    assert!(o.status.success());
-    let s = stdout(&o);
-    assert!(s.contains("\"findings\": ["), "{s}");
-    assert!(s.contains("\"id\": \"relocatable-object\""), "{s}");
-    assert!(s.contains("\"text\": \"ok\""), "{s}");
-}
-
-#[test]
-fn explain_degrades_gracefully_but_unanswered_questions_fail() {
-    let ep = closed_endpoint();
-    let o = repx(&["explain", FIXTURE, "--endpoint", &ep, "--model", "m"]);
-    assert!(o.status.success(), "findings alone are still a success");
-    assert!(stdout(&o).contains("unavailable"));
-
-    let o = repx(&[
-        "explain",
-        FIXTURE,
-        "--endpoint",
-        &ep,
-        "--model",
-        "m",
-        "--ask",
-        "what is it?",
-    ]);
-    assert!(
-        !o.status.success(),
-        "an explicit question that went unanswered must fail"
-    );
-}
-
-#[test]
-fn explain_refuses_remote_endpoint_without_opt_in() {
-    // 192.0.2.0/24 is TEST-NET-1: never routed, so even an accidental
-    // connect attempt could not reach anyone.
-    let o = repx(&[
-        "explain",
-        FIXTURE,
-        "--endpoint",
-        "http://192.0.2.1:11434/v1",
-        "--model",
-        "m",
-    ]);
-    assert!(stdout(&o).contains("refusing to send binary analysis to non-local host 192.0.2.1"));
 }
 
 #[test]
@@ -359,15 +199,17 @@ const WASM: &str = concat!(
 );
 
 #[test]
-fn explain_does_not_report_its_own_rules() {
+fn scan_does_not_report_its_own_rules() {
     // The findings rules carry UPX/shell/URL needles; they are stored masked,
-    // so repx explaining itself must not flag its own rule text.
+    // so repx scanning itself must not flag its own rule text.
     let me = env!("CARGO_BIN_EXE_repx");
-    let o = repx(&["explain", me, "--offline"]);
+    let o = repx(&["scan", me]);
     assert!(o.status.success());
     let s = stdout(&o);
-    for id in ["packer-upx", "ind-shell"] {
-        assert!(!s.contains(id), "self-reported {id}: {s}");
+    assert!(!s.contains("packer-upx"), "self-reported: {s}");
+    // On Windows repx does use a shell: `cmd /C start` opens the browser.
+    if !cfg!(windows) {
+        assert!(!s.contains("ind-shell"), "self-reported: {s}");
     }
 }
 
@@ -446,10 +288,15 @@ fn callgraph_in_every_format() {
 
 #[test]
 fn disasm_is_honest_about_what_it_cannot_do() {
-    let o = repx(&["disasm", FIXTURE]);
+    // Not code, and not claimed to be.
+    let o = repx(&["disasm", concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")]);
     assert!(!o.status.success());
     let e = String::from_utf8_lossy(&o.stderr);
-    assert!(e.contains("this is ELF") && e.contains("roadmap"), "{e}");
+    assert!(e.contains("no native code to analyze"), "{e}");
+
+    let o = repx(&["disasm", FIXTURE, "--func", "nope"]);
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("no function \"nope\""));
 
     let o = repx(&["disasm", WASM, "--func", "nope"]);
     assert!(!o.status.success());
@@ -459,132 +306,71 @@ fn disasm_is_honest_about_what_it_cannot_do() {
     assert!(!o.status.success());
 }
 
-/// A scratch dir with the toy remX model in it.
-fn toy_dir(tag: &str) -> std::path::PathBuf {
+/// An empty scratch dir of this test process's own.
+fn scratch(tag: &str) -> std::path::PathBuf {
     let d = std::env::temp_dir().join(format!("repx-cli-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    std::fs::write(d.join("toy-moe.gguf"), remx::toy::model(true, 9)).unwrap();
     d
 }
 
 #[test]
-fn models_lists_by_tier() {
-    let d = toy_dir("models");
-    let dir = d.to_str().unwrap();
-    let s = stdout(&repx_env(&["models"], &[("REPX_MODELS", dir)]));
-    assert!(s.contains("1 found"), "{s}");
+fn scan_reports_findings_as_text_and_json() {
+    let s = stdout(&repx(&["scan", FIXTURE]));
     assert!(
-        s.contains("nano") && s.contains("qwen3moe") && s.contains("toy-moe"),
+        s.contains("relocatable-object") && s.contains("findings:"),
         "{s}"
     );
-    let j = stdout(&repx_env(&["models", "--json"], &[("REPX_MODELS", dir)]));
-    assert!(
-        j.contains("\"runnable\": true") && j.contains("\"default\": true"),
-        "{j}"
-    );
-    let none = stdout(&repx(&["models"]));
-    assert!(none.contains("0 found"), "{none}");
-    std::fs::remove_dir_all(d).unwrap();
+    // `info` stays short: no findings there.
+    assert!(!stdout(&repx(&["info", FIXTURE])).contains("findings:"));
+    let j = stdout(&repx(&["scan", FIXTURE, "--json"]));
+    let v = repx_core::Json::parse(&j).expect("one JSON document");
+    let f = v
+        .get("findings")
+        .and_then(repx_core::Json::as_array)
+        .unwrap();
+    assert!(f
+        .iter()
+        .any(|x| x.get("id").and_then(repx_core::Json::as_str) == Some("relocatable-object")));
 }
 
 #[test]
-fn ask_streams_an_answer_and_explain_uses_remx() {
-    let d = toy_dir("ask");
-    let model = d.join("toy-moe.gguf");
-    let m = model.to_str().unwrap();
-    let o = repx(&[
-        "ask", "what", "is", "this?", "--model", m, "--max", "6", "--seed", "1", "--temp", "0",
-    ]);
-    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    let e = String::from_utf8_lossy(&o.stderr);
-    assert!(
-        e.contains("remX") && e.contains("read ") && e.contains("tok/s"),
-        "{e}"
-    );
-    let j = stdout(&repx(&[
-        "ask", "hi", "--model", m, "--max", "4", "--json", "--file", FIXTURE,
-    ]));
-    assert!(
-        j.contains("\"answer\"") && j.contains("\"gen_tokens\""),
-        "{j}"
-    );
-    // With a local model and no --endpoint, explain answers in-process.
-    let x = stdout(&repx(&["explain", FIXTURE, "--model", m, "--max", "4"]));
-    assert!(x.contains("assistant: remX · toy-moe.gguf"), "{x}");
-    // No models at all: a clear message, not a crash.
-    let n = repx(&["ask", "hi"]);
-    assert!(!n.status.success());
-    assert!(String::from_utf8_lossy(&n.stderr).contains("no models found"));
-    std::fs::remove_dir_all(d).unwrap();
+fn model_commands_are_gone() {
+    // repX is a structural tool: no models, chat, agents or notes.
+    for c in [
+        "models",
+        "pull",
+        "chat",
+        "ask",
+        "explain",
+        "agent",
+        "learn",
+        "brain",
+        "claude",
+        "train",
+        "knowledge",
+        "note",
+        "notes",
+    ] {
+        let o = repx(&[c]);
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains("unknown command"));
+    }
 }
 
 #[test]
-fn memory_is_taught_listed_forgotten_and_exported() {
-    let d = toy_dir("mem");
-    let mem = d.join("memory.jsonl");
-    let env = [("REPX_MEMORY", mem.to_str().unwrap())];
-    assert!(repx_env(
-        &["remember", "func", "280", "is", "the", "license", "check"],
-        &env
-    )
-    .status
-    .success());
-    assert!(
-        repx_env(&["remember", "uses BoringSSL", "--file", FIXTURE], &env)
-            .status
-            .success()
-    );
-    let l = stdout(&repx_env(&["memory"], &env));
-    assert!(
-        l.contains("2 notes")
-            && l.contains("#1")
-            && l.contains("license check")
-            && l.contains("hello_x64.o"),
-        "{l}"
-    );
-    let out = d.join("sft.jsonl");
-    let x = stdout(&repx_env(
-        &["memory", "--export", out.to_str().unwrap()],
-        &env,
-    ));
-    assert!(x.contains("exported 2 records"), "{x}");
-    assert!(std::fs::read_to_string(&out)
-        .unwrap()
-        .contains("{\"text\":\"func 280 is the license check\"}"));
-    assert!(repx_env(&["memory", "--forget", "1"], &env)
-        .status
-        .success());
-    assert!(!repx_env(&["memory", "--forget", "1"], &env)
-        .status
-        .success());
-    assert!(stdout(&repx_env(&["memory", "--json"], &env)).contains("\"id\": 2"));
-    std::fs::remove_dir_all(d).unwrap();
-}
-
-#[test]
-fn serve_streams_remx_and_refuses_cross_origin() {
+fn serve_is_same_origin_and_stays_inside_the_site() {
     use std::io::{Read, Write};
-    let d = toy_dir("serve");
+    let d = scratch("serve");
     let site = d.join("site");
     std::fs::create_dir_all(&site).unwrap();
     std::fs::write(site.join("index.html"), "<p>hi</p>").unwrap();
     std::fs::write(d.join("secret.txt"), "no").unwrap();
     let port = 20000 + (std::process::id() % 20000) as u16;
     let mut child = Command::new(env!("CARGO_BIN_EXE_repx"))
-        .args([
-            "serve",
-            "--port",
-            &port.to_string(),
-            "--site",
-            site.to_str().unwrap(),
-            "--model",
-            d.join("toy-moe.gguf").to_str().unwrap(),
-            "--max",
-            "5",
-        ])
+        .args(["serve", "--port", &port.to_string()])
+        .args(["--site", site.to_str().unwrap()])
         .env("NO_COLOR", "1")
-        .env("REPX_MEMORY", d.join("mem.jsonl"))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -598,58 +384,38 @@ fn serve_streams_remx_and_refuses_cross_origin() {
     };
     let host = format!("127.0.0.1:{port}");
     let get = |path: &str| req(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n"));
-    let post = |path: &str, body: &str, extra: &str| {
-        req(format!("POST {path} HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n{extra}\r\n{body}", body.len()))
+    let post = |ctype: &str, body: &str, extra: &str| {
+        req(format!("POST /api/status HTTP/1.1\r\nHost: {host}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n{extra}\r\n{body}", body.len()))
     };
-    // Wait for the server and the model.
-    let mut ready = false;
-    for _ in 0..100 {
-        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok()
-            && get("/api/remx").contains("\"state\":\"ready\"")
-        {
-            ready = true;
-            break;
+    let up = (0..100).any(|_| {
+        let ok = std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
+        if !ok {
+            std::thread::sleep(std::time::Duration::from_millis(50));
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+        ok
+    });
     let result = std::panic::catch_unwind(|| {
-        assert!(ready, "server never became ready");
+        assert!(up, "server never came up");
         assert!(get("/").contains("<p>hi</p>"));
         assert!(get("/../secret.txt").starts_with("HTTP/1.1 400"));
         assert!(get("/%2e%2e/secret.txt").starts_with("HTTP/1.1 400"));
-        let chat = post(
-            "/api/remx/chat",
-            r#"{"messages":[{"role":"user","content":"hello"}],"temperature":0}"#,
-            "",
-        );
-        assert!(
-            chat.contains("200 OK")
-                && chat.contains("{\"prefill\":[")
-                && chat.contains("{\"done\":{"),
-            "{chat}"
-        );
-        // Other sites can't drive the model from the user's browser…
-        let x = post(
-            "/api/remx/chat",
-            r#"{"messages":[{"role":"user","content":"x"}]}"#,
-            "Origin: https://evil.example\r\n",
-        );
+        assert!(get("/api/status").contains(env!("CARGO_PKG_VERSION")));
+        assert!(get("/api/remx").starts_with("HTTP/1.1 404"));
+        let body = r#"{"a":1}"#;
+        // Other sites can't call the API through the user's browser...
+        let x = post("application/json", body, "Origin: https://evil.example\r\n");
         assert!(x.starts_with("HTTP/1.1 403"), "{x}");
-        // …nor reach it through a rebound DNS name…
+        // ...nor reach it through a rebound DNS name...
         let r = req(format!(
-            "GET /api/remx HTTP/1.1\r\nHost: evil.example:{port}\r\n\r\n"
+            "GET /api/status HTTP/1.1\r\nHost: evil.example:{port}\r\n\r\n"
         ));
         assert!(r.starts_with("HTTP/1.1 403"), "{r}");
-        // …and a form post (text/plain) is refused.
-        let f = req(format!("POST /api/remx/chat HTTP/1.1\r\nHost: {host}\r\nContent-Type: text/plain\r\nContent-Length: 2\r\n\r\nhi"));
+        // ...and a cross-site form post (text/plain) is refused.
+        let f = post("text/plain", body, "");
         assert!(f.starts_with("HTTP/1.1 415"), "{f}");
-        let m = post(
-            "/api/remx/remember",
-            r#"{"text":"func 12 parses headers"}"#,
-            "",
-        );
-        assert!(m.contains("{\"id\":1}"), "{m}");
-        assert!(get("/api/remx/memory?q=headers").contains("func 12 parses headers"));
+        // There is nothing to write to.
+        let m = post("application/json", body, "");
+        assert!(m.starts_with("HTTP/1.1 404"), "{m}");
     });
     let _ = child.kill();
     let _ = child.wait();
@@ -657,4 +423,270 @@ fn serve_streams_remx_and_refuses_cross_origin() {
     if let Err(e) = result {
         std::panic::resume_unwind(e);
     }
+}
+
+const FIX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../repx-core/tests/fixtures/");
+
+#[test]
+fn native_code_is_disassembled_with_names_resolved() {
+    // x86-64, x86 and AArch64 objects built from the same C source.
+    for (file, call) in [
+        ("hello_x64.o", "call"),
+        ("hello_x86.o", "call"),
+        ("hello_a64.o", "bl"),
+    ] {
+        let path = format!("{FIX}{file}");
+        let s = stdout(&repx(&["disasm", &path, "--func", "main"]));
+        assert!(s.starts_with("main @ 0x"), "{file}: {s}");
+        // The relocated call to an undefined symbol carries its name.
+        assert!(
+            s.lines()
+                .any(|l| l.contains(call) && l.contains("; printf")),
+            "{file}: {s}"
+        );
+        assert!(
+            s.lines().any(|l| l.trim_end().ends_with("ret")),
+            "{file}: {s}"
+        );
+    }
+}
+
+#[test]
+fn raw_code_needs_an_architecture() {
+    let d = scratch("raw");
+    let p = d.join("code.bin");
+    // xor eax, eax; inc eax; ret
+    std::fs::write(&p, [0x31, 0xc0, 0xff, 0xc0, 0xc3]).unwrap();
+    let p = p.to_str().unwrap();
+    assert!(!repx(&["disasm", p]).status.success());
+    let s = stdout(&repx(&["disasm", p, "--arch", "x64", "--base", "0x400000"]));
+    assert!(
+        s.contains("400002  inc eax") && s.contains("400004  ret"),
+        "{s}"
+    );
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn cpus_lists_the_decoders_and_raw_code_takes_any_of_them() {
+    let s = stdout(&repx(&["cpus"]));
+    assert!(
+        s.contains("mipsel")
+            && s.contains("Ghidra MIPS:LE:32:default")
+            && s.contains("z180:LE:16:default"),
+        "{s}"
+    );
+    let d = scratch("rawmips");
+    let p = d.join("code.bin");
+    // jr ra; nop, as big-endian MIPS
+    std::fs::write(&p, [0x03, 0xe0, 0x00, 0x08, 0, 0, 0, 0]).unwrap();
+    let p = p.to_str().unwrap();
+    let s = stdout(&repx(&["disasm", p, "--arch", "mips", "--base", "0x1000"]));
+    assert!(s.contains("1000  jr ra") && s.contains("1004  nop"), "{s}");
+    // A Ghidra language id names a CPU too.
+    let s = stdout(&repx(&["disasm", p, "--arch", "MIPS:BE:32:default"]));
+    assert!(s.contains("jr ra"), "{s}");
+    assert!(!repx(&["disasm", p, "--arch", "no-such-cpu"])
+        .status
+        .success());
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+#[test]
+fn gui_needs_its_token_and_its_own_origin() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let d = scratch("gui");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_repx"))
+        .args(["gui", &format!("{FIX}mind_x64.o"), "--no-open"])
+        .env("NO_COLOR", "1")
+        .env("REPX_PROJECTS", &d)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let result = std::panic::catch_unwind(|| {
+        let url = line
+            .split_whitespace()
+            .find(|w| w.starts_with("http://"))
+            .expect(&line);
+        let (host, token) = url
+            .strip_prefix("http://")
+            .unwrap()
+            .split_once("/#")
+            .unwrap();
+        assert!(token.len() >= 32, "{token}");
+        let send = |raw: String| -> String {
+            let mut s = std::net::TcpStream::connect(host).unwrap();
+            s.write_all(raw.as_bytes()).unwrap();
+            let mut out = Vec::new();
+            let _ = s.read_to_end(&mut out);
+            String::from_utf8_lossy(&out).into_owned()
+        };
+        let call = |body: &str, extra: &str| {
+            send(format!("POST /api/workbench HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\n\r\n{body}", body.len()))
+        };
+        let auth = format!("X-Repx-Token: {token}\r\n");
+        let page = send(format!("GET / HTTP/1.1\r\nHost: {host}\r\n\r\n"));
+        assert!(
+            page.contains("200 OK") && page.contains("Open a program") && !page.contains(token)
+        );
+        for asset in ["app.js", "graph.js", "style.css"] {
+            assert!(
+                send(format!("GET /{asset} HTTP/1.1\r\nHost: {host}\r\n\r\n")).contains("200 OK"),
+                "{asset}"
+            );
+        }
+        let info = r#"{"do":"info"}"#;
+        assert!(call(info, "").starts_with("HTTP/1.1 403"), "no token");
+        assert!(
+            call(info, "X-Repx-Token: guess\r\n").starts_with("HTTP/1.1 403"),
+            "wrong token"
+        );
+        assert!(
+            call(info, &format!("{auth}Origin: https://evil.example\r\n"))
+                .starts_with("HTTP/1.1 403"),
+            "other origin"
+        );
+        assert!(call(info, &auth).contains("\"arch\":\"x86-64\""));
+        // A rename is kept on disk, so the next session and the TUI see it.
+        let r = call(r#"{"do":"rename","addr":"0x400000","name":"fnv"}"#, &auth);
+        assert!(r.contains("\"name\":\"fnv\""), "{r}");
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        let bad = "not a program";
+        let o = send(format!("POST /api/open?name=x HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/octet-stream\r\n{auth}Content-Length: {}\r\n\r\n{bad}", bad.len()));
+        assert!(o.contains("no native code"), "{o}");
+        assert!(
+            call(info, &auth).contains("mind_x64.o"),
+            "a failed open keeps the current file"
+        );
+        let x = send(format!(
+            "GET /api/export HTTP/1.1\r\nHost: {host}\r\n{auth}\r\n"
+        ));
+        assert!(x.contains("\u{7f}ELF"), "the exported file is the program");
+    });
+    let _ = child.kill();
+    let _ = child.wait();
+    std::fs::remove_dir_all(d).unwrap();
+    if let Err(e) = result {
+        std::panic::resume_unwind(e);
+    }
+}
+
+#[test]
+fn native_call_graph_follows_calls() {
+    let f = format!("{FIX}mind_x64.o");
+    let s = stdout(&repx(&["callgraph", &f, "--func", "start", "--depth", "1"]));
+    for line in ["start → call_home", "start → run_it"] {
+        assert!(s.contains(line), "{s}");
+    }
+    assert!(!s.contains("tree_sum"), "unrelated functions stay out: {s}");
+    let j = stdout(&repx(&["callgraph", &f, "--json"]));
+    let g = repx_core::Json::parse(&j).expect("JSON");
+    assert!(
+        g.get("nodes")
+            .and_then(repx_core::Json::as_array)
+            .is_some_and(|n| n.len() > 20),
+        "{j}"
+    );
+}
+
+#[test]
+fn help_lists_every_command() {
+    let h = stdout(&repx(&["help"]));
+    for c in [
+        "gui",
+        "debug",
+        "tui",
+        "id",
+        "info",
+        "scan",
+        "funcs",
+        "disasm",
+        "decompile",
+        "cfg",
+        "callgraph",
+        "xrefs",
+        "diff",
+        "cpus",
+        "sections",
+        "symbols",
+        "strings",
+        "hex",
+        "graph",
+        "members",
+        "extract",
+        "serve",
+    ] {
+        assert!(
+            h.split(|x: char| !x.is_alphanumeric()).any(|w| w == c),
+            "help is missing {c}"
+        );
+    }
+    assert!(
+        h.lines().skip(8).all(|l| l.chars().count() <= 84),
+        "help fits a terminal"
+    );
+}
+
+/// Run `repx debug` with commands on stdin.
+fn debug(args: &[&str], script: &str) -> Output {
+    use std::io::Write;
+    let mut c = Command::new(env!("CARGO_BIN_EXE_repx"))
+        .arg("debug")
+        .args(args)
+        .env("NO_COLOR", "1")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("run repx");
+    c.stdin
+        .take()
+        .expect("stdin")
+        .write_all(script.as_bytes())
+        .expect("write");
+    c.wait_with_output().expect("wait")
+}
+
+#[test]
+fn debugging_from_a_script() {
+    let f = "../repx-core/tests/fixtures/mind_x64.o";
+    let s = stdout(&debug(
+        &[f, "--emulate", "tree_sum", "0"],
+        "n\nr\nbk\nl\np\nc\n",
+    ));
+    assert!(s.contains("[emulated] ready to emulate"), "{s}");
+    assert!(s.contains("stepped back") && s.contains("tree_sum("), "{s}");
+    assert!(s.contains("rdi") && s.contains("flags:"), "{s}");
+    assert!(s.contains("returned 0x0"), "{s}");
+    for (args, script) in [
+        (vec![f, "--emulate", "no_such_function"], ""),
+        (vec![f, "--emulate", "tree_sum", "many"], ""),
+        (vec![f, "--connect", "127.0.0.1:1"], ""),
+        (vec![f, "--emulate", "tree_sum", "0"], "dance\n"),
+    ] {
+        assert!(!debug(&args, script).status.success(), "{args:?} {script}");
+    }
+}
+
+#[test]
+fn x64dbg_commands_at_the_debug_prompt() {
+    let f = "../repx-core/tests/fixtures/mind_x64.o";
+    let s = stdout(&debug(
+        &[f, "--emulate", "checksum", "0x400000", "5"],
+        "bp checksum+0x20, $hits == 2\nbplog checksum+0x20, rcx={d:rcx}\nrun\n? rsi\nrax = 7\nlog {rax}\nbplist\nhelp\n",
+    ));
+    assert!(s.contains("breakpoint 0 at 0x400060"), "{s}");
+    assert!(s.contains("rcx=0") && s.contains("rcx=1"), "log text: {s}");
+    assert!(s.contains("[emulated] breakpoint"), "{s}");
+    assert!(
+        s.contains("0x5 = 5") && s.contains("rax = 0x7") && s.contains("0x7\n"),
+        "{s}"
+    );
+    assert!(s.contains("if $hits == 2 hits 2"), "{s}");
+    assert!(s.contains("bpcond/bplog/bpcmd"), "the help lists them: {s}");
 }

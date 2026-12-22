@@ -1,0 +1,526 @@
+
+Disassembly of section .text:
+
+0000000000000000 <add3>:
+       0: 9d e3 bf 60  	save %sp, -0xa0, %sp
+       4: f0 77 a7 f7  	stx %i0, [%fp+0x7f7]
+       8: f2 77 a7 ef  	stx %i1, [%fp+0x7ef]
+       c: f4 77 a7 e7  	stx %i2, [%fp+0x7e7]
+      10: f0 5f a7 f7  	ldx [%fp+0x7f7], %i0
+      14: f2 5f a7 ef  	ldx [%fp+0x7ef], %i1
+      18: f4 5f a7 e7  	ldx [%fp+0x7e7], %i2
+      1c: b2 4e 40 1a  	mulx %i1, %i2, %i1
+      20: 81 c7 e0 08  	ret
+      24: 91 ee 00 19  	restore %i0, %i1, %o0
+
+0000000000000028 <loop_sum>:
+      28: 9d e3 bf 60  	save %sp, -0xa0, %sp
+      2c: f0 77 a7 f7  	stx %i0, [%fp+0x7f7]
+      30: f2 27 a7 f3  	st %i1, [%fp+0x7f3]
+      34: c0 77 a7 e7  	stx %g0, [%fp+0x7e7]
+      38: 10 80 00 02  	ba 0x40
+      3c: c0 27 a7 e3  	st %g0, [%fp+0x7e3]
+      40: f0 07 a7 e3  	ld [%fp+0x7e3], %i0
+      44: f2 07 a7 f3  	ld [%fp+0x7f3], %i1
+      48: 80 a6 00 19  	cmp	%i0, %i1
+      4c: 16 48 00 14  	bge %icc, 0x9c
+      50: 01 00 00 00  	nop
+      54: 10 80 00 02  	ba 0x5c
+      58: 01 00 00 00  	nop
+      5c: f0 5f a7 f7  	ldx [%fp+0x7f7], %i0
+      60: f2 07 a7 e3  	ld [%fp+0x7e3], %i1
+      64: b5 3e 60 00  	sra %i1, 0x0, %i2
+      68: b5 2e b0 02  	sllx %i2, 0x2, %i2
+      6c: f0 46 00 1a  	ldsw [%i0+%i2], %i0
+      70: b2 1e 60 03  	xor %i1, 0x3, %i1
+      74: b0 4e 00 19  	mulx %i0, %i1, %i0
+      78: b3 3e 20 00  	sra %i0, 0x0, %i1
+      7c: f0 5f a7 e7  	ldx [%fp+0x7e7], %i0
+      80: b0 06 00 19  	add %i0, %i1, %i0
+      84: 10 80 00 02  	ba 0x8c
+      88: f0 77 a7 e7  	stx %i0, [%fp+0x7e7]
+      8c: f0 07 a7 e3  	ld [%fp+0x7e3], %i0
+      90: b0 06 20 01  	add %i0, 0x1, %i0
+      94: 10 bf ff eb  	ba 0x40
+      98: f0 27 a7 e3  	st %i0, [%fp+0x7e3]
+      9c: f0 5f a7 e7  	ldx [%fp+0x7e7], %i0
+      a0: 81 c7 e0 08  	ret
+      a4: 81 e8 00 00  	restore
+
+00000000000000a8 <classify>:
+      a8: 9d e3 bf 70  	save %sp, -0x90, %sp
+      ac: f0 27 a7 f7  	st %i0, [%fp+0x7f7]
+      b0: f0 07 a7 f7  	ld [%fp+0x7f7], %i0
+      b4: 80 a6 20 00  	cmp	%i0, 0x0
+      b8: 02 48 00 2e  	be %icc, 0x170
+      bc: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+      c0: 10 80 00 02  	ba 0xc8
+      c4: 01 00 00 00  	nop
+      c8: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+      cc: 80 a6 20 01  	cmp	%i0, 0x1
+      d0: 02 48 00 2b  	be %icc, 0x17c
+      d4: 01 00 00 00  	nop
+      d8: 10 80 00 02  	ba 0xe0
+      dc: 01 00 00 00  	nop
+      e0: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+      e4: 80 a6 20 02  	cmp	%i0, 0x2
+      e8: 02 48 00 28  	be %icc, 0x188
+      ec: 01 00 00 00  	nop
+      f0: 10 80 00 02  	ba 0xf8
+      f4: 01 00 00 00  	nop
+      f8: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+      fc: 80 a6 20 03  	cmp	%i0, 0x3
+     100: 02 48 00 25  	be %icc, 0x194
+     104: 01 00 00 00  	nop
+     108: 10 80 00 02  	ba 0x110
+     10c: 01 00 00 00  	nop
+     110: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     114: 80 a6 20 04  	cmp	%i0, 0x4
+     118: 02 48 00 22  	be %icc, 0x1a0
+     11c: 01 00 00 00  	nop
+     120: 10 80 00 02  	ba 0x128
+     124: 01 00 00 00  	nop
+     128: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     12c: 80 a6 20 05  	cmp	%i0, 0x5
+     130: 02 48 00 1f  	be %icc, 0x1ac
+     134: 01 00 00 00  	nop
+     138: 10 80 00 02  	ba 0x140
+     13c: 01 00 00 00  	nop
+     140: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     144: 80 a6 20 06  	cmp	%i0, 0x6
+     148: 02 48 00 1c  	be %icc, 0x1b8
+     14c: 01 00 00 00  	nop
+     150: 10 80 00 02  	ba 0x158
+     154: 01 00 00 00  	nop
+     158: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     15c: 80 a6 20 07  	cmp	%i0, 0x7
+     160: 02 48 00 19  	be %icc, 0x1c4
+     164: 01 00 00 00  	nop
+     168: 10 80 00 1a  	ba 0x1d0
+     16c: 01 00 00 00  	nop
+     170: b0 10 20 0b  	mov	0xb, %i0
+     174: 10 80 00 1a  	ba 0x1dc
+     178: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     17c: b0 10 20 17  	mov	0x17, %i0
+     180: 10 80 00 17  	ba 0x1dc
+     184: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     188: b0 10 20 25  	mov	0x25, %i0
+     18c: 10 80 00 14  	ba 0x1dc
+     190: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     194: b0 10 20 29  	mov	0x29, %i0
+     198: 10 80 00 11  	ba 0x1dc
+     19c: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     1a0: b0 10 20 3b  	mov	0x3b, %i0
+     1a4: 10 80 00 0e  	ba 0x1dc
+     1a8: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     1ac: b0 10 20 3d  	mov	0x3d, %i0
+     1b0: 10 80 00 0b  	ba 0x1dc
+     1b4: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     1b8: b0 10 20 4f  	mov	0x4f, %i0
+     1bc: 10 80 00 08  	ba 0x1dc
+     1c0: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     1c4: b0 10 20 53  	mov	0x53, %i0
+     1c8: 10 80 00 05  	ba 0x1dc
+     1cc: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     1d0: b0 10 3f ff  	mov	-0x1, %i0
+     1d4: 10 80 00 02  	ba 0x1dc
+     1d8: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     1dc: f0 47 a7 fb  	ldsw [%fp+0x7fb], %i0
+     1e0: 81 c7 e0 08  	ret
+     1e4: 81 e8 00 00  	restore
+
+00000000000001e8 <bits>:
+     1e8: 9d e3 bf 30  	save %sp, -0xd0, %sp
+     1ec: f2 77 a7 e7  	stx %i1, [%fp+0x7e7]
+     1f0: b4 10 00 18  	mov	%i0, %i2
+     1f4: f0 5f a7 e7  	ldx [%fp+0x7e7], %i0
+     1f8: 9f 41 40 00  	rd %pc, %o7
+     1fc: 33 00 00 00  	sethi 0x0, %i1
+     200: b2 16 60 00  	or %i1, 0x0, %i1
+     204: b2 06 40 0f  	add %i1, %o7, %i1
+     208: f4 27 a7 fb  	st %i2, [%fp+0x7fb]
+     20c: f0 27 a7 f7  	st %i0, [%fp+0x7f7]
+     210: f0 07 a7 fb  	ld [%fp+0x7fb], %i0
+     214: b1 2e 20 03  	sll %i0, 0x3, %i0
+     218: f4 07 a7 f7  	ld [%fp+0x7f7], %i2
+     21c: b5 36 a0 05  	srl %i2, 0x5, %i2
+     220: b0 16 00 1a  	or %i0, %i2, %i0
+     224: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+     228: f4 07 a7 fb  	ld [%fp+0x7fb], %i2
+     22c: 31 00 3f c0  	sethi 0x3fc0, %i0
+     230: b0 16 20 ff  	or %i0, 0xff, %i0
+     234: b4 2e 00 1a  	andn %i0, %i2, %i2
+     238: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     23c: b0 1e 00 1a  	xor %i0, %i2, %i0
+     240: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+     244: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     248: b5 36 20 07  	srl %i0, 0x7, %i2
+     24c: b1 2e 20 19  	sll %i0, 0x19, %i0
+     250: b0 16 00 1a  	or %i0, %i2, %i0
+     254: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+     258: f4 07 a7 fb  	ld [%fp+0x7fb], %i2
+     25c: b1 36 a0 00  	srl %i2, 0x0, %i0
+     260: b7 36 30 01  	srlx %i0, 0x1, %i3
+     264: 39 15 55 55  	sethi 0x155555, %i4
+     268: b8 17 21 55  	or %i4, 0x155, %i4
+     26c: b6 0e c0 1c  	and %i3, %i4, %i3
+     270: b6 26 00 1b  	sub %i0, %i3, %i3
+     274: 31 0c cc cc  	sethi 0xccccc, %i0
+     278: b8 16 23 33  	or %i0, 0x333, %i4
+     27c: b0 16 23 33  	or %i0, 0x333, %i0
+     280: b1 2e 30 20  	sllx %i0, 0x20, %i0
+     284: b8 16 00 1c  	or %i0, %i4, %i4
+     288: b0 0e c0 1c  	and %i3, %i4, %i0
+     28c: b7 36 f0 02  	srlx %i3, 0x2, %i3
+     290: b6 0e c0 1c  	and %i3, %i4, %i3
+     294: b0 06 00 1b  	add %i0, %i3, %i0
+     298: b7 36 30 04  	srlx %i0, 0x4, %i3
+     29c: b0 06 00 1b  	add %i0, %i3, %i0
+     2a0: 37 03 c3 c3  	sethi 0x3c3c3, %i3
+     2a4: b8 16 e3 0f  	or %i3, 0x30f, %i4
+     2a8: b6 16 e3 0f  	or %i3, 0x30f, %i3
+     2ac: b7 2e f0 20  	sllx %i3, 0x20, %i3
+     2b0: b6 16 c0 1c  	or %i3, %i4, %i3
+     2b4: b0 0e 00 1b  	and %i0, %i3, %i0
+     2b8: 37 00 40 40  	sethi 0x4040, %i3
+     2bc: b8 16 e1 01  	or %i3, 0x101, %i4
+     2c0: b6 16 e1 01  	or %i3, 0x101, %i3
+     2c4: b7 2e f0 20  	sllx %i3, 0x20, %i3
+     2c8: b6 16 c0 1c  	or %i3, %i4, %i3
+     2cc: b0 4e 00 1b  	mulx %i0, %i3, %i0
+     2d0: b1 36 30 38  	srlx %i0, 0x38, %i0
+     2d4: f6 07 a7 f7  	ld [%fp+0x7f7], %i3
+     2d8: 40 00 00 00  	call 0x2d8
+     2dc: 90 16 e0 01  	or %i3, 0x1, %o0
+     2e0: b0 06 00 08  	add %i0, %o0, %i0
+     2e4: b4 16 a1 00  	or %i2, 0x100, %i2
+     2e8: b5 36 a0 00  	srl %i2, 0x0, %i2
+     2ec: b6 10 00 00  	mov	%g0, %i3
+     2f0: b6 26 c0 1a  	sub %i3, %i2, %i3
+     2f4: b4 0e 80 1b  	and %i2, %i3, %i2
+     2f8: 37 33 4f 57  	sethi 0x334f57, %i3
+     2fc: b8 16 e1 bf  	or %i3, 0x1bf, %i4
+     300: 37 00 86 28  	sethi 0x8628, %i3
+     304: b6 16 e3 92  	or %i3, 0x392, %i3
+     308: b7 2e f0 20  	sllx %i3, 0x20, %i3
+     30c: b6 16 c0 1c  	or %i3, %i4, %i3
+     310: b4 4e 80 1b  	mulx %i2, %i3, %i2
+     314: b5 36 b0 3a  	srlx %i2, 0x3a, %i2
+     318: 37 00 00 00  	sethi 0x0, %i3
+     31c: b6 06 e0 00  	add %i3, 0x0, %i3
+     320: f2 5e 40 1b  	ldx [%i1+%i3], %i1
+     324: f2 0e 40 1a  	ldub [%i1+%i2], %i1
+     328: b2 06 00 19  	add %i0, %i1, %i1
+     32c: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     330: b0 06 00 19  	add %i0, %i1, %i0
+     334: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+     338: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     33c: f4 07 a7 f7  	ld [%fp+0x7f7], %i2
+     340: b2 10 00 00  	mov	%g0, %i1
+     344: b2 26 40 1a  	sub %i1, %i2, %i1
+     348: b0 0e 00 19  	and %i0, %i1, %i0
+     34c: b1 36 20 00  	srl %i0, 0x0, %i0
+     350: 81 c7 e0 08  	ret
+     354: 81 e8 00 00  	restore
+
+0000000000000358 <wide>:
+     358: 9d e3 bf 60  	save %sp, -0xa0, %sp
+     35c: f0 77 a7 f7  	stx %i0, [%fp+0x7f7]
+     360: f2 77 a7 ef  	stx %i1, [%fp+0x7ef]
+     364: f4 5f a7 f7  	ldx [%fp+0x7f7], %i2
+     368: f2 5f a7 ef  	ldx [%fp+0x7ef], %i1
+     36c: b0 4e 80 19  	mulx %i2, %i1, %i0
+     370: b5 36 b0 0d  	srlx %i2, 0xd, %i2
+     374: b0 06 00 1a  	add %i0, %i2, %i0
+     378: b3 2e 70 07  	sllx %i1, 0x7, %i1
+     37c: b0 26 00 19  	sub %i0, %i1, %i0
+     380: f0 77 a7 e7  	stx %i0, [%fp+0x7e7]
+     384: f2 5f a7 e7  	ldx [%fp+0x7e7], %i1
+     388: f0 5f a7 ef  	ldx [%fp+0x7ef], %i0
+     38c: b0 16 20 01  	or %i0, 0x1, %i0
+     390: b0 6e 40 18  	udivx %i1, %i0, %i0
+     394: 35 00 03 d0  	sethi 0x3d0, %i2
+     398: b6 16 a2 43  	or %i2, 0x243, %i3
+     39c: b4 6e 40 1b  	udivx %i1, %i3, %i2
+     3a0: b4 4e 80 1b  	mulx %i2, %i3, %i2
+     3a4: b2 26 40 1a  	sub %i1, %i2, %i1
+     3a8: 81 c7 e0 08  	ret
+     3ac: 91 ee 00 19  	restore %i0, %i1, %o0
+
+00000000000003b0 <sdiv>:
+     3b0: 9d e3 bf 70  	save %sp, -0x90, %sp
+     3b4: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     3b8: f2 27 a7 f7  	st %i1, [%fp+0x7f7]
+     3bc: f0 07 a7 f7  	ld [%fp+0x7f7], %i0
+     3c0: 80 a6 20 00  	cmp	%i0, 0x0
+     3c4: 02 48 00 0f  	be %icc, 0x400
+     3c8: 01 00 00 00  	nop
+     3cc: 10 80 00 02  	ba 0x3d4
+     3d0: 01 00 00 00  	nop
+     3d4: f2 07 a7 fb  	ld [%fp+0x7fb], %i1
+     3d8: f6 07 a7 f7  	ld [%fp+0x7f7], %i3
+     3dc: b1 3e 60 1f  	sra %i1, 0x1f, %i0
+     3e0: 81 80 00 18  	wr %g0, %i0, %y
+     3e4: b0 7e 40 1b  	sdiv %i1, %i3, %i0
+     3e8: b4 10 00 18  	mov	%i0, %i2
+     3ec: b4 4e 80 1b  	mulx %i2, %i3, %i2
+     3f0: b2 26 40 1a  	sub %i1, %i2, %i1
+     3f4: b0 06 00 19  	add %i0, %i1, %i0
+     3f8: 10 80 00 05  	ba 0x40c
+     3fc: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+     400: b0 10 00 00  	mov	%g0, %i0
+     404: 10 80 00 02  	ba 0x40c
+     408: f0 27 a7 f3  	st %i0, [%fp+0x7f3]
+     40c: f0 07 a7 f3  	ld [%fp+0x7f3], %i0
+     410: b1 3e 20 00  	sra %i0, 0x0, %i0
+     414: 81 c7 e0 08  	ret
+     418: 81 e8 00 00  	restore
+
+000000000000041c <fmath>:
+     41c: 9d e3 bf 20  	save %sp, -0xe0, %sp
+     420: 9f 41 40 00  	rd %pc, %o7
+     424: 31 00 00 00  	sethi 0x0, %i0
+     428: b0 16 20 00  	or %i0, 0x0, %i0
+     42c: b0 06 00 0f  	add %i0, %o7, %i0
+     430: f0 77 a7 d7  	stx %i0, [%fp+0x7d7]
+     434: c1 3f a7 f7  	std %f0, [%fp+0x7f7]
+     438: c7 27 a7 f3  	st %f3, [%fp+0x7f3]
+     43c: f4 27 a7 ef  	st %i2, [%fp+0x7ef]
+     440: c1 1f a7 f7  	ldd [%fp+0x7f7], %f0
+     444: c5 07 a7 f3  	ld [%fp+0x7f3], %f2
+     448: 89 a0 19 22  	fstod %f2, %f4
+     44c: f2 07 a7 ef  	ld [%fp+0x7ef], %i1
+     450: f2 27 a7 e3  	st %i1, [%fp+0x7e3]
+     454: c5 07 a7 e3  	ld [%fp+0x7e3], %f2
+     458: 85 a0 19 02  	fitod %f2, %f2
+     45c: 33 00 00 00  	sethi 0x0, %i1
+     460: b2 06 60 00  	add %i1, 0x0, %i1
+     464: f2 5e 00 19  	ldx [%i0+%i1], %i1
+     468: cd 1e 40 00  	ldd [%i1], %f6
+     46c: 85 a0 89 c6  	fdivd %f2, %f6, %f2
+     470: 81 a0 09 44  	fmuld %f0, %f4, %f0
+     474: 81 a0 08 42  	faddd %f0, %f2, %f0
+     478: c1 3f a7 e7  	std %f0, [%fp+0x7e7]
+     47c: c1 1f a7 e7  	ldd [%fp+0x7e7], %f0
+     480: 33 00 00 00  	sethi 0x0, %i1
+     484: b2 06 60 00  	add %i1, 0x0, %i1
+     488: f0 5e 00 19  	ldx [%i0+%i1], %i0
+     48c: c5 1e 00 00  	ldd [%i0], %f2
+     490: 81 a8 0a 42  	fcmpd	%f0, %f2
+     494: 1d 48 00 12  	fbule %fcc0, 0x4dc
+     498: 01 00 00 00  	nop
+     49c: 10 80 00 02  	ba 0x4a4
+     4a0: 01 00 00 00  	nop
+     4a4: f0 5f a7 d7  	ldx [%fp+0x7d7], %i0
+     4a8: c1 1f a7 e7  	ldd [%fp+0x7e7], %f0
+     4ac: c5 1f a7 f7  	ldd [%fp+0x7f7], %f2
+     4b0: c9 07 a7 f3  	ld [%fp+0x7f3], %f4
+     4b4: 33 00 00 00  	sethi 0x0, %i1
+     4b8: b2 06 60 00  	add %i1, 0x0, %i1
+     4bc: f0 5e 00 19  	ldx [%i0+%i1], %i0
+     4c0: cb 06 00 00  	ld [%i0], %f5
+     4c4: 89 a1 08 25  	fadds %f4, %f5, %f4
+     4c8: 89 a0 19 24  	fstod %f4, %f4
+     4cc: 85 a0 89 c4  	fdivd %f2, %f4, %f2
+     4d0: 81 a0 08 c2  	fsubd %f0, %f2, %f0
+     4d4: 10 80 00 02  	ba 0x4dc
+     4d8: c1 3f a7 e7  	std %f0, [%fp+0x7e7]
+     4dc: f0 5f a7 d7  	ldx [%fp+0x7d7], %i0
+     4e0: 40 00 00 00  	call 0x4e0
+     4e4: c1 1f a7 e7  	ldd [%fp+0x7e7], %f0
+     4e8: 33 00 00 00  	sethi 0x0, %i1
+     4ec: b2 06 60 00  	add %i1, 0x0, %i1
+     4f0: f0 5e 00 19  	ldx [%i0+%i1], %i0
+     4f4: c5 1e 00 00  	ldd [%i0], %f2
+     4f8: 81 a0 09 42  	fmuld %f0, %f2, %f0
+     4fc: 81 c7 e0 08  	ret
+     500: 81 e8 00 00  	restore
+
+0000000000000504 <fconv>:
+     504: 9d e3 bf 60  	save %sp, -0xa0, %sp
+     508: b4 10 00 18  	mov	%i0, %i2
+     50c: 9f 41 40 00  	rd %pc, %o7
+     510: 31 00 00 00  	sethi 0x0, %i0
+     514: b0 16 20 00  	or %i0, 0x0, %i0
+     518: b0 06 00 0f  	add %i0, %o7, %i0
+     51c: f4 27 a7 fb  	st %i2, [%fp+0x7fb]
+     520: f2 27 a7 f7  	st %i1, [%fp+0x7f7]
+     524: f2 07 a7 fb  	ld [%fp+0x7fb], %i1
+     528: f2 27 a7 eb  	st %i1, [%fp+0x7eb]
+     52c: c1 07 a7 eb  	ld [%fp+0x7eb], %f0
+     530: 81 a0 18 80  	fitos %f0, %f0
+     534: f4 07 a7 f7  	ld [%fp+0x7f7], %i2
+     538: b2 07 a7 ef  	add %fp, 0x7ef, %i1
+     53c: b2 16 60 04  	or %i1, 0x4, %i1
+     540: f4 26 40 00  	st %i2, [%i1]
+     544: 33 10 cc 00  	sethi 0x10cc00, %i1
+     548: f2 27 a7 ef  	st %i1, [%fp+0x7ef]
+     54c: c5 1f a7 ef  	ldd [%fp+0x7ef], %f2
+     550: 33 00 00 00  	sethi 0x0, %i1
+     554: b2 06 60 00  	add %i1, 0x0, %i1
+     558: f2 5e 00 19  	ldx [%i0+%i1], %i1
+     55c: c9 1e 40 00  	ldd [%i1], %f4
+     560: 85 a0 88 c4  	fsubd %f2, %f4, %f2
+     564: 83 a0 18 c2  	fdtos %f2, %f1
+     568: 33 00 00 00  	sethi 0x0, %i1
+     56c: b2 06 60 00  	add %i1, 0x0, %i1
+     570: f0 5e 00 19  	ldx [%i0+%i1], %i0
+     574: c5 06 00 00  	ld [%i0], %f2
+     578: 81 a0 09 22  	fmuls %f0, %f2, %f0
+     57c: 81 a0 08 a1  	fsubs %f0, %f1, %f0
+     580: 81 c7 e0 08  	ret
+     584: 81 e8 00 00  	restore
+
+0000000000000588 <mem>:
+     588: 9d e3 bf 70  	save %sp, -0x90, %sp
+     58c: b6 10 00 18  	mov	%i0, %i3
+     590: 9f 41 40 00  	rd %pc, %o7
+     594: 31 00 00 00  	sethi 0x0, %i0
+     598: b0 16 20 00  	or %i0, 0x0, %i0
+     59c: b0 06 00 0f  	add %i0, %o7, %i0
+     5a0: f6 77 a7 f7  	stx %i3, [%fp+0x7f7]
+     5a4: f2 37 a7 f5  	sth %i1, [%fp+0x7f5]
+     5a8: f4 27 a7 ef  	st %i2, [%fp+0x7ef]
+     5ac: b2 07 a7 f5  	add %fp, 0x7f5, %i1
+     5b0: b2 16 60 01  	or %i1, 0x1, %i1
+     5b4: f4 0e 40 00  	ldub [%i1], %i2
+     5b8: f2 5f a7 f7  	ldx [%fp+0x7f7], %i1
+     5bc: f4 2e 40 00  	stb %i2, [%i1]
+     5c0: f4 17 a7 f5  	lduh [%fp+0x7f5], %i2
+     5c4: f2 5f a7 f7  	ldx [%fp+0x7f7], %i1
+     5c8: f4 36 60 02  	sth %i2, [%i1+0x2]
+     5cc: f4 07 a7 ef  	ld [%fp+0x7ef], %i2
+     5d0: f2 5f a7 f7  	ldx [%fp+0x7f7], %i1
+     5d4: f4 26 60 04  	st %i2, [%i1+0x4]
+     5d8: f2 5f a7 f7  	ldx [%fp+0x7f7], %i1
+     5dc: f2 0e 60 01  	ldub [%i1+0x1], %i1
+     5e0: f4 5f a7 f7  	ldx [%fp+0x7f7], %i2
+     5e4: f4 0e a0 03  	ldub [%i2+0x3], %i2
+     5e8: b4 06 40 1a  	add %i1, %i2, %i2
+     5ec: f2 5f a7 f7  	ldx [%fp+0x7f7], %i1
+     5f0: f4 2e 60 08  	stb %i2, [%i1+0x8]
+     5f4: f2 5f a7 f7  	ldx [%fp+0x7f7], %i1
+     5f8: f2 0e 60 09  	ldub [%i1+0x9], %i1
+     5fc: b5 2e 70 02  	sllx %i1, 0x2, %i2
+     600: f2 07 a7 ef  	ld [%fp+0x7ef], %i1
+     604: b2 0e 60 0f  	and %i1, 0xf, %i1
+     608: 37 00 00 00  	sethi 0x0, %i3
+     60c: b6 06 e0 00  	add %i3, 0x0, %i3
+     610: f0 5e 00 1b  	ldx [%i0+%i3], %i0
+     614: b3 2e 70 03  	sllx %i1, 0x3, %i1
+     618: f4 76 00 19  	stx %i2, [%i0+%i1]
+     61c: 81 c7 e0 08  	ret
+     620: 81 e8 00 00  	restore
+
+0000000000000624 <indirect>:
+     624: 9d e3 bf 30  	save %sp, -0xd0, %sp
+     628: f0 77 a7 f7  	stx %i0, [%fp+0x7f7]
+     62c: f2 77 a7 ef  	stx %i1, [%fp+0x7ef]
+     630: f0 5f a7 f7  	ldx [%fp+0x7f7], %i0
+     634: d0 5f a7 ef  	ldx [%fp+0x7ef], %o0
+     638: 92 02 20 01  	add %o0, 0x1, %o1
+     63c: 9f c6 00 00  	call %i0
+     640: 94 02 20 02  	add %o0, 0x2, %o2
+     644: d0 77 a7 e7  	stx %o0, [%fp+0x7e7]
+     648: d0 5f a7 ef  	ldx [%fp+0x7ef], %o0
+     64c: 92 10 20 02  	mov	0x2, %o1
+     650: 40 00 00 00  	call 0x650
+     654: 94 10 20 03  	mov	0x3, %o2
+     658: b0 10 00 08  	mov	%o0, %i0
+     65c: d0 5f a7 e7  	ldx [%fp+0x7e7], %o0
+     660: 81 c7 e0 08  	ret
+     664: 91 ea 00 18  	restore %o0, %i0, %o0
+
+0000000000000668 <recurse>:
+     668: 9d e3 bf 40  	save %sp, -0xc0, %sp
+     66c: f0 77 a7 f7  	stx %i0, [%fp+0x7f7]
+     670: f0 5f a7 f7  	ldx [%fp+0x7f7], %i0
+     674: 80 a6 20 01  	cmp	%i0, 0x1
+     678: 14 68 00 07  	bg %xcc, 0x694
+     67c: 01 00 00 00  	nop
+     680: 10 80 00 02  	ba 0x688
+     684: 01 00 00 00  	nop
+     688: b0 10 20 01  	mov	0x1, %i0
+     68c: 10 80 00 08  	ba 0x6ac
+     690: f0 77 a7 ef  	stx %i0, [%fp+0x7ef]
+     694: f0 5f a7 f7  	ldx [%fp+0x7f7], %i0
+     698: 40 00 00 00  	call 0x698
+     69c: 90 06 3f ff  	add %i0, -0x1, %o0
+     6a0: b0 4e 00 08  	mulx %i0, %o0, %i0
+     6a4: 10 80 00 02  	ba 0x6ac
+     6a8: f0 77 a7 ef  	stx %i0, [%fp+0x7ef]
+     6ac: f0 5f a7 ef  	ldx [%fp+0x7ef], %i0
+     6b0: 81 c7 e0 08  	ret
+     6b4: 81 e8 00 00  	restore
+
+00000000000006b8 <calls>:
+     6b8: 9d e3 bf 40  	save %sp, -0xc0, %sp
+     6bc: 9f 41 40 00  	rd %pc, %o7
+     6c0: 31 00 00 00  	sethi 0x0, %i0
+     6c4: b0 16 20 00  	or %i0, 0x0, %i0
+     6c8: b0 06 00 0f  	add %i0, %o7, %i0
+     6cc: f0 77 a7 ef  	stx %i0, [%fp+0x7ef]
+     6d0: 10 80 00 02  	ba 0x6d8
+     6d4: c0 27 a7 fb  	st %g0, [%fp+0x7fb]
+     6d8: f0 07 a7 fb  	ld [%fp+0x7fb], %i0
+     6dc: 80 a6 20 07  	cmp	%i0, 0x7
+     6e0: 14 48 00 19  	bg %icc, 0x744
+     6e4: 01 00 00 00  	nop
+     6e8: 10 80 00 02  	ba 0x6f0
+     6ec: 01 00 00 00  	nop
+     6f0: f0 5f a7 ef  	ldx [%fp+0x7ef], %i0
+     6f4: 40 00 00 00  	call 0x6f4
+     6f8: d0 47 a7 fb  	ldsw [%fp+0x7fb], %o0
+     6fc: 40 00 00 00  	call 0x6fc
+     700: 01 00 00 00  	nop
+     704: d2 47 a7 fb  	ldsw [%fp+0x7fb], %o1
+     708: 33 00 00 00  	sethi 0x0, %i1
+     70c: b2 06 60 00  	add %i1, 0x0, %i1
+     710: 40 00 00 00  	call 0x710
+     714: d0 5e 00 19  	ldx [%i0+%i1], %o0
+     718: 33 00 00 00  	sethi 0x0, %i1
+     71c: b2 06 60 00  	add %i1, 0x0, %i1
+     720: f0 5e 00 19  	ldx [%i0+%i1], %i0
+     724: f2 06 00 00  	ld [%i0], %i1
+     728: b2 06 40 08  	add %i1, %o0, %i1
+     72c: 10 80 00 02  	ba 0x734
+     730: f2 26 00 00  	st %i1, [%i0]
+     734: f0 07 a7 fb  	ld [%fp+0x7fb], %i0
+     738: b0 06 20 01  	add %i0, 0x1, %i0
+     73c: 10 bf ff e7  	ba 0x6d8
+     740: f0 27 a7 fb  	st %i0, [%fp+0x7fb]
+     744: f0 5f a7 ef  	ldx [%fp+0x7ef], %i0
+     748: 33 00 00 00  	sethi 0x0, %i1
+     74c: b2 06 60 00  	add %i1, 0x0, %i1
+     750: f2 5e 00 19  	ldx [%i0+%i1], %i1
+     754: d2 46 40 00  	ldsw [%i1], %o1
+     758: 35 00 00 00  	sethi 0x0, %i2
+     75c: b4 06 a0 00  	add %i2, 0x0, %i2
+     760: 40 00 00 00  	call 0x760
+     764: d0 5e 00 1a  	ldx [%i0+%i2], %o0
+     768: 40 00 00 00  	call 0x768
+     76c: 01 00 00 00  	nop
+     770: d0 46 40 00  	ldsw [%i1], %o0
+     774: 40 00 00 00  	call 0x774
+     778: 92 10 20 4d  	mov	0x4d, %o1
+     77c: 40 00 00 00  	call 0x77c
+     780: 01 00 00 00  	nop
+     784: f4 06 40 00  	ld [%i1], %i2
+     788: 40 00 00 00  	call 0x788
+     78c: 90 0e a0 07  	and %i2, 0x7, %o0
+     790: 40 00 00 00  	call 0x790
+     794: 01 00 00 00  	nop
+     798: f2 06 40 00  	ld [%i1], %i1
+     79c: 91 36 60 00  	srl %i1, 0x0, %o0
+     7a0: 40 00 00 00  	call 0x7a0
+     7a4: 92 10 20 09  	mov	0x9, %o1
+     7a8: 94 10 00 08  	mov	%o0, %o2
+     7ac: 35 00 00 3f  	sethi 0x3f, %i2
+     7b0: b4 16 a3 ff  	or %i2, 0x3ff, %i2
+     7b4: 92 0e 40 1a  	and %i1, %i2, %o1
+     7b8: 33 00 00 00  	sethi 0x0, %i1
+     7bc: b2 06 60 00  	add %i1, 0x0, %i1
+     7c0: 40 00 00 00  	call 0x7c0
+     7c4: d0 5e 00 19  	ldx [%i0+%i1], %o0
+     7c8: 81 c7 e0 08  	ret
+     7cc: 81 e8 00 00  	restore

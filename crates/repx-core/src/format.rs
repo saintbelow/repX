@@ -13,6 +13,8 @@ use core::fmt;
 pub enum Format {
     Elf,
     Pe,
+    /// Windows object file or import stub.
+    Coff,
     MachO,
     MachOFat,
     Wasm,
@@ -38,6 +40,7 @@ impl fmt::Display for Format {
         let s = match self {
             Format::Elf => "ELF",
             Format::Pe => "PE/COFF (Windows)",
+            Format::Coff => "COFF object (Windows)",
             Format::MachO => "Mach-O",
             Format::MachOFat => "Mach-O universal (fat)",
             Format::Wasm => "WebAssembly",
@@ -144,13 +147,14 @@ pub fn detect(bytes: &[u8]) -> Detection {
         let mut d = Detection::unknown();
         d.format = Format::Zip(classify_zip(bytes));
         d.notes
-            .push("ZIP container; members not yet extracted".into());
+            .push("ZIP container; list it with `repx members`".into());
         return d;
     }
     if bytes.starts_with(b"!<arch>\n") {
         let mut d = Detection::unknown();
         d.format = Format::Ar;
-        d.notes.push("archive members not yet enumerated".into());
+        d.notes
+            .push("static library or package; list it with `repx members`".into());
         return d;
     }
     // Java class shares 0xCAFEBABE with Mach-O fat; detect_macho already
@@ -170,6 +174,17 @@ pub fn detect(bytes: &[u8]) -> Detection {
     }
 
     let mut d = Detection::unknown();
+    if let Some(arch) = crate::parse::coff::machine(bytes) {
+        d.format = Format::Coff;
+        d.arch = arch;
+        d.endianness = Endianness::Little;
+        d.word_size = if matches!(arch, Arch::X86 | Arch::Arm | Arch::Thumb) {
+            WordSize::Bits32
+        } else {
+            WordSize::Bits64
+        };
+        return d;
+    }
     d.notes.push("no known container magic matched".into());
     d
 }
@@ -194,20 +209,36 @@ fn detect_elf(b: &[u8]) -> Detection {
         0x3e => Arch::X86_64,
         0x28 => Arch::Arm,
         0xb7 => Arch::AArch64,
-        0x08 => Arch::Mips,
+        0x08 => match d.word_size {
+            WordSize::Bits64 => Arch::Mips64,
+            _ => Arch::Mips,
+        },
         0xf3 => match d.word_size {
             WordSize::Bits64 => Arch::RiscV64,
             _ => Arch::RiscV32,
         },
         0x14 => Arch::PowerPc,
         0x15 => Arch::PowerPc64,
-        0x02 => Arch::Sparc,
+        0x02 | 0x12 => Arch::Sparc,
+        0x2b => Arch::Sparc64,
         0x16 => Arch::S390,
+        0x04 => Arch::M68k,
+        0x2a => Arch::SuperH,
+        0x53 => Arch::Avr,
+        0x5e => Arch::Xtensa,
+        0x69 => Arch::Msp430,
+        0xa4 => Arch::Hexagon,
+        0xa5 => Arch::Mcs51,
+        0xdc => Arch::Z80,
+        0xf7 => Arch::Bpf,
+        0x102 => match d.word_size {
+            WordSize::Bits64 => Arch::LoongArch64,
+            _ => Arch::LoongArch32,
+        },
         other => Arch::Unknown(other as u32),
     };
-    if d.arch == Arch::Mips && d.word_size == WordSize::Bits64 {
-        d.arch = Arch::Mips64;
-    }
+    // One machine number covers both byte orders.
+    d.arch = d.arch.with_endianness(d.endianness);
     d
 }
 
@@ -234,13 +265,15 @@ fn detect_pe(b: &[u8]) -> Detection {
         0x014c => Arch::X86,
         0x8664 => Arch::X86_64,
         0xaa64 => Arch::AArch64,
-        0x01c0 | 0x01c4 => Arch::Arm,
-        0x0166 | 0x0366 | 0x0466 => Arch::Mips,
+        0x01c0 => Arch::Arm,
+        // Thumb and ARMNT: 32-bit Windows on ARM is Thumb-2 only.
+        0x01c2 | 0x01c4 => Arch::Thumb,
+        0x0166 | 0x0366 | 0x0466 => Arch::MipsEl,
         other => Arch::Unknown(other as u32),
     };
     d.word_size = match d.arch {
         Arch::X86_64 | Arch::AArch64 => WordSize::Bits64,
-        Arch::X86 | Arch::Arm => WordSize::Bits32,
+        Arch::X86 | Arch::Arm | Arch::Thumb | Arch::MipsEl => WordSize::Bits32,
         _ => WordSize::Unknown,
     };
     d

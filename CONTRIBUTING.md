@@ -1,41 +1,73 @@
-# Contributing to repX
+# Contributing
 
-Thanks for your interest — repX is open source (MIT) and contributions are
-welcome.
+Contributions are welcome. repX is MIT-licensed.
 
 ## Ground rules
 
-1. **Keep the README honest.** If you add a capability, move it from "planned" to
-   "works" in the README `Reality check` and `docs/ROADMAP.md`. Don't claim what
-   isn't there.
-2. **Tests are not optional** for logic. New parsing/detection/scheduling code
-   ships with unit tests. Assembly primitives ship with a Rust reference and a
-   cross-check test (see `repx-asm` for the pattern).
-3. **No new dependencies without discussion.** The workspace is dependency-free
-   today; that is a feature. A disassembler backend is the expected first
-   exception, and it should be discussed in an issue first.
-4. **Authorized-use framing stays.** Security tooling here is for authorized
-   analysis. Don't add features whose only purpose is abuse.
+1. **Claims match the code.** If you add or remove a capability, update the
+   README and the [roadmap](docs/ROADMAP.md) in the same change.
+2. **Logic comes with tests.** Compare with an independent source where one
+   exists: LLVM for decoding, a C compiler for the decompiler.
+3. **Input is hostile.** Parsers read untrusted files, so every access is
+   bounds-checked and every size in a header is a claim. Nothing may panic, hang
+   or allocate without limit.
+4. **No new dependencies** in the native crates. Only `repx-wasm` has any.
+5. **Facts come from the bytes.** Findings are rules that cite evidence. Add a rule
+   with a file that should trigger it and a look-alike that shouldn't. repX has no
+   language model and shouldn't gain one.
+6. **Authorized use only.** Don't add features whose only purpose is abuse.
 
-## Getting started
+## Build and test
 
 ```bash
 cargo build
-cargo test                 # runs every crate's tests, incl. asm cross-checks
+cargo test
 cargo fmt --all
-cargo clippy --all-targets # if you have clippy installed
+cargo clippy --workspace --all-targets -- -D warnings
 ```
 
-## Adding an assembly primitive
+Before changing the decoders or the decompiler, also run:
 
-1. Write the portable Rust reference first, under a `reference` module.
-2. Add the `global_asm!` implementation per target arch; use the `concat!`
-   symbol-decoration trick so macOS and Linux both link.
-3. Add a known-answer test and a reference cross-check (small + fuzzed).
-4. Expose a safe wrapper that falls back to the reference on unsupported targets.
+```bash
+cargo build --release -p repx-cli
+python3 tools/decompile_check.py                # needs clang
 
-## Commit / PR conventions
+llvm-objdump -d --print-imm-hex FILE > ref.dis
+cargo run --release -p repx-core --example disasm_check -- aarch64 ref.dis
+cargo run --release -p repx-core --example decompile_all -- FILE
+```
 
-- Small, focused commits with clear messages.
-- Describe *why*, not just *what*, in the PR body.
-- Note any change to the public surface of a crate.
+Before changing the emulator or the debugger:
+
+```bash
+cargo build --release -p repx-core --example emulate_check
+python3 tools/emulate_check.py                  # needs clang
+
+cc -O2 -w -o audit tools/audit.c                # compares each step with the CPU
+cargo run --release -p repx-debug --example audit -- ./audit 10000
+```
+
+After editing anything in `design/`, run `python3 tools/design.py`.
+
+## Add a finding
+
+1. Add a rule to `analyze` in `crates/repx-assist/src/findings.rs`, with a severity,
+   an id, a title, and the evidence that fired it.
+2. Add a test there with input that triggers it and input that shouldn't.
+
+Reference bytes that repX also searches for must be stored masked, or repX will
+find them in itself.
+
+## Add an assembly primitive
+
+1. Write the portable Rust version in a `reference` module.
+2. Add `global_asm!` versions, using the `concat!` symbol trick so macOS and
+   Linux both link.
+3. Test a known answer, and compare both versions on many inputs.
+4. Fall back to the reference on other targets.
+
+## Commits and pull requests
+
+- Keep commits small and focused.
+- Say why, not only what.
+- Mention changes to a crate's public API.

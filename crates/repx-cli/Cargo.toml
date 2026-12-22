@@ -5,7 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "repX mainframe CLI"
+description = "Reverse engineering with a disassembler, decompiler and two-way debugger"
+repository.workspace = true
 
 [[bin]]
 name = "repx"
@@ -13,7 +14,16 @@ path = "src/main.rs"
 
 [dependencies]
 repx-core = { path = "../repx-core" }
+repx-debug = { path = "../repx-debug" }
 repx-asm = { path = "../repx-asm" }
 trnx-node = { path = "../trnx-node" }
 repx-assist = { path = "../repx-assist" }
-remx = { path = "../remx" }
+
+# `cargo binstall --git https://github.com/saintbelow/repX repx-cli`
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/repx-v{ version }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

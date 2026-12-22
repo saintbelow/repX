@@ -12,3 +12,9 @@ path = "src/lib.rs"
 
 [dependencies]
 repx-asm = { path = "../repx-asm" }
+
+[features]
+default = ["sleigh"]
+# Decoders built from Ghidra's SLEIGH specifications (about 1.3 MB of
+# tables). The in-browser build, which decodes no native code, leaves it out.
+sleigh = []

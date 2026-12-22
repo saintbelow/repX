@@ -1,90 +1,107 @@
-# repX — Serverless API & the rsaha.tech bridge
+# WebAssembly package and web API
 
-How the public site (`rsaha.tech`) runs real repX analysis without a server, and
-how the same artifact powers a callable HTTP API.
+`@saintbelow/repx-wasm` is repX's engine compiled to WebAssembly. Analysis runs
+where the module runs: in the page, or in an edge function.
 
-## The idea
-
-`repx-core::triage(bytes) -> Triage` is pure computation with **no OS or I/O
-dependency** — it reads header bytes and never executes the input. That makes it
-a perfect fit for WebAssembly: compile it once, run it anywhere JavaScript runs.
-
-```
-repx-core  ──wasm-pack──▶  @saintbelow/repx-wasm  ──┬─▶ browser (client-side triage)
-(triage)     (repx-wasm)      triage_json(bytes)     └─▶ Vercel Edge fn (HTTP API)
+```text
+repx-core + repx-assist ─ wasm-pack ─▶ @saintbelow/repx-wasm ─┬─▶ a web page
+                                                              └─▶ an edge function
 ```
 
-Both consumers call the **same** `triage_json` export, so the browser demo and the
-API can never drift apart.
+## Use it in a page
 
-## The artifact — `@saintbelow/repx-wasm`
+```js
+import init, { Workbench, triage_json } from "@saintbelow/repx-wasm";
+await init();
 
-Built by `crates/repx-wasm` (a `wasm-bindgen` wrapper over `repx-core`) and
-published by `.github/workflows/wasm.yml`:
+const bytes = new Uint8Array(await file.arrayBuffer());
+const report = JSON.parse(triage_json(bytes));
+
+const w = new Workbench(file.name, bytes); // throws if there is no native code
+const info = JSON.parse(w.call('{"do":"info"}'));
+const main = JSON.parse(w.call(JSON.stringify({ do: "function", addr: info.start })));
+w.free();
+```
+
+If the page sets a Content-Security-Policy, it needs
+`script-src 'self' 'wasm-unsafe-eval'`.
+
+## Exports
+
+| Export | Returns |
+|---|---|
+| `triage_json(data)` | format, architecture, entropy and hash; schema below |
+| `inspect_json(data)`, `inspect_slice_json(data, slice)` | the structure `repx info --json` prints |
+| `explain_json(data, slice)` | findings |
+| `ident_json(data, slice)` | toolchain, packers, libraries, crypto, next steps |
+| `strings_json(data, min, max)` | strings with offsets |
+| `content_hash(data)` | the hash projects and notes are filed under |
+| `GraphBuilder` | relationship graphs; see [GRAPH.md](GRAPH.md) |
+| `WasmModule` | WebAssembly disassembly and call graphs |
+| `Workbench` | everything the GUI does, for native code |
+| `version()` | the repX version |
+
+## Workbench requests
+
+`call` takes one JSON object and returns one. A failure is `{"error": "..."}`.
+
+| Request | Fields | Reply |
+|---|---|---|
+| `info` | | format, counts, regions, starting function |
+| `list` | `what`: `functions`, `strings` or `imports`; `filter` | `rows`, `total` |
+| `function` | `addr` | blocks, instructions, pseudo-C, beliefs |
+| `locate` | `q`: a name or address | `addr`, `kind` |
+| `hex` | `addr`, `len` | bytes and region |
+| `xrefs` | `addr` | references |
+| `ask` | `q`, optional `focus` | answer lines and places |
+| `behaviour` | | claims and where to start |
+| `rename` | `addr`, `name` | the new name |
+| `comment` | `addr`, `text` | |
+| `patch` | `addr` and `bytes`, `nop` or `invert` | patch list |
+| `undo`, `patches` | | patch list |
+
+`project()` returns names and comments to store, `attach(text)` restores them,
+and `exported()` returns the file with patches applied.
+
+## Triage schema
+
+```json
+{
+  "size": 154624,
+  "format": "Mach-O universal (fat)",
+  "arch": "x86-64",
+  "wordSize": "64-bit",
+  "endianness": "little",
+  "slices": ["x86-64", "aarch64"],
+  "entropy": 3.138,
+  "entropyLabel": "low (text/tables/padding?)",
+  "contentHash": "0x4a7ce9d5124245e6",
+  "hashBackend": "portable Rust reference",
+  "magic": "ca fe ba be 00 00 00 02",
+  "notes": ["2 sub-architecture slice(s)"]
+}
+```
+
+The hash is FNV-1a-64 as text, because JavaScript numbers can't hold 64 bits. It
+is identical to the native assembly version.
+
+## The rsaha.tech API
+
+`POST https://api.rsaha.tech/repx/triage` runs `triage_json` in an edge function:
+
+```bash
+curl --data-binary @/bin/ls https://api.rsaha.tech/repx/triage
+```
+
+- The body is the raw file, up to about 4.5 MB. The reply is JSON.
+- Nothing is stored or logged.
+- Unlike the page, this does send the file to a server. Use the page or the
+  command line for anything private.
+
+## Build it
 
 ```bash
 wasm-pack build crates/repx-wasm --target web --release --scope saintbelow
 ```
 
-Exports:
-
-| Export | Signature | Notes |
-|---|---|---|
-| `triage_json(data)` | `(Uint8Array) → string` | JSON triage report (schema below). |
-| `version()` | `() → string` | repX crate version the module was built from. |
-
-On `wasm32` there is no hand-written assembly kernel, so the content hash uses
-`repx-asm`'s portable Rust FNV-1a reference. It is **bit-identical** to the native
-AArch64/x86-64 backends — the workspace cross-check tests guarantee it (verified:
-`/bin/ls` hashes to `0x4a7ce9d5124245e6` under both native asm and WASM).
-
-### Response schema
-
-```jsonc
-{
-  "size": 154624,                       // bytes
-  "format": "Mach-O universal (fat)",   // container/executable format
-  "arch": "x86-64",                     // primary architecture (Display form)
-  "wordSize": "64-bit",
-  "endianness": "little",
-  "slices": ["x86-64", "aarch64"],      // per-slice archs for fat binaries; else []
-  "entropy": 3.138,                     // Shannon bits/byte
-  "entropyLabel": "low (text/tables/padding?)",
-  "contentHash": "0x4a7ce9d5124245e6",  // FNV-1a-64, hex (u64 → string for JS safety)
-  "hashBackend": "portable Rust reference",
-  "magic": "ca fe ba be 00 00 00 02 …", // leading magic bytes
-  "notes": ["2 sub-architecture slice(s)", "…"]
-}
-```
-
-## Consumption on rsaha.tech
-
-**1. In-browser (private, static).** `/projects/repx` (also `repx.rsaha.tech`)
-lazy-loads the module and runs triage entirely in the browser — the analyzed file
-**never leaves the user's machine**, which matches repX's "untrusted input stays
-data" boundary. No server, no upload, no cost.
-
-**2. Edge API.** `POST /api/repx/triage` (exposed at `api.rsaha.tech/repx/triage`
-via the site's subdomain rewrite) runs the same WASM in a Vercel Edge function:
-
-```bash
-curl --data-binary @/bin/ls https://api.rsaha.tech/repx/triage
-# → the JSON above
-```
-
-- Body: raw bytes (`application/octet-stream`). Response: `application/json`,
-  `Cache-Control: no-store`.
-- Bounded by Vercel's request-body limit (~4.5 MB) and a small guard in the route.
-- Stateless: nothing is written or logged; the bytes live only for the request.
-
-## Boundaries
-
-- Triage is **header-only** and never executes the target — safe on untrusted input.
-- WASM caps what's feasible in-browser/at-edge. Heavier work (disassembly, dynamic
-  analysis) is out of scope here and would run as a native job — see below.
-
-## Future — native compute path
-
-For analyses too heavy for WASM, a `workflow_dispatch` on `saintbelow/repX` can run
-the real native `repx` binary on a runner and return artifacts. Deferred; the WASM
-triage path covers first-pass classification, which is the common case.
+Releases publish it from `.github/workflows/release.yml`.

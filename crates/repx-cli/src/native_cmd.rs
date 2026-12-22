@@ -1,0 +1,565 @@
+//! `funcs`, `disasm`, `cfg`, `xrefs` for native code.
+
+use crate::{design, Args};
+use repx_core::analysis::{Analysis, Function};
+use repx_core::image::Image;
+use repx_core::ir::EdgeKind;
+use repx_core::{Arch, Json};
+use std::process::ExitCode;
+
+fn fail(msg: impl std::fmt::Display) -> ExitCode {
+    eprintln!("{} {msg}", design::paint_err("err", "error:"));
+    ExitCode::FAILURE
+}
+
+pub fn arch_name(a: &str) -> Result<Arch, String> {
+    Arch::from_name(a).ok_or_else(|| {
+        format!("--arch {a}: expected x64, x86, arm64, arm, thumb, mips, mipsel, mips64, riscv64, ppc, ppc64le, sparc, avr, msp430, sh4, m68k, z80, 6502, 8051, bpf, loongarch64, ... or a Ghidra language id (`repx cpus` lists them)")
+    })
+}
+
+/// `repx cpus [filter]`: every CPU repX decodes, its `--arch` name and the
+/// decoder behind it.
+pub fn run_cpus(args: &Args) -> ExitCode {
+    let filter = args.at(1).map(str::to_ascii_lowercase);
+    let keep = |s: &str| {
+        filter
+            .as_ref()
+            .map_or(true, |f| s.to_ascii_lowercase().contains(f))
+    };
+    let mut rows: Vec<(String, String, String)> = vec![
+        ("x86-64".into(), "repX".into(), "x86-64".into()),
+        ("x86".into(), "repX".into(), "32-bit x86".into()),
+        (
+            "aarch64".into(),
+            "repX".into(),
+            "ARMv8-A and later, 64-bit".into(),
+        ),
+    ];
+    for (arch, id) in repx_core::arch::SLEIGH_ARCHES {
+        let desc = repx_core::sleigh::languages()
+            .iter()
+            .find(|l| l.id == *id)
+            .map_or("", |l| l.desc);
+        rows.push((arch.to_string(), format!("Ghidra {id}"), desc.into()));
+    }
+    for l in repx_core::sleigh::languages() {
+        if !repx_core::arch::SLEIGH_ARCHES
+            .iter()
+            .any(|(_, id)| *id == l.id)
+        {
+            rows.push((l.id.into(), "Ghidra".into(), l.desc.into()));
+        }
+    }
+    rows.retain(|r| keep(&r.0) || keep(&r.1) || keep(&r.2));
+    if args.json {
+        let list = rows
+            .iter()
+            .map(|(a, d, t)| {
+                Json::Object(vec![
+                    ("arch".into(), Json::str(a.clone())),
+                    ("decoder".into(), Json::str(d.clone())),
+                    ("description".into(), Json::str(t.clone())),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(list));
+        return ExitCode::SUCCESS;
+    }
+    for (a, d, t) in &rows {
+        println!("  {a:<28} {d:<34} {t}");
+    }
+    println!(
+        "{}",
+        design::paint(
+            "muted",
+            &format!(
+                "{} CPUs; pass the first column to --arch for raw code",
+                rows.len()
+            )
+        )
+    );
+    ExitCode::SUCCESS
+}
+
+/// Load and analyze, honoring `--slice`, or `--arch`/`--base` for raw code.
+pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
+    let image = match args.arch.as_deref() {
+        Some(a) => {
+            let arch = arch_name(a).map_err(fail)?;
+            Image::raw(bytes, arch, args.base.unwrap_or(0) as u64)
+        }
+        None => {
+            let ins = crate::inspect_args(bytes, args)?;
+            let fmt = ins.triage.detection.format;
+            let Some(im) = ins.program.and_then(|p| Image::from_program(bytes, p)) else {
+                if let Some(hint) = crate::archive_cmd::hint(bytes, args) {
+                    return Err(fail(hint));
+                }
+                return Err(fail(format!("{fmt} has no native code to analyze; for raw code pass --arch NAME [--base ADDR] (`repx cpus` lists the names)")));
+            };
+            im
+        }
+    };
+    if !repx_core::disasm::supported(image.arch()) {
+        return Err(fail(format!(
+            "no decoder for {} yet (`repx cpus` lists the CPUs repX decodes)",
+            image.arch()
+        )));
+    }
+    let hash = repx_core::triage(bytes).content_hash;
+    let mut a = design::spin_while("analyzing", || Analysis::run(image));
+    repx_assist::project::Project::open(hash).apply(&mut a);
+    if let Some(path) = &args.types {
+        let text = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
+        let d = a.types.lib.declare(&String::from_utf8_lossy(&text));
+        for p in d.problems.iter().take(5) {
+            eprintln!(
+                "{} {path}:{}: {}, so it was skipped",
+                design::paint_err("warn", "note:"),
+                p.line,
+                p.text
+            );
+        }
+        if d.problems.len() > 5 {
+            eprintln!(
+                "{} {} more were skipped",
+                design::paint_err("warn", "note:"),
+                d.problems.len() - 5
+            );
+        }
+    }
+    Ok(a)
+}
+
+/// [`open`], with the file's project to change.
+pub fn open_project(
+    bytes: &[u8],
+    args: &Args,
+) -> Result<(Analysis, repx_assist::project::Project), ExitCode> {
+    let a = open(bytes, args)?;
+    Ok((
+        a,
+        repx_assist::project::Project::open(repx_core::triage(bytes).content_hash),
+    ))
+}
+
+fn pick<'a>(a: &'a Analysis, args: &Args) -> Result<&'a Function, ExitCode> {
+    let Some(q) = &args.func else {
+        // No entry point (libraries, object files): `main`, else the first.
+        let f = a
+            .image
+            .entry
+            .and_then(|e| a.functions.get(&e))
+            .or_else(|| a.find("main"));
+        return f
+            .or_else(|| a.functions.values().next())
+            .ok_or_else(|| fail("no functions found"));
+    };
+    a.find(q).ok_or_else(|| {
+        fail(format!(
+            "no function {q:?} ({} known; see `repx funcs`)",
+            a.functions.len()
+        ))
+    })
+}
+
+pub fn run_funcs(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let filter = args.at(2).unwrap_or("");
+    let hits: Vec<&Function> = a
+        .functions
+        .values()
+        .filter(|f| f.name.contains(filter))
+        .collect();
+    if args.json {
+        let rows = hits.iter().map(|f| function_json(&a, f)).collect();
+        println!("{}", Json::Array(rows).to_string_pretty(2));
+        return ExitCode::SUCCESS;
+    }
+    println!(
+        "{}",
+        design::paint(
+            "accent2",
+            &format!(
+                "{:>16} {:>8} {:>6} {:>6} {:>6}  name",
+                "address", "bytes", "blocks", "calls", "xrefs"
+            )
+        )
+    );
+    let limit = args.len.unwrap_or(400);
+    for f in hits.iter().take(limit) {
+        let calls = f
+            .refs
+            .iter()
+            .filter(|r| r.kind <= repx_core::analysis::RefKind::TailCall)
+            .count();
+        println!(
+            "{:>16x} {:>8} {:>6} {:>6} {:>6}  {}",
+            f.addr,
+            f.size(),
+            f.blocks.len(),
+            calls,
+            a.xrefs_to(f.addr).len(),
+            f.name
+        );
+    }
+    let (named, insns) = (
+        hits.iter().filter(|f| f.named).count(),
+        hits.iter().map(|f| f.insn_count()).sum::<usize>(),
+    );
+    let (bad, unresolved) = (
+        hits.iter().filter(|f| f.bad.is_some()).count(),
+        hits.iter().map(|f| f.unresolved_jumps).sum::<u32>(),
+    );
+    println!(
+        "{} {} functions ({named} named), {insns} instructions; {unresolved} unresolved indirect jumps, {bad} incomplete{}",
+        design::paint("muted", "total   :"),
+        hits.len(),
+        if hits.len() > limit { " (raise --len to list all)" } else { "" }
+    );
+    ExitCode::SUCCESS
+}
+
+pub fn function_json(a: &Analysis, f: &Function) -> Json {
+    let hex = |v: u64| Json::str(format!("0x{v:x}"));
+    Json::Object(vec![
+        ("addr".into(), hex(f.addr)),
+        ("name".into(), Json::str(f.name.clone())),
+        ("named".into(), Json::Bool(f.named)),
+        ("size".into(), Json::U64(f.size())),
+        ("blocks".into(), Json::U64(f.blocks.len() as u64)),
+        ("instructions".into(), Json::U64(f.insn_count() as u64)),
+        ("complexity".into(), Json::U64(f.complexity().max(0) as u64)),
+        ("noreturn".into(), Json::Bool(f.noreturn)),
+        ("callers".into(), Json::U64(a.xrefs_to(f.addr).len() as u64)),
+        (
+            "complete".into(),
+            Json::Bool(f.bad.is_none() && f.unresolved_jumps == 0),
+        ),
+    ])
+}
+
+pub fn run_disasm(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let f = match pick(&a, args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
+    println!(
+        "{}",
+        design::paint(
+            "accent",
+            &format!(
+                "{} @ 0x{:x}  ({} bytes, {} blocks)",
+                f.name,
+                f.addr,
+                f.size(),
+                f.blocks.len()
+            )
+        )
+    );
+    let mut left = args.len.unwrap_or(20_000);
+    for b in &f.blocks {
+        println!(
+            "{}",
+            design::paint("accent2", &format!("loc_{:x}:", b.start))
+        );
+        for i in a.insns(b) {
+            if left == 0 {
+                println!(
+                    "  {}",
+                    design::paint("muted", "; … listing cut (raise --len)")
+                );
+                return ExitCode::SUCCESS;
+            }
+            left -= 1;
+            let note = a
+                .comment(f, &i)
+                .map(|c| design::paint("muted", &format!("  ; {c}")))
+                .unwrap_or_default();
+            println!(
+                "  {}  {}{note}",
+                design::paint("muted", &format!("{:x}", i.addr)),
+                i
+            );
+        }
+    }
+    if let Some(bad) = f.bad {
+        println!(
+            "  {}",
+            design::paint(
+                "warn",
+                &format!("; undefined bytes at 0x{bad:x}: listing is incomplete")
+            )
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx callgraph <file> [--func F] [--depth N]` for native code.
+pub fn run_callgraph(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let root = match &args.func {
+        None => None,
+        Some(_) => match pick(&a, args) {
+            Ok(f) => Some(f.addr),
+            Err(c) => return c,
+        },
+    };
+    let g = repx_core::analysis::call_graph(
+        &a,
+        root,
+        args.depth.unwrap_or(2) as u32,
+        args.len.unwrap_or(400),
+    );
+    crate::print_callgraph(&g, args)
+}
+
+pub fn run_cfg(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let f = match pick(&a, args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
+    let mut g = repx_core::ir::Cfg::new(f.name.clone());
+    let ids: std::collections::HashMap<u64, _> = f
+        .blocks
+        .iter()
+        .map(|b| (b.start, g.add_block(b.start)))
+        .collect();
+    for b in &f.blocks {
+        for i in a.insns(b) {
+            g.push_instruction(ids[&b.start], format!("{:x}  {i}", i.addr));
+        }
+        for (t, k) in &b.succ {
+            if let Some(t) = ids.get(t) {
+                g.connect(ids[&b.start], *t, *k);
+            }
+        }
+    }
+    match args.format.as_deref().unwrap_or("dot") {
+        "dot" => print!("{}", g.to_dot()),
+        "text" => {
+            for b in &f.blocks {
+                let out: Vec<String> = b
+                    .succ
+                    .iter()
+                    .map(|(t, k)| {
+                        format!(
+                            "{}:{t:x}",
+                            match k {
+                                EdgeKind::BranchTaken => "true",
+                                EdgeKind::BranchNotTaken => "false",
+                                EdgeKind::Jump => "jump",
+                                _ => "next",
+                            }
+                        )
+                    })
+                    .collect();
+                println!(
+                    "{:x}..{:x}  {} insns  -> {}",
+                    b.start,
+                    b.end,
+                    b.insns,
+                    if out.is_empty() {
+                        "exit".into()
+                    } else {
+                        out.join(" ")
+                    }
+                );
+            }
+        }
+        o => return fail(format!("--format must be dot or text (got {o})")),
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx xrefs <file> <name|0xaddr>`: who refers to it.
+pub fn run_xrefs(bytes: &[u8], args: &Args) -> ExitCode {
+    let Some(q) = args.at(2) else {
+        return fail("usage: repx xrefs <file> <function|import|0xaddress>");
+    };
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let mut targets: Vec<u64> = a
+        .functions
+        .values()
+        .filter(|f| f.name == q)
+        .map(|f| f.addr)
+        .collect();
+    targets.extend(
+        a.image
+            .imports
+            .iter()
+            .filter(|(_, n)| *n == q)
+            .map(|(a, _)| *a),
+    );
+    targets.extend(
+        a.image
+            .names
+            .iter()
+            .filter(|(_, n)| *n == q)
+            .map(|(a, _)| *a),
+    );
+    if targets.is_empty() {
+        targets.extend(
+            q.strip_prefix("0x")
+                .and_then(|h| u64::from_str_radix(h, 16).ok()),
+        );
+    }
+    targets.sort_unstable();
+    targets.dedup();
+    if targets.is_empty() {
+        return fail(format!("nothing named {q:?}"));
+    }
+    let mut n = 0;
+    for t in targets {
+        for x in a.xrefs_to(t) {
+            let f = a.functions.get(&x.func).map_or("?", |f| f.name.as_str());
+            println!(
+                "{:>16x}  {:<9} {f}+0x{:x}",
+                x.from,
+                x.kind.label(),
+                x.from.wrapping_sub(x.func)
+            );
+            n += 1;
+        }
+    }
+    println!("{} {n}", design::paint("muted", "xrefs   :"));
+    ExitCode::SUCCESS
+}
+
+/// `repx decompile <file> [--func F]`: pseudo-C.
+pub fn run_decompile(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let f = match pick(&a, args) {
+        Ok(f) => f,
+        Err(c) => return c,
+    };
+    let d = repx_core::decompile::decompile(&a, f);
+    for n in &d.notes {
+        println!("{}", design::paint("warn", &format!("// note: {n}")));
+    }
+    print!("{}", d.text());
+    ExitCode::SUCCESS
+}
+
+/// `repx tui <file>`: the full-screen interface.
+pub fn run_tui(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let path = args.at(1).unwrap_or("");
+    let title = std::path::Path::new(path)
+        .file_name()
+        .map_or(path.into(), |n| n.to_string_lossy().into_owned());
+    let project = repx_assist::project::Project::open(repx_core::triage(bytes).content_hash);
+    // Only a whole file on disk can be run, not an archive member.
+    let full = std::fs::canonicalize(path).ok();
+    let full = full.map(|p| p.to_string_lossy().into_owned());
+    match crate::tui::run(a, title, project, full, bytes.to_vec()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => fail(e),
+    }
+}
+
+/// `repx diff <old> <new>`: pair functions between two builds, structurally.
+pub fn run_diff(args: &Args) -> ExitCode {
+    let (Some(old), Some(new)) = (args.at(1), args.at(2)) else {
+        return fail("usage: repx diff <old> <new>");
+    };
+    let mut loaded = Vec::new();
+    for p in [old, new] {
+        match crate::archive_cmd::read(p) {
+            Ok(b) => match open(&b, args) {
+                Ok(a) => loaded.push(a),
+                Err(c) => return c,
+            },
+            Err(e) => return fail(e),
+        }
+    }
+    let (a, b) = (&loaded[0], &loaded[1]);
+    if a.image.arch() != b.image.arch() {
+        eprintln!(
+            "{} {} and {} are different architectures; only names can match",
+            design::paint_err("warn", "note:"),
+            a.image.arch(),
+            b.image.arch()
+        );
+    }
+    let matches = repx_core::diff::diff(a, b);
+    let name =
+        |x: &Analysis, v: Option<u64>| v.and_then(|v| x.name_of(v)).unwrap_or("-").to_string();
+    if args.json {
+        let hex = |v: Option<u64>| v.map_or(Json::Null, |v| Json::str(format!("0x{v:x}")));
+        let rows = matches
+            .iter()
+            .map(|m| {
+                Json::Object(vec![
+                    ("old".into(), hex(m.old)),
+                    ("old_name".into(), Json::str(name(a, m.old))),
+                    ("new".into(), hex(m.new)),
+                    ("new_name".into(), Json::str(name(b, m.new))),
+                    (
+                        "similarity".into(),
+                        Json::F64((m.similarity as f64 * 1000.0).round() / 1000.0),
+                    ),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(rows).to_string_pretty(2));
+        return ExitCode::SUCCESS;
+    }
+    let same = matches.iter().filter(|m| m.similarity >= 1.0).count();
+    let (gone, added): (Vec<_>, Vec<_>) = matches
+        .iter()
+        .filter(|m| m.old.is_none() || m.new.is_none())
+        .partition(|m| m.new.is_none());
+    let changed: Vec<_> = matches
+        .iter()
+        .filter(|m| m.old.is_some() && m.new.is_some() && m.similarity < 1.0)
+        .collect();
+    println!(
+        "{} {same} identical, {} changed, {} removed, {} added",
+        design::paint("accent", "diff    :"),
+        changed.len(),
+        gone.len(),
+        added.len()
+    );
+    let limit = args.len.unwrap_or(60);
+    for m in changed.iter().take(limit) {
+        println!(
+            "  {} {:>5.1}%  {} → {}",
+            design::paint("warn", "~"),
+            m.similarity * 100.0,
+            name(a, m.old),
+            name(b, m.new)
+        );
+    }
+    for m in gone.iter().take(limit) {
+        println!("  {} {}", design::paint("err", "-"), name(a, m.old));
+    }
+    for m in added.iter().take(limit) {
+        println!("  {} {}", design::paint("ok", "+"), name(b, m.new));
+    }
+    ExitCode::SUCCESS
+}

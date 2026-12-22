@@ -2,28 +2,56 @@
 //!
 //! Modules:
 //! - [`arch`]    — architecture / endianness / word-size vocabulary.
+//! - [`disasm`]  — native instruction decoding.
 //! - [`format`]  — container & architecture detection from magic numbers.
 //! - [`entropy`] — Shannon entropy and byte statistics for triage.
 //! - [`read`]    — bounded, endian-aware primitive reads over raw bytes.
 //! - [`parse`]   — structural parsing into one normalized [`parse::Program`].
 //! - [`strings`] — printable-string extraction (ASCII + UTF-16LE).
+//! - [`search`]  — byte patterns with wildcards, text and numbers.
+//! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar, xz, 7z,
+//!   bzip2, Zstandard and the dyld shared cache.
+//! - [`compress`] — the decompressors those need: LZMA, LZMA2, bzip2, Zstandard.
+//! - [`structure`] — every header and table of a file, as a tree with offsets.
+//! - [`image`]   — one virtual address space over any executable format.
+//! - [`analysis`] — functions, control flow, and cross-references.
+//! - [`lift`]    — machine code as expressions, independent of the CPU.
+//! - [`decompile`] — pseudo-C.
+//! - [`emulate`] — run code without running the program, forwards and back.
+//! - [`types`]   — C types from declarations, laid out per target.
 //! - [`json`]    — a tiny dependency-free JSON serializer for `--json` output.
+//! - [`hash`]    — MD5, SHA-1 and SHA-256, for naming files as other tools do.
 //! - [`ir`]      — the control-flow graph scaffold (`Cfg`, `to_dot`).
 //!
 //! The [`triage`] convenience function ties format detection, entropy, and the
 //! asm-backed content hash together into a single report used by the CLI.
 //! [`inspect`] goes one level deeper, adding the structural [`parse::Program`].
 
+pub mod analysis;
 pub mod arch;
+pub mod compress;
+pub mod container;
+pub mod decompile;
+pub mod diff;
+pub mod disasm;
+pub mod emulate;
 pub mod entropy;
 pub mod format;
 pub mod graph;
+pub mod hash;
 pub mod ident;
+pub mod image;
 pub mod ir;
 pub mod json;
+pub mod lift;
 pub mod parse;
 pub mod read;
+pub mod regex;
+pub mod search;
+pub mod sleigh;
 pub mod strings;
+pub mod structure;
+pub mod types;
 pub mod wasm;
 
 pub use arch::{Arch, Endianness, WordSize};

@@ -1,0 +1,93 @@
+// Resources of the PE fixture: one of each kind repX decodes.
+LANGUAGE 0x09, 0x01
+
+1 VERSIONINFO
+FILEVERSION 1,2,3,4
+PRODUCTVERSION 1,2,0,0
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0x0
+FILEOS 0x40004
+FILETYPE 0x2
+FILESUBTYPE 0x0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "repX fixtures"
+      VALUE "FileDescription", "A DLL for testing repX"
+      VALUE "FileVersion", "1.2.3.4"
+      VALUE "InternalName", "pe_full"
+      VALUE "OriginalFilename", "pe_full.dll"
+      VALUE "ProductName", "repX"
+      VALUE "ProductVersion", "1.2"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+
+2 24 "manifest.xml"
+
+1 ICON "app.ico"
+
+7 BITMAP "tiny.bmp"
+
+STRINGTABLE
+BEGIN
+  1 "First string"
+  2 "Second string"
+  17 "Seventeen"
+END
+
+LANGUAGE 0x07, 0x01
+STRINGTABLE
+BEGIN
+  1 "Erste Zeichenkette"
+END
+
+LANGUAGE 0x09, 0x01
+100 DIALOGEX 0, 0, 200, 100
+STYLE 0x80C80080
+CAPTION "About repX"
+FONT 8, "MS Shell Dlg", 400, 0, 1
+BEGIN
+  DEFPUSHBUTTON "OK", 1, 140, 80, 50, 14
+  LTEXT "repX fixture dialog", -1, 10, 10, 180, 20
+  EDITTEXT 101, 10, 40, 100, 12, 0x50810080
+END
+
+101 DIALOG 0, 0, 100, 50
+STYLE 0x80C80000
+CAPTION "Plain"
+BEGIN
+  PUSHBUTTON "Cancel", 2, 10, 10, 40, 14
+  CONTROL "Check me", 102, "Button", 0x50010003, 10, 30, 60, 10
+END
+
+200 MENU
+BEGIN
+  POPUP "&File"
+  BEGIN
+    MENUITEM "&Open", 1001
+    MENUITEM SEPARATOR
+    MENUITEM "E&xit", 1002
+  END
+  MENUITEM "&Help", 1003
+END
+
+201 MENUEX
+BEGIN
+  POPUP "&Edit", 300
+  BEGIN
+    MENUITEM "&Copy", 2001
+    MENUITEM "&Paste", 2002
+  END
+END
+
+300 RCDATA
+BEGIN
+  "raw resource bytes\0"
+END

@@ -27,6 +27,8 @@ const SHT_SYMTAB: u32 = 2;
 const SHT_STRTAB: u32 = 3;
 const SHT_DYNAMIC: u32 = 6;
 const SHT_DYNSYM: u32 = 11;
+const SHT_RELA: u32 = 4;
+const SHT_REL: u32 = 9;
 
 // Dynamic tags.
 const DT_NULL: u64 = 0;
@@ -76,12 +78,130 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
     let shstr_base = parse_sections(b, &mut p, e_shoff, shentsize, shnum, shstrndx, is64, end);
     parse_symbols(b, &mut p, e_shoff, shentsize, shnum, is64, end);
     parse_dynamic_libs(b, &mut p, shstr_base, is64, end);
+    // In a relocatable object r_offset is section-relative, not an address.
+    if u16_at(b, 0x10, end) != Some(1) {
+        parse_slots(b, &mut p, e_shoff, shentsize, shnum, is64, end);
+    }
+    parse_eh_frame_hdr(b, &mut p, end);
 
     if p.segments.is_empty() && p.sections.is_empty() {
         p.notes
             .push("no program/section headers recovered (stripped or truncated?)".into());
     }
     Some(p)
+}
+
+/// Dynamic relocations that bind a symbol name the pointer slot it fills, so
+/// a call through the GOT can be shown as a call to `printf`.
+fn parse_slots(
+    b: &[u8],
+    p: &mut Program,
+    shoff: Option<u64>,
+    shentsize: usize,
+    shnum: usize,
+    is64: bool,
+    end: Endianness,
+) {
+    let Some(base) = shoff.and_then(to_usize).filter(|&v| v != 0) else {
+        return;
+    };
+    let stride = if shentsize != 0 {
+        shentsize
+    } else if is64 {
+        64
+    } else {
+        40
+    };
+    let header = |i: usize| -> Option<(u32, usize, usize, usize)> {
+        let off = base.checked_add(i.checked_mul(stride)?)?;
+        let ty = u32_at(b, off + 4, end)?;
+        Some(if is64 {
+            (
+                ty,
+                to_usize(u64_at(b, off + 24, end)?)?,
+                to_usize(u64_at(b, off + 32, end)?)?,
+                u32_at(b, off + 40, end)? as usize,
+            )
+        } else {
+            (
+                ty,
+                u32_at(b, off + 16, end)? as usize,
+                u32_at(b, off + 20, end)? as usize,
+                u32_at(b, off + 24, end)? as usize,
+            )
+        })
+    };
+    for i in 0..shnum {
+        let Some((ty @ (SHT_RELA | SHT_REL), off, size, link)) = header(i) else {
+            continue;
+        };
+        let Some((SHT_DYNSYM | SHT_SYMTAB, syms, _, strs)) = header(link) else {
+            continue;
+        };
+        let Some((_, strtab, _, _)) = header(strs) else {
+            continue;
+        };
+        let word = if is64 { 8 } else { 4 };
+        let entry = word * if ty == SHT_RELA { 3 } else { 2 };
+        for k in 0..(size / entry).min(MAX_SYMBOLS) {
+            let Some(o) = off.checked_add(k * entry) else {
+                break;
+            };
+            let (addr, sym) = if is64 {
+                let (Some(a), Some(i)) = (u64_at(b, o, end), u64_at(b, o + 8, end)) else {
+                    break;
+                };
+                (a, (i >> 32) as usize)
+            } else {
+                let (Some(a), Some(i)) = (u32_at(b, o, end), u32_at(b, o + 4, end)) else {
+                    break;
+                };
+                (a as u64, (i >> 8) as usize)
+            };
+            if sym == 0 {
+                continue;
+            }
+            let name = sym
+                .checked_mul(if is64 { 24 } else { 16 })
+                .and_then(|s| u32_at(b, syms.checked_add(s)?, end))
+                .and_then(|n| cstr_at(b, strtab.checked_add(n as usize)?))
+                .filter(|n| !n.is_empty());
+            if let Some(n) = name {
+                p.slots.push((addr, n));
+            }
+        }
+    }
+}
+
+/// The binary-search table in `.eh_frame_hdr` lists every function that has
+/// unwind info, which is nearly all of them even in a stripped file.
+fn parse_eh_frame_hdr(b: &[u8], p: &mut Program, end: Endianness) {
+    let Some((addr, off)) = p
+        .segments
+        .iter()
+        .find(|s| s.name == "GNU_EH_FRAME")
+        .map(|s| (s.vaddr, s.file_off))
+        .or_else(|| {
+            p.sections
+                .iter()
+                .find(|s| s.name == ".eh_frame_hdr")
+                .map(|s| (s.addr, s.offset))
+        })
+    else {
+        return;
+    };
+    let Some(off) = to_usize(off) else { return };
+    // version 1, count udata4, table datarel|sdata4: what every linker emits.
+    if b.get(off) != Some(&1) || b.get(off + 2) != Some(&3) || b.get(off + 3) != Some(&0x3b) {
+        return;
+    }
+    let count = u32_at(b, off + 8, end).unwrap_or(0) as usize;
+    for i in 0..count.min(MAX_SYMBOLS) {
+        match u32_at(b, off + 12 + i * 8, end) {
+            Some(v) => p.starts.push(addr.wrapping_add(v as i32 as u64)),
+            None => break,
+        }
+    }
 }
 
 fn parse_segments(

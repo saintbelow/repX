@@ -1,0 +1,1284 @@
+
+Disassembly of section .text:
+
+00000000 <add3>:
+       0: 0a 12        	push	r10
+       2: 31 80 10 00  	sub	#16, r1
+       6: 0a 4d        	mov	r13, r10
+       8: 0b 4c        	mov	r12, r11
+       a: 1d 41 16 00  	mov	22(r1), r13
+       e: 1c 41 14 00  	mov	20(r1), r12
+      12: 81 4a 0e 00  	mov	r10, 14(r1)
+      16: 81 4b 0c 00  	mov	r11, 12(r1)
+      1a: 81 4f 0a 00  	mov	r15, 10(r1)
+      1e: 81 4e 08 00  	mov	r14, 8(r1)
+      22: 81 4d 06 00  	mov	r13, 6(r1)
+      26: 81 4c 04 00  	mov	r12, 4(r1)
+      2a: 1c 41 0c 00  	mov	12(r1), r12
+      2e: 81 4c 00 00  	mov	r12, 0(r1)
+      32: 1c 41 0e 00  	mov	14(r1), r12
+      36: 81 4c 02 00  	mov	r12, 2(r1)
+      3a: 1c 41 08 00  	mov	8(r1), r12
+      3e: 1d 41 0a 00  	mov	10(r1), r13
+      42: 1e 41 04 00  	mov	4(r1), r14
+      46: 1f 41 06 00  	mov	6(r1), r15
+      4a: b0 12 00 00  	call	#0
+      4e: 1e 41 00 00  	mov	0(r1), r14
+      52: 0f 4c        	mov	r12, r15
+      54: 0c 4d        	mov	r13, r12
+      56: 1d 41 02 00  	mov	2(r1), r13
+      5a: 0d 5c        	add	r12, r13
+      5c: 0c 4e        	mov	r14, r12
+      5e: 0c 5f        	add	r15, r12
+      60: 0c 9e        	cmp	r14, r12
+      62: 0f 42        	mov	r2, r15
+      64: 1e 43        	mov	#1, r14
+      66: 0e cf        	bic	r15, r14
+      68: 0d 5e        	add	r14, r13
+      6a: 31 50 10 00  	add	#16, r1
+      6e: 3a 41        	pop	r10
+      70: 30 41        	ret
+
+00000072 <loop_sum>:
+      72: 31 80 0a 00  	sub	#10, r1
+      76: 81 4c 08 00  	mov	r12, 8(r1)
+      7a: 81 4d 06 00  	mov	r13, 6(r1)
+      7e: 81 43 04 00  	clr	4(r1)
+      82: 81 43 02 00  	clr	2(r1)
+      86: 81 43 00 00  	clr	0(r1)
+      8a: 00 3c        	jmp	$+2
+      8c: 1c 41 00 00  	mov	0(r1), r12
+      90: 1d 41 06 00  	mov	6(r1), r13
+      94: 0c 9d        	cmp	r13, r12
+      96: 30 34        	jge	$+98
+      98: 00 3c        	jmp	$+2
+      9a: 1c 41 08 00  	mov	8(r1), r12
+      9e: 1d 41 00 00  	mov	0(r1), r13
+      a2: 0e 4d        	mov	r13, r14
+      a4: 0e 5e        	add	r14, r14
+      a6: 0c 5e        	add	r14, r12
+      a8: 1c 4c 00 00  	mov	0(r12), r12
+      ac: 3d e0 03 00  	xor	#3, r13
+      b0: b0 12 00 00  	call	#0
+      b4: 0b 4c        	mov	r12, r11
+      b6: 0f 4b        	mov	r11, r15
+      b8: 8f 10        	swpb	r15
+      ba: 8f 11        	sxt	r15
+      bc: 0f 11        	rra	r15
+      be: 0f 11        	rra	r15
+      c0: 0f 11        	rra	r15
+      c2: 0f 11        	rra	r15
+      c4: 0f 11        	rra	r15
+      c6: 0f 11        	rra	r15
+      c8: 0f 11        	rra	r15
+      ca: 1c 41 04 00  	mov	4(r1), r12
+      ce: 1e 41 02 00  	mov	2(r1), r14
+      d2: 0d 4e        	mov	r14, r13
+      d4: 0d 5b        	add	r11, r13
+      d6: 0d 9e        	cmp	r14, r13
+      d8: 0b 42        	mov	r2, r11
+      da: 1e 43        	mov	#1, r14
+      dc: 0e cb        	bic	r11, r14
+      de: 0c 5f        	add	r15, r12
+      e0: 0c 5e        	add	r14, r12
+      e2: 81 4d 02 00  	mov	r13, 2(r1)
+      e6: 81 4c 04 00  	mov	r12, 4(r1)
+      ea: 00 3c        	jmp	$+2
+      ec: 1c 41 00 00  	mov	0(r1), r12
+      f0: 1c 53        	inc	r12
+      f2: 81 4c 00 00  	mov	r12, 0(r1)
+      f6: ca 3f        	jmp	$-106
+      f8: 1c 41 02 00  	mov	2(r1), r12
+      fc: 1d 41 04 00  	mov	4(r1), r13
+     100: 31 50 0a 00  	add	#10, r1
+     104: 30 41        	ret
+
+00000106 <classify>:
+     106: 31 80 06 00  	sub	#6, r1
+     10a: 81 4c 02 00  	mov	r12, 2(r1)
+     10e: 1c 41 02 00  	mov	2(r1), r12
+     112: 81 4c 00 00  	mov	r12, 0(r1)
+     116: 3c 92        	cmp	#8, r12
+     118: 26 2c        	jhs	$+78
+     11a: 1c 41 00 00  	mov	0(r1), r12
+     11e: 0c 5c        	add	r12, r12
+     120: 1c 4c 00 00  	mov	0(r12), r12
+     124: 00 4c        	br	r12
+     126: b1 40 0b 00 04 00    	mov	#11, 4(r1)
+     12c: 1f 3c        	jmp	$+64
+     12e: b1 40 17 00 04 00    	mov	#23, 4(r1)
+     134: 1b 3c        	jmp	$+56
+     136: b1 40 25 00 04 00    	mov	#37, 4(r1)
+     13c: 17 3c        	jmp	$+48
+     13e: b1 40 29 00 04 00    	mov	#41, 4(r1)
+     144: 13 3c        	jmp	$+40
+     146: b1 40 3b 00 04 00    	mov	#59, 4(r1)
+     14c: 0f 3c        	jmp	$+32
+     14e: b1 40 3d 00 04 00    	mov	#61, 4(r1)
+     154: 0b 3c        	jmp	$+24
+     156: b1 40 4f 00 04 00    	mov	#79, 4(r1)
+     15c: 07 3c        	jmp	$+16
+     15e: b1 40 53 00 04 00    	mov	#83, 4(r1)
+     164: 03 3c        	jmp	$+8
+     166: b1 43 04 00  	mov	#-1, 4(r1)
+     16a: 00 3c        	jmp	$+2
+     16c: 1c 41 04 00  	mov	4(r1), r12
+     170: 31 50 06 00  	add	#6, r1
+     174: 30 41        	ret
+
+00000176 <bits>:
+     176: 0a 12        	push	r10
+     178: 31 80 1c 00  	sub	#28, r1
+     17c: 81 4d 1a 00  	mov	r13, 26(r1)
+     180: 81 4c 18 00  	mov	r12, 24(r1)
+     184: 81 4f 16 00  	mov	r15, 22(r1)
+     188: 81 4e 14 00  	mov	r14, 20(r1)
+     18c: 1d 41 18 00  	mov	24(r1), r13
+     190: 1c 41 1a 00  	mov	26(r1), r12
+     194: 0c 5c        	add	r12, r12
+     196: 0c 5c        	add	r12, r12
+     198: 0c 5c        	add	r12, r12
+     19a: 0e 4d        	mov	r13, r14
+     19c: 8e 10        	swpb	r14
+     19e: 4e 4e        	mov.b	r14, r14
+     1a0: 12 c3        	clrc
+     1a2: 0e 10        	rrc	r14
+     1a4: 0e 11        	rra	r14
+     1a6: 0e 11        	rra	r14
+     1a8: 0e 11        	rra	r14
+     1aa: 0e 11        	rra	r14
+     1ac: 0c de        	bis	r14, r12
+     1ae: 0d 5d        	add	r13, r13
+     1b0: 0d 5d        	add	r13, r13
+     1b2: 0d 5d        	add	r13, r13
+     1b4: 1e 41 14 00  	mov	20(r1), r14
+     1b8: 1f 41 16 00  	mov	22(r1), r15
+     1bc: 0b 4f        	mov	r15, r11
+     1be: 4b 4b        	mov.b	r11, r11
+     1c0: 8b 10        	swpb	r11
+     1c2: 0b 5b        	add	r11, r11
+     1c4: 0b 5b        	add	r11, r11
+     1c6: 0b 5b        	add	r11, r11
+     1c8: 12 c3        	clrc
+     1ca: 0e 10        	rrc	r14
+     1cc: 0e 11        	rra	r14
+     1ce: 0e 11        	rra	r14
+     1d0: 0e 11        	rra	r14
+     1d2: 0e 11        	rra	r14
+     1d4: 0e db        	bis	r11, r14
+     1d6: 12 c3        	clrc
+     1d8: 0f 10        	rrc	r15
+     1da: 0f 11        	rra	r15
+     1dc: 0f 11        	rra	r15
+     1de: 0f 11        	rra	r15
+     1e0: 0f 11        	rra	r15
+     1e2: 0c df        	bis	r15, r12
+     1e4: 0d de        	bis	r14, r13
+     1e6: 81 4d 10 00  	mov	r13, 16(r1)
+     1ea: 81 4c 12 00  	mov	r12, 18(r1)
+     1ee: 5c 41 18 00  	mov.b	24(r1), r12
+     1f2: 5d 41 1a 00  	mov.b	26(r1), r13
+     1f6: 1e 41 12 00  	mov	18(r1), r14
+     1fa: 0d ee        	xor	r14, r13
+     1fc: 1e 41 10 00  	mov	16(r1), r14
+     200: 0c ee        	xor	r14, r12
+     202: 3c e0 ff 00  	xor	#255, r12
+     206: 3d e0 ff 00  	xor	#255, r13
+     20a: 81 4d 12 00  	mov	r13, 18(r1)
+     20e: 81 4c 10 00  	mov	r12, 16(r1)
+     212: 1d 41 10 00  	mov	16(r1), r13
+     216: 1e 41 12 00  	mov	18(r1), r14
+     21a: 0c 4e        	mov	r14, r12
+     21c: 4c 4c        	mov.b	r12, r12
+     21e: 8c 10        	swpb	r12
+     220: 0c 5c        	add	r12, r12
+     222: 12 c3        	clrc
+     224: 0f 4d        	mov	r13, r15
+     226: 0f 10        	rrc	r15
+     228: 0f 11        	rra	r15
+     22a: 0f 11        	rra	r15
+     22c: 0f 11        	rra	r15
+     22e: 0f 11        	rra	r15
+     230: 0f 11        	rra	r15
+     232: 0f 11        	rra	r15
+     234: 0c df        	bis	r15, r12
+     236: 4d 4d        	mov.b	r13, r13
+     238: 8d 10        	swpb	r13
+     23a: 0d 5d        	add	r13, r13
+     23c: 12 c3        	clrc
+     23e: 0e 10        	rrc	r14
+     240: 0e 11        	rra	r14
+     242: 0e 11        	rra	r14
+     244: 0e 11        	rra	r14
+     246: 0e 11        	rra	r14
+     248: 0e 11        	rra	r14
+     24a: 0e 11        	rra	r14
+     24c: 0d de        	bis	r14, r13
+     24e: 81 4d 12 00  	mov	r13, 18(r1)
+     252: 81 4c 10 00  	mov	r12, 16(r1)
+     256: 1e 41 18 00  	mov	24(r1), r14
+     25a: 81 4e 06 00  	mov	r14, 6(r1)
+     25e: 1c 41 1a 00  	mov	26(r1), r12
+     262: 81 4c 08 00  	mov	r12, 8(r1)
+     266: 12 c3        	clrc
+     268: 0d 4c        	mov	r12, r13
+     26a: 0d 10        	rrc	r13
+     26c: 3d f0 55 55  	and	#21845, r13
+     270: 0c 8d        	sub	r13, r12
+     272: 0d 4c        	mov	r12, r13
+     274: 3d f0 33 33  	and	#13107, r13
+     278: 12 c3        	clrc
+     27a: 0c 10        	rrc	r12
+     27c: 0c 11        	rra	r12
+     27e: 3c f0 33 33  	and	#13107, r12
+     282: 0d 5c        	add	r12, r13
+     284: 12 c3        	clrc
+     286: 0c 4d        	mov	r13, r12
+     288: 0c 10        	rrc	r12
+     28a: 0c 11        	rra	r12
+     28c: 0c 11        	rra	r12
+     28e: 0c 11        	rra	r12
+     290: 0d 5c        	add	r12, r13
+     292: 3d f0 0f 0f  	and	#3855, r13
+     296: 0c 4d        	mov	r13, r12
+     298: 8c 10        	swpb	r12
+     29a: 0d 5c        	add	r12, r13
+     29c: 4d 4d        	mov.b	r13, r13
+     29e: 12 c3        	clrc
+     2a0: 0c 4e        	mov	r14, r12
+     2a2: 0c 10        	rrc	r12
+     2a4: 3c f0 55 55  	and	#21845, r12
+     2a8: 0e 8c        	sub	r12, r14
+     2aa: 0c 4e        	mov	r14, r12
+     2ac: 3c f0 33 33  	and	#13107, r12
+     2b0: 12 c3        	clrc
+     2b2: 0e 10        	rrc	r14
+     2b4: 0e 11        	rra	r14
+     2b6: 3e f0 33 33  	and	#13107, r14
+     2ba: 0c 5e        	add	r14, r12
+     2bc: 12 c3        	clrc
+     2be: 0e 4c        	mov	r12, r14
+     2c0: 0e 10        	rrc	r14
+     2c2: 0e 11        	rra	r14
+     2c4: 0e 11        	rra	r14
+     2c6: 0e 11        	rra	r14
+     2c8: 0c 5e        	add	r14, r12
+     2ca: 3c f0 0f 0f  	and	#3855, r12
+     2ce: 0e 4c        	mov	r12, r14
+     2d0: 8e 10        	swpb	r14
+     2d2: 0c 5e        	add	r14, r12
+     2d4: 4c 4c        	mov.b	r12, r12
+     2d6: 0c 5d        	add	r13, r12
+     2d8: 81 4c 0a 00  	mov	r12, 10(r1)
+     2dc: 1d 41 16 00  	mov	22(r1), r13
+     2e0: 1f 41 14 00  	mov	20(r1), r15
+     2e4: 1f d3        	bis	#1, r15
+     2e6: 12 c3        	clrc
+     2e8: 0c 4d        	mov	r13, r12
+     2ea: 0c 10        	rrc	r12
+     2ec: 0e 4d        	mov	r13, r14
+     2ee: 0e dc        	bis	r12, r14
+     2f0: 12 c3        	clrc
+     2f2: 0c 4e        	mov	r14, r12
+     2f4: 0c 10        	rrc	r12
+     2f6: 0c 11        	rra	r12
+     2f8: 0e dc        	bis	r12, r14
+     2fa: 12 c3        	clrc
+     2fc: 0c 4e        	mov	r14, r12
+     2fe: 0c 10        	rrc	r12
+     300: 0c 11        	rra	r12
+     302: 0c 11        	rra	r12
+     304: 0c 11        	rra	r12
+     306: 0e dc        	bis	r12, r14
+     308: 0c 4e        	mov	r14, r12
+     30a: 8c 10        	swpb	r12
+     30c: 4c 4c        	mov.b	r12, r12
+     30e: 0e dc        	bis	r12, r14
+     310: 3e e3        	inv	r14
+     312: 12 c3        	clrc
+     314: 0c 4e        	mov	r14, r12
+     316: 0c 10        	rrc	r12
+     318: 3c f0 55 55  	and	#21845, r12
+     31c: 0e 8c        	sub	r12, r14
+     31e: 0c 4e        	mov	r14, r12
+     320: 3c f0 33 33  	and	#13107, r12
+     324: 12 c3        	clrc
+     326: 0e 10        	rrc	r14
+     328: 0e 11        	rra	r14
+     32a: 3e f0 33 33  	and	#13107, r14
+     32e: 0c 5e        	add	r14, r12
+     330: 12 c3        	clrc
+     332: 0e 4c        	mov	r12, r14
+     334: 0e 10        	rrc	r14
+     336: 0e 11        	rra	r14
+     338: 0e 11        	rra	r14
+     33a: 0e 11        	rra	r14
+     33c: 0c 5e        	add	r14, r12
+     33e: 3c f0 0f 0f  	and	#3855, r12
+     342: 0e 4c        	mov	r12, r14
+     344: 8e 10        	swpb	r14
+     346: 0c 5e        	add	r14, r12
+     348: 4c 4c        	mov.b	r12, r12
+     34a: 12 c3        	clrc
+     34c: 0e 4f        	mov	r15, r14
+     34e: 0e 10        	rrc	r14
+     350: 0f de        	bis	r14, r15
+     352: 12 c3        	clrc
+     354: 0e 4f        	mov	r15, r14
+     356: 0e 10        	rrc	r14
+     358: 0e 11        	rra	r14
+     35a: 0f de        	bis	r14, r15
+     35c: 12 c3        	clrc
+     35e: 0e 4f        	mov	r15, r14
+     360: 0e 10        	rrc	r14
+     362: 0e 11        	rra	r14
+     364: 0e 11        	rra	r14
+     366: 0e 11        	rra	r14
+     368: 0f de        	bis	r14, r15
+     36a: 0e 4f        	mov	r15, r14
+     36c: 8e 10        	swpb	r14
+     36e: 4e 4e        	mov.b	r14, r14
+     370: 0f de        	bis	r14, r15
+     372: 3f e3        	inv	r15
+     374: 12 c3        	clrc
+     376: 0e 4f        	mov	r15, r14
+     378: 0e 10        	rrc	r14
+     37a: 3e f0 55 55  	and	#21845, r14
+     37e: 0f 8e        	sub	r14, r15
+     380: 0e 4f        	mov	r15, r14
+     382: 3e f0 33 33  	and	#13107, r14
+     386: 12 c3        	clrc
+     388: 0f 10        	rrc	r15
+     38a: 0f 11        	rra	r15
+     38c: 3f f0 33 33  	and	#13107, r15
+     390: 0e 5f        	add	r15, r14
+     392: 12 c3        	clrc
+     394: 0f 4e        	mov	r14, r15
+     396: 0f 10        	rrc	r15
+     398: 0f 11        	rra	r15
+     39a: 0f 11        	rra	r15
+     39c: 0f 11        	rra	r15
+     39e: 0e 5f        	add	r15, r14
+     3a0: 0f 4e        	mov	r14, r15
+     3a2: 8f 10        	swpb	r15
+     3a4: 0e 5f        	add	r15, r14
+     3a6: 3e d0 10 00  	bis	#16, r14
+     3aa: 3e f0 1f 00  	and	#31, r14
+     3ae: 81 4e 0c 00  	mov	r14, 12(r1)
+     3b2: 0d 93        	tst	r13
+     3b4: 81 4c 0e 00  	mov	r12, 14(r1)
+     3b8: 04 20        	jne	$+10
+     3ba: 1c 41 0c 00  	mov	12(r1), r12
+     3be: 81 4c 0e 00  	mov	r12, 14(r1)
+     3c2: 1c 41 08 00  	mov	8(r1), r12
+     3c6: 1d 41 06 00  	mov	6(r1), r13
+     3ca: 1e 41 0a 00  	mov	10(r1), r14
+     3ce: 1f 41 0e 00  	mov	14(r1), r15
+     3d2: 0e 5f        	add	r15, r14
+     3d4: 81 4e 00 00  	mov	r14, 0(r1)
+     3d8: 3d d0 00 01  	bis	#256, r13
+     3dc: 0e 4c        	mov	r12, r14
+     3de: 3e 53        	add	#-1, r14
+     3e0: 0e cc        	bic	r12, r14
+     3e2: 12 c3        	clrc
+     3e4: 0c 4e        	mov	r14, r12
+     3e6: 0c 10        	rrc	r12
+     3e8: 3c f0 55 55  	and	#21845, r12
+     3ec: 0e 8c        	sub	r12, r14
+     3ee: 0c 4e        	mov	r14, r12
+     3f0: 3c f0 33 33  	and	#13107, r12
+     3f4: 12 c3        	clrc
+     3f6: 0e 10        	rrc	r14
+     3f8: 0e 11        	rra	r14
+     3fa: 3e f0 33 33  	and	#13107, r14
+     3fe: 0c 5e        	add	r14, r12
+     400: 12 c3        	clrc
+     402: 0e 4c        	mov	r12, r14
+     404: 0e 10        	rrc	r14
+     406: 0e 11        	rra	r14
+     408: 0e 11        	rra	r14
+     40a: 0e 11        	rra	r14
+     40c: 0c 5e        	add	r14, r12
+     40e: 3c f0 0f 0f  	and	#3855, r12
+     412: 0e 4c        	mov	r12, r14
+     414: 8e 10        	swpb	r14
+     416: 0c 5e        	add	r14, r12
+     418: 4c 4c        	mov.b	r12, r12
+     41a: 3c 50 10 00  	add	#16, r12
+     41e: 81 4c 02 00  	mov	r12, 2(r1)
+     422: 0e 4d        	mov	r13, r14
+     424: 3e 53        	add	#-1, r14
+     426: 0e cd        	bic	r13, r14
+     428: 12 c3        	clrc
+     42a: 0c 4e        	mov	r14, r12
+     42c: 0c 10        	rrc	r12
+     42e: 3c f0 55 55  	and	#21845, r12
+     432: 0e 8c        	sub	r12, r14
+     434: 0c 4e        	mov	r14, r12
+     436: 3c f0 33 33  	and	#13107, r12
+     43a: 12 c3        	clrc
+     43c: 0e 10        	rrc	r14
+     43e: 0e 11        	rra	r14
+     440: 3e f0 33 33  	and	#13107, r14
+     444: 0c 5e        	add	r14, r12
+     446: 12 c3        	clrc
+     448: 0e 4c        	mov	r12, r14
+     44a: 0e 10        	rrc	r14
+     44c: 0e 11        	rra	r14
+     44e: 0e 11        	rra	r14
+     450: 0e 11        	rra	r14
+     452: 0c 5e        	add	r14, r12
+     454: 3c f0 0f 0f  	and	#3855, r12
+     458: 0e 4c        	mov	r12, r14
+     45a: 8e 10        	swpb	r14
+     45c: 0c 5e        	add	r14, r12
+     45e: 4c 4c        	mov.b	r12, r12
+     460: 0d 93        	tst	r13
+     462: 81 4c 04 00  	mov	r12, 4(r1)
+     466: 04 20        	jne	$+10
+     468: 1c 41 02 00  	mov	2(r1), r12
+     46c: 81 4c 04 00  	mov	r12, 4(r1)
+     470: 1f 41 00 00  	mov	0(r1), r15
+     474: 1c 41 04 00  	mov	4(r1), r12
+     478: 0f 5c        	add	r12, r15
+     47a: 1c 41 12 00  	mov	18(r1), r12
+     47e: 1e 41 10 00  	mov	16(r1), r14
+     482: 0d 4e        	mov	r14, r13
+     484: 0d 5f        	add	r15, r13
+     486: 0d 9e        	cmp	r14, r13
+     488: 0b 42        	mov	r2, r11
+     48a: 1e 43        	mov	#1, r14
+     48c: 0f 4e        	mov	r14, r15
+     48e: 0f cb        	bic	r11, r15
+     490: 0c 5f        	add	r15, r12
+     492: 81 4d 10 00  	mov	r13, 16(r1)
+     496: 81 4c 12 00  	mov	r12, 18(r1)
+     49a: 1d 41 12 00  	mov	18(r1), r13
+     49e: 1c 41 10 00  	mov	16(r1), r12
+     4a2: 1a 41 16 00  	mov	22(r1), r10
+     4a6: 1b 41 14 00  	mov	20(r1), r11
+     4aa: 0b 93        	tst	r11
+     4ac: 0f 42        	mov	r2, r15
+     4ae: 0f 11        	rra	r15
+     4b0: 0e cf        	bic	r15, r14
+     4b2: 0a 5e        	add	r14, r10
+     4b4: 0f 43        	clr	r15
+     4b6: 0e 4f        	mov	r15, r14
+     4b8: 0e 8a        	sub	r10, r14
+     4ba: 0f 8b        	sub	r11, r15
+     4bc: 0c ff        	and	r15, r12
+     4be: 0d fe        	and	r14, r13
+     4c0: 31 50 1c 00  	add	#28, r1
+     4c4: 3a 41        	pop	r10
+     4c6: 30 41        	ret
+
+000004c8 <wide>:
+     4c8: 04 12        	push	r4
+     4ca: 05 12        	push	r5
+     4cc: 06 12        	push	r6
+     4ce: 07 12        	push	r7
+     4d0: 08 12        	push	r8
+     4d2: 09 12        	push	r9
+     4d4: 0a 12        	push	r10
+     4d6: 31 80 68 00  	sub	#104, r1
+     4da: 08 4f        	mov	r15, r8
+     4dc: 09 4e        	mov	r14, r9
+     4de: 0a 4d        	mov	r13, r10
+     4e0: 0b 4c        	mov	r12, r11
+     4e2: 1f 41 7e 00  	mov	126(r1), r15
+     4e6: 1e 41 7c 00  	mov	124(r1), r14
+     4ea: 1d 41 7a 00  	mov	122(r1), r13
+     4ee: 1c 41 78 00  	mov	120(r1), r12
+     4f2: 81 48 66 00  	mov	r8, 102(r1)
+     4f6: 81 49 64 00  	mov	r9, 100(r1)
+     4fa: 81 4a 62 00  	mov	r10, 98(r1)
+     4fe: 81 4b 60 00  	mov	r11, 96(r1)
+     502: 81 4f 5e 00  	mov	r15, 94(r1)
+     506: 81 4e 5c 00  	mov	r14, 92(r1)
+     50a: 81 4d 5a 00  	mov	r13, 90(r1)
+     50e: 81 4c 58 00  	mov	r12, 88(r1)
+     512: 18 41 60 00  	mov	96(r1), r8
+     516: 81 48 3e 00  	mov	r8, 62(r1)
+     51a: 19 41 62 00  	mov	98(r1), r9
+     51e: 81 49 32 00  	mov	r9, 50(r1)
+     522: 1a 41 64 00  	mov	100(r1), r10
+     526: 81 4a 34 00  	mov	r10, 52(r1)
+     52a: 1b 41 66 00  	mov	102(r1), r11
+     52e: 81 4b 36 00  	mov	r11, 54(r1)
+     532: 1c 41 58 00  	mov	88(r1), r12
+     536: 81 4c 2a 00  	mov	r12, 42(r1)
+     53a: 1d 41 5a 00  	mov	90(r1), r13
+     53e: 81 4d 2c 00  	mov	r13, 44(r1)
+     542: 1e 41 5c 00  	mov	92(r1), r14
+     546: 81 4e 2e 00  	mov	r14, 46(r1)
+     54a: 1f 41 5e 00  	mov	94(r1), r15
+     54e: 81 4f 30 00  	mov	r15, 48(r1)
+     552: b0 12 00 00  	call	#0
+     556: 1a 41 32 00  	mov	50(r1), r10
+     55a: 19 41 34 00  	mov	52(r1), r9
+     55e: 0b 4c        	mov	r12, r11
+     560: 1c 41 36 00  	mov	54(r1), r12
+     564: 81 4b 38 00  	mov	r11, 56(r1)
+     568: 0b 4d        	mov	r13, r11
+     56a: 1d 41 38 00  	mov	56(r1), r13
+     56e: 81 4b 3a 00  	mov	r11, 58(r1)
+     572: 0b 4e        	mov	r14, r11
+     574: 1e 41 3a 00  	mov	58(r1), r14
+     578: 81 4b 3c 00  	mov	r11, 60(r1)
+     57c: 0b 4f        	mov	r15, r11
+     57e: 1f 41 3e 00  	mov	62(r1), r15
+     582: 81 4b 40 00  	mov	r11, 64(r1)
+     586: 08 4c        	mov	r12, r8
+     588: 08 58        	add	r8, r8
+     58a: 08 58        	add	r8, r8
+     58c: 08 58        	add	r8, r8
+     58e: 0b 49        	mov	r9, r11
+     590: 8b 10        	swpb	r11
+     592: 4b 4b        	mov.b	r11, r11
+     594: 12 c3        	clrc
+     596: 0b 10        	rrc	r11
+     598: 0b 11        	rra	r11
+     59a: 0b 11        	rra	r11
+     59c: 0b 11        	rra	r11
+     59e: 0b 11        	rra	r11
+     5a0: 0b d8        	bis	r8, r11
+     5a2: 81 4b 42 00  	mov	r11, 66(r1)
+     5a6: 09 59        	add	r9, r9
+     5a8: 09 59        	add	r9, r9
+     5aa: 09 59        	add	r9, r9
+     5ac: 0b 4a        	mov	r10, r11
+     5ae: 8b 10        	swpb	r11
+     5b0: 4b 4b        	mov.b	r11, r11
+     5b2: 12 c3        	clrc
+     5b4: 0b 10        	rrc	r11
+     5b6: 0b 11        	rra	r11
+     5b8: 0b 11        	rra	r11
+     5ba: 0b 11        	rra	r11
+     5bc: 0b 11        	rra	r11
+     5be: 0b d9        	bis	r9, r11
+     5c0: 0a 5a        	add	r10, r10
+     5c2: 0a 5a        	add	r10, r10
+     5c4: 0a 5a        	add	r10, r10
+     5c6: 8f 10        	swpb	r15
+     5c8: 4f 4f        	mov.b	r15, r15
+     5ca: 12 c3        	clrc
+     5cc: 0f 10        	rrc	r15
+     5ce: 0f 11        	rra	r15
+     5d0: 0f 11        	rra	r15
+     5d2: 0f 11        	rra	r15
+     5d4: 0f 11        	rra	r15
+     5d6: 0f da        	bis	r10, r15
+     5d8: 8c 10        	swpb	r12
+     5da: 4c 4c        	mov.b	r12, r12
+     5dc: 12 c3        	clrc
+     5de: 0c 10        	rrc	r12
+     5e0: 0c 11        	rra	r12
+     5e2: 0c 11        	rra	r12
+     5e4: 0c 11        	rra	r12
+     5e6: 0c 11        	rra	r12
+     5e8: 81 4c 44 00  	mov	r12, 68(r1)
+     5ec: 0c 4d        	mov	r13, r12
+     5ee: 0c 5f        	add	r15, r12
+     5f0: 81 4c 46 00  	mov	r12, 70(r1)
+     5f4: 0c 9d        	cmp	r13, r12
+     5f6: 0d 42        	mov	r2, r13
+     5f8: 1f 43        	mov	#1, r15
+     5fa: 81 4f 48 00  	mov	r15, 72(r1)
+     5fe: 0c 4f        	mov	r15, r12
+     600: 0c cd        	bic	r13, r12
+     602: 0d 4e        	mov	r14, r13
+     604: 0d 5b        	add	r11, r13
+     606: 0d 5c        	add	r12, r13
+     608: 81 4d 4a 00  	mov	r13, 74(r1)
+     60c: 0d 9e        	cmp	r14, r13
+     60e: 0b 42        	mov	r2, r11
+     610: 0f cb        	bic	r11, r15
+     612: 81 4f 4c 00  	mov	r15, 76(r1)
+     616: 0d 9e        	cmp	r14, r13
+     618: 81 4c 4e 00  	mov	r12, 78(r1)
+     61c: 04 24        	jeq	$+10
+     61e: 1c 41 4c 00  	mov	76(r1), r12
+     622: 81 4c 4e 00  	mov	r12, 78(r1)
+     626: 15 41 48 00  	mov	72(r1), r5
+     62a: 1f 41 46 00  	mov	70(r1), r15
+     62e: 1b 41 2a 00  	mov	42(r1), r11
+     632: 19 41 2e 00  	mov	46(r1), r9
+     636: 17 41 2c 00  	mov	44(r1), r7
+     63a: 16 41 30 00  	mov	48(r1), r6
+     63e: 14 41 44 00  	mov	68(r1), r4
+     642: 18 41 40 00  	mov	64(r1), r8
+     646: 1c 41 3c 00  	mov	60(r1), r12
+     64a: 1e 41 42 00  	mov	66(r1), r14
+     64e: 1d 41 4e 00  	mov	78(r1), r13
+     652: 0c 5e        	add	r14, r12
+     654: 0a 4c        	mov	r12, r10
+     656: 0a 5d        	add	r13, r10
+     658: 0a 9c        	cmp	r12, r10
+     65a: 0d 42        	mov	r2, r13
+     65c: 0e 45        	mov	r5, r14
+     65e: 0e cd        	bic	r13, r14
+     660: 1d 41 3c 00  	mov	60(r1), r13
+     664: 0c 9d        	cmp	r13, r12
+     666: 1d 41 4a 00  	mov	74(r1), r13
+     66a: 0c 42        	mov	r2, r12
+     66c: 05 cc        	bic	r12, r5
+     66e: 1c 41 48 00  	mov	72(r1), r12
+     672: 08 54        	add	r4, r8
+     674: 08 55        	add	r5, r8
+     676: 08 5e        	add	r14, r8
+     678: 05 4b        	mov	r11, r5
+     67a: 85 10        	swpb	r5
+     67c: 45 45        	mov.b	r5, r5
+     67e: 12 c3        	clrc
+     680: 05 10        	rrc	r5
+     682: 0e 47        	mov	r7, r14
+     684: 0e 5e        	add	r14, r14
+     686: 0e 5e        	add	r14, r14
+     688: 0e 5e        	add	r14, r14
+     68a: 0e 5e        	add	r14, r14
+     68c: 0e 5e        	add	r14, r14
+     68e: 0e 5e        	add	r14, r14
+     690: 0e 5e        	add	r14, r14
+     692: 0e d5        	bis	r5, r14
+     694: 81 4e 1c 00  	mov	r14, 28(r1)
+     698: 05 49        	mov	r9, r5
+     69a: 85 10        	swpb	r5
+     69c: 45 45        	mov.b	r5, r5
+     69e: 12 c3        	clrc
+     6a0: 05 10        	rrc	r5
+     6a2: 06 56        	add	r6, r6
+     6a4: 06 56        	add	r6, r6
+     6a6: 06 56        	add	r6, r6
+     6a8: 06 56        	add	r6, r6
+     6aa: 06 56        	add	r6, r6
+     6ac: 06 56        	add	r6, r6
+     6ae: 06 56        	add	r6, r6
+     6b0: 06 d5        	bis	r5, r6
+     6b2: 87 10        	swpb	r7
+     6b4: 47 47        	mov.b	r7, r7
+     6b6: 12 c3        	clrc
+     6b8: 07 10        	rrc	r7
+     6ba: 09 59        	add	r9, r9
+     6bc: 09 59        	add	r9, r9
+     6be: 09 59        	add	r9, r9
+     6c0: 09 59        	add	r9, r9
+     6c2: 09 59        	add	r9, r9
+     6c4: 09 59        	add	r9, r9
+     6c6: 09 59        	add	r9, r9
+     6c8: 09 d7        	bis	r7, r9
+     6ca: 0b 5b        	add	r11, r11
+     6cc: 0b 5b        	add	r11, r11
+     6ce: 0b 5b        	add	r11, r11
+     6d0: 0b 5b        	add	r11, r11
+     6d2: 0b 5b        	add	r11, r11
+     6d4: 0b 5b        	add	r11, r11
+     6d6: 0b 5b        	add	r11, r11
+     6d8: 81 4b 1e 00  	mov	r11, 30(r1)
+     6dc: 0a 99        	cmp	r9, r10
+     6de: 05 42        	mov	r2, r5
+     6e0: 07 4c        	mov	r12, r7
+     6e2: 07 c5        	bic	r5, r7
+     6e4: 08 86        	sub	r6, r8
+     6e6: 08 87        	sub	r7, r8
+     6e8: 81 48 20 00  	mov	r8, 32(r1)
+     6ec: 0a 89        	sub	r9, r10
+     6ee: 81 4a 22 00  	mov	r10, 34(r1)
+     6f2: 0d 9e        	cmp	r14, r13
+     6f4: 09 42        	mov	r2, r9
+     6f6: 0a 4c        	mov	r12, r10
+     6f8: 0a c9        	bic	r9, r10
+     6fa: 81 4a 24 00  	mov	r10, 36(r1)
+     6fe: 0f 9b        	cmp	r11, r15
+     700: 0f 42        	mov	r2, r15
+     702: 0c cf        	bic	r15, r12
+     704: 81 4c 26 00  	mov	r12, 38(r1)
+     708: 0d 9e        	cmp	r14, r13
+     70a: 81 4c 28 00  	mov	r12, 40(r1)
+     70e: 04 24        	jeq	$+10
+     710: 1c 41 24 00  	mov	36(r1), r12
+     714: 81 4c 28 00  	mov	r12, 40(r1)
+     718: 17 41 48 00  	mov	72(r1), r7
+     71c: 1b 41 1e 00  	mov	30(r1), r11
+     720: 1f 41 46 00  	mov	70(r1), r15
+     724: 1a 41 26 00  	mov	38(r1), r10
+     728: 19 41 1c 00  	mov	28(r1), r9
+     72c: 1e 41 4a 00  	mov	74(r1), r14
+     730: 1d 41 22 00  	mov	34(r1), r13
+     734: 1c 41 20 00  	mov	32(r1), r12
+     738: 18 41 28 00  	mov	40(r1), r8
+     73c: 0d 98        	cmp	r8, r13
+     73e: 06 42        	mov	r2, r6
+     740: 07 c6        	bic	r6, r7
+     742: 0c 87        	sub	r7, r12
+     744: 0d 88        	sub	r8, r13
+     746: 0e 89        	sub	r9, r14
+     748: 0e 8a        	sub	r10, r14
+     74a: 0f 8b        	sub	r11, r15
+     74c: 81 4f 50 00  	mov	r15, 80(r1)
+     750: 81 4e 52 00  	mov	r14, 82(r1)
+     754: 81 4d 54 00  	mov	r13, 84(r1)
+     758: 81 4c 56 00  	mov	r12, 86(r1)
+     75c: 18 41 50 00  	mov	80(r1), r8
+     760: 81 48 04 00  	mov	r8, 4(r1)
+     764: 19 41 52 00  	mov	82(r1), r9
+     768: 81 49 02 00  	mov	r9, 2(r1)
+     76c: 1a 41 54 00  	mov	84(r1), r10
+     770: 81 4a 00 00  	mov	r10, 0(r1)
+     774: 1b 41 56 00  	mov	86(r1), r11
+     778: 81 4b 06 00  	mov	r11, 6(r1)
+     77c: 1d 41 5a 00  	mov	90(r1), r13
+     780: 1e 41 5c 00  	mov	92(r1), r14
+     784: 1f 41 5e 00  	mov	94(r1), r15
+     788: 1c 41 58 00  	mov	88(r1), r12
+     78c: 1c d3        	bis	#1, r12
+     78e: b0 12 00 00  	call	#0
+     792: 1a 41 00 00  	mov	0(r1), r10
+     796: 19 41 02 00  	mov	2(r1), r9
+     79a: 18 41 04 00  	mov	4(r1), r8
+     79e: 1b 41 06 00  	mov	6(r1), r11
+     7a2: 81 4c 0c 00  	mov	r12, 12(r1)
+     7a6: 81 4d 0e 00  	mov	r13, 14(r1)
+     7aa: 81 4e 08 00  	mov	r14, 8(r1)
+     7ae: 81 4f 0a 00  	mov	r15, 10(r1)
+     7b2: 3c 40 43 42  	mov	#16963, r12
+     7b6: 3d 40 0f 00  	mov	#15, r13
+     7ba: 0f 43        	clr	r15
+     7bc: 0e 4f        	mov	r15, r14
+     7be: b0 12 00 00  	call	#0
+     7c2: 0a 4c        	mov	r12, r10
+     7c4: 0b 4d        	mov	r13, r11
+     7c6: 1d 41 0c 00  	mov	12(r1), r13
+     7ca: 0c 4e        	mov	r14, r12
+     7cc: 1e 41 0e 00  	mov	14(r1), r14
+     7d0: 81 4c 10 00  	mov	r12, 16(r1)
+     7d4: 0c 4f        	mov	r15, r12
+     7d6: 1f 41 48 00  	mov	72(r1), r15
+     7da: 81 4c 12 00  	mov	r12, 18(r1)
+     7de: 0c 4d        	mov	r13, r12
+     7e0: 0c 5a        	add	r10, r12
+     7e2: 81 4c 14 00  	mov	r12, 20(r1)
+     7e6: 0c 9d        	cmp	r13, r12
+     7e8: 0d 42        	mov	r2, r13
+     7ea: 0c 4f        	mov	r15, r12
+     7ec: 0c cd        	bic	r13, r12
+     7ee: 0d 4e        	mov	r14, r13
+     7f0: 0d 5b        	add	r11, r13
+     7f2: 0d 5c        	add	r12, r13
+     7f4: 81 4d 16 00  	mov	r13, 22(r1)
+     7f8: 0d 9e        	cmp	r14, r13
+     7fa: 0b 42        	mov	r2, r11
+     7fc: 0f cb        	bic	r11, r15
+     7fe: 81 4f 18 00  	mov	r15, 24(r1)
+     802: 0d 9e        	cmp	r14, r13
+     804: 81 4c 1a 00  	mov	r12, 26(r1)
+     808: 04 24        	jeq	$+10
+     80a: 1c 41 18 00  	mov	24(r1), r12
+     80e: 81 4c 1a 00  	mov	r12, 26(r1)
+     812: 1d 41 16 00  	mov	22(r1), r13
+     816: 1c 41 14 00  	mov	20(r1), r12
+     81a: 19 41 12 00  	mov	18(r1), r9
+     81e: 1f 41 0a 00  	mov	10(r1), r15
+     822: 1a 41 48 00  	mov	72(r1), r10
+     826: 17 41 08 00  	mov	8(r1), r7
+     82a: 1e 41 10 00  	mov	16(r1), r14
+     82e: 1b 41 1a 00  	mov	26(r1), r11
+     832: 08 47        	mov	r7, r8
+     834: 08 5e        	add	r14, r8
+     836: 0e 48        	mov	r8, r14
+     838: 0e 5b        	add	r11, r14
+     83a: 0e 98        	cmp	r8, r14
+     83c: 06 42        	mov	r2, r6
+     83e: 0b 4a        	mov	r10, r11
+     840: 0b c6        	bic	r6, r11
+     842: 08 97        	cmp	r7, r8
+     844: 08 42        	mov	r2, r8
+     846: 0a c8        	bic	r8, r10
+     848: 0f 59        	add	r9, r15
+     84a: 0f 5a        	add	r10, r15
+     84c: 0f 5b        	add	r11, r15
+     84e: 31 50 68 00  	add	#104, r1
+     852: 3a 41        	pop	r10
+     854: 39 41        	pop	r9
+     856: 38 41        	pop	r8
+     858: 37 41        	pop	r7
+     85a: 36 41        	pop	r6
+     85c: 35 41        	pop	r5
+     85e: 34 41        	pop	r4
+     860: 30 41        	ret
+
+00000862 <sdiv>:
+     862: 31 80 0c 00  	sub	#12, r1
+     866: 81 4c 0a 00  	mov	r12, 10(r1)
+     86a: 81 4d 08 00  	mov	r13, 8(r1)
+     86e: 1c 41 08 00  	mov	8(r1), r12
+     872: 0c 93        	tst	r12
+     874: 1b 24        	jeq	$+56
+     876: 00 3c        	jmp	$+2
+     878: 1c 41 0a 00  	mov	10(r1), r12
+     87c: 81 4c 02 00  	mov	r12, 2(r1)
+     880: 1d 41 08 00  	mov	8(r1), r13
+     884: 81 4d 00 00  	mov	r13, 0(r1)
+     888: b0 12 00 00  	call	#0
+     88c: 1d 41 00 00  	mov	0(r1), r13
+     890: 0e 4c        	mov	r12, r14
+     892: 1c 41 02 00  	mov	2(r1), r12
+     896: 81 4e 04 00  	mov	r14, 4(r1)
+     89a: b0 12 00 00  	call	#0
+     89e: 0d 4c        	mov	r12, r13
+     8a0: 1c 41 04 00  	mov	4(r1), r12
+     8a4: 0c 5d        	add	r13, r12
+     8a6: 81 4c 06 00  	mov	r12, 6(r1)
+     8aa: 04 3c        	jmp	$+10
+     8ac: 0c 43        	clr	r12
+     8ae: 81 4c 06 00  	mov	r12, 6(r1)
+     8b2: 00 3c        	jmp	$+2
+     8b4: 1c 41 06 00  	mov	6(r1), r12
+     8b8: 31 50 0c 00  	add	#12, r1
+     8bc: 30 41        	ret
+
+000008be <fmath>:
+     8be: 07 12        	push	r7
+     8c0: 08 12        	push	r8
+     8c2: 09 12        	push	r9
+     8c4: 0a 12        	push	r10
+     8c6: 31 80 3a 00  	sub	#58, r1
+     8ca: 0a 4f        	mov	r15, r10
+     8cc: 0b 4e        	mov	r14, r11
+     8ce: 0f 4d        	mov	r13, r15
+     8d0: 0e 4c        	mov	r12, r14
+     8d2: 1d 41 46 00  	mov	70(r1), r13
+     8d6: 1c 41 44 00  	mov	68(r1), r12
+     8da: 19 41 48 00  	mov	72(r1), r9
+     8de: 81 4a 38 00  	mov	r10, 56(r1)
+     8e2: 81 4b 36 00  	mov	r11, 54(r1)
+     8e6: 81 4f 34 00  	mov	r15, 52(r1)
+     8ea: 81 4e 32 00  	mov	r14, 50(r1)
+     8ee: 81 4d 30 00  	mov	r13, 48(r1)
+     8f2: 81 4c 2e 00  	mov	r12, 46(r1)
+     8f6: 1c 41 32 00  	mov	50(r1), r12
+     8fa: 81 4c 0e 00  	mov	r12, 14(r1)
+     8fe: 1c 41 34 00  	mov	52(r1), r12
+     902: 81 4c 0c 00  	mov	r12, 12(r1)
+     906: 1c 41 36 00  	mov	54(r1), r12
+     90a: 81 4c 0a 00  	mov	r12, 10(r1)
+     90e: 1c 41 38 00  	mov	56(r1), r12
+     912: 81 4c 10 00  	mov	r12, 16(r1)
+     916: 1c 41 2e 00  	mov	46(r1), r12
+     91a: 1d 41 30 00  	mov	48(r1), r13
+     91e: b0 12 00 00  	call	#0
+     922: 81 4c 12 00  	mov	r12, 18(r1)
+     926: 81 4d 14 00  	mov	r13, 20(r1)
+     92a: 81 4e 16 00  	mov	r14, 22(r1)
+     92e: 81 4f 18 00  	mov	r15, 24(r1)
+     932: 1c 41 48 00  	mov	72(r1), r12
+     936: 0d 4c        	mov	r12, r13
+     938: 8d 10        	swpb	r13
+     93a: 8d 11        	sxt	r13
+     93c: 0d 11        	rra	r13
+     93e: 0d 11        	rra	r13
+     940: 0d 11        	rra	r13
+     942: 0d 11        	rra	r13
+     944: 0d 11        	rra	r13
+     946: 0d 11        	rra	r13
+     948: 0d 11        	rra	r13
+     94a: b0 12 00 00  	call	#0
+     94e: 08 4c        	mov	r12, r8
+     950: 09 4d        	mov	r13, r9
+     952: 0a 4e        	mov	r14, r10
+     954: 0b 4f        	mov	r15, r11
+     956: 0e 43        	clr	r14
+     958: 81 4e 22 00  	mov	r14, 34(r1)
+     95c: 3f 40 08 40  	mov	#16392, r15
+     960: 0c 4e        	mov	r14, r12
+     962: 0d 4e        	mov	r14, r13
+     964: b0 12 00 00  	call	#0
+     968: 1a 41 0a 00  	mov	10(r1), r10
+     96c: 19 41 0c 00  	mov	12(r1), r9
+     970: 18 41 0e 00  	mov	14(r1), r8
+     974: 1b 41 10 00  	mov	16(r1), r11
+     978: 07 4c        	mov	r12, r7
+     97a: 1c 41 12 00  	mov	18(r1), r12
+     97e: 81 47 1a 00  	mov	r7, 26(r1)
+     982: 07 4d        	mov	r13, r7
+     984: 1d 41 14 00  	mov	20(r1), r13
+     988: 81 47 1c 00  	mov	r7, 28(r1)
+     98c: 07 4e        	mov	r14, r7
+     98e: 1e 41 16 00  	mov	22(r1), r14
+     992: 81 47 1e 00  	mov	r7, 30(r1)
+     996: 07 4f        	mov	r15, r7
+     998: 1f 41 18 00  	mov	24(r1), r15
+     99c: 81 47 20 00  	mov	r7, 32(r1)
+     9a0: b0 12 00 00  	call	#0
+     9a4: 08 4c        	mov	r12, r8
+     9a6: 1c 41 1a 00  	mov	26(r1), r12
+     9aa: 09 4d        	mov	r13, r9
+     9ac: 1d 41 1c 00  	mov	28(r1), r13
+     9b0: 0a 4e        	mov	r14, r10
+     9b2: 1e 41 1e 00  	mov	30(r1), r14
+     9b6: 0b 4f        	mov	r15, r11
+     9b8: 1f 41 20 00  	mov	32(r1), r15
+     9bc: b0 12 00 00  	call	#0
+     9c0: 0b 4e        	mov	r14, r11
+     9c2: 1e 41 22 00  	mov	34(r1), r14
+     9c6: 81 4b 24 00  	mov	r11, 36(r1)
+     9ca: 0b 4f        	mov	r15, r11
+     9cc: 1f 41 24 00  	mov	36(r1), r15
+     9d0: 81 4b 2c 00  	mov	r11, 44(r1)
+     9d4: 81 4f 2a 00  	mov	r15, 42(r1)
+     9d8: 81 4d 28 00  	mov	r13, 40(r1)
+     9dc: 81 4c 26 00  	mov	r12, 38(r1)
+     9e0: 18 41 26 00  	mov	38(r1), r8
+     9e4: 19 41 28 00  	mov	40(r1), r9
+     9e8: 1a 41 2a 00  	mov	42(r1), r10
+     9ec: 1b 41 2c 00  	mov	44(r1), r11
+     9f0: 3f 40 59 40  	mov	#16473, r15
+     9f4: 0c 4e        	mov	r14, r12
+     9f6: 0d 4e        	mov	r14, r13
+     9f8: b0 12 00 00  	call	#0
+     9fc: 1c 93        	cmp	#1, r12
+     9fe: 3d 38        	jl	$+124
+     a00: 00 3c        	jmp	$+2
+     a02: 1c 41 26 00  	mov	38(r1), r12
+     a06: 81 4c 06 00  	mov	r12, 6(r1)
+     a0a: 1c 41 28 00  	mov	40(r1), r12
+     a0e: 81 4c 04 00  	mov	r12, 4(r1)
+     a12: 1c 41 2a 00  	mov	42(r1), r12
+     a16: 81 4c 02 00  	mov	r12, 2(r1)
+     a1a: 1c 41 2c 00  	mov	44(r1), r12
+     a1e: 81 4c 08 00  	mov	r12, 8(r1)
+     a22: 18 41 32 00  	mov	50(r1), r8
+     a26: 19 41 34 00  	mov	52(r1), r9
+     a2a: 1a 41 36 00  	mov	54(r1), r10
+     a2e: 1c 41 38 00  	mov	56(r1), r12
+     a32: 81 4c 00 00  	mov	r12, 0(r1)
+     a36: 1c 41 2e 00  	mov	46(r1), r12
+     a3a: 1d 41 30 00  	mov	48(r1), r13
+     a3e: 0e 43        	clr	r14
+     a40: 3f 40 80 3f  	mov	#16256, r15
+     a44: b0 12 00 00  	call	#0
+     a48: b0 12 00 00  	call	#0
+     a4c: 1b 41 00 00  	mov	0(r1), r11
+     a50: b0 12 00 00  	call	#0
+     a54: 1a 41 02 00  	mov	2(r1), r10
+     a58: 19 41 04 00  	mov	4(r1), r9
+     a5c: 18 41 06 00  	mov	6(r1), r8
+     a60: 1b 41 08 00  	mov	8(r1), r11
+     a64: b0 12 00 00  	call	#0
+     a68: 81 4f 2c 00  	mov	r15, 44(r1)
+     a6c: 81 4e 2a 00  	mov	r14, 42(r1)
+     a70: 81 4d 28 00  	mov	r13, 40(r1)
+     a74: 81 4c 26 00  	mov	r12, 38(r1)
+     a78: 00 3c        	jmp	$+2
+     a7a: 1f 41 2c 00  	mov	44(r1), r15
+     a7e: 1e 41 2a 00  	mov	42(r1), r14
+     a82: 1d 41 28 00  	mov	40(r1), r13
+     a86: 1c 41 26 00  	mov	38(r1), r12
+     a8a: b0 12 00 00  	call	#0
+     a8e: 08 4c        	mov	r12, r8
+     a90: 09 4d        	mov	r13, r9
+     a92: 0a 4e        	mov	r14, r10
+     a94: 0b 4f        	mov	r15, r11
+     a96: 0e 43        	clr	r14
+     a98: 3f 40 e0 3f  	mov	#16352, r15
+     a9c: 0c 4e        	mov	r14, r12
+     a9e: 0d 4e        	mov	r14, r13
+     aa0: b0 12 00 00  	call	#0
+     aa4: 31 50 3a 00  	add	#58, r1
+     aa8: 3a 41        	pop	r10
+     aaa: 39 41        	pop	r9
+     aac: 38 41        	pop	r8
+     aae: 37 41        	pop	r7
+     ab0: 30 41        	ret
+
+00000ab2 <fconv>:
+     ab2: 31 80 0e 00  	sub	#14, r1
+     ab6: 81 4c 0c 00  	mov	r12, 12(r1)
+     aba: 81 4d 0a 00  	mov	r13, 10(r1)
+     abe: 1c 41 0c 00  	mov	12(r1), r12
+     ac2: 0d 4c        	mov	r12, r13
+     ac4: 8d 10        	swpb	r13
+     ac6: 8d 11        	sxt	r13
+     ac8: 0d 11        	rra	r13
+     aca: 0d 11        	rra	r13
+     acc: 0d 11        	rra	r13
+     ace: 0d 11        	rra	r13
+     ad0: 0d 11        	rra	r13
+     ad2: 0d 11        	rra	r13
+     ad4: 0d 11        	rra	r13
+     ad6: b0 12 00 00  	call	#0
+     ada: 81 4c 02 00  	mov	r12, 2(r1)
+     ade: 81 4d 04 00  	mov	r13, 4(r1)
+     ae2: 1c 41 0a 00  	mov	10(r1), r12
+     ae6: 0d 43        	clr	r13
+     ae8: 81 4d 00 00  	mov	r13, 0(r1)
+     aec: b0 12 00 00  	call	#0
+     af0: 1e 41 00 00  	mov	0(r1), r14
+     af4: 0f 4c        	mov	r12, r15
+     af6: 1c 41 02 00  	mov	2(r1), r12
+     afa: 81 4f 08 00  	mov	r15, 8(r1)
+     afe: 0f 4d        	mov	r13, r15
+     b00: 1d 41 04 00  	mov	4(r1), r13
+     b04: 81 4f 06 00  	mov	r15, 6(r1)
+     b08: 3f 40 c0 3f  	mov	#16320, r15
+     b0c: b0 12 00 00  	call	#0
+     b10: 1f 41 06 00  	mov	6(r1), r15
+     b14: 1e 41 08 00  	mov	8(r1), r14
+     b18: b0 12 00 00  	call	#0
+     b1c: 31 50 0e 00  	add	#14, r1
+     b20: 30 41        	ret
+
+00000b22 <mem>:
+     b22: 31 80 08 00  	sub	#8, r1
+     b26: 81 4c 06 00  	mov	r12, 6(r1)
+     b2a: 81 4d 04 00  	mov	r13, 4(r1)
+     b2e: 81 4f 02 00  	mov	r15, 2(r1)
+     b32: 81 4e 00 00  	mov	r14, 0(r1)
+     b36: 5d 41 04 00  	mov.b	4(r1), r13
+     b3a: 1c 41 06 00  	mov	6(r1), r12
+     b3e: cc 4d 00 00  	mov.b	r13, 0(r12)
+     b42: 1d 41 04 00  	mov	4(r1), r13
+     b46: 1c 41 06 00  	mov	6(r1), r12
+     b4a: 8c 4d 02 00  	mov	r13, 2(r12)
+     b4e: 1d 41 00 00  	mov	0(r1), r13
+     b52: 1e 41 02 00  	mov	2(r1), r14
+     b56: 1c 41 06 00  	mov	6(r1), r12
+     b5a: 8c 4e 06 00  	mov	r14, 6(r12)
+     b5e: 8c 4d 04 00  	mov	r13, 4(r12)
+     b62: 1c 41 06 00  	mov	6(r1), r12
+     b66: 5c 4c 01 00  	mov.b	1(r12), r12
+     b6a: 1d 41 06 00  	mov	6(r1), r13
+     b6e: 5d 4d 03 00  	mov.b	3(r13), r13
+     b72: 0c 5d        	add	r13, r12
+     b74: 4d 4c        	mov.b	r12, r13
+     b76: 1c 41 06 00  	mov	6(r1), r12
+     b7a: cc 4d 08 00  	mov.b	r13, 8(r12)
+     b7e: 1c 41 06 00  	mov	6(r1), r12
+     b82: 5d 4c 09 00  	mov.b	9(r12), r13
+     b86: 0d 5d        	add	r13, r13
+     b88: 0d 5d        	add	r13, r13
+     b8a: 1c 41 00 00  	mov	0(r1), r12
+     b8e: 3c f0 0f 00  	and	#15, r12
+     b92: 0c 5c        	add	r12, r12
+     b94: 0c 5c        	add	r12, r12
+     b96: 8c 4d 00 00  	mov	r13, 0(r12)
+     b9a: 8c 43 00 00  	clr	0(r12)
+     b9e: 31 50 08 00  	add	#8, r1
+     ba2: 30 41        	ret
+
+00000ba4 <indirect>:
+     ba4: 08 12        	push	r8
+     ba6: 09 12        	push	r9
+     ba8: 0a 12        	push	r10
+     baa: 31 80 10 00  	sub	#16, r1
+     bae: 81 4c 0e 00  	mov	r12, 14(r1)
+     bb2: 81 4e 0c 00  	mov	r14, 12(r1)
+     bb6: 81 4d 0a 00  	mov	r13, 10(r1)
+     bba: 1b 41 0e 00  	mov	14(r1), r11
+     bbe: 1d 41 0c 00  	mov	12(r1), r13
+     bc2: 1c 41 0a 00  	mov	10(r1), r12
+     bc6: 0e 4c        	mov	r12, r14
+     bc8: 1e 53        	inc	r14
+     bca: 0e 93        	tst	r14
+     bcc: 0a 42        	mov	r2, r10
+     bce: 0a 11        	rra	r10
+     bd0: 1a f3        	and	#1, r10
+     bd2: 0f 4d        	mov	r13, r15
+     bd4: 0f 5a        	add	r10, r15
+     bd6: 08 4c        	mov	r12, r8
+     bd8: 28 53        	incd	r8
+     bda: 08 9c        	cmp	r12, r8
+     bdc: 09 42        	mov	r2, r9
+     bde: 1a 43        	mov	#1, r10
+     be0: 81 4a 06 00  	mov	r10, 6(r1)
+     be4: 0a c9        	bic	r9, r10
+     be6: 09 4d        	mov	r13, r9
+     be8: 09 5a        	add	r10, r9
+     bea: 0a 41        	mov	r1, r10
+     bec: 8a 48 00 00  	mov	r8, 0(r10)
+     bf0: 8a 49 02 00  	mov	r9, 2(r10)
+     bf4: 8b 12        	call	r11
+     bf6: 81 4c 04 00  	mov	r12, 4(r1)
+     bfa: 81 4d 08 00  	mov	r13, 8(r1)
+     bfe: 1d 41 0c 00  	mov	12(r1), r13
+     c02: 1c 41 0a 00  	mov	10(r1), r12
+     c06: 0e 41        	mov	r1, r14
+     c08: 8e 43 02 00  	clr	2(r14)
+     c0c: be 40 03 00 00 00    	mov	#3, 0(r14)
+     c12: 2e 43        	mov	#2, r14
+     c14: 0f 43        	clr	r15
+     c16: b0 12 00 00  	call	#0
+     c1a: 1f 41 04 00  	mov	4(r1), r15
+     c1e: 1e 41 06 00  	mov	6(r1), r14
+     c22: 0b 4c        	mov	r12, r11
+     c24: 0c 4d        	mov	r13, r12
+     c26: 1d 41 08 00  	mov	8(r1), r13
+     c2a: 0d 5c        	add	r12, r13
+     c2c: 0c 4f        	mov	r15, r12
+     c2e: 0c 5b        	add	r11, r12
+     c30: 0c 9f        	cmp	r15, r12
+     c32: 0f 42        	mov	r2, r15
+     c34: 0e cf        	bic	r15, r14
+     c36: 0d 5e        	add	r14, r13
+     c38: 31 50 10 00  	add	#16, r1
+     c3c: 3a 41        	pop	r10
+     c3e: 39 41        	pop	r9
+     c40: 38 41        	pop	r8
+     c42: 30 41        	ret
+
+00000c44 <recurse>:
+     c44: 31 80 18 00  	sub	#24, r1
+     c48: 81 4d 16 00  	mov	r13, 22(r1)
+     c4c: 81 4c 14 00  	mov	r12, 20(r1)
+     c50: 1c 41 14 00  	mov	20(r1), r12
+     c54: 81 4c 0c 00  	mov	r12, 12(r1)
+     c58: 1d 41 16 00  	mov	22(r1), r13
+     c5c: 81 4d 0e 00  	mov	r13, 14(r1)
+     c60: 0c 43        	clr	r12
+     c62: 81 4c 10 00  	mov	r12, 16(r1)
+     c66: 1c 43        	mov	#1, r12
+     c68: 1d 93        	cmp	#1, r13
+     c6a: 81 4c 12 00  	mov	r12, 18(r1)
+     c6e: 04 34        	jge	$+10
+     c70: 1c 41 10 00  	mov	16(r1), r12
+     c74: 81 4c 12 00  	mov	r12, 18(r1)
+     c78: 1d 41 0e 00  	mov	14(r1), r13
+     c7c: 1c 41 0c 00  	mov	12(r1), r12
+     c80: 1e 41 12 00  	mov	18(r1), r14
+     c84: 81 4e 08 00  	mov	r14, 8(r1)
+     c88: 2c 93        	cmp	#2, r12
+     c8a: 0c 42        	mov	r2, r12
+     c8c: 1c f3        	and	#1, r12
+     c8e: 0d 93        	tst	r13
+     c90: 81 4c 0a 00  	mov	r12, 10(r1)
+     c94: 04 24        	jeq	$+10
+     c96: 1c 41 08 00  	mov	8(r1), r12
+     c9a: 81 4c 0a 00  	mov	r12, 10(r1)
+     c9e: 1c 41 0a 00  	mov	10(r1), r12
+     ca2: 1c b3        	bit	#1, r12
+     ca4: 08 20        	jne	$+18
+     ca6: 00 3c        	jmp	$+2
+     ca8: 0d 43        	clr	r13
+     caa: 1c 43        	mov	#1, r12
+     cac: 81 4c 04 00  	mov	r12, 4(r1)
+     cb0: 81 4d 06 00  	mov	r13, 6(r1)
+     cb4: 1d 3c        	jmp	$+60
+     cb6: 1d 41 16 00  	mov	22(r1), r13
+     cba: 81 4d 02 00  	mov	r13, 2(r1)
+     cbe: 1c 41 14 00  	mov	20(r1), r12
+     cc2: 81 4c 00 00  	mov	r12, 0(r1)
+     cc6: 0c 93        	tst	r12
+     cc8: 0e 42        	mov	r2, r14
+     cca: 0e 11        	rra	r14
+     ccc: 1e f3        	and	#1, r14
+     cce: 0d 8e        	sub	r14, r13
+     cd0: 3c 53        	add	#-1, r12
+     cd2: b0 12 00 00  	call	#0
+     cd6: 0e 4c        	mov	r12, r14
+     cd8: 1c 41 00 00  	mov	0(r1), r12
+     cdc: 0f 4d        	mov	r13, r15
+     cde: 1d 41 02 00  	mov	2(r1), r13
+     ce2: b0 12 00 00  	call	#0
+     ce6: 81 4c 04 00  	mov	r12, 4(r1)
+     cea: 81 4d 06 00  	mov	r13, 6(r1)
+     cee: 00 3c        	jmp	$+2
+     cf0: 1c 41 04 00  	mov	4(r1), r12
+     cf4: 1d 41 06 00  	mov	6(r1), r13
+     cf8: 31 50 18 00  	add	#24, r1
+     cfc: 30 41        	ret
+
+00000cfe <calls>:
+     cfe: 31 80 10 00  	sub	#16, r1
+     d02: 81 43 0e 00  	clr	14(r1)
+     d06: 00 3c        	jmp	$+2
+     d08: 1c 41 0e 00  	mov	14(r1), r12
+     d0c: 3c 92        	cmp	#8, r12
+     d0e: 27 34        	jge	$+80
+     d10: 00 3c        	jmp	$+2
+     d12: 1c 41 0e 00  	mov	14(r1), r12
+     d16: b0 12 00 00  	call	#0
+     d1a: 0d 4c        	mov	r12, r13
+     d1c: 8d 10        	swpb	r13
+     d1e: 8d 11        	sxt	r13
+     d20: 0d 11        	rra	r13
+     d22: 0d 11        	rra	r13
+     d24: 0d 11        	rra	r13
+     d26: 0d 11        	rra	r13
+     d28: 0d 11        	rra	r13
+     d2a: 0d 11        	rra	r13
+     d2c: 0d 11        	rra	r13
+     d2e: b0 12 00 00  	call	#0
+     d32: 1d 41 0e 00  	mov	14(r1), r13
+     d36: 3c 40 00 00  	mov	#0, r12
+     d3a: b0 12 00 00  	call	#0
+     d3e: 81 4c 0c 00  	mov	r12, 12(r1)
+     d42: 1d 41 0c 00  	mov	12(r1), r13
+     d46: 1c 42 00 00  	mov	&0, r12
+     d4a: 0c 5d        	add	r13, r12
+     d4c: 82 4c 00 00  	mov	r12, &0
+     d50: 00 3c        	jmp	$+2
+     d52: 1c 41 0e 00  	mov	14(r1), r12
+     d56: 1c 53        	inc	r12
+     d58: 81 4c 0e 00  	mov	r12, 14(r1)
+     d5c: d5 3f        	jmp	$-84
+     d5e: 1d 42 00 00  	mov	&0, r13
+     d62: 0e 4d        	mov	r13, r14
+     d64: 8e 10        	swpb	r14
+     d66: 8e 11        	sxt	r14
+     d68: 0e 11        	rra	r14
+     d6a: 0e 11        	rra	r14
+     d6c: 0e 11        	rra	r14
+     d6e: 0e 11        	rra	r14
+     d70: 0e 11        	rra	r14
+     d72: 0e 11        	rra	r14
+     d74: 0e 11        	rra	r14
+     d76: 3c 40 00 00  	mov	#0, r12
+     d7a: b0 12 00 00  	call	#0
+     d7e: b0 12 00 00  	call	#0
+     d82: 1c 42 00 00  	mov	&0, r12
+     d86: 0f 4c        	mov	r12, r15
+     d88: 8f 10        	swpb	r15
+     d8a: 8f 11        	sxt	r15
+     d8c: 0f 11        	rra	r15
+     d8e: 0f 11        	rra	r15
+     d90: 0f 11        	rra	r15
+     d92: 0f 11        	rra	r15
+     d94: 0f 11        	rra	r15
+     d96: 0f 11        	rra	r15
+     d98: 0f 11        	rra	r15
+     d9a: 0d 41        	mov	r1, r13
+     d9c: 8d 43 06 00  	clr	6(r13)
+     da0: 8d 43 04 00  	clr	4(r13)
+     da4: 8d 43 02 00  	clr	2(r13)
+     da8: bd 40 4d 00 00 00    	mov	#77, 0(r13)
+     dae: 0d 4f        	mov	r15, r13
+     db0: 0e 4f        	mov	r15, r14
+     db2: b0 12 00 00  	call	#0
+     db6: b0 12 00 00  	call	#0
+     dba: 1c 42 00 00  	mov	&0, r12
+     dbe: 3c f0 07 00  	and	#7, r12
+     dc2: 0d 43        	clr	r13
+     dc4: 81 4d 08 00  	mov	r13, 8(r1)
+     dc8: b0 12 00 00  	call	#0
+     dcc: b0 12 00 00  	call	#0
+     dd0: 1f 41 08 00  	mov	8(r1), r15
+     dd4: 1c 42 00 00  	mov	&0, r12
+     dd8: 81 4c 0a 00  	mov	r12, 10(r1)
+     ddc: 0d 4c        	mov	r12, r13
+     dde: 8d 10        	swpb	r13
+     de0: 8d 11        	sxt	r13
+     de2: 0d 11        	rra	r13
+     de4: 0d 11        	rra	r13
+     de6: 0d 11        	rra	r13
+     de8: 0d 11        	rra	r13
+     dea: 0d 11        	rra	r13
+     dec: 0d 11        	rra	r13
+     dee: 0d 11        	rra	r13
+     df0: 3e 40 09 00  	mov	#9, r14
+     df4: b0 12 00 00  	call	#0
+     df8: 0e 4c        	mov	r12, r14
+     dfa: 0f 4d        	mov	r13, r15
+     dfc: 1d 41 0a 00  	mov	10(r1), r13
+     e00: 3c 40 00 00  	mov	#0, r12
+     e04: b0 12 00 00  	call	#0
+     e08: 31 50 10 00  	add	#16, r1
+     e0c: 30 41        	ret

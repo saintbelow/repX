@@ -14,6 +14,8 @@ use crate::read::{cstr_at, fixed_name, to_usize, u16_at, u32_at, u64_at, u8_at};
 const LC_SEGMENT: u32 = 0x1;
 const LC_SYMTAB: u32 = 0x2;
 const LC_UNIXTHREAD: u32 = 0x5;
+const LC_DYSYMTAB: u32 = 0xb;
+const LC_FUNCTION_STARTS: u32 = 0x26;
 const LC_LOAD_DYLIB: u32 = 0xc;
 const LC_SEGMENT_64: u32 = 0x19;
 const LC_LOAD_WEAK_DYLIB: u32 = 0x8000_0018;
@@ -120,6 +122,9 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
         sections: Vec::new(),
         symbols: Vec::new(),
         libraries: Vec::new(),
+        file_base: image_off as u64,
+        starts: Vec::new(),
+        slots: Vec::new(),
         notes: Vec::new(),
     };
     if image_off != 0 {
@@ -133,6 +138,8 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
         None => return Some(p),
     };
 
+    let (mut symtab, mut indirect, mut starts) = (None, None, None);
+    let mut pointers: Vec<PointerSection> = Vec::new();
     for _ in 0..ncmds {
         let cmd = match u32_at(b, cmd_off, end) {
             Some(v) => v,
@@ -148,9 +155,19 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
             break;
         }
         match cmd {
-            LC_SEGMENT_64 => parse_segment(b, &mut p, cmd_off, image_off, true, end),
-            LC_SEGMENT => parse_segment(b, &mut p, cmd_off, image_off, false, end),
-            LC_SYMTAB => parse_symtab(b, &mut p, cmd_off, image_off, is64, end),
+            LC_SEGMENT_64 | LC_SEGMENT => {
+                parse_segment(b, &mut p, cmd_off, image_off, is64, end, &mut pointers)
+            }
+            LC_SYMTAB => {
+                symtab = Some(cmd_off);
+                parse_symtab(b, &mut p, cmd_off, image_off, is64, end)
+            }
+            LC_DYSYMTAB => {
+                indirect = u32_at(b, cmd_off + 56, end).zip(u32_at(b, cmd_off + 60, end));
+            }
+            LC_FUNCTION_STARTS => {
+                starts = u32_at(b, cmd_off + 8, end).zip(u32_at(b, cmd_off + 12, end));
+            }
             LC_CODE_SIGNATURE => {
                 // linkedit_data_command: dataoff, datasize (image-relative).
                 if let (Some(off), Some(size)) =
@@ -188,9 +205,94 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
             None => break,
         };
     }
+    if let Some((off, size)) = starts {
+        p.starts = function_starts(b, &p, image_off + off as usize, size as usize);
+    }
+    if let (Some(sym), Some((off, count))) = (symtab, indirect) {
+        let names = IndirectNames {
+            symoff: image_off + u32_at(b, sym + 8, end).unwrap_or(0) as usize,
+            nsyms: u32_at(b, sym + 12, end).unwrap_or(0),
+            stroff: image_off + u32_at(b, sym + 16, end).unwrap_or(0) as usize,
+            table: image_off + off as usize,
+            count,
+            nlist: if is64 { 16 } else { 12 },
+        };
+        for s in &pointers {
+            for i in 0..(s.size / s.stride).min(MAX_SYMBOLS as u64) {
+                if let Some(n) = names.get(b, s.first as u64 + i, end) {
+                    p.slots.push((s.addr.wrapping_add(i * s.stride), n));
+                }
+            }
+        }
+    }
     Some(p)
 }
 
+/// A section whose entries are named by the indirect symbol table.
+struct PointerSection {
+    addr: u64,
+    size: u64,
+    stride: u64,
+    first: u32,
+}
+
+struct IndirectNames {
+    symoff: usize,
+    nsyms: u32,
+    stroff: usize,
+    table: usize,
+    count: u32,
+    nlist: usize,
+}
+
+impl IndirectNames {
+    fn get(&self, b: &[u8], i: u64, end: Endianness) -> Option<String> {
+        if i >= self.count as u64 {
+            return None;
+        }
+        // INDIRECT_SYMBOL_LOCAL / _ABS set high bits, so they fail the range.
+        let sym = u32_at(b, self.table.checked_add(i as usize * 4)?, end)?;
+        if sym >= self.nsyms {
+            return None;
+        }
+        let strx = u32_at(b, self.symoff.checked_add(sym as usize * self.nlist)?, end)?;
+        cstr_at(b, self.stroff.checked_add(strx as usize)?).filter(|s| !s.is_empty())
+    }
+}
+
+/// `LC_FUNCTION_STARTS`: ULEB128 deltas from the start of `__TEXT`.
+fn function_starts(b: &[u8], p: &Program, off: usize, size: usize) -> Vec<u64> {
+    let mut out = Vec::new();
+    let Some(data) = off.checked_add(size).and_then(|e| b.get(off..e)) else {
+        return out;
+    };
+    let Some(mut addr) = p
+        .segments
+        .iter()
+        .find(|s| s.name == "__TEXT")
+        .map(|s| s.vaddr)
+    else {
+        return out;
+    };
+    let (mut value, mut shift) = (0u64, 0u32);
+    for &c in data {
+        if shift < 64 {
+            value |= ((c & 0x7f) as u64) << shift;
+        }
+        shift += 7;
+        if c & 0x80 == 0 {
+            if value == 0 {
+                break; // terminator / padding
+            }
+            addr = addr.wrapping_add(value);
+            out.push(addr);
+            (value, shift) = (0, 0);
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
 fn parse_segment(
     b: &[u8],
     p: &mut Program,
@@ -198,6 +300,7 @@ fn parse_segment(
     image_off: usize,
     is64: bool,
     end: Endianness,
+    pointers: &mut Vec<PointerSection>,
 ) {
     let name = fixed_name(b, cmd_off + 8, 16).unwrap_or_default();
     let (vmaddr, vmsize, fileoff, filesize, initprot, nsects, sect_base) = if is64 {
@@ -254,6 +357,28 @@ fn parse_segment(
                 u32_at(b, so + 40, end).unwrap_or(0) as u64,
             )
         };
+        let tail = so + if is64 { 64 } else { 56 };
+        let flags = u32_at(b, tail, end).unwrap_or(0);
+        let stride = match flags & 0xff {
+            // non-lazy, lazy, and lazy-dylib symbol pointers
+            6 | 7 | 0x10 => {
+                if is64 {
+                    8
+                } else {
+                    4
+                }
+            }
+            8 => u32_at(b, tail + 8, end).unwrap_or(0) as u64, // stubs
+            _ => 0,
+        };
+        if stride != 0 {
+            pointers.push(PointerSection {
+                addr,
+                size,
+                stride,
+                first: u32_at(b, tail + 4, end).unwrap_or(0),
+            });
+        }
         // Section file offset is image-relative; report whole-file offset.
         let file_offset = offset.wrapping_add(image_off as u64);
         p.sections.push(Section {
@@ -261,7 +386,13 @@ fn parse_segment(
             addr,
             offset: file_offset,
             size,
-            kind: "section".into(),
+            // S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS
+            kind: if flags & 0x8000_0400 != 0 {
+                "code"
+            } else {
+                "section"
+            }
+            .into(),
             // Mach-O sections inherit the segment's protection; reuse initprot.
             perms: vm_prot(initprot),
         });
@@ -337,6 +468,103 @@ fn parse_symtab(
             lib_ordinal: (!defined).then_some((n_desc >> 8) as u8),
         });
     }
+}
+
+/// One relocation of a Mach-O object file.
+pub struct Relocation {
+    /// File offset and address of the section it is in.
+    pub data: usize,
+    pub addr: u64,
+    /// Offset within that section.
+    pub offset: u32,
+    pub kind: u8,
+    /// log2 of the field's size.
+    pub length: u8,
+    /// From a preceding `ARM64_RELOC_ADDEND`.
+    pub addend: i64,
+    /// Undefined symbol, or the address of a defined one or of a section.
+    pub symbol: Option<String>,
+    pub target: Option<u64>,
+    pub section_relative: bool,
+}
+
+/// Relocations of the 64-bit object file at `base`, with symbols looked up.
+pub fn object_relocations(b: &[u8], base: usize, end: Endianness) -> Vec<Relocation> {
+    let mut out = Vec::new();
+    let word = |o: usize| u32_at(b, o, end);
+    let mut sections: Vec<(u64, usize, usize, usize)> = Vec::new();
+    let mut symtab = None;
+    let mut at = base + 32;
+    for _ in 0..word(base + 16).unwrap_or(0).min(MAX_LOAD_CMDS) {
+        let (Some(cmd), Some(size)) = (word(at), word(at + 4).filter(|&s| s >= 8)) else {
+            break;
+        };
+        if cmd == LC_SEGMENT_64 {
+            for i in 0..word(at + 64).unwrap_or(0).min(0xffff) as usize {
+                let s = at + 72 + i * 80;
+                let (Some(addr), Some(off), Some(rel), Some(n)) = (
+                    u64_at(b, s + 32, end),
+                    word(s + 48),
+                    word(s + 56),
+                    word(s + 60),
+                ) else {
+                    break;
+                };
+                sections.push((addr, base + off as usize, base + rel as usize, n as usize));
+            }
+        } else if cmd == LC_SYMTAB {
+            symtab = word(at + 8).zip(word(at + 16));
+        }
+        at += size as usize;
+    }
+    let Some((syms, strs)) = symtab else {
+        return out;
+    };
+    for &(addr, data, rel, n) in &sections {
+        let mut addend = 0i64;
+        for k in 0..n.min(MAX_SYMBOLS * 8) {
+            let (Some(offset), Some(info)) = (word(rel + k * 8), word(rel + k * 8 + 4)) else {
+                break;
+            };
+            let (number, kind, external) = (
+                (info & 0xff_ffff) as usize,
+                (info >> 28) as u8,
+                info >> 27 & 1 == 1,
+            );
+            if kind == 10 {
+                // Applies to the next relocation; a signed 24-bit value.
+                addend = ((number as i64) << 40) >> 40;
+                continue;
+            }
+            let (mut symbol, mut target) = (None, None);
+            if external {
+                let s = base + syms as usize + number * 16;
+                let defined = u8_at(b, s + 4).is_some_and(|t| t & 0x0e != 0);
+                if defined {
+                    target = u64_at(b, s + 8, end);
+                } else {
+                    symbol = word(s).and_then(|o| cstr_at(b, base + strs as usize + o as usize));
+                }
+            } else {
+                target = number
+                    .checked_sub(1)
+                    .and_then(|i| sections.get(i))
+                    .map(|s| s.0);
+            }
+            out.push(Relocation {
+                data,
+                addr,
+                offset,
+                kind,
+                length: (info >> 25 & 3) as u8,
+                addend: std::mem::take(&mut addend),
+                symbol,
+                target,
+                section_relative: !external,
+            });
+        }
+    }
+    out
 }
 
 /// VM protection bits -> [`Perms`] (READ=1, WRITE=2, EXECUTE=4).

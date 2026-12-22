@@ -1,0 +1,59 @@
+/* The debugger's windows (debugwin.js). Colours and shapes come from the
+   theme's variables, so every palette applies. */
+
+.dw .dw-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 11px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.dw .dw-bar h2 { margin: 0 auto 0 0; }
+.dw .dw-bar .rx-field { flex: 1; min-width: 120px; padding: 3px 8px; }
+.dw .dw-bar select.rx-field { flex: 0 1 auto; min-width: 0; }
+.dw .dw-title { padding: 10px 11px 4px; margin: 0; }
+.dw-small { padding: 2px 8px; font-size: 12px; min-height: 24px; }
+.dw-scroll { overflow: auto; flex: 1; min-height: 0; }
+
+.dw-table { font: 12px/1.45 var(--mono); }
+.dw-table th { font: 11.5px/1.4 var(--ui); padding: 4px 8px; position: sticky; top: 0; background: var(--panel); }
+.dw-table td { padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+.dw-table tbody tr { cursor: default; }
+.dw-table tbody tr:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.dw-table tr.on { background: var(--sel); }
+.dw-table tr.off td { color: var(--dim); }
+.dw-table tr.hit { box-shadow: inset 3px 0 0 var(--ret); background: color-mix(in srgb, var(--ret) 12%, transparent); }
+.dw-table .more { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0 2px; }
+.dw-table .more:hover { color: var(--text); }
+.dw-cell { width: 100%; min-width: 70px; padding: 1px 5px; font: 12px/1.4 var(--mono); background: transparent; border-color: transparent; }
+.dw-cell:hover, .dw-cell:focus { border-color: var(--line); background: var(--raise); }
+.dw-map tr.code td:nth-child(3) { color: var(--call); }
+.dw-map tr.data td:nth-child(3) { color: var(--str); }
+
+.dw-dump { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; font: 12px/20px var(--mono); }
+.dw-row { white-space: pre; border-radius: 4px; padding: 0 4px; cursor: default; }
+.dw-row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.dw-row.on { background: var(--sel); }
+
+.dw-flags, #flags { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 11px 8px; }
+#flags { margin: 0 0 7px; }
+.dw-flags .flag, #flags .flag { font: 11px/17px var(--mono); padding: 0 7px; border: 1px solid var(--line); border-radius: var(--radius-s); color: var(--dim); background: none; cursor: pointer; }
+.dw-flags .flag.on, #flags .flag.on { color: var(--ink); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.dw-flags .flag:hover, #flags .flag:hover { border-color: var(--accent); }
+.dw-group > summary { padding-left: 11px !important; }
+.dw-group table { margin: 0 0 6px 11px; width: calc(100% - 11px); }
+
+.dw-log { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 8px 11px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); }
+.dw-command { display: flex; align-items: center; gap: 7px; padding: 6px 11px; border-top: 1px solid var(--line); }
+.dw-command .accent { color: var(--accent); font: 700 14px var(--mono); }
+.dw-command .rx-field { flex: 1; font: 12.5px var(--mono); padding: 4px 8px; }
+
+.dw-launch { margin: 0 0 10px; }
+.dw-launch .rx-field { width: 100%; margin: 5px 0 8px; }
+.dw-check { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--dim); }
+
+.dw-attach .dw-procs { max-height: 50vh; overflow: auto; display: grid; gap: 2px; margin-top: 8px; }
+.dw-proc { display: grid; grid-template-columns: 70px minmax(90px, 200px) 1fr; gap: 10px; align-items: baseline; text-align: left; background: none; border: 1px solid transparent; border-radius: var(--radius-s); padding: 4px 8px; color: var(--text); font: 12.5px var(--ui); cursor: pointer; }
+.dw-proc span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+.dw-proc:hover { background: var(--hover); }
+.dw-proc.on { border-color: var(--accent); background: var(--sel); }
+.dw-proc.same b { color: var(--call); }
+.dw-found { max-height: 50vh; overflow: auto; list-style: none; padding: 0; }
+.dw-editor label, .dw-attach label { display: grid; gap: 4px; margin: 10px 0; font-size: 12.5px; color: var(--dim); }
+
+/* Coverage: code a trace or a recorded run went through. */
+#listing .row.covered { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--second) 70%, transparent); background: color-mix(in srgb, var(--second) 9%, transparent); }

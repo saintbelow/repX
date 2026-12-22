@@ -1,0 +1,12 @@
+[package]
+name = "repx-debug"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "repX debugger: live processes over the remote protocol, and emulation with exact reverse stepping"
+
+# Zero third-party dependencies, like the rest of the native toolchain.
+[dependencies]
+repx-core = { path = "../repx-core", default-features = false }

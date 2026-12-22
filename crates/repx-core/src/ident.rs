@@ -1777,7 +1777,7 @@ fn playbook(hits: &[Hit], ins: &Inspection) -> Vec<Step> {
             } else {
                 "No special runtime or packing detected. Defined symbols plus imported APIs give you the program's structure directly."
             },
-            &["repx explain <file>", "repx symbols <file>", "Ghidra / IDA for code"],
+            &["repx scan <file>", "repx symbols <file>", "repx gui <file>"],
         ));
     }
     steps

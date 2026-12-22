@@ -1,7 +1,9 @@
 name: Release
 
-# Cross-architecture binaries for the `repx` CLI, built on every `v*` tag and
-# attached to the GitHub Release with SHA-256 checksums.
+# One `v*` tag makes the whole release: GitHub binaries with checksums, then a
+# package for each installer from those same binaries. The tag must match the
+# version in Cargo.toml. packaging/README.md lists the secrets each job uses; a
+# job without its secret is skipped.
 on:
   push:
     tags: ["v*"]
@@ -9,29 +11,43 @@ on:
 permissions:
   contents: write
 
+env:
+  TAG: ${{ github.ref_name }}
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The tag matches Cargo.toml and the changelog
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$v" = "$TAG" || { echo "tag $TAG but Cargo.toml says $v"; exit 1; }
+          awk -v v="$v" '$0 ~ "^## " {on = ($2 == v)} on && $0 !~ "^## "' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has nothing for $v"; exit 1; }
+      - run: cargo test
+      - run: gh release create "$TAG" --title "repX $TAG" --notes-file notes.md --verify-tag --latest=false
+
   binaries:
+    needs: create
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
-          - target: aarch64-unknown-linux-gnu
-            os: ubuntu-latest
-          - target: x86_64-apple-darwin
-            os: macos-latest
-          - target: aarch64-apple-darwin
-            os: macos-latest
-          - target: x86_64-pc-windows-msvc
-            os: windows-latest
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-latest }
+          # Static, so they run on any distribution. npm uses these.
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
     steps:
       - uses: actions/checkout@v4
-      # Builds `repx` in release for the target (using `cross` for the
-      # aarch64-linux slice), packages tar.gz/zip, writes a SHA-256, and
-      # uploads everything to the GitHub Release for this tag.
       - uses: taiki-e/upload-rust-binary-action@v1
         with:
           bin: repx
@@ -39,3 +55,215 @@ jobs:
           archive: repx-$tag-$target
           checksum: sha256
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  # repX.app for each kind of Mac, zipped: the same repx, as a desktop app.
+  desktop:
+    needs: create
+    name: repX.app (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: macos-latest }
+          - { arch: x86_64, os: macos-13 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p repx-cli
+      - run: target/release/repx app --check crates/repx-core/tests/fixtures/hello_x64.o
+      - run: target/release/repx app --bundle out && codesign --verify out/repX.app
+      - name: Attach it
+        run: |
+          zip="repX-$TAG-macos-${{ matrix.arch }}.app.zip"
+          ditto -c -k --keepParent out/repX.app "$zip"
+          gh release upload "$TAG" --clobber "$zip"
+
+  npm:
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with: { version: v0.15.1 }
+      - name: Unpack the release binaries
+        run: |
+          mkdir assets && gh release download "$TAG" --dir assets
+          (cd assets && cat *.sha256 | sha256sum --check)
+          for a in assets/*.tar.gz assets/*.zip; do
+            t=$(basename "$a" | sed -E "s/^repx-$TAG-//; s/\.(tar\.gz|zip)$//")
+            mkdir -p "dist/$t"
+            case $a in *.zip) unzip -q "$a" -d "dist/$t" ;; *) tar -xzf "$a" -C "dist/$t" ;; esac
+          done
+      - run: node npm/build.mjs "${TAG#v}" dist packages --all
+      - name: The package runs
+        run: |
+          # Install tarballs, as users do; npm would only link to folders.
+          mkdir try
+          for d in repx-linux-x64 repx; do npm pack "./packages/$d" --pack-destination try; done
+          cd try && npm init -y > /dev/null
+          npm install --no-save ./*.tgz
+          npx repx version && npx repx funcs /bin/ls --len 1
+      - run: wasm-pack build crates/repx-wasm --target web --release --scope saintbelow --out-dir pkg
+      - name: Publish, platform packages first
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for d in packages/repx-* packages/repx crates/repx-wasm/pkg; do
+            id=$(node -p "const p=require('./$d/package.json'); p.name+'@'+p.version")
+            # Re-running a release skips what is already there.
+            if npm view "$id" version > /dev/null 2>&1; then echo "$id is published"; continue; fi
+            npm publish "./$d" --access public
+          done
+
+  packages:
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the release binaries
+        run: |
+          mkdir dist && gh release download "$TAG" --dir dist --pattern 'repx-*'
+          (cd dist && cat *.sha256 | sha256sum --check)
+      - run: python3 packaging/build.py "${TAG#v}" dist out
+      - name: Linux packages
+        env:
+          NFPM: "2.49.2"
+        run: |
+          base=https://github.com/goreleaser/nfpm/releases/download/v$NFPM
+          curl -fsSLO "$base/nfpm_${NFPM}_Linux_x86_64.tar.gz" && curl -fsSLO "$base/checksums.txt"
+          sha256sum --check --ignore-missing checksums.txt
+          mkdir nfpm && tar -xzf nfpm_*.tar.gz -C nfpm nfpm
+          for ARCH in amd64 arm64; do
+            for p in deb rpm apk archlinux; do
+              ARCH=$ARCH VERSION=${TAG#v} ROOT=out/linux ./nfpm/nfpm package -f packaging/nfpm.yaml -p $p -t out/linux
+            done
+          done
+      - name: They install and run
+        run: |
+          docker run --rm -v "$PWD/out/linux:/p:ro" debian:stable-slim sh -c 'dpkg -i /p/*_amd64.deb && repx version && repx info /bin/ls'
+          docker run --rm -v "$PWD/out/linux:/p:ro" fedora:latest sh -c 'rpm -i /p/*.x86_64.rpm && repx version'
+          docker run --rm -v "$PWD/out/linux:/p:ro" alpine:latest sh -c 'apk add --allow-untrusted /p/*x86_64.apk && repx version'
+          pipx run --spec "$(ls out/wheels/*manylinux*x86_64*.whl)" repx version
+      - name: Attach them
+        run: |
+          tar -czf repx-manifests.tar.gz -C out aur winget chocolatey repx.rb
+          gh release upload "$TAG" --clobber out/VERSION out/install.sh out/install.ps1 out/repx.json repx-manifests.tar.gz out/bottles/*.tar.gz \
+            out/linux/*.deb out/linux/*.rpm out/linux/*.apk out/linux/*.pkg.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: out
+
+  installers:
+    needs: packages
+    name: one-line installer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    env:
+      REPX_VERSION: ${{ github.ref_name }}
+      BASE: https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}
+    steps:
+      - if: runner.os != 'Windows'
+        run: curl -fsSL "$BASE/install.sh" | sh && ~/.local/bin/repx version
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm "$env:BASE/install.ps1" | iex
+          repx version
+
+  homebrew:
+    needs: packages
+    runs-on: macos-latest
+    env:
+      TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+    steps:
+      - if: env.TAP_TOKEN == ''
+        run: echo "::notice::TAP_TOKEN isn't set, so the Homebrew tap was not updated"
+      - if: env.TAP_TOKEN != ''
+        uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - if: env.TAP_TOKEN != ''
+        run: |
+          git clone "https://x-access-token:$TAP_TOKEN@github.com/saintbelow/homebrew-tap.git" tap
+          mkdir -p tap/Formula && cp out/repx.rb tap/Formula/repx.rb
+          brew tap-new --no-git local/try && cp out/repx.rb "$(brew --repository local/try)/Formula/"
+          brew install local/try/repx && brew test local/try/repx
+          cd tap && git add Formula/repx.rb
+          git -c user.name="Rishi Saha" -c user.email="saintbelow@users.noreply.github.com" commit -m "repx ${TAG#v}" || exit 0
+          git push
+
+  pypi:
+    needs: packages
+    runs-on: ubuntu-latest
+    env:
+      TWINE_USERNAME: __token__
+      TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+    steps:
+      - if: env.TWINE_PASSWORD == ''
+        run: echo "::notice::PYPI_TOKEN isn't set, so nothing was published to PyPI"
+      - if: env.TWINE_PASSWORD != ''
+        uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - if: env.TWINE_PASSWORD != ''
+        run: pipx run twine check --strict out/wheels/*.whl && pipx run twine upload --skip-existing out/wheels/*.whl
+
+  chocolatey:
+    needs: packages
+    runs-on: windows-latest
+    env:
+      CHOCOLATEY_KEY: ${{ secrets.CHOCOLATEY_KEY }}
+    steps:
+      - if: env.CHOCOLATEY_KEY == ''
+        run: echo "::notice::CHOCOLATEY_KEY isn't set, so nothing was pushed to Chocolatey"
+      - if: env.CHOCOLATEY_KEY != ''
+        uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - if: env.CHOCOLATEY_KEY != ''
+        shell: pwsh
+        run: |
+          cd out/chocolatey
+          choco pack
+          choco install repx --source . -y
+          repx version
+          choco push (Get-Item *.nupkg) --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_KEY
+
+  container:
+    needs: packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: packages, path: out }
+      - run: chmod +x out/linux/*/repx # artifacts lose file modes
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/build-push-action@v6
+        with:
+          context: out/linux
+          file: packaging/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/saintbelow/repx:latest,ghcr.io/saintbelow/repx:${{ github.ref_name }}
+
+  finish:
+    # The installers were tried, so it is safe for `latest` to point here.
+    needs: [npm, packages, installers]
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --latest
