@@ -54,6 +54,8 @@
   machine numbers map to them, and `--arch` takes their names or any Ghidra
   language id.
 - `repx cpus`: every CPU, its `--arch` name and its decoder.
+- repx-core's `sleigh` feature, on by default, carries the tables (about 1.3 MB);
+  the in-browser build turns it off.
 - Delay slots (MIPS, SPARC, SuperH) stay in the block of their branch.
 
 ### Fixed

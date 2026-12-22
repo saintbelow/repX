@@ -211,7 +211,9 @@ fn main() {
     let all = read_ldefs(&root);
     let by_id: HashMap<&str, &LangSpec> = all.iter().map(|l| (l.id.as_str(), l)).collect();
     let mut wanted: Vec<&LangSpec> = Vec::new();
-    for id in LANGUAGES {
+    // Without the `sleigh` feature nothing is embedded.
+    let enabled = std::env::var_os("CARGO_FEATURE_SLEIGH").is_some();
+    for id in LANGUAGES.iter().filter(|_| enabled) {
         let l = by_id
             .get(id)
             .unwrap_or_else(|| panic!("language {id} not in the vendored .ldefs"));

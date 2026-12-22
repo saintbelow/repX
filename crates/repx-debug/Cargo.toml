@@ -9,4 +9,4 @@ description = "repX debugger: live processes over the remote protocol, and emula
 
 # Zero third-party dependencies, like the rest of the native toolchain.
 [dependencies]
-repx-core = { path = "../repx-core" }
+repx-core = { path = "../repx-core", default-features = false }
