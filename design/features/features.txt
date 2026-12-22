@@ -170,22 +170,42 @@ formats | dyld shared cache | test:dyld_shared_cache_images | dyld_shared_cache_
 formats | dyld shared cache: extract an image | test:dyld_shared_cache_extracts_an_image | dyld_shared_cache_util -extract
 formats | Mach-O hostile input read safely | test:macho_hostile_input_never_panics |
 formats | Swift metadata and dyld caches hostile input read safely | test:macho_swift_and_cache_hostile_input_never_panics |
+formats | Java class files: constant pool, fields, methods, attributes | test:java_class_constant_pool_and_members | JADX; javap
+formats | Java bytecode disassembler | test:java_bytecode_disassembly | javap -c
+formats | Android DEX | test:dex_classes_and_dalvik_bytecode | JADX
+formats | Android DEX checksum and signature checked | test:dex_header_checksum_and_signature | dexdump
+formats | Dalvik bytecode disassembler | test:dex_classes_and_dalvik_bytecode | baksmali
+formats | Android APK manifest (binary XML) | test:android_binary_xml_manifest | aapt2 dump xmltree
+formats | Android boot images | test:android_boot_images | unpack_bootimg
+formats | Intel HEX | test:intel_hex_records_and_regions | IDA Intel HEX loader
+formats | Intel HEX and S-record checksums and address records | test:hex_records_checksums_and_bases |
+formats | Motorola S-record | test:motorola_srecords |
+formats | U-Boot uImage | test:uboot_images_crcs_and_parts | dumpimage
+formats | UEFI firmware volumes | test:uefi_volume_files_and_sections | UEFITool
+formats | UEFI LZMA-compressed sections opened | test:uefi_lzma_section_decompressed | UEFITool
+formats | UEFI PE images (TE) | test:te_image_header_relocations_and_debug |
+formats | Mini-dumps (Windows .dmp) | test:minidump_threads_modules_and_exception | WinDbg
+formats | Java, DEX and Android hostile input read safely | test:java_dex_and_android_hostile_input_never_panics |
+formats | Firmware and dump hostile input read safely | test:firmware_and_dump_hostile_input_never_panics |
+formats | xz: checks, blocks and the index | test:xz_stream_checks_and_blocks | xz -l
+formats | xz branch and delta filters | test:xz_branch_and_delta_filters |
+formats | xz concatenated streams | test:xz_concatenated_streams |
+formats | LZMA and .lzma streams | test:lzma_alone_streams |
+formats | LZMA decoder refuses damaged data | test:lzma_decodes_a_known_stream_and_refuses_damage |
+formats | CRC-64 | test:crc64_matches_the_check_value |
+formats | 7z archives with packed headers | test:sevenz_lzma2_with_a_packed_header | 7-Zip
+formats | 7z methods: LZMA, copy, bzip2, deflate | test:sevenz_methods_lzma_copy_bzip2_deflate | 7-Zip
+formats | 7z filter chains (BCJ) | test:sevenz_branch_filter_chain |
+formats | bzip2 | test:bzip2_streams_and_crcs | bzip2 -d
+formats | bzip2 CRC | test:bzip2_crc_and_a_known_stream |
+formats | Zstandard | test:zstd_compressed_frames | zstd -d
+formats | Zstandard raw and RLE blocks | test:zstd_raw_and_rle_blocks |
+formats | XXH64 | test:xxh64_matches_its_reference_values |
+formats | Decompressors hostile input read safely | test:packed_hostile_input_never_panics |
+formats | Zstandard and 7z hostile input read safely | test:zstd_and_7z_hostile_input_never_panics |
 
 # ---- formats: planned (phase 3) ----
-formats | Java class files | phase 2 | JADX
-formats | Android DEX | phase 2 | JADX
-formats | Android APK manifest (binary XML) | phase 2 |
-formats | Android boot images | phase 2 |
-formats | Intel HEX | phase 2 | IDA Intel HEX loader
-formats | Motorola S-record | phase 2 |
-formats | U-Boot uImage | phase 2 |
-formats | UEFI firmware volumes | phase 2 |
-formats | UEFI PE images (TE) | phase 2 |
 formats | Raw firmware with a chosen base | phase 2 |
-formats | Mini-dumps (Windows .dmp) | phase 2 |
-formats | 7z and xz archives | phase 2 |
-formats | bzip2 | phase 2 |
-formats | Zstandard | phase 2 |
 
 # ---- cpus ----
 cpus | x86-64 instruction lengths agree with LLVM | test:x86_encodings | IDA x86 processor module

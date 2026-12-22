@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**418 ready, 359 planned so far, toward 10,000.**
+**451 ready, 346 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
-| Formats and structures | 110 | 14 | 1200 |
+| Formats and structures | 143 | 1 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **418** | **359** | **10,000** |
+| **All** | **451** | **346** | **10,000** |
 
 ## Commands and actions
 
@@ -579,20 +579,40 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | dyld shared cache: extract an image | ready | dyld_shared_cache_util -extract |
 | Mach-O hostile input read safely | ready |  |
 | Swift metadata and dyld caches hostile input read safely | ready |  |
-| Java class files | phase 2 | JADX |
-| Android DEX | phase 2 | JADX |
-| Android APK manifest (binary XML) | phase 2 |  |
-| Android boot images | phase 2 |  |
-| Intel HEX | phase 2 | IDA Intel HEX loader |
-| Motorola S-record | phase 2 |  |
-| U-Boot uImage | phase 2 |  |
-| UEFI firmware volumes | phase 2 |  |
-| UEFI PE images (TE) | phase 2 |  |
+| Java class files: constant pool, fields, methods, attributes | ready | JADX; javap |
+| Java bytecode disassembler | ready | javap -c |
+| Android DEX | ready | JADX |
+| Android DEX checksum and signature checked | ready | dexdump |
+| Dalvik bytecode disassembler | ready | baksmali |
+| Android APK manifest (binary XML) | ready | aapt2 dump xmltree |
+| Android boot images | ready | unpack_bootimg |
+| Intel HEX | ready | IDA Intel HEX loader |
+| Intel HEX and S-record checksums and address records | ready |  |
+| Motorola S-record | ready |  |
+| U-Boot uImage | ready | dumpimage |
+| UEFI firmware volumes | ready | UEFITool |
+| UEFI LZMA-compressed sections opened | ready | UEFITool |
+| UEFI PE images (TE) | ready |  |
+| Mini-dumps (Windows .dmp) | ready | WinDbg |
+| Java, DEX and Android hostile input read safely | ready |  |
+| Firmware and dump hostile input read safely | ready |  |
+| xz: checks, blocks and the index | ready | xz -l |
+| xz branch and delta filters | ready |  |
+| xz concatenated streams | ready |  |
+| LZMA and .lzma streams | ready |  |
+| LZMA decoder refuses damaged data | ready |  |
+| CRC-64 | ready |  |
+| 7z archives with packed headers | ready | 7-Zip |
+| 7z methods: LZMA, copy, bzip2, deflate | ready | 7-Zip |
+| 7z filter chains (BCJ) | ready |  |
+| bzip2 | ready | bzip2 -d |
+| bzip2 CRC | ready |  |
+| Zstandard | ready | zstd -d |
+| Zstandard raw and RLE blocks | ready |  |
+| XXH64 | ready |  |
+| Decompressors hostile input read safely | ready |  |
+| Zstandard and 7z hostile input read safely | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
-| Mini-dumps (Windows .dmp) | phase 2 |  |
-| 7z and xz archives | phase 2 |  |
-| bzip2 | phase 2 |  |
-| Zstandard | phase 2 |  |
 
 ## CPUs and instruction sets
 

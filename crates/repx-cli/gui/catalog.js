@@ -2486,85 +2486,205 @@ export const FEATURES = [
 },
 {
 "area": "formats",
-"name": "Java class files",
-"phase": 2,
-"m": "JADX"
+"name": "Java class files: constant pool, fields, methods, attributes",
+"test": "java_class_constant_pool_and_members",
+"m": "JADX; javap"
+},
+{
+"area": "formats",
+"name": "Java bytecode disassembler",
+"test": "java_bytecode_disassembly",
+"m": "javap -c"
 },
 {
 "area": "formats",
 "name": "Android DEX",
-"phase": 2,
+"test": "dex_classes_and_dalvik_bytecode",
 "m": "JADX"
 },
 {
 "area": "formats",
+"name": "Android DEX checksum and signature checked",
+"test": "dex_header_checksum_and_signature",
+"m": "dexdump"
+},
+{
+"area": "formats",
+"name": "Dalvik bytecode disassembler",
+"test": "dex_classes_and_dalvik_bytecode",
+"m": "baksmali"
+},
+{
+"area": "formats",
 "name": "Android APK manifest (binary XML)",
-"phase": 2,
-"m": ""
+"test": "android_binary_xml_manifest",
+"m": "aapt2 dump xmltree"
 },
 {
 "area": "formats",
 "name": "Android boot images",
-"phase": 2,
-"m": ""
+"test": "android_boot_images",
+"m": "unpack_bootimg"
 },
 {
 "area": "formats",
 "name": "Intel HEX",
-"phase": 2,
+"test": "intel_hex_records_and_regions",
 "m": "IDA Intel HEX loader"
 },
 {
 "area": "formats",
+"name": "Intel HEX and S-record checksums and address records",
+"test": "hex_records_checksums_and_bases",
+"m": ""
+},
+{
+"area": "formats",
 "name": "Motorola S-record",
-"phase": 2,
+"test": "motorola_srecords",
 "m": ""
 },
 {
 "area": "formats",
 "name": "U-Boot uImage",
-"phase": 2,
-"m": ""
+"test": "uboot_images_crcs_and_parts",
+"m": "dumpimage"
 },
 {
 "area": "formats",
 "name": "UEFI firmware volumes",
-"phase": 2,
-"m": ""
+"test": "uefi_volume_files_and_sections",
+"m": "UEFITool"
+},
+{
+"area": "formats",
+"name": "UEFI LZMA-compressed sections opened",
+"test": "uefi_lzma_section_decompressed",
+"m": "UEFITool"
 },
 {
 "area": "formats",
 "name": "UEFI PE images (TE)",
-"phase": 2,
-"m": ""
-},
-{
-"area": "formats",
-"name": "Raw firmware with a chosen base",
-"phase": 2,
+"test": "te_image_header_relocations_and_debug",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Mini-dumps (Windows .dmp)",
-"phase": 2,
+"test": "minidump_threads_modules_and_exception",
+"m": "WinDbg"
+},
+{
+"area": "formats",
+"name": "Java, DEX and Android hostile input read safely",
+"test": "java_dex_and_android_hostile_input_never_panics",
 "m": ""
 },
 {
 "area": "formats",
-"name": "7z and xz archives",
-"phase": 2,
+"name": "Firmware and dump hostile input read safely",
+"test": "firmware_and_dump_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "xz: checks, blocks and the index",
+"test": "xz_stream_checks_and_blocks",
+"m": "xz -l"
+},
+{
+"area": "formats",
+"name": "xz branch and delta filters",
+"test": "xz_branch_and_delta_filters",
+"m": ""
+},
+{
+"area": "formats",
+"name": "xz concatenated streams",
+"test": "xz_concatenated_streams",
+"m": ""
+},
+{
+"area": "formats",
+"name": "LZMA and .lzma streams",
+"test": "lzma_alone_streams",
+"m": ""
+},
+{
+"area": "formats",
+"name": "LZMA decoder refuses damaged data",
+"test": "lzma_decodes_a_known_stream_and_refuses_damage",
+"m": ""
+},
+{
+"area": "formats",
+"name": "CRC-64",
+"test": "crc64_matches_the_check_value",
+"m": ""
+},
+{
+"area": "formats",
+"name": "7z archives with packed headers",
+"test": "sevenz_lzma2_with_a_packed_header",
+"m": "7-Zip"
+},
+{
+"area": "formats",
+"name": "7z methods: LZMA, copy, bzip2, deflate",
+"test": "sevenz_methods_lzma_copy_bzip2_deflate",
+"m": "7-Zip"
+},
+{
+"area": "formats",
+"name": "7z filter chains (BCJ)",
+"test": "sevenz_branch_filter_chain",
 "m": ""
 },
 {
 "area": "formats",
 "name": "bzip2",
-"phase": 2,
+"test": "bzip2_streams_and_crcs",
+"m": "bzip2 -d"
+},
+{
+"area": "formats",
+"name": "bzip2 CRC",
+"test": "bzip2_crc_and_a_known_stream",
 "m": ""
 },
 {
 "area": "formats",
 "name": "Zstandard",
+"test": "zstd_compressed_frames",
+"m": "zstd -d"
+},
+{
+"area": "formats",
+"name": "Zstandard raw and RLE blocks",
+"test": "zstd_raw_and_rle_blocks",
+"m": ""
+},
+{
+"area": "formats",
+"name": "XXH64",
+"test": "xxh64_matches_its_reference_values",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Decompressors hostile input read safely",
+"test": "packed_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Zstandard and 7z hostile input read safely",
+"test": "zstd_and_7z_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Raw firmware with a chosen base",
 "phase": 2,
 "m": ""
 },

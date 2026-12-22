@@ -93,11 +93,67 @@ macho() {
   $GEN dyld-cache "$OUT/dyld_cache_x86_64" libRXOne.dylib libRXTwo.dylib
 }
 
+other() {
+  cd "$TMP"
+  cp "$SRC"/Hello.java "$SRC"/firmware.c .
+  javac -g -d java Hello.java
+  cp java/Hello.class "$OUT/Hello.class"
+  "$CLANG" --target=thumbv7m-none-eabi -O1 -ffreestanding -c firmware.c -o firmware.o
+  ./ld.lld -Ttext=0x08000000 -Tdata=0x20000000 --entry=reset_handler firmware.o -o firmware.elf
+  # Relative names: S-records carry the output's name in their header.
+  "$LLVM/llvm-objcopy" -O ihex firmware.elf firmware.hex
+  "$LLVM/llvm-objcopy" -O srec firmware.elf firmware.srec
+  cp firmware.hex firmware.srec "$OUT/"
+  $GEN dex "$OUT/classes.dex"
+  $GEN apk "$OUT/hello.apk" "$OUT/classes.dex"
+  $GEN axml "$OUT/AndroidManifest.xml"
+  $GEN boot 2 "$OUT/boot_v2.img"
+  $GEN boot 4 "$OUT/boot_v4.img"
+  $GEN uimage single "$OUT/kernel.uimg"
+  $GEN uimage multi "$OUT/multi.uimg"
+  $GEN uefi "$OUT/firmware.fv" "$OUT/pe_full_x64.te" "$OUT/hello_dotnet.exe" "$OUT/pe_full_x64.dll"
+  $GEN minidump "$OUT/crash.dmp"
+}
+
+packed() {
+  cd "$TMP"
+  P="$OUT/packed"
+  mkdir -p "$P"
+  $GEN text sample.txt 20000
+  cp sample.txt "$P/sample.txt"
+  xz -c sample.txt > "$P/sample.txt.xz"
+  xz -c --check=crc32 sample.txt > "$P/sample_crc32.xz"
+  xz -c --check=sha256 sample.txt > "$P/sample_sha256.xz"
+  xz -c --x86 --lzma2 "$OUT/pe_full_x86.dll" > "$P/pe_x86_bcj.xz"
+  xz -c --delta=dist=4 --lzma2 "$OUT/pe_full_x86.dll" > "$P/pe_delta.xz"
+  printf 'second stream\n' | xz -c > two.xz
+  cat "$P/sample_crc32.xz" two.xz > "$P/two_streams.xz"
+  xz -c --format=lzma sample.txt > "$P/sample.txt.lzma"
+  bzip2 -c sample.txt > "$P/sample.txt.bz2"
+  printf 'second stream\n' | bzip2 -c > two.bz2
+  cat "$P/sample.txt.bz2" two.bz2 > "$P/two_streams.bz2"
+  zstd -q -c -3 sample.txt > "$P/sample.txt.zst"
+  zstd -q -c -19 --no-check sample.txt > "$P/sample_19.zst"
+  head -c 4096 "$OUT/pe_full_x64.dll" | zstd -q -c --no-compress-literals -1 > "$P/raw_literals.zst"
+  dd if=/dev/zero bs=1024 count=64 2>/dev/null | zstd -q -c > "$P/zeros.zst"
+  mkdir -p tree/sub
+  cp sample.txt tree/a.txt
+  printf 'a short file\n' > tree/b.txt
+  : > tree/empty.txt
+  printf 'in a directory\n' > tree/sub/c.txt
+  for m in LZMA2:lzma2 LZMA:lzma Copy:copy BZip2:bzip2 Deflate:deflate; do
+    7z a -bd -mtm=off -mtc=off -mta=off -m0=${m%%:*} "$P/tree_${m##*:}.7z" tree > /dev/null
+  done
+  7z a -bd -mtm=off -mhc=off -m0=LZMA2 "$P/tree_plain_header.7z" tree > /dev/null
+  cp "$OUT/pe_full_x86.dll" pe.dll
+  7z a -bd -mtm=off -mf=BCJ -m0=LZMA "$P/pe_bcj.7z" pe.dll > /dev/null
+}
+
 dotnet() {
   python3 "$ROOT/tools/make_dotnet.py" "$OUT/hello_dotnet.exe"
 }
 
-for family in ${@:-pe dotnet elf macho}; do
+for family in ${@:-pe dotnet elf macho other packed}; do
   echo "== $family"
   $family
 done

@@ -518,6 +518,9 @@ pub fn kind(b: &[u8]) -> Option<&'static str> {
             crate::container::Kind::Bzip2 => "bzip2 stream",
             crate::container::Kind::Zstd => "Zstandard stream",
             crate::container::Kind::DyldCache => "dyld shared cache",
+            crate::container::Kind::IntelHex => "Intel HEX",
+            crate::container::Kind::SRecord => "Motorola S-record",
+            crate::container::Kind::UImage => "U-Boot image",
         });
     }
     match crate::format::detect(b).format {
@@ -581,8 +584,10 @@ fn archive(b: &[u8], what: &str) -> Node {
             for x in list.iter().take(MAX_ITEMS) {
                 let mut n = Node::field(
                     x.name.clone(),
-                    if x.compressed() {
+                    if x.compressed() && x.packed > 0 {
                         format!("{} bytes, packed in {}", x.size, x.packed)
+                    } else if x.compressed() {
+                        format!("{} bytes, compressed", x.size)
                     } else {
                         format!("{} bytes", x.size)
                     },

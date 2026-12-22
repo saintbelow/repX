@@ -29,10 +29,14 @@ pub enum Kind {
     Zstd,
     /// Apple's dyld shared cache: its images are the members.
     DyldCache,
+    /// Firmware files: the memory regions they load are the members.
+    IntelHex,
+    SRecord,
+    /// A U-Boot image: its parts.
+    UImage,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[allow(dead_code)] // the decompressors come next
 pub(crate) enum Packing {
     Stored,
     Deflate,
@@ -48,6 +52,8 @@ pub(crate) enum Packing {
     },
     /// An image of a dyld shared cache, by its index.
     DyldImage(usize),
+    /// A memory region of a HEX or S-record file, by its index.
+    Region(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -124,9 +130,10 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
     let out = match m.packing {
         Packing::Stored => data.to_vec(),
         Packing::Deflate => inflate(data, MAX_OUTPUT)?,
-        Packing::Stream(_) | Packing::SevenZip { .. } | Packing::DyldImage(_) => {
-            crate::compress::extract(b, m)?
-        }
+        Packing::Stream(_)
+        | Packing::SevenZip { .. }
+        | Packing::DyldImage(_)
+        | Packing::Region(_) => crate::compress::extract(b, m)?,
         Packing::Other(n) => {
             return Err(format!(
                 "{} uses compression method {n}, which repX can't undo",

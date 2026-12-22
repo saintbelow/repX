@@ -397,7 +397,399 @@ def make_dyld_cache(out, images):
     out_b[paths_at:paths_at + len(paths)] = paths
     open(out, "wb").write(out_b)
 
+# ---- Android: DEX, binary XML, APK, boot images ----
+
+def uleb(n):
+    out = b""
+    while True:
+        b = n & 0x7f
+        n >>= 7
+        out += bytes([b | (0x80 if n else 0)])
+        if not n:
+            return out
+
+def make_dex(path):
+    """One class, com.repx.Hello, with a field and three methods, laid out
+    and checksummed as dx and d8 write them."""
+    strings = sorted({"<init>", "Hello from repX", "Hello.java", "I", "III", "Lcom/repx/Hello;",
+                      "Ljava/io/PrintStream;", "Ljava/lang/Object;", "Ljava/lang/String;", "Ljava/lang/System;",
+                      "V", "VL", "[Ljava/lang/String;", "add", "counter", "main", "out", "println"})
+    S = {x: i for i, x in enumerate(strings)}
+    types = sorted(["I", "Lcom/repx/Hello;", "Ljava/io/PrintStream;", "Ljava/lang/Object;", "Ljava/lang/String;",
+                    "Ljava/lang/System;", "V", "[Ljava/lang/String;"], key=lambda t: S[t])
+    T = {x: i for i, x in enumerate(types)}
+    protos = sorted([("V", "V", ()), ("III", "I", ("I", "I")), ("VL", "V", ("[Ljava/lang/String;",)),
+                     ("VL", "V", ("Ljava/lang/String;",))], key=lambda p: (T[p[1]], [T[x] for x in p[2]]))
+    P = {p: i for i, p in enumerate(protos)}
+    fields = sorted([("Lcom/repx/Hello;", "counter", "I"), ("Ljava/lang/System;", "out", "Ljava/io/PrintStream;")],
+                    key=lambda f: (T[f[0]], S[f[1]], T[f[2]]))
+    F = {f: i for i, f in enumerate(fields)}
+    proto = lambda r, *a: next(p for p in protos if p[1] == r and p[2] == a)
+    methods = sorted([("Lcom/repx/Hello;", "<init>", proto("V")), ("Lcom/repx/Hello;", "add", proto("I", "I", "I")),
+                      ("Lcom/repx/Hello;", "main", proto("V", "[Ljava/lang/String;")),
+                      ("Ljava/io/PrintStream;", "println", proto("V", "Ljava/lang/String;")),
+                      ("Ljava/lang/Object;", "<init>", proto("V"))], key=lambda m: (T[m[0]], S[m[1]], P[m[2]]))
+    M = {m: i for i, m in enumerate(methods)}
+    h = lambda *v: struct.pack("<" + "H" * len(v), *v)
+    init = h(0x1070, M[("Ljava/lang/Object;", "<init>", proto("V"))], 0x0000, 0x000e)   # invoke-direct {p0}; return-void
+    add = h(0x0090, 0x0201, 0x000f)                                                        # add-int v0, p0, p1; return v0
+    main = (h(0x0062, F[("Ljava/lang/System;", "out", "Ljava/io/PrintStream;")])         # sget-object v0, System.out
+            + h(0x011a, S["Hello from repX"])                                              # const-string v1, "..."
+            + h(0x206e, M[("Ljava/io/PrintStream;", "println", proto("V", "Ljava/lang/String;"))], 0x0010)
+            + h(0x2012, 0x3112)                                                            # const/4 v0, 2; const/4 v1, 3
+            + h(0x2071, M[("Lcom/repx/Hello;", "add", proto("I", "I", "I"))], 0x0010)
+            + h(0x000a, 0x0067, F[("Lcom/repx/Hello;", "counter", "I")])                  # move-result v0; sput v0
+            + h(0x002b) + struct.pack("<i", 5)                                             # packed-switch v0, +5
+            + h(0x000e, 0x0000)                                                             # return-void; nop to align
+            + h(0x0100, 1) + struct.pack("<ii", 0, 3))                                     # payload: key 0 -> the return
+    out = bytearray(0x70)
+    sections = []
+    def place(kind, data, align=4):
+        while len(out) % align:
+            out.append(0)
+        at = len(out)
+        out.extend(data)
+        sections.append((kind, at))
+        return at
+    string_ids_at = place(0x0001, b"\0" * 4 * len(strings))
+    type_ids_at = place(0x0002, b"".join(struct.pack("<I", S[t]) for t in types))
+    proto_ids_at = place(0x0003, b"\0" * 12 * len(protos))
+    field_ids_at = place(0x0004, b"".join(struct.pack("<HHI", T[c], T[t], S[n]) for c, n, t in fields))
+    method_ids_at = place(0x0005, b"".join(struct.pack("<HHI", T[c], P[p], S[n]) for c, n, p in methods))
+    class_def_at = place(0x0006, b"\0" * 32)
+    data_at = len(out)
+    lists = {}
+    for p in protos:
+        if p[2] and p[2] not in lists:
+            body = struct.pack("<I", len(p[2])) + b"".join(struct.pack("<H", T[x]) for x in p[2])
+            lists[p[2]] = place(0x1001, body)
+    for i, p in enumerate(protos):
+        struct.pack_into("<III", out, proto_ids_at + 12 * i, S[p[0]], T[p[1]], lists.get(p[2], 0))
+    codes = {}
+    for name, regs, ins, outs, insns in (("<init>", 1, 1, 1, init), ("add", 3, 2, 0, add), ("main", 3, 1, 2, main)):
+        codes[name] = place(0x2001, struct.pack("<HHHHII", regs, ins, outs, 0, 0, len(insns) // 2) + insns)
+    for i, x in enumerate(strings):
+        at = place(0x2002, uleb(len(x)) + x.encode() + b"\0", 1)
+        struct.pack_into("<I", out, string_ids_at + 4 * i, at)
+    m = lambda n: M[("Lcom/repx/Hello;", n, {"<init>": proto("V"), "add": proto("I", "I", "I"), "main": proto("V", "[Ljava/lang/String;")}[n])]
+    direct = sorted(["<init>", "add", "main"], key=m)
+    cd = uleb(1) + uleb(0) + uleb(len(direct)) + uleb(0)
+    cd += uleb(F[("Lcom/repx/Hello;", "counter", "I")]) + uleb(0x000a)                     # private static
+    last = 0
+    for n in direct:
+        flags = {"<init>": 0x10001, "add": 0x0009, "main": 0x0009}[n]
+        cd += uleb(m(n) - last) + uleb(flags) + uleb(codes[n])
+        last = m(n)
+    class_data_at = place(0x2000, cd, 1)
+    struct.pack_into("<IIIIIIII", out, class_def_at, T["Lcom/repx/Hello;"], 0x0001, T["Ljava/lang/Object;"], 0,
+                     S["Hello.java"], 0, class_data_at, 0)
+    kinds = [(0x0000, 1, 0), (0x0001, len(strings), string_ids_at), (0x0002, len(types), type_ids_at),
+             (0x0003, len(protos), proto_ids_at), (0x0004, len(fields), field_ids_at), (0x0005, len(methods), method_ids_at),
+             (0x0006, 1, class_def_at), (0x1001, len(lists), min(lists.values())), (0x2001, 3, min(codes.values())),
+             (0x2002, len(strings), min(o for k, o in sections if k == 0x2002)), (0x2000, 1, class_data_at)]
+    while len(out) % 4:
+        out.append(0)
+    map_at = len(out)
+    kinds.append((0x1000, 1, map_at))
+    kinds.sort(key=lambda k: k[2])
+    out += struct.pack("<I", len(kinds)) + b"".join(struct.pack("<HHII", k, 0, n, o) for k, n, o in kinds)
+    struct.pack_into("<8s", out, 0, b"dex\n035\0")
+    struct.pack_into("<IIIII", out, 32, len(out), 0x70, 0x12345678, 0, 0)
+    struct.pack_into("<I", out, 52, map_at)
+    for i, (n, at) in enumerate([(len(strings), string_ids_at), (len(types), type_ids_at), (len(protos), proto_ids_at),
+                                 (len(fields), field_ids_at), (len(methods), method_ids_at), (1, class_def_at)]):
+        struct.pack_into("<II", out, 56 + 8 * i, n, at)
+    struct.pack_into("<II", out, 104, len(out) - data_at, data_at)
+    out[12:32] = hashlib.sha1(out[32:]).digest()
+    struct.pack_into("<I", out, 8, zlib.adler32(bytes(out[12:])))
+    open(path, "wb").write(out)
+
+ANDROID_ATTRS = {"label": 0x01010001, "name": 0x01010003, "debuggable": 0x0101000f, "exported": 0x01010010,
+                 "minSdkVersion": 0x0101020c, "versionCode": 0x0101021b, "versionName": 0x0101021c,
+                 "targetSdkVersion": 0x01010270}
+
+def make_axml():
+    """AndroidManifest.xml as aapt2 compiles it: a string pool, the resource
+    ids of the attribute names, and the element tree."""
+    ns = "http://schemas.android.com/apk/res/android"
+    tree = ("manifest", [(None, "package", "com.repx.hello"), (ns, "versionCode", 7), (ns, "versionName", "1.2")], [
+        ("uses-sdk", [(ns, "minSdkVersion", 21), (ns, "targetSdkVersion", 34)], []),
+        ("uses-permission", [(ns, "name", "android.permission.INTERNET")], []),
+        ("application", [(ns, "label", "repX"), (ns, "debuggable", True)], [
+            ("activity", [(ns, "name", ".MainActivity"), (ns, "exported", True)], [
+                ("intent-filter", [], [("action", [(ns, "name", "android.intent.action.MAIN")], [])])])])])
+    used = []
+    def walk(t):
+        name, attrs, kids = t
+        for a in attrs:
+            if a[0] and a[1] not in used:
+                used.append(a[1])
+        for k in kids:
+            walk(k)
+    walk(tree)
+    pool = list(used)
+    def s(x):
+        if x not in pool:
+            pool.append(x)
+        return pool.index(x)
+    s("android"); s(ns)
+    def collect(t):
+        name, attrs, kids = t
+        s(name)
+        for a in attrs:
+            s(a[1])
+            if isinstance(a[2], str):
+                s(a[2])
+        for k in kids:
+            collect(k)
+    collect(tree)
+    chunk = lambda kind, hsize, body: struct.pack("<HHI", kind, hsize, 8 + len(body)) + body
+    data = b""
+    offsets = []
+    for x in pool:
+        offsets.append(len(data))
+        u = x.encode("utf-16-le")
+        data += struct.pack("<H", len(x)) + u + b"\0\0"
+    data += b"\0" * (-len(data) % 4)
+    head = struct.pack("<IIIII", len(pool), 0, 0, 28 + 4 * len(pool), 0)
+    strpool = chunk(0x0001, 28, head + b"".join(struct.pack("<I", o) for o in offsets) + data)
+    resmap = chunk(0x0180, 8, b"".join(struct.pack("<I", ANDROID_ATTRS[n]) for n in used))
+    nodes = b""
+    line = [1]
+    def node(kind, body):
+        line[0] += 1
+        return struct.pack("<HHI", kind, 16, 16 + len(body)) + struct.pack("<II", line[0], 0xffffffff) + body
+    nodes += node(0x0100, struct.pack("<II", s("android"), s(ns)))
+    def emit(t):
+        nonlocal nodes
+        name, attrs, kids = t
+        ab = b""
+        for a in sorted(attrs, key=lambda a: ANDROID_ATTRS.get(a[1], 0)):
+            nsi = s(a[0]) if a[0] else 0xffffffff
+            v = a[2]
+            if isinstance(v, bool):
+                raw, typ, d = 0xffffffff, 0x12, 0xffffffff if v else 0
+            elif isinstance(v, int):
+                raw, typ, d = 0xffffffff, 0x10, v
+            else:
+                raw, typ, d = s(v), 0x03, s(v)
+            ab += struct.pack("<IIIHBBI", nsi, s(a[1]), raw, 8, 0, typ, d)
+        nodes += node(0x0102, struct.pack("<IIHHHHHH", 0xffffffff, s(name), 20, 20, len(attrs), 0, 0, 0) + ab)
+        for k in kids:
+            emit(k)
+        nodes += node(0x0103, struct.pack("<II", 0xffffffff, s(name)))
+    emit(tree)
+    nodes += node(0x0101, struct.pack("<II", s("android"), s(ns)))
+    return chunk(0x0003, 8, strpool + resmap + nodes)
+
+def make_apk(path, dex):
+    import zipfile
+    info = lambda n: zipfile.ZipInfo(n, date_time=(2024, 1, 1, 0, 0, 0))
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr(info("AndroidManifest.xml"), make_axml(), zipfile.ZIP_DEFLATED)
+        z.writestr(info("classes.dex"), open(dex, "rb").read(), zipfile.ZIP_STORED)
+        z.writestr(info("res/raw/hello.txt"), b"hello from repX\n", zipfile.ZIP_DEFLATED)
+
+def gz(data):
+    import gzip, io
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
+        g.write(data)
+    return buf.getvalue()
+
+def cpio(files):
+    out = b""
+    for i, (name, data) in enumerate(files + [("TRAILER!!!", b"")]):
+        n = name.encode() + b"\0"
+        mode = 0o100644 if data or name != "TRAILER!!!" else 0
+        head = b"070701" + b"".join(b"%08X" % v for v in (i + 1, mode, 0, 0, 1, 0, len(data), 0, 0, 0, 0, len(n), 0))
+        out += head + n
+        out += b"\0" * (-len(out) % 4) + data
+        out += b"\0" * (-len(out) % 4)
+    return out
+
+def make_boot(version, path):
+    """An Android boot image: v2 with a 2 KiB page, or v4 with 4 KiB."""
+    kernel = gz(b"repX test kernel\n" * 64)
+    ramdisk = gz(cpio([("init", b"#!/bin/sh\necho repX\n"), ("default.prop", b"ro.repx=1\n")]))
+    osv = (14 << 25) | (0 << 18) | (0 << 11) | ((2024 - 2000) << 4) | 5
+    cmdline = b"console=ttyS0 androidboot.hardware=repx"
+    pad = lambda b, p: b + b"\0" * (-len(b) % p)
+    if version == 2:
+        page = 2048
+        dtb = bytes.fromhex("d00dfeed") + struct.pack(">I", 56) + b"\0" * 48
+        head = struct.pack("<8sIIIIIIIIII16s512s32s1024sIQIIQ", b"ANDROID!", len(kernel), 0x10008000, len(ramdisk), 0x11000000,
+                           0, 0x10f00000, 0x10000100, page, 2, osv, b"repx_board", cmdline, hashlib.sha1(kernel).digest() + b"\0" * 12,
+                           b"", 0, 0, 1660, len(dtb), 0x11f00000)
+        img = pad(head, page) + pad(kernel, page) + pad(ramdisk, page) + pad(dtb, page)
+    else:
+        page = 4096
+        # header_version sits at offset 40 in v3 and v4, after four reserved words.
+        head = struct.pack("<8sIIII4II1536sI", b"ANDROID!", len(kernel), len(ramdisk), osv, 1584, 0, 0, 0, 0, 4, cmdline, 0)
+        img = pad(head, page) + pad(kernel, page) + pad(ramdisk, page)
+    open(path, "wb").write(img)
+
+# ---- firmware: U-Boot, UEFI, TE ----
+
+def make_uimage(path, multi):
+    """U-Boot legacy images: one kernel, or a multi-file image of two parts."""
+    if multi:
+        parts = [b"part one: a kernel\n" * 8, b"part two: a ramdisk\n" * 5]
+        data = b"".join(struct.pack(">I", len(p)) for p in parts) + b"\0\0\0\0"
+        for p in parts:
+            data += p + b"\0" * (-len(p) % 4)
+        kind, name = 4, b"repX multi image"
+    else:
+        data = bytes(range(256)) * 2
+        kind, name = 2, b"repX test kernel"
+    head = struct.pack(">IIIIIIIBBBB32s", 0x27051956, 0, 0x5f3e2b1c, len(data), 0x80008000, 0x80008000,
+                       zlib.crc32(data), 5, 2, kind, 0, name)
+    head = head[:4] + struct.pack(">I", zlib.crc32(head)) + head[8:]
+    open(path, "wb").write(head + data)
+
+def guid(text):
+    a, b, c, d, e = text.split("-")
+    return struct.pack("<IHH", int(a, 16), int(b, 16), int(c, 16)) + bytes.fromhex(d + e)
+
+def te_from_pe(pe_bytes):
+    """A TE image, as EDK2's GenFw makes one: the PE headers replaced by a
+    40-byte TE header, everything from the section table on kept."""
+    pe = Pe(pe_bytes)
+    machine, = struct.unpack_from("<H", pe.b, pe.lfanew + 4)
+    entry, boc = struct.unpack_from("<II", pe.b, pe.opt + 16)
+    base, = struct.unpack_from("<Q" if pe.plus else "<I", pe.b, pe.opt + 24 if pe.plus else pe.opt + 28)
+    subsystem, = struct.unpack_from("<H", pe.b, pe.opt + 68)
+    reloc = struct.unpack_from("<II", pe.b, pe.dirs + 8 * 5)
+    debug = struct.unpack_from("<II", pe.b, pe.dirs + 8 * 6)
+    head = struct.pack("<HHBBHIIQIIII", 0x5a56, machine, pe.nsect, subsystem, pe.sects, entry, boc, base, *reloc, *debug)
+    return head + bytes(pe.b[pe.sects:])
+
+def section(kind, body):
+    return struct.pack("<I", (len(body) + 4) | kind << 24) + body
+
+def ffs_file(name, kind, sections):
+    body = b""
+    for s_ in sections:
+        body += b"\0" * (-len(body) % 4) + s_
+    size = 24 + len(body)
+    head = bytearray(guid(name) + struct.pack("<BBBB", 0, 0, kind, 0) + (size).to_bytes(3, "little") + b"\0")
+    head[16] = (-sum(head)) & 0xff     # header checksum, with the file checksum and state zero
+    head[17] = 0xaa                    # no file checksum
+    head[23] = 0xf8                    # valid, with the erase polarity set
+    return bytes(head) + body
+
+def make_uefi(path, te_out, pe32, pe64):
+    """A firmware volume of FFS files: a PEIM holding a PE32, a TE image, a
+    driver inside an LZMA-compressed GUID-defined section, a raw file and pad."""
+    import lzma
+    te = te_from_pe(open(pe64, "rb").read())
+    open(te_out, "wb").write(te)
+    ui = lambda n: section(0x15, n.encode("utf-16-le") + b"\0\0")
+    ver = section(0x14, struct.pack("<H", 1) + "1.0".encode("utf-16-le") + b"\0\0")
+    pe = open(pe32, "rb").read()
+    inner = section(0x10, pe) + b"\0" * (-(len(pe) + 4) % 4) + ui("RepxDriver")
+    packed = lzma.compress(inner, format=lzma.FORMAT_ALONE, filters=[{"id": lzma.FILTER_LZMA1, "dict_size": 1 << 16}])
+    lzma_guid = guid("EE4E5898-3914-4259-9D6E-DC7BD79403CF")
+    guided = section(0x02, lzma_guid + struct.pack("<HH", 24, 1) + packed)
+    files = [ffs_file("1B45CC0A-156A-428A-AF62-49864DA0E6E6", 0x06, [section(0x10, pe), ui("RepxPeim"), ver]),
+             ffs_file("2C9A7C51-1F9B-44C5-8B61-8C3E6F0A9C11", 0x06, [section(0x12, te), ui("RepxTePeim")]),
+             ffs_file("3D8B6E42-2A8C-45D6-9C72-9D4F7A1B8D22", 0x07, [guided]),
+             ffs_file("4E7C5F33-3B7D-46E7-AD83-AE5A8B2C9E33", 0x02, [section(0x19, b"raw bytes in a file\n")])]
+    body = b""
+    for f in files:
+        body += b"\xff" * (-len(body) % 8) + f
+    block = 0x1000
+    total = (0x48 + len(body) + 24 + block - 1) // block * block
+    pad_size = total - 0x48 - len(body) - (-len(body) % 8)
+    body += b"\xff" * (-len(body) % 8)
+    pad = bytearray(b"\xff" * 16 + struct.pack("<BBBB", 0, 0, 0xf0, 0) + pad_size.to_bytes(3, "little") + b"\0")
+    pad[16] = (-sum(pad[:23])) & 0xff
+    pad[17], pad[23] = 0xaa, 0xf8
+    body += bytes(pad) + b"\xff" * (pad_size - 24)
+    head = bytearray(b"\0" * 16 + guid("8C8CE578-8A3D-4F1C-9935-896185C32DD3") + struct.pack("<Q4sIHHHBB", total, b"_FVH", 0x0004feff, 0x48, 0, 0, 0, 2))
+    head += struct.pack("<IIII", total // block, block, 0, 0)
+    csum = (-sum(struct.unpack("<36H", head))) & 0xffff
+    struct.pack_into("<H", head, 0x32, csum)
+    open(path, "wb").write(bytes(head) + body)
+
+# ---- Windows minidumps ----
+
+def make_minidump(path):
+    """A minidump of a crash: system information, one thread with its x64
+    context, two modules with CodeView records, a stack range and the
+    exception."""
+    out = bytearray(32)
+    def put(data, align=4):
+        while len(out) % align:
+            out.append(0)
+        at = len(out)
+        out.extend(data)
+        return at
+    def mstr(text):
+        u = text.encode("utf-16-le")
+        return put(struct.pack("<I", len(u)) + u + b"\0\0")
+    ctx = bytearray(1232)
+    struct.pack_into("<I", ctx, 48, 0x10001f)
+    struct.pack_into("<HHHHHHI", ctx, 56, 0x33, 0x2b, 0x2b, 0x53, 0x2b, 0x2b, 0x10246)
+    regs = dict(rax=0xc0ffee, rcx=1, rdx=2, rbx=3, rsp=0x14fe00, rbp=0x14fe40, rsi=4, rdi=5)
+    for k, r in enumerate(["rax", "rcx", "rdx", "rbx", "rsp", "rbp", "rsi", "rdi"]):
+        struct.pack_into("<Q", ctx, 120 + 8 * k, regs[r])
+    for k in range(8):
+        struct.pack_into("<Q", ctx, 184 + 8 * k, 0x800 + k)
+    struct.pack_into("<Q", ctx, 248, 0x7ff6a0011234)
+    ctx_at = put(bytes(ctx), 16)
+    stack = bytes(range(256)) * 2
+    stack_at = put(stack, 16)
+    sysinfo = struct.pack("<HHHBBIIIIIHH", 9, 6, 0x9e0a, 8, 1, 10, 0, 19045, 2, mstr("Service Pack 0"), 0x100, 0) + b"\0" * 24
+    sys_at = put(sysinfo)
+    names = [mstr(r"C:\Windows\System32\notepad.exe"), mstr(r"C:\Windows\System32\ntdll.dll")]
+    cvs = [put(b"RSDS" + bytes(range(16)) + struct.pack("<I", 1) + b"notepad.pdb\0"),
+           put(b"RSDS" + bytes(range(16, 32)) + struct.pack("<I", 2) + b"ntdll.pdb\0")]
+    vs = lambda ms, ls: struct.pack("<13I", 0xfeef04bd, 0x10000, ms, ls, ms, ls, 0x3f, 0, 0x40004, 1, 0, 0, 0)
+    mods = struct.pack("<I", 2)
+    for k, (base, size, stamp, ver) in enumerate([(0x7ff6a0000000, 0x38000, 0x5f3e2b1c, (10 << 16, 19041 << 16 | 1)),
+                                                  (0x7ffd10000000, 0x1f5000, 0x12345678, (10 << 16, 19041 << 16 | 2))]):
+        mods += struct.pack("<QIIII", base, size, 0, stamp, names[k]) + vs(*ver)
+        mods += struct.pack("<IIIIQQ", len(b"RSDS") + 16 + 4 + (12 if k == 0 else 10), cvs[k], 0, 0, 0, 0)
+    mods_at = put(mods)
+    threads = struct.pack("<I", 1) + struct.pack("<IIIIQQIIII", 0x1a2c, 0, 0x20, 0, 0x7ff6a0300000,
+                                                0x14fe00, len(stack), stack_at, len(ctx), ctx_at)
+    threads_at = put(threads)
+    memory = struct.pack("<I", 1) + struct.pack("<QII", 0x14fe00, len(stack), stack_at)
+    mem_at = put(memory)
+    exc = struct.pack("<II", 0x1a2c, 0) + struct.pack("<IIQQII", 0xc0000005, 0, 0, 0x7ff6a0011234, 2, 0)
+    exc += struct.pack("<15Q", 1, 0x10, *([0] * 13)) + struct.pack("<II", len(ctx), ctx_at)
+    exc_at = put(exc)
+    streams = [(7, len(sysinfo), sys_at), (3, len(threads), threads_at), (4, len(mods), mods_at),
+               (5, len(memory), mem_at), (6, len(exc), exc_at)]
+    dir_at = put(b"".join(struct.pack("<III", *s_) for s_ in streams))
+    struct.pack_into("<IIIIIIQ", out, 0, 0x504d444d, 0xa793, len(streams), dir_at, 0, 0x5f3e2b1c, 0x0)
+    open(path, "wb").write(out)
+
+# ---- text to compress ----
+
+def make_text(path, size):
+    """Deterministic pseudo-prose: compresses like text does."""
+    words = ("the binary loader reads every header and table of a file then checks its sums "
+             "before the analyst sees structure offsets sizes and names repX keeps untrusted "
+             "input as data never panics on hostile bytes caps counts and recursion").split()
+    s, out = 0x2545f491, []
+    while sum(len(w) + 1 for w in out) < size:
+        s ^= (s << 13) & 0xffffffff
+        s ^= s >> 17
+        s ^= (s << 5) & 0xffffffff
+        out.append(words[s % len(words)] + ("\n" if s % 11 == 0 else ""))
+    open(path, "w").write(" ".join(out)[:size])
+
 COMMANDS = {
+    "text": lambda a: make_text(a[0], int(a[1])),
+    "dex": lambda a: make_dex(a[0]),
+    "apk": lambda a: make_apk(a[0], a[1]),
+    "axml": lambda a: open(a[0], "wb").write(make_axml()),
+    "boot": lambda a: make_boot(int(a[0]), a[1]),
+    "uimage": lambda a: make_uimage(a[1], a[0] == "multi"),
+    "uefi": lambda a: make_uefi(a[0], a[1], a[2], a[3]),
+    "minidump": lambda a: make_minidump(a[0]),
     "dyld-cache": lambda a: make_dyld_cache(a[0], a[1:]),
     "elf-core": lambda a: make_core(a[0], a[1]),
     "ico": lambda a: make_ico(a[0]),
