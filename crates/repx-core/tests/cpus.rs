@@ -866,6 +866,16 @@ fn sleigh_ebpf_be() {
     llvm_reading("bpfeb", "eBPF:BE:64:default", 8, NONE, lower, ebpf, 1.0);
 }
 
+#[test]
+fn sleigh_loongarch32() {
+    llvm("la32", "Loongarch:LE:32:ilp32d", 1, NONE, lower, 47.0);
+}
+
+#[test]
+fn sleigh_loongarch64() {
+    llvm("la64", "Loongarch:LE:64:lp64d", 1, NONE, lower, 46.0);
+}
+
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.
 fn analyze(file: &str) -> repx_core::analysis::Analysis {
     let path = format!("{}/tests/fixtures/cpus/{file}", env!("CARGO_MANIFEST_DIR"));

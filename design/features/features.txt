@@ -198,6 +198,8 @@ cpus | TI MSP430X (TI_MSP430X:LE:32:default) | test:sleigh_msp430x | IDA MSP430;
 cpus | Qualcomm Hexagon V69 (Hexagon:LE:32:default) | test:sleigh_hexagon | IDA Hexagon; Ghidra Hexagon
 cpus | eBPF little-endian (eBPF:LE:64:default) | test:sleigh_ebpf_le | IDA eBPF; Ghidra eBPF
 cpus | eBPF big-endian (eBPF:BE:64:default) | test:sleigh_ebpf_be | IDA eBPF; Ghidra eBPF
+cpus | LoongArch32 (Loongarch:LE:32:ilp32d) | test:sleigh_loongarch32 | Ghidra Loongarch
+cpus | LoongArch64 (Loongarch:LE:64:lp64d) | test:sleigh_loongarch64 | IDA LoongArch; Ghidra Loongarch
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |

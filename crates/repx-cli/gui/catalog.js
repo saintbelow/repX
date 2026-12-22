@@ -2624,6 +2624,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "LoongArch32 (Loongarch:LE:32:ilp32d)",
+"test": "sleigh_loongarch32",
+"m": "Ghidra Loongarch"
+},
+{
+"area": "cpus",
+"name": "LoongArch64 (Loongarch:LE:64:lp64d)",
+"test": "sleigh_loongarch64",
+"m": "IDA LoongArch; Ghidra Loongarch"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

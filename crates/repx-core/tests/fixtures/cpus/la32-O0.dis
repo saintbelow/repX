@@ -1,0 +1,660 @@
+
+Disassembly of section .text:
+
+00000000 <add3>:
+       0: 63 80 bf 02  	addi.w	$sp, $sp, -32
+       4: 61 70 80 29  	st.w	$ra, $sp, 28
+       8: 76 60 80 29  	st.w	$fp, $sp, 24
+       c: 76 80 80 02  	addi.w	$fp, $sp, 32
+      10: c4 d2 bf 29  	st.w	$a0, $fp, -12
+      14: c5 c2 bf 29  	st.w	$a1, $fp, -16
+      18: c6 b2 bf 29  	st.w	$a2, $fp, -20
+      1c: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+      20: c5 c2 bf 28  	ld.w	$a1, $fp, -16
+      24: c6 b2 bf 28  	ld.w	$a2, $fp, -20
+      28: a5 18 1c 00  	mul.w	$a1, $a1, $a2
+      2c: 84 14 10 00  	add.w	$a0, $a0, $a1
+      30: 76 60 80 28  	ld.w	$fp, $sp, 24
+      34: 61 70 80 28  	ld.w	$ra, $sp, 28
+      38: 63 80 80 02  	addi.w	$sp, $sp, 32
+      3c: 20 00 00 4c  	ret
+
+00000040 <loop_sum>:
+      40: 63 80 bf 02  	addi.w	$sp, $sp, -32
+      44: 61 70 80 29  	st.w	$ra, $sp, 28
+      48: 76 60 80 29  	st.w	$fp, $sp, 24
+      4c: 76 80 80 02  	addi.w	$fp, $sp, 32
+      50: c4 d2 bf 29  	st.w	$a0, $fp, -12
+      54: c5 c2 bf 29  	st.w	$a1, $fp, -16
+      58: 04 00 15 00  	move	$a0, $zero
+      5c: c4 b2 bf 29  	st.w	$a0, $fp, -20
+      60: c4 a2 bf 29  	st.w	$a0, $fp, -24
+      64: 00 04 00 50  	b	4 <loop_sum+0x28>
+      68: c4 a2 bf 28  	ld.w	$a0, $fp, -24
+      6c: c5 c2 bf 28  	ld.w	$a1, $fp, -16
+      70: 85 44 00 64  	bge	$a0, $a1, 68 <loop_sum+0x74>
+      74: 00 04 00 50  	b	4 <loop_sum+0x38>
+      78: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+      7c: c5 a2 bf 28  	ld.w	$a1, $fp, -24
+      80: a6 88 40 00  	slli.w	$a2, $a1, 2
+      84: 84 18 10 00  	add.w	$a0, $a0, $a2
+      88: 84 00 80 28  	ld.w	$a0, $a0, 0
+      8c: a5 0c c0 03  	xori	$a1, $a1, 3
+      90: 85 14 1c 00  	mul.w	$a1, $a0, $a1
+      94: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+      98: 84 14 10 00  	add.w	$a0, $a0, $a1
+      9c: c4 b2 bf 29  	st.w	$a0, $fp, -20
+      a0: 00 04 00 50  	b	4 <loop_sum+0x64>
+      a4: c4 a2 bf 28  	ld.w	$a0, $fp, -24
+      a8: 84 04 80 02  	addi.w	$a0, $a0, 1
+      ac: c4 a2 bf 29  	st.w	$a0, $fp, -24
+      b0: ff bb ff 53  	b	-72 <loop_sum+0x28>
+      b4: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+      b8: 76 60 80 28  	ld.w	$fp, $sp, 24
+      bc: 61 70 80 28  	ld.w	$ra, $sp, 28
+      c0: 63 80 80 02  	addi.w	$sp, $sp, 32
+      c4: 20 00 00 4c  	ret
+      c8: 00 00 40 03  	nop
+      cc: 00 00 40 03  	nop
+      d0: 00 00 40 03  	nop
+      d4: 00 00 40 03  	nop
+      d8: 00 00 40 03  	nop
+      dc: 00 00 40 03  	nop
+
+000000e0 <classify>:
+      e0: 63 80 bf 02  	addi.w	$sp, $sp, -32
+      e4: 61 70 80 29  	st.w	$ra, $sp, 28
+      e8: 76 60 80 29  	st.w	$fp, $sp, 24
+      ec: 76 80 80 02  	addi.w	$fp, $sp, 32
+      f0: c4 c2 bf 29  	st.w	$a0, $fp, -16
+      f4: c5 c2 bf 28  	ld.w	$a1, $fp, -16
+      f8: c5 b2 bf 29  	st.w	$a1, $fp, -20
+      fc: 04 1c 80 03  	ori	$a0, $zero, 7
+     100: 85 80 00 68  	bltu	$a0, $a1, 128 <.L0 +0xc>
+     104: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     108: 85 88 40 00  	slli.w	$a1, $a0, 2
+
+0000010c <.Lpcadd_hi0>:
+     10c: 04 00 00 1c  	pcaddu12i	$a0, 0
+     110: 84 00 80 02  	addi.w	$a0, $a0, 0
+     114: 84 14 10 00  	add.w	$a0, $a0, $a1
+     118: 84 00 80 28  	ld.w	$a0, $a0, 0
+     11c: 80 00 00 4c  	jr	$a0
+
+00000120 <.L0 >:
+     120: 04 2c 80 03  	ori	$a0, $zero, 11
+     124: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     128: 00 64 00 50  	b	100 <.L0 +0x18>
+
+0000012c <.L0 >:
+     12c: 04 5c 80 03  	ori	$a0, $zero, 23
+     130: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     134: 00 58 00 50  	b	88 <.L0 +0x18>
+
+00000138 <.L0 >:
+     138: 04 94 80 03  	ori	$a0, $zero, 37
+     13c: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     140: 00 4c 00 50  	b	76 <.L0 +0x18>
+
+00000144 <.L0 >:
+     144: 04 a4 80 03  	ori	$a0, $zero, 41
+     148: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     14c: 00 40 00 50  	b	64 <.L0 +0x18>
+
+00000150 <.L0 >:
+     150: 04 ec 80 03  	ori	$a0, $zero, 59
+     154: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     158: 00 34 00 50  	b	52 <.L0 +0x18>
+
+0000015c <.L0 >:
+     15c: 04 f4 80 03  	ori	$a0, $zero, 61
+     160: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     164: 00 28 00 50  	b	40 <.L0 +0x18>
+
+00000168 <.L0 >:
+     168: 04 3c 81 03  	ori	$a0, $zero, 79
+     16c: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     170: 00 1c 00 50  	b	28 <.L0 +0x18>
+
+00000174 <.L0 >:
+     174: 04 4c 81 03  	ori	$a0, $zero, 83
+     178: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     17c: 00 10 00 50  	b	16 <.L0 +0x18>
+     180: 04 fc bf 02  	addi.w	$a0, $zero, -1
+     184: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     188: 00 04 00 50  	b	4 <.L0 +0x18>
+     18c: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     190: 76 60 80 28  	ld.w	$fp, $sp, 24
+     194: 61 70 80 28  	ld.w	$ra, $sp, 28
+     198: 63 80 80 02  	addi.w	$sp, $sp, 32
+     19c: 20 00 00 4c  	ret
+
+000001a0 <bits>:
+     1a0: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     1a4: 61 70 80 29  	st.w	$ra, $sp, 28
+     1a8: 76 60 80 29  	st.w	$fp, $sp, 24
+     1ac: 76 80 80 02  	addi.w	$fp, $sp, 32
+     1b0: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     1b4: c5 c2 bf 29  	st.w	$a1, $fp, -16
+     1b8: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     1bc: 84 8c 40 00  	slli.w	$a0, $a0, 3
+     1c0: c5 c2 bf 28  	ld.w	$a1, $fp, -16
+     1c4: a5 94 44 00  	srli.w	$a1, $a1, 5
+     1c8: 84 14 15 00  	or	$a0, $a0, $a1
+     1cc: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     1d0: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     1d4: 04 fe 01 14  	lu12i.w	$a0, 4080
+     1d8: 84 fc 83 03  	ori	$a0, $a0, 255
+     1dc: 85 94 16 00  	andn	$a1, $a0, $a1
+     1e0: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     1e4: 84 94 15 00  	xor	$a0, $a0, $a1
+     1e8: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     1ec: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     1f0: 85 9c 44 00  	srli.w	$a1, $a0, 7
+     1f4: 84 e4 40 00  	slli.w	$a0, $a0, 25
+     1f8: 84 14 15 00  	or	$a0, $a0, $a1
+     1fc: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     200: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     204: a4 84 44 00  	srli.w	$a0, $a1, 1
+     208: a6 aa aa 14  	lu12i.w	$a2, 349525
+     20c: cb 54 95 03  	ori	$a7, $a2, 1365
+     210: 84 ac 14 00  	and	$a0, $a0, $a7
+     214: a6 10 11 00  	sub.w	$a2, $a1, $a0
+     218: 64 66 66 14  	lu12i.w	$a0, 209715
+     21c: 8a cc 8c 03  	ori	$a6, $a0, 819
+     220: c4 a8 14 00  	and	$a0, $a2, $a6
+     224: c6 88 44 00  	srli.w	$a2, $a2, 2
+     228: c6 a8 14 00  	and	$a2, $a2, $a6
+     22c: 84 18 10 00  	add.w	$a0, $a0, $a2
+     230: 86 90 44 00  	srli.w	$a2, $a0, 4
+     234: 84 18 10 00  	add.w	$a0, $a0, $a2
+     238: 06 1e 1e 14  	lu12i.w	$a2, 61680
+     23c: c8 3c bc 03  	ori	$a4, $a2, 3855
+     240: 84 a0 14 00  	and	$a0, $a0, $a4
+     244: 06 02 02 14  	lu12i.w	$a2, 4112
+     248: c7 04 84 03  	ori	$a3, $a2, 257
+     24c: 84 1c 1c 00  	mul.w	$a0, $a0, $a3
+     250: 84 e0 44 00  	srli.w	$a0, $a0, 24
+     254: c6 c2 bf 28  	ld.w	$a2, $fp, -16
+     258: c9 84 44 00  	srli.w	$a5, $a2, 1
+     25c: c6 24 15 00  	or	$a2, $a2, $a5
+     260: c9 88 44 00  	srli.w	$a5, $a2, 2
+     264: c6 24 15 00  	or	$a2, $a2, $a5
+     268: c9 90 44 00  	srli.w	$a5, $a2, 4
+     26c: c6 24 15 00  	or	$a2, $a2, $a5
+     270: c9 a0 44 00  	srli.w	$a5, $a2, 8
+     274: c9 24 15 00  	or	$a5, $a2, $a5
+     278: 2c c1 44 00  	srli.w	$t0, $a5, 16
+     27c: 2d 31 15 00  	or	$t1, $a5, $t0
+     280: 06 f8 bf 02  	addi.w	$a2, $zero, -2
+     284: c6 b4 16 00  	andn	$a2, $a2, $t1
+     288: 29 31 14 00  	nor	$a5, $a5, $t0
+     28c: 29 85 44 00  	srli.w	$a5, $a5, 1
+     290: 29 ad 14 00  	and	$a5, $a5, $a7
+     294: c9 24 11 00  	sub.w	$a5, $a2, $a5
+     298: 26 a9 14 00  	and	$a2, $a5, $a6
+     29c: 29 89 44 00  	srli.w	$a5, $a5, 2
+     2a0: 29 a9 14 00  	and	$a5, $a5, $a6
+     2a4: c6 24 10 00  	add.w	$a2, $a2, $a5
+     2a8: c9 90 44 00  	srli.w	$a5, $a2, 4
+     2ac: c6 24 10 00  	add.w	$a2, $a2, $a5
+     2b0: c6 a0 14 00  	and	$a2, $a2, $a4
+     2b4: c6 1c 1c 00  	mul.w	$a2, $a2, $a3
+     2b8: c6 e0 44 00  	srli.w	$a2, $a2, 24
+     2bc: 84 18 10 00  	add.w	$a0, $a0, $a2
+     2c0: a6 00 84 03  	ori	$a2, $a1, 256
+     2c4: 05 00 15 00  	move	$a1, $zero
+     2c8: a7 18 11 00  	sub.w	$a3, $a1, $a2
+     2cc: c6 9c 14 00  	and	$a2, $a2, $a3
+     2d0: 67 f9 0e 14  	lu12i.w	$a3, 30667
+     2d4: e7 c4 94 03  	ori	$a3, $a3, 1329
+     2d8: c6 1c 1c 00  	mul.w	$a2, $a2, $a3
+     2dc: c7 ec 44 00  	srli.w	$a3, $a2, 27
+
+000002e0 <.Lpcadd_hi1>:
+     2e0: 06 00 00 1c  	pcaddu12i	$a2, 0
+     2e4: c6 00 80 02  	addi.w	$a2, $a2, 0
+     2e8: c6 1c 10 00  	add.w	$a2, $a2, $a3
+     2ec: c6 00 00 2a  	ld.bu	$a2, $a2, 0
+     2f0: 86 18 10 00  	add.w	$a2, $a0, $a2
+     2f4: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     2f8: 84 18 10 00  	add.w	$a0, $a0, $a2
+     2fc: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     300: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     304: c6 c2 bf 28  	ld.w	$a2, $fp, -16
+     308: a5 18 11 00  	sub.w	$a1, $a1, $a2
+     30c: 84 94 14 00  	and	$a0, $a0, $a1
+     310: 76 60 80 28  	ld.w	$fp, $sp, 24
+     314: 61 70 80 28  	ld.w	$ra, $sp, 28
+     318: 63 80 80 02  	addi.w	$sp, $sp, 32
+     31c: 20 00 00 4c  	ret
+
+00000320 <wide>:
+     320: 63 40 bf 02  	addi.w	$sp, $sp, -48
+     324: 61 b0 80 29  	st.w	$ra, $sp, 44
+     328: 76 a0 80 29  	st.w	$fp, $sp, 40
+     32c: 76 c0 80 02  	addi.w	$fp, $sp, 48
+     330: c5 d2 bf 29  	st.w	$a1, $fp, -12
+     334: c4 c2 bf 29  	st.w	$a0, $fp, -16
+     338: c7 b2 bf 29  	st.w	$a3, $fp, -20
+     33c: c6 a2 bf 29  	st.w	$a2, $fp, -24
+     340: c9 d2 bf 28  	ld.w	$a5, $fp, -12
+     344: c5 c2 bf 28  	ld.w	$a1, $fp, -16
+     348: c6 a2 bf 28  	ld.w	$a2, $fp, -24
+     34c: c7 b2 bf 28  	ld.w	$a3, $fp, -20
+     350: a8 1c 1c 00  	mul.w	$a4, $a1, $a3
+     354: a4 18 1d 00  	mulh.wu	$a0, $a1, $a2
+     358: 84 20 10 00  	add.w	$a0, $a0, $a4
+     35c: 28 19 1c 00  	mul.w	$a4, $a5, $a2
+     360: 84 20 10 00  	add.w	$a0, $a0, $a4
+     364: a8 18 1c 00  	mul.w	$a4, $a1, $a2
+     368: 2a cd 40 00  	slli.w	$a6, $a5, 19
+     36c: a5 b4 44 00  	srli.w	$a1, $a1, 13
+     370: a5 28 15 00  	or	$a1, $a1, $a6
+     374: 29 b5 44 00  	srli.w	$a5, $a5, 13
+     378: 05 15 10 00  	add.w	$a1, $a4, $a1
+     37c: a8 a0 12 00  	sltu	$a4, $a1, $a4
+     380: 84 24 10 00  	add.w	$a0, $a0, $a5
+     384: 84 20 10 00  	add.w	$a0, $a0, $a4
+     388: c8 e4 44 00  	srli.w	$a4, $a2, 25
+     38c: e7 9c 40 00  	slli.w	$a3, $a3, 7
+     390: e7 20 15 00  	or	$a3, $a3, $a4
+     394: c6 9c 40 00  	slli.w	$a2, $a2, 7
+     398: 84 1c 11 00  	sub.w	$a0, $a0, $a3
+     39c: a7 98 12 00  	sltu	$a3, $a1, $a2
+     3a0: 84 1c 11 00  	sub.w	$a0, $a0, $a3
+     3a4: a5 18 11 00  	sub.w	$a1, $a1, $a2
+     3a8: c5 82 bf 29  	st.w	$a1, $fp, -32
+     3ac: c4 92 bf 29  	st.w	$a0, $fp, -28
+     3b0: c4 82 bf 28  	ld.w	$a0, $fp, -32
+     3b4: c4 72 bf 29  	st.w	$a0, $fp, -36
+     3b8: c5 92 bf 28  	ld.w	$a1, $fp, -28
+     3bc: c5 62 bf 29  	st.w	$a1, $fp, -40
+     3c0: c7 b2 bf 28  	ld.w	$a3, $fp, -20
+     3c4: c6 a2 bf 28  	ld.w	$a2, $fp, -24
+     3c8: c6 04 80 03  	ori	$a2, $a2, 1
+     3cc: 00 00 00 54  	bl	0 <wide+0xac>
+     3d0: c7 62 bf 28  	ld.w	$a3, $fp, -40
+     3d4: c8 72 bf 28  	ld.w	$a4, $fp, -36
+     3d8: 86 00 15 00  	move	$a2, $a0
+     3dc: 84 de 18 14  	lu12i.w	$a0, 50932
+     3e0: 8b 10 95 03  	ori	$a7, $a0, 1348
+     3e4: 09 2d 1c 00  	mul.w	$a5, $a4, $a7
+     3e8: 24 6b 39 15  	lu12i.w	$a0, -406695
+     3ec: 84 a4 b1 03  	ori	$a0, $a0, 3177
+     3f0: 0a 11 1d 00  	mulh.wu	$a6, $a4, $a0
+     3f4: 49 25 10 00  	add.w	$a5, $a6, $a5
+     3f8: ec 10 1c 00  	mul.w	$t0, $a3, $a0
+     3fc: 2c 31 10 00  	add.w	$t0, $a5, $t0
+     400: 8d a5 12 00  	sltu	$t1, $t0, $a5
+     404: 2a a9 12 00  	sltu	$a6, $a5, $a6
+     408: 09 2d 1d 00  	mulh.wu	$a5, $a4, $a7
+     40c: 2c 29 10 00  	add.w	$t0, $a5, $a6
+     410: e4 10 1d 00  	mulh.wu	$a0, $a3, $a0
+     414: 89 11 10 00  	add.w	$a5, $t0, $a0
+     418: 24 35 10 00  	add.w	$a0, $a5, $t1
+     41c: 8a 04 40 02  	sltui	$a6, $a0, 1
+     420: 4a b5 14 00  	and	$a6, $a6, $t1
+     424: 29 b1 12 00  	sltu	$a5, $a5, $t0
+     428: 29 29 15 00  	or	$a5, $a5, $a6
+     42c: ea 2c 1c 00  	mul.w	$a6, $a3, $a7
+     430: 8a 28 10 00  	add.w	$a6, $a0, $a6
+     434: 44 91 12 00  	sltu	$a0, $a6, $a0
+     438: eb 2c 1d 00  	mulh.wu	$a7, $a3, $a7
+     43c: 84 2c 10 00  	add.w	$a0, $a0, $a7
+     440: 8c 24 10 00  	add.w	$t0, $a0, $a5
+     444: e4 30 11 00  	sub.w	$a0, $a3, $t0
+     448: 0b 29 11 00  	sub.w	$a7, $a4, $a6
+     44c: 09 ad 12 00  	sltu	$a5, $a4, $a7
+     450: 89 24 11 00  	sub.w	$a5, $a0, $a5
+     454: 24 85 44 00  	srli.w	$a0, $a5, 1
+     458: 84 30 10 00  	add.w	$a0, $a0, $t0
+     45c: 29 fd 40 00  	slli.w	$a5, $a5, 31
+     460: 6b 85 44 00  	srli.w	$a7, $a7, 1
+     464: 29 2d 15 00  	or	$a5, $a5, $a7
+     468: 2a 29 10 00  	add.w	$a6, $a5, $a6
+     46c: 49 a5 12 00  	sltu	$a5, $a6, $a5
+     470: 84 24 10 00  	add.w	$a0, $a0, $a5
+     474: 8b cc 44 00  	srli.w	$a7, $a0, 19
+     478: 89 1e 00 14  	lu12i.w	$a5, 244
+     47c: 29 0d 89 03  	ori	$a5, $a5, 579
+     480: 6b 25 1c 00  	mul.w	$a7, $a7, $a5
+     484: 84 b4 40 00  	slli.w	$a0, $a0, 13
+     488: 4a cd 44 00  	srli.w	$a6, $a6, 19
+     48c: 84 28 15 00  	or	$a0, $a0, $a6
+     490: 8a 24 1d 00  	mulh.wu	$a6, $a0, $a5
+     494: 4a 2d 10 00  	add.w	$a6, $a6, $a7
+     498: e7 28 11 00  	sub.w	$a3, $a3, $a6
+     49c: 84 24 1c 00  	mul.w	$a0, $a0, $a5
+     4a0: 04 11 11 00  	sub.w	$a0, $a4, $a0
+     4a4: 08 91 12 00  	sltu	$a4, $a4, $a0
+     4a8: e7 20 11 00  	sub.w	$a3, $a3, $a4
+     4ac: a5 1c 10 00  	add.w	$a1, $a1, $a3
+     4b0: c4 10 10 00  	add.w	$a0, $a2, $a0
+     4b4: 86 98 12 00  	sltu	$a2, $a0, $a2
+     4b8: a5 18 10 00  	add.w	$a1, $a1, $a2
+     4bc: 76 a0 80 28  	ld.w	$fp, $sp, 40
+     4c0: 61 b0 80 28  	ld.w	$ra, $sp, 44
+     4c4: 63 c0 80 02  	addi.w	$sp, $sp, 48
+     4c8: 20 00 00 4c  	ret
+     4cc: 00 00 40 03  	nop
+     4d0: 00 00 40 03  	nop
+     4d4: 00 00 40 03  	nop
+     4d8: 00 00 40 03  	nop
+     4dc: 00 00 40 03  	nop
+
+000004e0 <sdiv>:
+     4e0: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     4e4: 61 70 80 29  	st.w	$ra, $sp, 28
+     4e8: 76 60 80 29  	st.w	$fp, $sp, 24
+     4ec: 76 80 80 02  	addi.w	$fp, $sp, 32
+     4f0: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     4f4: c5 c2 bf 29  	st.w	$a1, $fp, -16
+     4f8: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     4fc: 80 24 00 58  	beq	$a0, $zero, 36 <sdiv+0x40>
+     500: 00 04 00 50  	b	4 <sdiv+0x24>
+     504: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     508: c6 c2 bf 28  	ld.w	$a2, $fp, -16
+     50c: a4 18 20 00  	div.w	$a0, $a1, $a2
+     510: a5 98 20 00  	mod.w	$a1, $a1, $a2
+     514: 84 14 10 00  	add.w	$a0, $a0, $a1
+     518: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     51c: 00 10 00 50  	b	16 <sdiv+0x4c>
+     520: 04 00 15 00  	move	$a0, $zero
+     524: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     528: 00 04 00 50  	b	4 <sdiv+0x4c>
+     52c: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     530: 76 60 80 28  	ld.w	$fp, $sp, 24
+     534: 61 70 80 28  	ld.w	$ra, $sp, 28
+     538: 63 80 80 02  	addi.w	$sp, $sp, 32
+     53c: 20 00 00 4c  	ret
+
+00000540 <fmath>:
+     540: 63 c0 be 02  	addi.w	$sp, $sp, -80
+     544: 61 30 81 29  	st.w	$ra, $sp, 76
+     548: 76 20 81 29  	st.w	$fp, $sp, 72
+     54c: 76 40 81 02  	addi.w	$fp, $sp, 80
+     550: c5 d2 bf 29  	st.w	$a1, $fp, -12
+     554: c4 c2 bf 29  	st.w	$a0, $fp, -16
+     558: c6 b2 bf 29  	st.w	$a2, $fp, -20
+     55c: c7 a2 bf 29  	st.w	$a3, $fp, -24
+     560: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     564: c4 52 bf 29  	st.w	$a0, $fp, -44
+     568: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     56c: c4 62 bf 29  	st.w	$a0, $fp, -40
+     570: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     574: 00 00 00 54  	bl	0 <fmath+0x34>
+     578: c4 32 bf 29  	st.w	$a0, $fp, -52
+     57c: c5 42 bf 29  	st.w	$a1, $fp, -48
+     580: c4 a2 bf 28  	ld.w	$a0, $fp, -24
+     584: 00 00 00 54  	bl	0 <fmath+0x44>
+     588: 06 00 15 00  	move	$a2, $zero
+     58c: c6 72 bf 29  	st.w	$a2, $fp, -36
+     590: 07 10 80 14  	lu12i.w	$a3, 262272
+     594: 00 00 00 54  	bl	0 <fmath+0x54>
+     598: c6 32 bf 28  	ld.w	$a2, $fp, -52
+     59c: c7 42 bf 28  	ld.w	$a3, $fp, -48
+     5a0: 88 00 15 00  	move	$a4, $a0
+     5a4: c4 52 bf 28  	ld.w	$a0, $fp, -44
+     5a8: a9 00 15 00  	move	$a5, $a1
+     5ac: c5 62 bf 28  	ld.w	$a1, $fp, -40
+     5b0: 00 00 00 54  	bl	0 <fmath+0x70>
+     5b4: c6 72 bf 28  	ld.w	$a2, $fp, -36
+     5b8: c5 92 bf 29  	st.w	$a1, $fp, -28
+     5bc: c4 82 bf 29  	st.w	$a0, $fp, -32
+     5c0: c4 82 bf 28  	ld.w	$a0, $fp, -32
+     5c4: c5 92 bf 28  	ld.w	$a1, $fp, -28
+     5c8: 07 b2 80 14  	lu12i.w	$a3, 263568
+     5cc: 00 00 00 54  	bl	0 <fmath+0x8c>
+     5d0: 85 00 15 00  	move	$a1, $a0
+     5d4: c4 72 bf 28  	ld.w	$a0, $fp, -36
+     5d8: 85 6c 00 64  	bge	$a0, $a1, 108 <fmath+0x104>
+     5dc: 00 04 00 50  	b	4 <fmath+0xa0>
+     5e0: c4 82 bf 28  	ld.w	$a0, $fp, -32
+     5e4: c4 12 bf 29  	st.w	$a0, $fp, -60
+     5e8: c4 92 bf 28  	ld.w	$a0, $fp, -28
+     5ec: c4 22 bf 29  	st.w	$a0, $fp, -56
+     5f0: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     5f4: c4 f2 be 29  	st.w	$a0, $fp, -68
+     5f8: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     5fc: c4 02 bf 29  	st.w	$a0, $fp, -64
+     600: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     604: 05 00 7f 14  	lu12i.w	$a1, 260096
+     608: 00 00 00 54  	bl	0 <fmath+0xc8>
+     60c: 00 00 00 54  	bl	0 <fmath+0xcc>
+     610: 86 00 15 00  	move	$a2, $a0
+     614: c4 f2 be 28  	ld.w	$a0, $fp, -68
+     618: a7 00 15 00  	move	$a3, $a1
+     61c: c5 02 bf 28  	ld.w	$a1, $fp, -64
+     620: 00 00 00 54  	bl	0 <fmath+0xe0>
+     624: 86 00 15 00  	move	$a2, $a0
+     628: c4 12 bf 28  	ld.w	$a0, $fp, -60
+     62c: a7 00 15 00  	move	$a3, $a1
+     630: c5 22 bf 28  	ld.w	$a1, $fp, -56
+     634: 00 00 00 54  	bl	0 <fmath+0xf4>
+     638: c5 92 bf 29  	st.w	$a1, $fp, -28
+     63c: c4 82 bf 29  	st.w	$a0, $fp, -32
+     640: 00 04 00 50  	b	4 <fmath+0x104>
+     644: c5 92 bf 28  	ld.w	$a1, $fp, -28
+     648: c4 82 bf 28  	ld.w	$a0, $fp, -32
+     64c: 00 00 00 54  	bl	0 <fmath+0x10c>
+     650: 06 00 15 00  	move	$a2, $zero
+     654: 07 c0 7f 14  	lu12i.w	$a3, 261632
+     658: 00 00 00 54  	bl	0 <fmath+0x118>
+     65c: 76 20 81 28  	ld.w	$fp, $sp, 72
+     660: 61 30 81 28  	ld.w	$ra, $sp, 76
+     664: 63 40 81 02  	addi.w	$sp, $sp, 80
+     668: 20 00 00 4c  	ret
+     66c: 00 00 40 03  	nop
+     670: 00 00 40 03  	nop
+     674: 00 00 40 03  	nop
+     678: 00 00 40 03  	nop
+     67c: 00 00 40 03  	nop
+
+00000680 <fconv>:
+     680: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     684: 61 70 80 29  	st.w	$ra, $sp, 28
+     688: 76 60 80 29  	st.w	$fp, $sp, 24
+     68c: 76 80 80 02  	addi.w	$fp, $sp, 32
+     690: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     694: c5 c2 bf 29  	st.w	$a1, $fp, -16
+     698: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     69c: 00 00 00 54  	bl	0 <fconv+0x1c>
+     6a0: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     6a4: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     6a8: 00 00 00 54  	bl	0 <fconv+0x28>
+     6ac: 85 00 15 00  	move	$a1, $a0
+     6b0: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     6b4: 06 00 00 15  	lu12i.w	$a2, -524288
+     6b8: a6 98 15 00  	xor	$a2, $a1, $a2
+     6bc: 05 80 7f 14  	lu12i.w	$a1, 261120
+     6c0: 00 00 00 54  	bl	0 <fconv+0x40>
+     6c4: 76 60 80 28  	ld.w	$fp, $sp, 24
+     6c8: 61 70 80 28  	ld.w	$ra, $sp, 28
+     6cc: 63 80 80 02  	addi.w	$sp, $sp, 32
+     6d0: 20 00 00 4c  	ret
+     6d4: 00 00 40 03  	nop
+     6d8: 00 00 40 03  	nop
+     6dc: 00 00 40 03  	nop
+
+000006e0 <mem>:
+     6e0: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     6e4: 61 70 80 29  	st.w	$ra, $sp, 28
+     6e8: 76 60 80 29  	st.w	$fp, $sp, 24
+     6ec: 76 80 80 02  	addi.w	$fp, $sp, 32
+     6f0: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     6f4: c5 ca 7f 29  	st.h	$a1, $fp, -14
+     6f8: c6 b2 bf 29  	st.w	$a2, $fp, -20
+     6fc: c4 ca 3f 28  	ld.b	$a0, $fp, -14
+     700: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     704: a4 00 00 29  	st.b	$a0, $a1, 0
+     708: c4 ca 7f 28  	ld.h	$a0, $fp, -14
+     70c: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     710: a4 08 40 29  	st.h	$a0, $a1, 2
+     714: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     718: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     71c: a4 10 80 29  	st.w	$a0, $a1, 4
+     720: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     724: 84 04 00 28  	ld.b	$a0, $a0, 1
+     728: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     72c: a5 0c 00 28  	ld.b	$a1, $a1, 3
+     730: 84 14 10 00  	add.w	$a0, $a0, $a1
+     734: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     738: a4 20 00 29  	st.b	$a0, $a1, 8
+     73c: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     740: 84 24 00 2a  	ld.bu	$a0, $a0, 9
+     744: 84 88 40 00  	slli.w	$a0, $a0, 2
+     748: c5 b2 bf 28  	ld.w	$a1, $fp, -20
+     74c: a5 3c 40 03  	andi	$a1, $a1, 15
+     750: a6 88 40 00  	slli.w	$a2, $a1, 2
+
+00000754 <.Lpcadd_hi2>:
+     754: 05 00 00 1c  	pcaddu12i	$a1, 0
+     758: a5 00 80 02  	addi.w	$a1, $a1, 0
+     75c: a5 18 10 00  	add.w	$a1, $a1, $a2
+     760: a4 00 80 29  	st.w	$a0, $a1, 0
+     764: 76 60 80 28  	ld.w	$fp, $sp, 24
+     768: 61 70 80 28  	ld.w	$ra, $sp, 28
+     76c: 63 80 80 02  	addi.w	$sp, $sp, 32
+     770: 20 00 00 4c  	ret
+     774: 00 00 40 03  	nop
+     778: 00 00 40 03  	nop
+     77c: 00 00 40 03  	nop
+
+00000780 <indirect>:
+     780: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     784: 61 70 80 29  	st.w	$ra, $sp, 28
+     788: 76 60 80 29  	st.w	$fp, $sp, 24
+     78c: 76 80 80 02  	addi.w	$fp, $sp, 32
+     790: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     794: c5 c2 bf 29  	st.w	$a1, $fp, -16
+     798: c7 d2 bf 28  	ld.w	$a3, $fp, -12
+     79c: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     7a0: 85 04 80 02  	addi.w	$a1, $a0, 1
+     7a4: 86 08 80 02  	addi.w	$a2, $a0, 2
+     7a8: e1 00 00 4c  	jirl	$ra, $a3, 0
+     7ac: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     7b0: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     7b4: 05 08 80 03  	ori	$a1, $zero, 2
+     7b8: 06 0c 80 03  	ori	$a2, $zero, 3
+     7bc: 00 00 00 54  	bl	0 <indirect+0x3c>
+     7c0: 85 00 15 00  	move	$a1, $a0
+     7c4: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     7c8: 84 14 10 00  	add.w	$a0, $a0, $a1
+     7cc: 76 60 80 28  	ld.w	$fp, $sp, 24
+     7d0: 61 70 80 28  	ld.w	$ra, $sp, 28
+     7d4: 63 80 80 02  	addi.w	$sp, $sp, 32
+     7d8: 20 00 00 4c  	ret
+     7dc: 00 00 40 03  	nop
+
+000007e0 <recurse>:
+     7e0: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     7e4: 61 70 80 29  	st.w	$ra, $sp, 28
+     7e8: 76 60 80 29  	st.w	$fp, $sp, 24
+     7ec: 76 80 80 02  	addi.w	$fp, $sp, 32
+     7f0: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     7f4: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     7f8: 04 04 80 03  	ori	$a0, $zero, 1
+     7fc: 85 14 00 60  	blt	$a0, $a1, 20 <recurse+0x30>
+     800: 00 04 00 50  	b	4 <recurse+0x24>
+     804: 04 04 80 03  	ori	$a0, $zero, 1
+     808: c4 c2 bf 29  	st.w	$a0, $fp, -16
+     80c: 00 28 00 50  	b	40 <recurse+0x54>
+     810: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     814: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     818: 84 fc bf 02  	addi.w	$a0, $a0, -1
+     81c: 00 00 00 54  	bl	0 <recurse+0x3c>
+     820: 85 00 15 00  	move	$a1, $a0
+     824: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     828: 84 14 1c 00  	mul.w	$a0, $a0, $a1
+     82c: c4 c2 bf 29  	st.w	$a0, $fp, -16
+     830: 00 04 00 50  	b	4 <recurse+0x54>
+     834: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     838: 76 60 80 28  	ld.w	$fp, $sp, 24
+     83c: 61 70 80 28  	ld.w	$ra, $sp, 28
+     840: 63 80 80 02  	addi.w	$sp, $sp, 32
+     844: 20 00 00 4c  	ret
+     848: 00 00 40 03  	nop
+     84c: 00 00 40 03  	nop
+     850: 00 00 40 03  	nop
+     854: 00 00 40 03  	nop
+     858: 00 00 40 03  	nop
+     85c: 00 00 40 03  	nop
+
+00000860 <calls>:
+     860: 63 80 bf 02  	addi.w	$sp, $sp, -32
+     864: 61 70 80 29  	st.w	$ra, $sp, 28
+     868: 76 60 80 29  	st.w	$fp, $sp, 24
+     86c: 76 80 80 02  	addi.w	$fp, $sp, 32
+     870: 04 00 15 00  	move	$a0, $zero
+     874: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     878: 00 04 00 50  	b	4 <calls+0x1c>
+     87c: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+     880: 04 1c 80 03  	ori	$a0, $zero, 7
+     884: 85 50 00 60  	blt	$a0, $a1, 80 <.Lpcadd_hi5>
+     888: 00 04 00 50  	b	4 <calls+0x2c>
+     88c: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     890: 00 00 00 54  	bl	0 <calls+0x30>
+     894: 00 00 00 54  	bl	0 <calls+0x34>
+     898: c5 d2 bf 28  	ld.w	$a1, $fp, -12
+
+0000089c <.Lpcadd_hi3>:
+     89c: 04 00 00 1c  	pcaddu12i	$a0, 0
+     8a0: 84 00 80 02  	addi.w	$a0, $a0, 0
+     8a4: 00 00 00 54  	bl	0 <.Lpcadd_hi3+0x8>
+     8a8: 86 00 15 00  	move	$a2, $a0
+
+000008ac <.Lpcadd_hi4>:
+     8ac: 04 00 00 1c  	pcaddu12i	$a0, 0
+     8b0: 85 00 80 02  	addi.w	$a1, $a0, 0
+     8b4: a4 00 80 28  	ld.w	$a0, $a1, 0
+     8b8: 84 18 10 00  	add.w	$a0, $a0, $a2
+     8bc: a4 00 80 29  	st.w	$a0, $a1, 0
+     8c0: 00 04 00 50  	b	4 <.Lpcadd_hi4+0x18>
+     8c4: c4 d2 bf 28  	ld.w	$a0, $fp, -12
+     8c8: 84 04 80 02  	addi.w	$a0, $a0, 1
+     8cc: c4 d2 bf 29  	st.w	$a0, $fp, -12
+     8d0: ff af ff 53  	b	-84 <calls+0x1c>
+
+000008d4 <.Lpcadd_hi5>:
+     8d4: 04 00 00 1c  	pcaddu12i	$a0, 0
+     8d8: 84 00 80 02  	addi.w	$a0, $a0, 0
+     8dc: c4 b2 bf 29  	st.w	$a0, $fp, -20
+     8e0: 85 00 80 28  	ld.w	$a1, $a0, 0
+
+000008e4 <.Lpcadd_hi6>:
+     8e4: 04 00 00 1c  	pcaddu12i	$a0, 0
+     8e8: 84 00 80 02  	addi.w	$a0, $a0, 0
+     8ec: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0x8>
+     8f0: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0xc>
+     8f4: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     8f8: 84 00 80 28  	ld.w	$a0, $a0, 0
+     8fc: 85 fc 48 00  	srai.w	$a1, $a0, 31
+     900: 06 34 81 03  	ori	$a2, $zero, 77
+     904: 07 00 15 00  	move	$a3, $zero
+     908: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0x24>
+     90c: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0x28>
+     910: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     914: 84 00 80 28  	ld.w	$a0, $a0, 0
+     918: 84 1c 40 03  	andi	$a0, $a0, 7
+     91c: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0x38>
+     920: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0x3c>
+     924: c4 b2 bf 28  	ld.w	$a0, $fp, -20
+     928: 84 00 80 28  	ld.w	$a0, $a0, 0
+     92c: c4 c2 bf 29  	st.w	$a0, $fp, -16
+     930: 05 24 80 03  	ori	$a1, $zero, 9
+     934: 00 00 00 54  	bl	0 <.Lpcadd_hi6+0x50>
+     938: 86 00 15 00  	move	$a2, $a0
+     93c: c4 c2 bf 28  	ld.w	$a0, $fp, -16
+     940: e5 01 00 14  	lu12i.w	$a1, 15
+     944: a5 fc bf 03  	ori	$a1, $a1, 4095
+     948: 85 94 14 00  	and	$a1, $a0, $a1
+
+0000094c <.Lpcadd_hi7>:
+     94c: 04 00 00 1c  	pcaddu12i	$a0, 0
+     950: 84 00 80 02  	addi.w	$a0, $a0, 0
+     954: 00 00 00 54  	bl	0 <.Lpcadd_hi7+0x8>
+     958: 76 60 80 28  	ld.w	$fp, $sp, 24
+     95c: 61 70 80 28  	ld.w	$ra, $sp, 28
+     960: 63 80 80 02  	addi.w	$sp, $sp, 32
+     964: 20 00 00 4c  	ret
