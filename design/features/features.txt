@@ -314,32 +314,47 @@ debugger | Fill memory | phase 2 | x64dbg Fill
 debugger | Patch memory, then the file | phase 2 | x64dbg Patches
 debugger | Watch expressions | phase 2 | x64dbg Watch
 debugger | FPU, SSE and AVX registers | phase 2 | x64dbg FPU registers
-debugger | Handles | test:handles_are_listed_with_their_types | x64dbg Handles
-debugger | SEH chain | ci:live-debugging-windows-32 | x64dbg SEH
-debugger | Launching on Windows | test:a_windows_program_launches_stops_and_exits | x64dbg
+# Ready when Windows CI first passes it: test:handles_are_listed_with_their_types
+debugger | Handles | phase 2 | x64dbg Handles
+# Ready when Windows CI first passes it: ci:live-debugging-windows-32
+debugger | SEH chain | phase 2 | x64dbg SEH
+# Ready when Windows CI first passes it: test:a_windows_program_launches_stops_and_exits
+debugger | Launching on Windows | phase 2 | x64dbg
 debugger | Live debugging on ARM64 Linux | phase 2 |
 
 # ---- windows: the debugger on Windows, through the system's own interface ----
 # Tests named for a live program run on Windows only, in CI's test and
 # live-debugging-windows jobs; the decoders' tests run everywhere.
 debugger | One session over any back end: the gdb protocol or Windows' own | test:a_session_drives_any_target |
-debugger | Windows: breakpoints as int3, hidden from reads and stepped over | test:int3_breakpoints_stop_are_hidden_and_stepped_over | x64dbg INT3 breakpoints
-debugger | Windows: one step with the trap flag, other threads held | test:the_trap_flag_steps_one_instruction | x64dbg Step into
-debugger | Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too | test:debug_registers_stop_on_execution_and_writes | x64dbg Hardware breakpoints
-debugger | Windows: exceptions stop first-chance, then go to the program or are swallowed | test:exceptions_are_passed_on_or_swallowed | x64dbg Run (pass exceptions); Run (swallow exception)
+# Ready when Windows CI first passes it: test:int3_breakpoints_stop_are_hidden_and_stepped_over
+debugger | Windows: breakpoints as int3, hidden from reads and stepped over | phase 2 | x64dbg INT3 breakpoints
+# Ready when Windows CI first passes it: test:the_trap_flag_steps_one_instruction
+debugger | Windows: one step with the trap flag, other threads held | phase 2 | x64dbg Step into
+# Ready when Windows CI first passes it: test:debug_registers_stop_on_execution_and_writes
+debugger | Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too | phase 2 | x64dbg Hardware breakpoints
+# Ready when Windows CI first passes it: test:exceptions_are_passed_on_or_swallowed
+debugger | Windows: exceptions stop first-chance, then go to the program or are swallowed | phase 2 | x64dbg Run (pass exceptions); Run (swallow exception)
 debugger | Windows: exceptions named, with what a bad access touched | test:exceptions_are_named_and_given_a_signal | x64dbg exception log
-debugger | Windows: debug strings in the output, and a log of debug events | test:debug_strings_and_events_are_kept | x64dbg Log
-debugger | Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps | test:the_memory_map_is_labelled | x64dbg Memory Map
-debugger | Windows: allocate, protect and free the program's memory | test:memory_is_allocated_protected_and_freed | x64dbg Allocate memory
-debugger | Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag | test:hiding_the_debugger_clears_the_peb | x64dbg Hide debugger (PEB)
-debugger | Windows: x64 exception handlers of each frame, found with .pdata | test:seh_on_x64_lists_each_frames_handler |
+# Ready when Windows CI first passes it: test:debug_strings_and_events_are_kept
+debugger | Windows: debug strings in the output, and a log of debug events | phase 2 | x64dbg Log
+# Ready when Windows CI first passes it: test:the_memory_map_is_labelled
+debugger | Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps | phase 2 | x64dbg Memory Map
+# Ready when Windows CI first passes it: test:memory_is_allocated_protected_and_freed
+debugger | Windows: allocate, protect and free the program's memory | phase 2 | x64dbg Allocate memory
+# Ready when Windows CI first passes it: test:hiding_the_debugger_clears_the_peb
+debugger | Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag | phase 2 | x64dbg Hide debugger (PEB)
+# Ready when Windows CI first passes it: test:seh_on_x64_lists_each_frames_handler
+debugger | Windows: x64 exception handlers of each frame, found with .pdata | phase 2 | 
 debugger | Windows: x64 frames unwound through prologs, epilogs and chained unwind data | test:x64_frames_unwind_through_pdata_to_their_handlers |
 debugger | Windows: a looping or broken SEH chain is reported, not followed | test:the_x86_seh_chain_is_followed_to_its_end |
 debugger | Windows: XMM, segment and debug registers by name | test:registers_are_read_and_changed_by_name | x64dbg Registers
 debugger | Windows: arguments with spaces and quotes reach the program intact | test:protections_and_command_lines |
-debugger | Windows: attach, pause and detach, leaving nothing behind | test:attaching_pausing_and_detaching | x64dbg Attach; Detach
-debugger | Windows: 32-bit programs under WOW64 | ci:live-debugging-windows-32 | x32dbg
-debugger | Windows: steps worked out here match the CPU | ci:live-debugging-windows |
+# Ready when Windows CI first passes it: test:attaching_pausing_and_detaching
+debugger | Windows: attach, pause and detach, leaving nothing behind | phase 2 | x64dbg Attach; Detach
+# Ready when Windows CI first passes it: ci:live-debugging-windows-32
+debugger | Windows: 32-bit programs under WOW64 | phase 2 | x32dbg
+# Ready when Windows CI first passes it: ci:live-debugging-windows
+debugger | Windows: steps worked out here match the CPU | phase 2 | 
 
 # ---- search ----
 search | Byte patterns with wildcards | test:patterns | IDA binary search; x64dbg find pattern

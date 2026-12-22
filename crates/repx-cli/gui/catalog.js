@@ -3291,19 +3291,19 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Handles",
-"test": "handles_are_listed_with_their_types",
+"phase": 2,
 "m": "x64dbg Handles"
 },
 {
 "area": "debugger",
 "name": "SEH chain",
-"test": "ci:live-debugging-windows-32",
+"phase": 2,
 "m": "x64dbg SEH"
 },
 {
 "area": "debugger",
 "name": "Launching on Windows",
-"test": "a_windows_program_launches_stops_and_exits",
+"phase": 2,
 "m": "x64dbg"
 },
 {
@@ -3321,25 +3321,25 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Windows: breakpoints as int3, hidden from reads and stepped over",
-"test": "int3_breakpoints_stop_are_hidden_and_stepped_over",
+"phase": 2,
 "m": "x64dbg INT3 breakpoints"
 },
 {
 "area": "debugger",
 "name": "Windows: one step with the trap flag, other threads held",
-"test": "the_trap_flag_steps_one_instruction",
+"phase": 2,
 "m": "x64dbg Step into"
 },
 {
 "area": "debugger",
 "name": "Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too",
-"test": "debug_registers_stop_on_execution_and_writes",
+"phase": 2,
 "m": "x64dbg Hardware breakpoints"
 },
 {
 "area": "debugger",
 "name": "Windows: exceptions stop first-chance, then go to the program or are swallowed",
-"test": "exceptions_are_passed_on_or_swallowed",
+"phase": 2,
 "m": "x64dbg Run (pass exceptions); Run (swallow exception)"
 },
 {
@@ -3351,31 +3351,31 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Windows: debug strings in the output, and a log of debug events",
-"test": "debug_strings_and_events_are_kept",
+"phase": 2,
 "m": "x64dbg Log"
 },
 {
 "area": "debugger",
 "name": "Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps",
-"test": "the_memory_map_is_labelled",
+"phase": 2,
 "m": "x64dbg Memory Map"
 },
 {
 "area": "debugger",
 "name": "Windows: allocate, protect and free the program's memory",
-"test": "memory_is_allocated_protected_and_freed",
+"phase": 2,
 "m": "x64dbg Allocate memory"
 },
 {
 "area": "debugger",
 "name": "Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag",
-"test": "hiding_the_debugger_clears_the_peb",
+"phase": 2,
 "m": "x64dbg Hide debugger (PEB)"
 },
 {
 "area": "debugger",
 "name": "Windows: x64 exception handlers of each frame, found with .pdata",
-"test": "seh_on_x64_lists_each_frames_handler",
+"phase": 2,
 "m": ""
 },
 {
@@ -3405,19 +3405,19 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Windows: attach, pause and detach, leaving nothing behind",
-"test": "attaching_pausing_and_detaching",
+"phase": 2,
 "m": "x64dbg Attach; Detach"
 },
 {
 "area": "debugger",
 "name": "Windows: 32-bit programs under WOW64",
-"test": "ci:live-debugging-windows-32",
+"phase": 2,
 "m": "x32dbg"
 },
 {
 "area": "debugger",
 "name": "Windows: steps worked out here match the CPU",
-"test": "ci:live-debugging-windows",
+"phase": 2,
 "m": ""
 },
 {

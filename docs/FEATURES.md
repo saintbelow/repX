@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**363 ready, 403 planned so far, toward 10,000.**
+**348 ready, 418 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -22,14 +22,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | CPUs and instruction sets | 5 | 16 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
-| Debugger | 28 | 25 | 900 |
+| Debugger | 13 | 40 | 900 |
 | Types and data | 29 | 19 | 600 |
 | Scripting | 0 | 3 | 800 |
 | Import and export | 6 | 5 | 250 |
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **363** | **403** | **10,000** |
+| **All** | **348** | **418** | **10,000** |
 
 ## Commands and actions
 
@@ -676,27 +676,12 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Debugging by request | ready |  |
 | Debugging from a script | ready | x64dbg scripts |
 | Emulating in the terminal both ways | ready |  |
-| Handles | ready | x64dbg Handles |
-| SEH chain | ready | x64dbg SEH |
-| Launching on Windows | ready | x64dbg |
 | One session over any back end: the gdb protocol or Windows' own | ready |  |
-| Windows: breakpoints as int3, hidden from reads and stepped over | ready | x64dbg INT3 breakpoints |
-| Windows: one step with the trap flag, other threads held | ready | x64dbg Step into |
-| Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too | ready | x64dbg Hardware breakpoints |
-| Windows: exceptions stop first-chance, then go to the program or are swallowed | ready | x64dbg Run (pass exceptions); Run (swallow exception) |
 | Windows: exceptions named, with what a bad access touched | ready | x64dbg exception log |
-| Windows: debug strings in the output, and a log of debug events | ready | x64dbg Log |
-| Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps | ready | x64dbg Memory Map |
-| Windows: allocate, protect and free the program's memory | ready | x64dbg Allocate memory |
-| Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag | ready | x64dbg Hide debugger (PEB) |
-| Windows: x64 exception handlers of each frame, found with .pdata | ready |  |
 | Windows: x64 frames unwound through prologs, epilogs and chained unwind data | ready |  |
 | Windows: a looping or broken SEH chain is reported, not followed | ready |  |
 | Windows: XMM, segment and debug registers by name | ready | x64dbg Registers |
 | Windows: arguments with spaces and quotes reach the program intact | ready |  |
-| Windows: attach, pause and detach, leaving nothing behind | ready | x64dbg Attach; Detach |
-| Windows: 32-bit programs under WOW64 | ready | x32dbg |
-| Windows: steps worked out here match the CPU | ready |  |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Modules list | phase 2 | x64dbg Symbols |
 | Threads list and switching | phase 2 | x64dbg Threads |
@@ -721,7 +706,22 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Patch memory, then the file | phase 2 | x64dbg Patches |
 | Watch expressions | phase 2 | x64dbg Watch |
 | FPU, SSE and AVX registers | phase 2 | x64dbg FPU registers |
+| Handles | phase 2 | x64dbg Handles |
+| SEH chain | phase 2 | x64dbg SEH |
+| Launching on Windows | phase 2 | x64dbg |
 | Live debugging on ARM64 Linux | phase 2 |  |
+| Windows: breakpoints as int3, hidden from reads and stepped over | phase 2 | x64dbg INT3 breakpoints |
+| Windows: one step with the trap flag, other threads held | phase 2 | x64dbg Step into |
+| Windows: hardware breakpoints and watchpoints in DR0 to DR3, new threads too | phase 2 | x64dbg Hardware breakpoints |
+| Windows: exceptions stop first-chance, then go to the program or are swallowed | phase 2 | x64dbg Run (pass exceptions); Run (swallow exception) |
+| Windows: debug strings in the output, and a log of debug events | phase 2 | x64dbg Log |
+| Windows: memory map labelled with sections, stacks, TEBs, the PEB and heaps | phase 2 | x64dbg Memory Map |
+| Windows: allocate, protect and free the program's memory | phase 2 | x64dbg Allocate memory |
+| Windows: hide the debugger from the PEB's BeingDebugged and NtGlobalFlag | phase 2 | x64dbg Hide debugger (PEB) |
+| Windows: x64 exception handlers of each frame, found with .pdata | phase 2 |  |
+| Windows: attach, pause and detach, leaving nothing behind | phase 2 | x64dbg Attach; Detach |
+| Windows: 32-bit programs under WOW64 | phase 2 | x32dbg |
+| Windows: steps worked out here match the CPU | phase 2 |  |
 
 ## Types and data
 
