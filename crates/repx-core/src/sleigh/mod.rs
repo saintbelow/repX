@@ -50,13 +50,24 @@ struct Loaded {
     trees: Vec<decode::Tree>,
 }
 
+/// A processor's tables, decompressed once.
+fn group(g: usize) -> Option<&'static [u8]> {
+    static CACHE: OnceLock<Vec<OnceLock<Option<Vec<u8>>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| generated::GROUPS.iter().map(|_| OnceLock::new()).collect());
+    cache
+        .get(g)?
+        .get_or_init(|| lz::decompress(generated::GROUPS.get(g)?))
+        .as_deref()
+}
+
 fn loaded(i: usize) -> Option<&'static Loaded> {
     static CACHE: OnceLock<Vec<OnceLock<Option<Loaded>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| generated::SLAS.iter().map(|_| OnceLock::new()).collect());
     cache
         .get(i)?
         .get_or_init(|| {
-            let sla = codec::decode(&lz::decompress(generated::SLAS.get(i)?.1)?)?;
+            let &(_, g, start, end) = generated::SLAS.get(i)?;
+            let sla = codec::decode(group(g)?.get(start..end)?)?;
             let trees = sla
                 .tables
                 .iter()
