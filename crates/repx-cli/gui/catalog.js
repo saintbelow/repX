@@ -2612,6 +2612,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "eBPF little-endian (eBPF:LE:64:default)",
+"test": "sleigh_ebpf_le",
+"m": "IDA eBPF; Ghidra eBPF"
+},
+{
+"area": "cpus",
+"name": "eBPF big-endian (eBPF:BE:64:default)",
+"test": "sleigh_ebpf_be",
+"m": "IDA eBPF; Ghidra eBPF"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

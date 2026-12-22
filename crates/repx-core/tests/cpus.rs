@@ -677,6 +677,87 @@ fn msp430(m: &str) -> String {
     m.strip_suffix(".w").map_or(m.clone(), str::to_string)
 }
 
+// eBPF: LLVM prints BPF as pseudo-C (`r0 += r1`, `if r1 > 3 goto`), Ghidra
+// as mnemonics; this reads the mnemonic back out of LLVM's form.
+fn ebpf(text: &str) -> String {
+    let t = text.trim();
+    let word = |s: &str| {
+        s.split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase()
+    };
+    match word(t).as_str() {
+        "exit" | "call" | "callx" => return word(t),
+        "goto" | "gotol" => return "ja".into(),
+        "if" => {
+            let op = t.split_whitespace().nth(2).unwrap_or("");
+            return match op {
+                "==" => "jeq",
+                "!=" => "jne",
+                ">" => "jgt",
+                ">=" => "jge",
+                "<" => "jlt",
+                "<=" => "jle",
+                "s>" => "jsgt",
+                "s>=" => "jsge",
+                "s<" => "jslt",
+                "s<=" => "jsle",
+                "&" => "jset",
+                _ => "j?",
+            }
+            .into();
+        }
+        _ => {}
+    }
+    let width = |s: &str| match () {
+        _ if s.contains("u8") => "b",
+        _ if s.contains("u16") => "h",
+        _ if s.contains("u32") => "w",
+        _ => "dw",
+    };
+    if t.starts_with("*(") {
+        let src = t.rsplit('=').next().unwrap_or("").trim();
+        let reg = src.starts_with('r') || src.starts_with('w');
+        return format!("{}{}", if reg { "stx" } else { "st" }, width(t));
+    }
+    let mut it = t.split_whitespace();
+    let (_, op, rhs) = (it.next(), it.next().unwrap_or(""), it.next().unwrap_or(""));
+    if rhs.starts_with("*(") {
+        return format!("ldx{}", width(t));
+    }
+    if t.ends_with(" ll") {
+        return "lddw".into();
+    }
+    match op {
+        "=" if rhs == "-r"
+            || rhs.starts_with('-') && rhs.len() > 1 && rhs[1..].starts_with(['r', 'w']) =>
+        {
+            "neg"
+        }
+        "=" if ["be16", "be32", "be64"].contains(&rhs) => "be",
+        "=" if ["le16", "le32", "le64", "bswap16", "bswap32", "bswap64"].contains(&rhs) => "le",
+        "=" => "mov",
+        "+=" => "add",
+        "-=" => "sub",
+        "*=" => "mul",
+        "/=" => "div",
+        "s/=" => "sdiv",
+        "%=" => "mod",
+        "s%=" => "smod",
+        "|=" => "or",
+        "&=" => "and",
+        "^=" => "xor",
+        "<<=" => "lsh",
+        ">>=" => "rsh",
+        "s>>=" => "arsh",
+        _ => "?",
+    }
+    .into()
+}
+
+const NONE: &[(&str, &str)] = &[];
+
 #[test]
 fn sleigh_arm_le() {
     llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
@@ -773,6 +854,16 @@ fn sleigh_hexagon() {
         hexagon_llvm,
         0.0,
     );
+}
+
+#[test]
+fn sleigh_ebpf_le() {
+    llvm_reading("bpfel", "eBPF:LE:64:default", 8, NONE, lower, ebpf, 1.0);
+}
+
+#[test]
+fn sleigh_ebpf_be() {
+    llvm_reading("bpfeb", "eBPF:BE:64:default", 8, NONE, lower, ebpf, 1.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.

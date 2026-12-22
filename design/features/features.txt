@@ -196,6 +196,8 @@ cpus | AVR XMEGA (avr8:LE:24:xmega) | test:sleigh_avr_xmega | IDA AVR; Ghidra At
 cpus | TI MSP430 (TI_MSP430:LE:16:default) | test:sleigh_msp430 | IDA MSP430; Ghidra TI_MSP430
 cpus | TI MSP430X (TI_MSP430X:LE:32:default) | test:sleigh_msp430x | IDA MSP430; Ghidra TI_MSP430
 cpus | Qualcomm Hexagon V69 (Hexagon:LE:32:default) | test:sleigh_hexagon | IDA Hexagon; Ghidra Hexagon
+cpus | eBPF little-endian (eBPF:LE:64:default) | test:sleigh_ebpf_le | IDA eBPF; Ghidra eBPF
+cpus | eBPF big-endian (eBPF:BE:64:default) | test:sleigh_ebpf_be | IDA eBPF; Ghidra eBPF
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |
