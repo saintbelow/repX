@@ -299,11 +299,23 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         s.eval(arg0)? == 15 + usr1 + 1 + 1,
         format!("done({})", s.eval(arg0)?),
     )?;
-    // From inside a library function, back to the program's own code.
-    ask(&mut s, r#"{"act":"point-import","name":"printf"}"#)?;
+    // From inside a library function, back to the program's own code. A
+    // fortifying compiler, as Ubuntu's is by default, calls __printf_chk.
+    let printf = if a.image.imports.values().any(|n| n.contains("__printf_chk")) {
+        "__printf_chk"
+    } else {
+        "printf"
+    };
+    ask(
+        &mut s,
+        &format!(r#"{{"act":"point-import","name":"{printf}"}}"#),
+    )?;
     s.go()?;
     settle(&mut s)?;
-    check(s.reason == "breakpoint", format!("at printf: {}", s.reason))?;
+    check(
+        s.reason == "breakpoint",
+        format!("at {printf}: {}", s.reason),
+    )?;
     let last = s.points().len() - 1;
     ask(
         &mut s,

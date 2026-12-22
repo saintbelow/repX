@@ -232,7 +232,7 @@ fn debug_strings_and_events_are_kept() {
 #[test]
 fn int3_breakpoints_stop_are_hidden_and_stepped_over() {
     let mut p = child();
-    let at = there(&mut p, mark as usize);
+    let at = there(&mut p, mark as *const () as usize);
     let (mut before, mut after) = ([0u8; 8], [0u8; 8]);
     assert!(p.read(at, &mut before));
     p.point(true, 0, at, 1).unwrap();
@@ -257,7 +257,7 @@ fn int3_breakpoints_stop_are_hidden_and_stepped_over() {
 #[test]
 fn the_trap_flag_steps_one_instruction() {
     let mut p = child();
-    let at = there(&mut p, mark as usize);
+    let at = there(&mut p, mark as *const () as usize);
     p.point(true, 0, at, 1).unwrap();
     go(&mut p);
     let mut b = [0u8; 16];
@@ -291,7 +291,7 @@ fn the_trap_flag_steps_one_instruction() {
 #[test]
 fn debug_registers_stop_on_execution_and_writes() {
     let mut p = child();
-    let at = there(&mut p, mark as usize);
+    let at = there(&mut p, mark as *const () as usize);
     let watched = there(&mut p, &WATCHED as *const AtomicU64 as usize);
     p.point(true, 1, at, 1).unwrap();
     assert_eq!(go(&mut p), Halt::Signal(5));
@@ -402,7 +402,7 @@ fn handles_are_listed_with_their_types() {
 #[test]
 fn seh_on_x64_lists_each_frames_handler() {
     let mut p = child();
-    let at = there(&mut p, mark as usize);
+    let at = there(&mut p, mark as *const () as usize);
     p.point(true, 0, at, 1).unwrap();
     go(&mut p);
     let j = p.inspect(&act("seh")).unwrap();
@@ -491,7 +491,7 @@ fn attaching_pausing_and_detaching() {
         Some(Halt::Signal(2))
     );
     // A breakpoint left behind would end it when its input ends.
-    let at = there(&mut p, mark as usize);
+    let at = there(&mut p, mark as *const () as usize);
     let watched = there(&mut p, &WATCHED as *const AtomicU64 as usize);
     p.point(true, 0, at, 1).unwrap();
     p.point(true, 2, watched, 8).unwrap();

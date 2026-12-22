@@ -103,19 +103,29 @@ fn window(
     };
     let profile = crate::settings::path().with_file_name("app-window");
     let started = std::time::Instant::now();
-    let child = std::process::Command::new(&browser)
+    let mut command = std::process::Command::new(&browser);
+    command
         .arg(format!("--app={url}"))
         .arg(format!("--user-data-dir={}", profile.display()))
         .args([
             "--no-first-run",
             "--no-default-browser-check",
+            "--password-store=basic",
             "--window-size=1440,900",
             "--class=repX",
         ])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+        .stderr(if check {
+            std::process::Stdio::piped()
+        } else {
+            std::process::Stdio::null()
+        });
+    // CI runners restrict the browser's sandbox, as tools/gui_check.mjs knows.
+    if check && std::env::var_os("CI").is_some() {
+        command.arg("--no-sandbox");
+    }
+    let child = command.spawn();
     let mut child = match child {
         Ok(c) => c,
         Err(e) => return fail(&format!("{}: {e}", browser.display())),
@@ -128,10 +138,22 @@ fn window(
                 stop();
                 return ExitCode::SUCCESS;
             }
+            // The browser gave up: say why, rather than waiting on.
+            if let Ok(Some(status)) = child.try_wait() {
+                return fail(&format!(
+                    "{} ended ({status}) before the workspace started:\n{}",
+                    browser.display(),
+                    said(&mut child)
+                ));
+            }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
         let _ = child.kill();
-        return fail("the workspace didn't start in the window");
+        let _ = child.wait();
+        return fail(&format!(
+            "the workspace didn't start in the window:\n{}",
+            said(&mut child)
+        ));
     }
     let _ = child.wait();
     // A browser already running with this profile takes the window and its
@@ -141,6 +163,18 @@ fn window(
     }
     stop();
     ExitCode::SUCCESS
+}
+
+/// The last of what the browser wrote to its error output.
+#[cfg(not(target_os = "macos"))]
+fn said(child: &mut std::process::Child) -> String {
+    use std::io::Read;
+    let mut text = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        let _ = e.read_to_string(&mut text);
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(15)..].join("\n")
 }
 
 #[cfg(not(target_os = "macos"))]
