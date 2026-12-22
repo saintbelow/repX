@@ -92,7 +92,7 @@ export const SOUNDS = {
 ]
 },
 "dial": {
-"about": "The menu bar's needle passes a menu, like the click of a tuning dial.",
+"about": "The dial's needle swings to another menu or command.",
 "modern": [],
 "crt": [
 {

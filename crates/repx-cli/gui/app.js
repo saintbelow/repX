@@ -536,14 +536,14 @@ const C = {
 };
 const themeMenu = [C.system, ...THEMES.flatMap((t) => [null, ...t.palettes.map((p) => ({ name: `${t.label}: ${p.label}`, on: () => root.dataset.palette === p.id, act: () => setTheme(p.id) }))])];
 const MENUS = [
-  { name: "File", items: [C.open, C.save, null, C.hash] },
-  { name: "Edit", items: [C.rename, C.comment, null, C.bytes, C.invert, C.nop, C.undo, null, C.copyAddr, C.copyInsn, C.copyName] },
-  { name: "Jump", items: [C.goto, C.back, null, C.entry, C.main, C.next, C.prev, null, C.refs] },
-  { name: "Search", items: [C.find, C.filter, null, C.funcs, C.strs, C.imps] },
-  { name: "View", items: [C.read, C.graph, C.hex, C.debug] },
-  { name: "Debug", items: [C.emulate, null, C.go, C.pause, C.step, C.over, C.out, C.stepBack, C.rewind, null, C.breakpoint, C.runTo, null, C.end] },
-  { name: "Options", items: [{ name: "Theme", icon: "theme", sub: themeMenu }, null, C.sound, C.typing, null, C.motion, C.effects] },
-  { name: "Help", search: true, items: [C.shortcuts, C.about] },
+  { name: "File", icon: "file", items: [C.open, C.save, null, C.hash] },
+  { name: "Edit", icon: "rename", items: [C.rename, C.comment, null, C.bytes, C.invert, C.nop, C.undo, null, C.copyAddr, C.copyInsn, C.copyName] },
+  { name: "Jump", icon: "go", items: [C.goto, C.back, null, C.entry, C.main, C.next, C.prev, null, C.refs] },
+  { name: "Search", icon: "search", items: [C.find, C.filter, null, C.funcs, C.strs, C.imps] },
+  { name: "View", icon: "window", items: [C.read, C.graph, C.hex, C.debug] },
+  { name: "Debug", icon: "debug", items: [C.emulate, null, C.go, C.pause, C.step, C.over, C.out, C.stepBack, C.rewind, null, C.breakpoint, C.runTo, null, C.end] },
+  { name: "Options", icon: "options", items: [{ name: "Theme", icon: "theme", sub: themeMenu }, null, C.sound, C.typing, null, C.motion, C.effects] },
+  { name: "Help", icon: "info", search: true, items: [C.shortcuts, C.about] },
 ];
 const COMMANDS = Object.values(C);
 

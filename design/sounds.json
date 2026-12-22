@@ -17,7 +17,7 @@
       "analog": [{ "w": "noise", "hp": 400, "lp": 3000, "ms": 7, "g": 0.3 }, { "w": "noise", "hp": 1500, "lp": 6000, "ms": 5, "at": 18, "g": 0.15 }]
     },
     "dial": {
-      "about": "The menu bar's needle passes a menu, like the click of a tuning dial.",
+      "about": "The dial's needle swings to another menu or command.",
       "modern": [],
       "crt": [{ "w": "square", "f": 3200, "ms": 5, "g": 0.035 }],
       "analog": [{ "w": "noise", "hp": 2500, "lp": 8000, "ms": 3, "g": 0.1 }]

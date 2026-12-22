@@ -103,9 +103,7 @@ that is missing for a theme; `[]` means that theme stays silent.
 
 `menuBar(host, menus)` in `design/menubar.js` builds the bar from a list of menus,
 and each theme gives it a body: frosted glass for Modern, an Amiga Workbench strip
-for CRT, an engraved panel for Analog. A needle slides along the bar to the menu
-under the pointer, ticking like a tuning dial, and the highlight rolls from row to
-row. Every theme works the same way:
+for CRT, an engraved panel for Analog. Every theme works the same way:
 
 - Once a menu is open, sliding along the bar opens the next one.
 - Press, drag and let go chooses. The right button works on the bar too.
@@ -113,6 +111,14 @@ row. Every theme works the same way:
   jumps to an item, Escape closes.
 - The Help menu searches every command.
 - On a Mac, shortcuts are written as ⌘, ⇧ and ⌥.
+
+Resting the pointer on the name at the left opens **the dial**: every menu on a
+ring, a needle that swings to the one pointed at, and its commands fanned out on an
+outer ring, with the name and keys of whatever is pointed at in the middle. It is a
+glass disc in Modern, a glowing scope in CRT and an engraved instrument dial with a
+red needle in Analog, and it ticks as the needle moves where the theme has sound.
+By keyboard, Enter on the name opens it, arrows go round, Enter goes out to the
+commands and runs one, and Escape comes back.
 
 In the workspace, every command is written once in `app.js`, and the menu bar, the
 toolbar and the finder are all made from that list.
