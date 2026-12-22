@@ -218,6 +218,10 @@ impl Workbench {
             "signature" => self.signature(r),
             "local" => self.local(r),
             "data" => self.data(r),
+            "operand" => self.operand(r),
+            "make-string" => self.make_string(r),
+            "type-info" => self.type_info(r),
+            "type-edit" => self.type_edit(r),
             "findings" => Ok(self.findings()),
             "export" => self.export_text(r),
             "import-names" => self.import_names(r),
@@ -494,12 +498,20 @@ impl Workbench {
             .bytes(i.addr)
             .get(..i.len as usize)
             .unwrap_or(&[]);
+        // The constant as the analyst chose to see it.
+        let how = self.project.formats.get(&i.addr);
+        let ops = how
+            .and_then(|h| crate::operand::show(ops, h, &self.a.types.lib).ok())
+            .unwrap_or_else(|| ops.to_string());
         let mut v = vec![
             ("a", hex(i.addr)),
             ("b", Json::str(bytes_hex(raw))),
             ("m", Json::str(m)),
             ("o", Json::str(ops)),
         ];
+        if let Some(h) = how {
+            v.push(("k", Json::str(h.clone())));
+        }
         if !flow.is_empty() {
             v.push(("f", Json::str(flow)));
         }
@@ -702,7 +714,30 @@ impl Workbench {
             ("start", hex(g.va)),
             ("end", hex(g.va + g.size)),
             ("writable", Json::Bool(g.perms.w)),
+            ("items", self.typed_in(at, len as u64)),
         ]))
+    }
+
+    /// Typed data overlapping `[at, at + len)`, for the bytes view to mark.
+    fn typed_in(&self, at: u64, len: u64) -> Json {
+        let lib = &self.a.types.lib;
+        Json::Array(
+            self.a
+                .types
+                .data
+                .iter()
+                .filter_map(|(&a, ty)| {
+                    let size = lib.size_of(ty)?.max(1);
+                    (a < at.saturating_add(len) && a.saturating_add(size) > at).then(|| {
+                        obj(vec![
+                            ("addr", hex(a)),
+                            ("size", Json::U64(size)),
+                            ("decl", Json::str(lib.declarator(ty, &self.name(a)))),
+                        ])
+                    })
+                })
+                .collect(),
+        )
     }
 
     /// What is at an address, short enough for a hover card.

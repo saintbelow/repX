@@ -14,6 +14,7 @@
 //! network.
 
 pub mod findings;
+pub mod operand;
 pub mod project;
 pub mod workbench;
 pub mod workspace;

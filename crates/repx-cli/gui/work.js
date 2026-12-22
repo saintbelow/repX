@@ -1,7 +1,7 @@
 // Projects, types, search, bookmarks, the call tree, findings and export, for
 // the workspace in app.js. Like the rest of the page, this only shows what the
 // workbench in Rust works out; text from the binary is always set as text.
-import { enter, icon, openDialog, toast } from "./liquid.js";
+import { enter, icon, menu, openDialog, toast } from "./liquid.js";
 import { AREAS, FEATURES, TARGETS } from "./catalog.js";
 
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -252,6 +252,107 @@ export class Work {
       return el("li", "", b);
     })));
     box.replaceChildren(...out);
+  }
+
+  // ---- structures and enums, as IDA's and Ghidra's editors have them ----
+
+  /** The Structures panel (`enums` false) or the Enums panel. */
+  async showRecords(enums) {
+    const box = this.ui.pane(enums ? "enums" : "structs");
+    const t = await this.ui.ask({ do: "types" }, true).catch(() => null);
+    if (!t) return box.replaceChildren(el("p", "dim", "Open a file to declare types."));
+    this.opened ||= new Set();
+    const pic = enums ? "enum" : "struct";
+    const list = t.declared.filter((d) => (enums ? d.kind === "enum" : d.kind === "struct" || d.kind === "union"));
+    const out = [
+      el("h2", "rx-label", icon(pic), enums ? "Enums" : "Structures", el("span", "dim", ` · ${list.length}`)),
+      el("div", "actions", this.ui.button(enums ? "New enum…" : "New structure…", () => this.newRecord(enums), "plus"), this.ui.button("Declare as C…", () => this.declareTypes(), "code")),
+    ];
+    for (const d of list) {
+      const name = `${d.kind} ${d.name}`, sec = el("details", "rec");
+      const sum = el("summary", "", icon(d.kind === "union" ? "struct" : pic), el("b", "mono", clean(d.name)), el("span", "dim", d.kind === "union" ? " union" : ""), el("span", "dim grow", d.size != null ? `${d.size} bytes` : ""));
+      sec.append(sum);
+      const fill = async () => {
+        const info = await this.ui.ask({ do: "type-info", name }, true).catch((e) => ({ error: e.message }));
+        sec.replaceChildren(sum, info.error ? el("p", "note", clean(info.error)) : enums ? this.enumTable(info) : this.recordTable(info));
+      };
+      sec.open = this.opened.has(name);
+      sec.addEventListener("toggle", () => { if (sec.open) { this.opened.add(name); fill(); } else this.opened.delete(name); });
+      if (sec.open) fill();
+      out.push(sec);
+    }
+    if (!list.length) out.push(el("p", "dim", enums ? "No enums yet. Make one here, or declare them as C; then M shows a constant as one of its members." : "No structures yet. Make one here, or declare them as C; then T shows a displacement as one of its fields, and the pseudo-C reads through them."));
+    box.replaceChildren(...out);
+  }
+
+  newRecord(enums) {
+    this.ui.prompt(enums ? "Name of the new enum" : "Name of the new structure", "", async (n) => {
+      n = n.trim();
+      const c = enums ? `enum ${n} { ${n.toUpperCase()}_0 = 0 };` : `struct ${n} { int field_0; };`;
+      const r = await this.edit({ do: "declare", c }, null);
+      if (r.problems?.length) throw new Error(r.problems[0].text || String(r.problems[0]));
+      this.opened.add(`${enums ? "enum" : "struct"} ${n}`);
+      toast(`${enums ? "enum" : "struct"} ${n} made: add to it below`, { icon: enums ? "enum" : "struct", kind: "good", ms: 2400 });
+      await this.showRecords(enums);
+    });
+  }
+
+  /** Change one field or member, and show the type again. */
+  async retype(name, edit, said) {
+    await this.edit({ do: "type-edit", name, ...edit }, said);
+  }
+
+  recordTable(t) {
+    const table = el("table", "rec-table");
+    table.append(el("tr", "", ...["Offset", "Size", "Type", "Name", ""].map((h) => el("th", "", h))));
+    const edit = (i, f) => {
+      const b = el("button", "more", icon("more"));
+      b.type = "button";
+      b.title = "Change this field";
+      b.addEventListener("click", () => menu(b.getBoundingClientRect(), [
+        { icon: "rename", name: "Rename…", act: () => this.ui.prompt(`New name for ${f.name || "this field"}`, f.name, (v) => this.retype(t.name, { op: "rename", index: i, to: v }, `Renamed to ${v}`)) },
+        { icon: "type", name: "Change type…", act: () => this.ui.prompt(`Type of ${f.name || "this field"}, as C`, f.type, (v) => this.retype(t.name, { op: "retype", index: i, type: v }, `${f.name} is now ${v}`)) },
+        { icon: "plus", name: "Add a field before…", act: () => this.addField(t, i) },
+        null,
+        { icon: "up", name: "Move up", off: i === 0, act: () => this.retype(t.name, { op: "up", index: i }) },
+        { icon: "down", name: "Move down", off: i === t.fields.length - 1, act: () => this.retype(t.name, { op: "down", index: i }) },
+        null,
+        { icon: "minus", name: "Remove", off: t.fields.length === 1, act: () => this.retype(t.name, { op: "remove", index: i }, `${f.name || "The field"} removed`) },
+      ], "Field"));
+      return b;
+    };
+    t.fields.forEach((f, i) => table.append(el("tr", "", el("td", "mono dim", "0x" + f.offset.toString(16) + (f.bits != null ? `:${f.bit}` : "")), el("td", "mono dim", f.bits != null ? `${f.bits} bits` : String(f.size)), el("td", "mono type", clean(f.type)), el("td", "mono", clean(f.name || "")), el("td", "", edit(i, f)))));
+    return el("div", "rec-body", table, el("div", "rec-foot", el("span", "dim", `${t.size} bytes, aligned to ${t.align}`), this.ui.button("Add a field…", () => this.addField(t, t.fields.length), "plus")));
+  }
+
+  addField(t, at) {
+    this.ui.prompt(`A field for ${t.name}, as C: a type and a name, like "unsigned short port"`, "", (v) => {
+      const m = v.trim().replace(/;$/, "").match(/^(.*?)([A-Za-z_]\w*)\s*$/);
+      if (!m || !m[1].trim()) throw new Error("give a type and a name, like int count");
+      return this.retype(t.name, { op: "add", type: m[1].trim(), field: m[2], index: at }, `${m[2]} added`);
+    });
+  }
+
+  enumTable(t) {
+    const table = el("table", "rec-table");
+    table.append(el("tr", "", ...["Member", "Value", "Hex", ""].map((h) => el("th", "", h))));
+    t.values.forEach((v, i) => {
+      const b = el("button", "more", icon("more"));
+      b.type = "button";
+      b.title = "Change this member";
+      b.addEventListener("click", () => menu(b.getBoundingClientRect(), [
+        { icon: "rename", name: "Rename…", act: () => this.ui.prompt(`New name for ${v.name}`, v.name, (n) => this.retype(t.name, { op: "rename", index: i, to: n }, `Renamed to ${n}`)) },
+        { icon: "hash", name: "Change value…", act: () => this.ui.prompt(`Value of ${v.name}, in decimal or 0x hex`, String(v.value), (n) => this.retype(t.name, { op: "value", index: i, value: n }, `${v.name} = ${n}`)) },
+        null,
+        { icon: "minus", name: "Remove", off: t.values.length === 1, act: () => this.retype(t.name, { op: "remove", index: i }, `${v.name} removed`) },
+      ], "Member"));
+      const hexv = v.value < 0 ? "-0x" + (-v.value).toString(16) : "0x" + v.value.toString(16);
+      table.append(el("tr", "", el("td", "mono", clean(v.name)), el("td", "mono dim", String(v.value)), el("td", "mono dim", hexv), el("td", "", b)));
+    });
+    return el("div", "rec-body", table, el("div", "rec-foot", el("span", "dim", `${t.values.length} member${t.values.length === 1 ? "" : "s"}, ${t.size} bytes`), this.ui.button("Add a member…", () => this.ui.prompt(`A member for ${t.name}: a name, and = a value if it isn't the next one`, "", (v) => {
+      const [m, val] = v.split("=").map((x) => x.trim());
+      return this.retype(t.name, { op: "add", member: m, value: val || "" }, `${m} added`);
+    }), "plus")));
   }
 
   // ---- search ----

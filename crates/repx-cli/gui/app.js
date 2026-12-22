@@ -150,15 +150,16 @@ const big = (a) => BigInt(a);
 
 // ---- left: lists ----
 
-const PICS = { strings: "string", imports: "import", exports: "external", sections: "sections", symbols: "note", bookmarks: "bookmark", comments: "comment", project: "file" };
+const PICS = { strings: "string", imports: "import", exports: "external", sections: "sections", symbols: "note", bookmarks: "bookmark", comments: "comment", project: "file", data: "data" };
+const KIND_PICS = { function: "function", import: "import", data: "data", code: "code" };
 const list = new VList($("list"), (r) => {
   const label = which === "strings" ? JSON.stringify(r.name) : r.name;
-  const pic = r.thunk ? "import" : PICS[which] || "function";
-  const side = r.refs ? "×" + r.refs : r.size != null ? r.size.toLocaleString() : r.where ? r.where : r.active ? "open" : "";
+  const pic = r.thunk ? "import" : which === "names" ? KIND_PICS[r.kind] || "tag" : PICS[which] || "function";
+  const side = r.refs ? "×" + r.refs : r.size != null ? r.size.toLocaleString() : r.where ? r.where : r.type ? r.type : r.kind ? r.kind : r.active ? "open" : "";
   const more = el("button", "more", icon("more"));
   more.type = "button"; more.tabIndex = -1; more.title = "What to do with it [right-click]";
   const e = el("div", r.active ? "on" : "", icon(pic, which === "strings" ? "s" : which === "imports" || r.thunk ? "i" : r.named === false ? "u" : "c"), el("span", "a", which === "project" ? "" : r.addr.slice(2)), el("span", "n" + (which === "strings" ? " str" : r.named === false ? " dim" : ""), clean(label)), el("span", "dim", clean(side)), more);
-  e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "");
+  e.title = clean(r.name) + (r.where ? ` · ${r.where}` : "") + (r.perms ? ` · ${r.perms} · ${r.kind}` : "") + (r.value ? ` = ${r.value}` : "");
   return e;
 }, (i, how, _link, e) => {
   list.select(i);
@@ -281,7 +282,26 @@ const graph = new Graph($("graph"), (a, follow) => {
   if (i && i.t) quiet(go(i.t));
 });
 
-const hex = new VList($("hex"), (r) => el("div", "", el("span", "a", r.a.padStart(9) + "  "), ...r.b.map((x, k) => el("span", shade(x), x + (k === 7 ? "  " : " "))), "   ".repeat(16 - r.b.length) + " ", ...r.b.map((x) => { const c = parseInt(x, 16); return el("span", shade(x), c >= 32 && c < 127 ? String.fromCharCode(c) : "."); })), (i) => { hex.select(i); sel = "0x" + hex.rows[i].a; details(); });
+/** Typed data in the bytes shown: where each item starts and ends. */
+let hexItems = [];
+const typedAt = (a) => hexItems.find((t) => a >= t.from && a < t.to);
+const hex = new VList($("hex"), (r) => {
+  const base = BigInt("0x" + r.a), picked = sel ? BigInt(sel) : -1n;
+  const byte = (x, k, text) => {
+    const a = base + BigInt(k), t = typedAt(a);
+    const e = el("span", shade(x) + (t ? " typed" + (a === t.from ? " first" : "") + (a === t.to - 1n ? " last" : "") : "") + (a === picked ? " picked" : ""), text);
+    e.dataset.k = k;
+    if (t) e.title = t.decl;
+    return e;
+  };
+  return el("div", "", el("span", "a", r.a.padStart(9) + "  "), ...r.b.map((x, k) => [byte(x, k, x), k === 7 ? "  " : " "]).flat(), "   ".repeat(16 - r.b.length) + " ", ...r.b.map((x, k) => { const c = parseInt(x, 16); return byte(x, k, c >= 32 && c < 127 ? String.fromCharCode(c) : "."); }));
+}, (i, _how, _link, e) => {
+  // A byte picks its own address; the row's start otherwise.
+  const k = Number(e?.target?.closest?.("[data-k]")?.dataset.k || 0);
+  sel = "0x" + (BigInt("0x" + hex.rows[i].a) + BigInt(k)).toString(16);
+  hex.select(i);
+  details();
+});
 
 async function showHex(addr) {
   const r = await ask({ do: "hex", addr, len: 65536 });
@@ -290,6 +310,7 @@ async function showHex(addr) {
     rows.push({ a: (base + BigInt(i / 2)).toString(16), b: r.bytes.slice(i, i + 32).match(/../g) });
   }
   hexAt = addr;
+  hexItems = (r.items || []).map((t) => ({ from: BigInt(t.addr), to: BigInt(t.addr) + BigInt(t.size), decl: t.decl }));
   hex.set(rows);
   hex.select(0);
   if (view === "hex") { $("name").textContent = r.region; $("facts").textContent = `${r.start} to ${r.end}${r.writable ? ", writable" : ""}`; }
@@ -485,7 +506,7 @@ async function rename(addr, name) {
 // ---- the right-hand panels ----
 
 // More panels beside Details, each filled when shown.
-const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()], ["history", "Undo history", "clock", () => work.showHistory()], ["project", "Project", "project", () => home.render($("pane-project"))], ["threads", "Threads", "thread", () => work.showThreads()], ["modules", "Modules", "module", () => work.showModules()]];
+const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()], ["history", "Undo history", "clock", () => work.showHistory()], ["project", "Project", "project", () => home.render($("pane-project"))], ["threads", "Threads", "thread", () => work.showThreads()], ["modules", "Modules", "module", () => work.showModules()], ["structs", "Structures", "struct", () => work.showRecords(false)], ["enums", "Enums", "enum", () => work.showRecords(true)]];
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -497,8 +518,9 @@ const PANELS = [
   ["details", "Details", "info", "pane-details"], ["types", "Types", "type", "pane-types"], ["calls", "Calls", "tree", "pane-calls"], ["results", "Found", "search", "pane-results"], ["findings", "Findings", "shield", "pane-findings"],
   ["debugger", "Debugger", "debug", "pane-debugger"], ["registers", "Registers", "registers", "pane-registers"], ["callstack", "Call stack", "calls", "pane-callstack"], ["memory", "Memory", "memory", "panel-memory"], ["stack", "Stack", "stack", "panel-stack"], ["output", "Output", "output", "panel-output"],
   ["history", "Undo history", "clock", "pane-history"], ["project", "Project", "project", "pane-project"], ["threads", "Threads", "thread", "pane-threads"], ["modules", "Modules", "module", "pane-modules"],
+  ["structs", "Structures", "struct", "pane-structs"], ["enums", "Enums", "enum", "pane-enums"],
 ];
-const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger" };
+const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "details", calls: "details", results: "details", findings: "details", history: "details", project: "lists", registers: "debugger", callstack: "debugger", stack: "memory", output: "memory", threads: "debugger", modules: "debugger", structs: "details", enums: "details" };
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
@@ -579,7 +601,7 @@ function where(addr) {
 
 const debugging = (act) => () => { setView("debug"); return dbg.act(act); };
 const root = document.documentElement;
-const MORE = [["exports", "Exports", "external"], ["sections", "Sections", "sections"], ["symbols", "Symbols", "note"], ["bookmarks", "Bookmarks", "bookmark"], ["comments", "Comments", "comment"], ["project", "Project files", "project"]];
+const MORE = [["names", "Names", "tag"], ["data", "Defined data", "data"], ["exports", "Exports", "external"], ["sections", "Sections", "sections"], ["symbols", "Symbols", "note"], ["bookmarks", "Bookmarks", "bookmark"], ["comments", "Comments", "comment"], ["project", "Project files", "project"]];
 const moreTab = el("button", "", icon("more"), el("span", "", "More"));
 moreTab.setAttribute("role", "tab");
 moreTab.setAttribute("aria-selected", "false");
@@ -753,6 +775,29 @@ const C = {
   exps: { off: noFile, act: () => showList("exports") },
   secs: { off: noFile, act: () => showList("sections") },
   syms: { off: noFile, act: () => showList("symbols") },
+  names: { off: noFile, act: () => showList("names") },
+  dataList: { off: noFile, act: () => showList("data") },
+  opHex: { off: () => !insnAt(), act: () => quiet(operandAs("hex")) },
+  opDec: { off: () => !insnAt(), act: () => quiet(operandAs("dec")) },
+  opSigned: { off: () => !insnAt(), act: () => quiet(operandAs("signed")) },
+  opOct: { off: () => !insnAt(), act: () => quiet(operandAs("oct")) },
+  opBin: { off: () => !insnAt(), act: () => quiet(operandAs("bin")) },
+  opChar: { off: () => !insnAt(), act: () => quiet(operandAs("char")) },
+  opEnum: { off: () => !insnAt(), act: () => quiet(pickType("enum", (n) => operandAs("enum:" + n))) },
+  opOffset: { off: () => !insnAt(), act: () => quiet(pickType("struct", (n) => operandAs("offset:" + n))) },
+  opReset: { off: () => !insnAt()?.k, act: () => quiet(operandAs("")) },
+  dataCycle: { off: () => !dataAddr(), act: () => quiet(cycleData()) },
+  dataByte: { off: () => !dataAddr(), act: () => quiet(defineData("unsigned char")) },
+  dataWord: { off: () => !dataAddr(), act: () => quiet(defineData("unsigned short")) },
+  dataDword: { off: () => !dataAddr(), act: () => quiet(defineData("unsigned int")) },
+  dataQword: { off: () => !dataAddr(), act: () => quiet(defineData("unsigned long long")) },
+  dataFloat: { off: () => !dataAddr(), act: () => quiet(defineData("float")) },
+  dataDouble: { off: () => !dataAddr(), act: () => quiet(defineData("double")) },
+  dataPointer: { off: () => !dataAddr(), act: () => quiet(defineData("void *")) },
+  makeString: { off: () => !dataAddr(), act: () => quiet(makeString(false)) },
+  makeWide: { off: () => !dataAddr(), act: () => quiet(makeString(true)) },
+  makeArray: { off: () => !dataAddr(), act: () => quiet(makeArray()) },
+  undefine: { off: () => !dataAddr(), act: () => quiet(defineData("")) },
   marks: { off: noFile, act: () => showList("bookmarks") },
   notes: { off: noFile, act: () => showList("comments") },
   files: { off: () => !work.project, act: () => showList("project") },
@@ -908,6 +953,64 @@ function places() {
   d.addEventListener("close", () => setTimeout(() => d.remove(), 400));
   document.body.append(d);
   openDialog(d, null);
+}
+
+// ---- data and operands, as IDA and Ghidra define them ----
+
+/** The instruction picked in the listing. */
+const insnAt = () => { const r = row(); return r?.m ? r : null; };
+/** Where data commands act: an address picked in the bytes, or data gone to. */
+const dataAddr = () => (info && sel && !listing.rows.some((r) => r.a === sel) ? sel : null);
+const DATA_CYCLE = ["unsigned char", "unsigned short", "unsigned int", "unsigned long long"];
+async function operandAs(how) {
+  const r = insnAt();
+  if (!r) return;
+  const x = await ask({ do: "operand", addr: r.a, as: how });
+  work.note(x);
+  await load(fn.addr, r.a);
+  status(`${r.a}: ${r.m} ${x.ops}`);
+}
+/** Choose a declared enum, or a structure or union, then `act` on its name. */
+async function pickType(kind, act) {
+  const t = await ask({ do: "types" });
+  const names = t.declared.filter((d) => (kind === "enum" ? d.kind === "enum" : d.kind === "struct" || d.kind === "union")).map((d) => `${d.kind} ${d.name}`);
+  if (!names.length) return toast(kind === "enum" ? "No enums yet: View ▸ Panels ▸ Enums makes one" : "No structures yet: View ▸ Panels ▸ Structures makes one", { icon: "warn" });
+  const at = listing.root.querySelector(".row.sel")?.getBoundingClientRect() || { x: innerWidth / 2, y: innerHeight / 3 };
+  menu(at, names.map((n) => ({ icon: kind, name: n, act: () => quiet(act(n)) })), kind === "enum" ? "Enums" : "Structures");
+}
+async function defineData(type, a = dataAddr()) {
+  if (!a) return;
+  const r = await ask({ do: "data", addr: a, type });
+  work.note(r);
+  await dataChanged(a, type ? `${a} is now ${r.decl || type}` : `${a} is undefined again`);
+  return r;
+}
+async function dataChanged(a, said) {
+  status(said);
+  toast(said, { icon: "data", kind: "good", ms: 2000 });
+  if (dock.visible("hex")) { await showHex(hexAt || a); const i = hex.rows.findIndex((r) => BigInt("0x" + r.a) <= BigInt(a) && BigInt(a) < BigInt("0x" + r.a) + 16n); if (i >= 0) hex.select(i); }
+  sel = a;
+  if (which === "data" || which === "names") quiet(fill());
+  quiet(details());
+}
+async function cycleData() {
+  const a = dataAddr();
+  const d = await ask({ do: "data", addr: a });
+  await defineData(DATA_CYCLE[(DATA_CYCLE.indexOf(d.type) + 1) % DATA_CYCLE.length], a);
+}
+async function makeString(wide) {
+  const a = dataAddr();
+  const r = await ask({ do: "make-string", addr: a, wide });
+  work.note(r);
+  await dataChanged(a, `${a} is now ${r.decl}`);
+}
+async function makeArray() {
+  const a = dataAddr(), d = await ask({ do: "data", addr: a });
+  const elem = (d.type || "unsigned char").replace(/\s*\[\d*\]$/, "");
+  prompt(`An array of ${elem} at ${a}: how many?`, "16", async (n) => {
+    if (!/^\d+$/.test(n.trim()) || +n === 0) throw new Error("give a count, like 16");
+    await defineData(`${elem}[${n.trim()}]`, a);
+  });
 }
 
 // ---- full screen, and the mouse's back and forward buttons ----
@@ -1104,15 +1207,24 @@ function codeMenu(at, where = "listing") {
   const r = row();
   if (!r?.m && where === "listing") return;
   // Follow first, then every command for this view, grouped by its menu.
-  const items = [{ icon: "right", name: r?.f === "call" ? `Go to ${clean(r.c || r.t || "")}` : "Follow", keys: "Enter", off: !r?.t, act: () => quiet(go(r.t)) }];
+  const items = where === "hex" ? [] : [{ icon: "right", name: r?.f === "call" ? `Go to ${clean(r.c || r.t || "")}` : "Follow", keys: "Enter", off: !r?.t, act: () => quiet(go(r.t)) }];
   let group = null;
   for (const c of COMMAND_LIST.filter((c) => c.ctx?.includes(where) && !c.off?.())) {
     const top = c.menu.split("/")[0];
     if (top !== group) { items.push(null); group = top; }
     items.push({ icon: c.icon, name: c.name.replace("…", ""), keys: c.keys, act: c.act });
   }
-  menu(at, items, where === "pseudo" ? "Pseudo-C" : "Instruction");
+  menu(at, items, where === "pseudo" ? "Pseudo-C" : where === "hex" ? "Bytes" : "Instruction");
 }
+hex.root.addEventListener("contextmenu", (e) => {
+  const i = hex.at(e);
+  if (i < 0) return;
+  e.preventDefault();
+  const k = Number(e.target.closest?.("[data-k]")?.dataset.k || 0);
+  sel = "0x" + (BigInt("0x" + hex.rows[i].a) + BigInt(k)).toString(16);
+  hex.select(i);
+  codeMenu({ x: e.clientX, y: e.clientY }, "hex");
+});
 /** The radial menu on code: the eight things done most to an instruction. */
 function marking(at) {
   const r = row();
@@ -1168,6 +1280,8 @@ async function itemMenu(at, r, w) {
     { icon: "comment", name: "Comment…", act: () => promptComment(a) },
     { icon: "bookmark", name: "Bookmark…", act: () => work.bookmark(a) },
     { icon: "type", name: "Set its type…", off: code || w.kind === "import", act: () => quiet(work.typeGlobal(a)) },
+    { icon: "string", name: "Make it a string", off: code || w.kind === "import", act: () => { sel = a; quiet(makeString(false)); } },
+    { icon: "undefined", name: "Undefine", off: which !== "data", act: () => quiet(defineData("", a)) },
     null,
     { icon: "copy", name: isText ? "Copy the text" : "Copy the name", act: () => copy(r.name) },
     { icon: "copy", name: "Copy the address", act: () => copy(a) },

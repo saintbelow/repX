@@ -5,6 +5,7 @@ use super::{addr, hex, num, obj, text, Reply, Workbench};
 use crate::project::Project;
 use repx_core::analysis::{Analysis, RefKind};
 use repx_core::image::Image;
+use repx_core::types::{Type, Types};
 use repx_core::{decompile, search, Json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -27,6 +28,7 @@ fn change(a: &Project, b: &Project) -> String {
         .or_else(|| named(&a.bookmarks, &b.bookmarks, "Bookmark"))
         .or_else(|| named(&a.signatures, &b.signatures, "Signature"))
         .or_else(|| named(&a.data, &b.data, "Type of data"))
+        .or_else(|| named(&a.formats, &b.formats, "Constant shown as"))
         .or_else(|| (a.types != b.types).then(|| "Types declared or removed".to_string()))
         .or_else(|| (a.locals != b.locals).then(|| "A variable named or typed".to_string()))
         .or_else(|| (a.entries != b.entries).then(|| "A function made".to_string()))
@@ -367,6 +369,7 @@ impl Workbench {
                     .map(|(&a, t)| row(a, t.clone(), vec![("where", Json::str(self.place(a)))]))
                     .collect()
             }
+            "names" | "data" => self.named_list(what, keep),
             _ => return None,
         })
     }
@@ -848,6 +851,433 @@ impl Workbench {
     }
 }
 
+// ---- defining data, and editing structures and enums ----
+
+impl Workbench {
+    /// `{"do":"operand","addr":…,"as":"dec"}`: show the instruction's
+    /// constant another way (see [`crate::operand`]); an empty `as` shows it
+    /// as found.
+    pub(super) fn operand(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        let how = text(r, "as").trim().to_string();
+        let f = self
+            .a
+            .function_at(at)
+            .ok_or_else(|| format!("0x{at:x} isn't code in a function"))?;
+        let ins = f
+            .blocks
+            .iter()
+            .flat_map(|b| self.a.insns(b))
+            .find(|i| i.addr == at)
+            .ok_or_else(|| format!("no instruction starts at 0x{at:x}"))?;
+        let shown = ins.to_string();
+        let ops = shown.split_once(' ').map_or("", |x| x.1).to_string();
+        let now = if how.is_empty() {
+            ops
+        } else {
+            crate::operand::show(&ops, &how, &self.a.types.lib)?
+        };
+        self.edit(|w| {
+            if how.is_empty() {
+                w.project.formats.remove(&at);
+            } else {
+                w.project.formats.insert(at, how.clone());
+            }
+            Ok(obj(vec![]))
+        })?;
+        Ok(obj(vec![("addr", hex(at)), ("ops", Json::str(now))]))
+    }
+
+    /// `{"do":"make-string","addr":…,"wide":false}`: type the C string there
+    /// as an array of its characters and the terminator, as IDA's A does.
+    pub(super) fn make_string(&mut self, r: &Json) -> Reply {
+        let at = addr(r, "addr")?;
+        if self.a.image.region(at).is_none() {
+            return Err(format!("nothing is mapped at 0x{at:x}"));
+        }
+        let wide = matches!(r.get("wide"), Some(Json::Bool(true)));
+        let unit = if wide { 2 } else { 1 };
+        let b = self.a.image.bytes(at);
+        let mut n = 0;
+        loop {
+            let Some(c) = b.get(n * unit..(n + 1) * unit) else {
+                return Err(format!("no string ends after 0x{at:x}"));
+            };
+            if c.iter().all(|x| *x == 0) {
+                break;
+            }
+            n += 1;
+            if n > 65_536 {
+                return Err(format!("no string ends within 64 KiB of 0x{at:x}"));
+            }
+        }
+        let ty = format!("{}[{}]", if wide { "char16_t" } else { "char" }, n + 1);
+        self.edit(|w| w.project.data(&mut w.a, at, &ty).map(|()| obj(vec![])))?;
+        self.data(&obj(vec![("addr", hex(at))]))
+    }
+
+    /// The type and value of a typed global, shortened for a list.
+    fn value_of(&self, a: u64) -> Option<(String, String)> {
+        let lib = &self.a.types.lib;
+        let ty = self.a.types.data.get(&a)?;
+        let size = lib.size_of(ty).unwrap_or(0).min(4096) as usize;
+        let mut bytes = self.a.image.bytes(a)[..].to_vec();
+        bytes.resize(size, 0);
+        let mut v = lib.format_value(ty, &bytes);
+        if v.chars().count() > 120 {
+            v = v.chars().take(117).collect::<String>() + "…";
+        }
+        Some((lib.name(ty), v))
+    }
+
+    /// Names and typed data, for the lists.
+    pub(super) fn named_list(&self, what: &str, keep: &dyn Fn(&str) -> bool) -> Vec<Json> {
+        let im = &self.a.image;
+        let row = |a: u64, name: String, more: Vec<(&str, Json)>| {
+            let mut v = vec![("addr", hex(a)), ("name", Json::str(name))];
+            v.extend(more);
+            obj(v)
+        };
+        if what == "data" {
+            return self
+                .project
+                .data
+                .keys()
+                .filter_map(|&a| {
+                    let (ty, v) = self.value_of(a)?;
+                    let name = self.name(a);
+                    (keep(&name) || keep(&ty) || keep(&v)).then(|| {
+                        row(
+                            a,
+                            name,
+                            vec![("type", Json::str(ty)), ("value", Json::str(v))],
+                        )
+                    })
+                })
+                .collect();
+        }
+        // Every name, as IDA's Names window has them: what the file names,
+        // imports, functions, and what the analyst named.
+        let code = |a: u64| if im.is_code(a) { "code" } else { "data" };
+        let mut all: BTreeMap<u64, (String, &str)> = BTreeMap::new();
+        for (&a, n) in &im.names {
+            all.insert(a, (n.clone(), code(a)));
+        }
+        for (&a, n) in &im.imports {
+            all.insert(a, (n.clone(), "import"));
+        }
+        for f in self.a.functions.values() {
+            if f.named || self.project.names.contains_key(&f.addr) {
+                all.insert(f.addr, (f.name.clone(), "function"));
+            }
+        }
+        for &a in self.project.data.keys() {
+            all.entry(a).or_insert_with(|| (self.name(a), "data"));
+        }
+        for (&a, n) in &self.project.names {
+            all.entry(a).or_insert_with(|| (n.clone(), code(a))).0 = n.clone();
+        }
+        all.into_iter()
+            .filter(|(_, (n, _))| keep(n))
+            .map(|(a, (n, k))| row(a, n, vec![("kind", Json::str(k))]))
+            .collect()
+    }
+
+    /// `{"do":"type-info","name":"struct conn"}`: a structure's or union's
+    /// fields where they lie, or an enum's members.
+    pub(super) fn type_info(&self, r: &Json) -> Reply {
+        let name = text(r, "name").trim();
+        let lib = &self.a.types.lib;
+        let t = lib.parse_type(name)?;
+        match lib.resolve(&t) {
+            Type::Record(i) => {
+                let rec = &lib.records[*i];
+                let lay = lib.layout(*i).cloned().unwrap_or_default();
+                let fields = rec
+                    .fields
+                    .iter()
+                    .enumerate()
+                    .map(|(k, f)| {
+                        let p = lay.fields.get(k).copied().unwrap_or_default();
+                        let mut v = vec![
+                            ("name", Json::str(f.name.clone().unwrap_or_default())),
+                            ("type", Json::str(lib.name(&f.ty))),
+                            ("offset", Json::U64(p.offset())),
+                            ("size", Json::U64(p.size)),
+                        ];
+                        if let Some(b) = p.bits {
+                            v.push(("bits", Json::U64(u64::from(b))));
+                            v.push(("bit", Json::U64(p.bit % 8)));
+                        }
+                        obj(v)
+                    })
+                    .collect();
+                Ok(obj(vec![
+                    (
+                        "kind",
+                        Json::str(if rec.union { "union" } else { "struct" }),
+                    ),
+                    ("name", Json::str(lib.name(&t))),
+                    ("size", Json::U64(lay.size)),
+                    ("align", Json::U64(lay.align)),
+                    ("complete", Json::Bool(rec.complete)),
+                    ("fields", Json::Array(fields)),
+                ]))
+            }
+            Type::Enum(i) => {
+                let e = &lib.enums[*i];
+                let values = e
+                    .values
+                    .iter()
+                    .map(|(n, v)| {
+                        obj(vec![
+                            ("name", Json::str(n.clone())),
+                            ("value", Json::I64(*v)),
+                        ])
+                    })
+                    .collect();
+                Ok(obj(vec![
+                    ("kind", Json::str("enum")),
+                    ("name", Json::str(lib.name(&t))),
+                    ("size", Json::U64(lib.size_of(&t).unwrap_or(0))),
+                    ("values", Json::Array(values)),
+                ]))
+            }
+            _ => Err(format!("{name} isn't a structure, union or enum")),
+        }
+    }
+
+    /// `{"do":"type-edit","name":"struct conn","op":…}`: change one field of a
+    /// structure or one member of an enum, and declare it again. For
+    /// structures: `add` (type, field), `rename` (index, to), `retype`
+    /// (index, type), `remove` (index), `up` and `down` (index). For enums:
+    /// `add` (member, value), `rename` (index, to), `value` (index, value),
+    /// `remove` (index).
+    pub(super) fn type_edit(&mut self, r: &Json) -> Reply {
+        let name = text(r, "name").trim().to_string();
+        let c = {
+            let lib = &self.a.types.lib;
+            let t = lib.parse_type(&name)?;
+            match lib.resolve(&t) {
+                Type::Record(i) => record_c(lib, *i, r)?,
+                Type::Enum(i) => enum_c(lib, *i, r)?,
+                _ => return Err(format!("{name} isn't a structure, union or enum")),
+            }
+        };
+        // Try it on a copy first, so a mistake changes nothing.
+        let mut scratch = self.a.types.lib.clone();
+        if let Some(p) = scratch.declare(&c).problems.first() {
+            return Err(p.text.clone());
+        }
+        self.edit(|w| {
+            w.project.declare(&mut w.a, &c);
+            Ok(obj(vec![]))
+        })?;
+        self.type_info(&obj(vec![("name", Json::str(name))]))
+    }
+}
+
+fn index(r: &Json, len: usize) -> Result<usize, String> {
+    let i = r
+        .get("index")
+        .and_then(Json::as_u64)
+        .ok_or("which one? give an index")? as usize;
+    if i >= len {
+        return Err(format!("there is no member {i}"));
+    }
+    Ok(i)
+}
+
+fn new_name(r: &Json, key: &str) -> Result<String, String> {
+    let n = text(r, key).trim().to_string();
+    if !crate::project::valid_name(&n) {
+        return Err(format!("{n:?} can't be a name: use letters, digits and _"));
+    }
+    Ok(n)
+}
+
+/// A structure or union as C, with one edit made.
+fn record_c(lib: &Types, i: usize, r: &Json) -> Result<String, String> {
+    let rec = &lib.records[i];
+    let tag = rec
+        .name
+        .clone()
+        .ok_or("a structure without a tag is edited as C, with Declare types")?;
+    struct F {
+        name: Option<String>,
+        ty: Type,
+        bits: Option<u32>,
+        aligned: u32,
+        packed: bool,
+    }
+    let mut fields: Vec<F> = rec
+        .fields
+        .iter()
+        .map(|f| F {
+            name: f.name.clone(),
+            ty: f.ty.clone(),
+            bits: f.bits,
+            aligned: f.aligned,
+            packed: f.packed,
+        })
+        .collect();
+    if fields.iter().any(|f| f.name.is_none() && f.bits.is_none()) {
+        return Err(format!(
+            "{tag} has an anonymous member, so it is edited as C, with Declare types"
+        ));
+    }
+    let n = fields.len();
+    match text(r, "op") {
+        "add" => {
+            let ty = lib.parse_type(text(r, "type"))?;
+            let field = new_name(r, "field")?;
+            if fields.iter().any(|f| f.name.as_deref() == Some(&field)) {
+                return Err(format!("{tag} already has a field called {field}"));
+            }
+            let f = F {
+                name: Some(field),
+                ty,
+                bits: None,
+                aligned: 0,
+                packed: false,
+            };
+            match r.get("index").and_then(Json::as_u64) {
+                Some(k) if (k as usize) <= n => fields.insert(k as usize, f),
+                _ => fields.push(f),
+            }
+        }
+        "rename" => {
+            let k = index(r, n)?;
+            fields[k].name = Some(new_name(r, "to")?);
+        }
+        "retype" => {
+            let k = index(r, n)?;
+            fields[k].ty = lib.parse_type(text(r, "type"))?;
+        }
+        "remove" => {
+            let k = index(r, n)?;
+            if n == 1 {
+                return Err(format!("{tag} needs a field; remove the type instead"));
+            }
+            fields.remove(k);
+        }
+        "up" | "down" => {
+            let k = index(r, n)?;
+            let to = if text(r, "op") == "up" {
+                k.checked_sub(1)
+            } else {
+                Some(k + 1)
+            };
+            match to {
+                Some(j) if j < n => fields.swap(k, j),
+                _ => return Err("it can't move further".into()),
+            }
+        }
+        op => return Err(format!("{op:?} isn't an edit of a structure")),
+    }
+    let mut c = String::new();
+    if rec.pack != 0 {
+        c.push_str(&format!("#pragma pack(push, {})\n", rec.pack));
+    }
+    c.push_str(&format!(
+        "{} {tag} {{\n",
+        if rec.union { "union" } else { "struct" }
+    ));
+    for f in &fields {
+        c.push_str("    ");
+        c.push_str(&lib.declarator(&f.ty, f.name.as_deref().unwrap_or("")));
+        if let Some(b) = f.bits {
+            c.push_str(&format!(" : {b}"));
+        }
+        if f.aligned != 0 {
+            c.push_str(&format!(" __attribute__((aligned({})))", f.aligned));
+        }
+        if f.packed {
+            c.push_str(" __attribute__((packed))");
+        }
+        c.push_str(";\n");
+    }
+    c.push('}');
+    if rec.packed {
+        c.push_str(" __attribute__((packed))");
+    }
+    if rec.aligned != 0 {
+        c.push_str(&format!(" __attribute__((aligned({})))", rec.aligned));
+    }
+    c.push_str(";\n");
+    if rec.pack != 0 {
+        c.push_str("#pragma pack(pop)\n");
+    }
+    Ok(c)
+}
+
+/// An enum as C, with one edit made.
+fn enum_c(lib: &Types, i: usize, r: &Json) -> Result<String, String> {
+    let e = &lib.enums[i];
+    let tag = e
+        .name
+        .clone()
+        .ok_or("an enum without a tag is edited as C, with Declare types")?;
+    let mut values = e.values.clone();
+    let n = values.len();
+    let value = |r: &Json| -> Result<i64, String> {
+        let t = text(r, "value").trim();
+        let neg = t.starts_with('-');
+        let t = t.trim_start_matches('-');
+        let v = match t.strip_prefix("0x") {
+            Some(h) => i64::from_str_radix(h, 16),
+            None => t.parse(),
+        }
+        .map_err(|_| format!("{t:?} isn't a number"))?;
+        Ok(if neg { -v } else { v })
+    };
+    match text(r, "op") {
+        "add" => {
+            let m = new_name(r, "member")?;
+            if lib.constant(&m).is_some() {
+                return Err(format!("{m} is already a member of an enum"));
+            }
+            let v = if text(r, "value").trim().is_empty() {
+                values.last().map_or(0, |l| l.1 + 1)
+            } else {
+                value(r)?
+            };
+            values.push((m, v));
+        }
+        "rename" => {
+            let k = index(r, n)?;
+            values[k].0 = new_name(r, "to")?;
+        }
+        "value" => {
+            let k = index(r, n)?;
+            values[k].1 = value(r)?;
+        }
+        "remove" => {
+            let k = index(r, n)?;
+            if n == 1 {
+                return Err(format!("{tag} needs a member; remove the type instead"));
+            }
+            values.remove(k);
+        }
+        op => return Err(format!("{op:?} isn't an edit of an enum")),
+    }
+    let base = e
+        .base
+        .map(|p| format!(" : {}", p.spelling()))
+        .unwrap_or_default();
+    let body = values
+        .iter()
+        .map(|(m, v)| format!("    {m} = {v}"))
+        .collect::<Vec<_>>()
+        .join(",\n");
+    let packed = if e.packed {
+        " __attribute__((packed))"
+    } else {
+        ""
+    };
+    Ok(format!("enum {tag}{base} {{\n{body}\n}}{packed};\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::Workbench;
@@ -1168,5 +1598,183 @@ mod tests {
             );
             assert!(s(&e, "text").contains(has), "{what}: {e}");
         }
+    }
+
+    #[test]
+    fn operand_formats_strings_names_and_type_editing() {
+        let mut w = open();
+        let c = "enum state { IDLE, BUSY = 3, DONE };\n\
+                 struct hdr { int kind; int len; };\n\
+                 struct conn { int fd; enum state state; struct hdr hdr; char name[24]; long sent; struct conn *next; };";
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"declare","c":{}}}"#, Json::str(c)),
+        );
+        let f = s(&ask(&mut w, r#"{"do":"locate","q":"count_busy"}"#), "addr").to_string();
+        let listing = |w: &mut Workbench| -> Vec<(String, String)> {
+            let j = ask(w, &format!(r#"{{"do":"function","addr":"{f}"}}"#));
+            j.get("blocks")
+                .and_then(Json::as_array)
+                .unwrap()
+                .iter()
+                .flat_map(|b| b.get("insns").and_then(Json::as_array).unwrap().to_vec())
+                .map(|i| (s(&i, "a").to_string(), s(&i, "o").to_string()))
+                .collect()
+        };
+        let before = listing(&mut w);
+        let (cmp, _) = before
+            .iter()
+            .find(|(_, o)| o.ends_with(", 0x3"))
+            .unwrap_or_else(|| panic!("{before:?}"))
+            .clone();
+        let (next, _) = before
+            .iter()
+            .find(|(_, o)| o.contains("0x30]"))
+            .unwrap()
+            .clone();
+        // `c->state == BUSY`, and `c->next`.
+        let r = ask(
+            &mut w,
+            &format!(r#"{{"do":"operand","addr":"{cmp}","as":"enum:enum state"}}"#),
+        );
+        assert!(s(&r, "ops").ends_with(", BUSY"), "{r}");
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"operand","addr":"{next}","as":"offset:struct conn"}}"#),
+        );
+        let after = listing(&mut w);
+        let shown = |a: &str| after.iter().find(|(x, _)| x == a).unwrap().1.clone();
+        assert_eq!(shown(&cmp), "dword ptr [rdi + 0x4], BUSY");
+        assert_eq!(shown(&next), "rdi, qword ptr [rdi + conn.next]");
+        // Kept in the project, undone like any edit, and refused when wrong.
+        assert_eq!(w.project.formats.len(), 2);
+        assert!(
+            crate::project::Project::from_json(&w.project.to_json().to_string())
+                .unwrap()
+                .formats
+                .len()
+                == 2
+        );
+        ask(&mut w, r#"{"do":"edit-undo"}"#);
+        assert!(listing(&mut w).iter().any(|(_, o)| o.contains("0x30]")));
+        assert!(w
+            .call_text(&format!(
+                r#"{{"do":"operand","addr":"{cmp}","as":"enum:struct conn"}}"#
+            ))
+            .contains("isn't an enum"));
+        assert!(w
+            .call_text(&format!(r#"{{"do":"operand","addr":"{f}","as":"dec"}}"#))
+            .contains("no constant"));
+
+        // Structures and enums, field by field.
+        let t = ask(&mut w, r#"{"do":"type-info","name":"struct conn"}"#);
+        let fields = t.get("fields").and_then(Json::as_array).unwrap();
+        assert_eq!(s(&fields[5], "name"), "next");
+        assert_eq!(fields[5].get("offset").and_then(Json::as_u64), Some(0x30));
+        let t = ask(
+            &mut w,
+            r#"{"do":"type-edit","name":"struct conn","op":"add","type":"unsigned short","field":"port","index":1}"#,
+        );
+        let fields = t.get("fields").and_then(Json::as_array).unwrap();
+        assert_eq!(
+            (s(&fields[1], "name"), s(&fields[1], "type")),
+            ("port", "unsigned short")
+        );
+        assert_eq!(fields[2].get("offset").and_then(Json::as_u64), Some(8));
+        let t = ask(
+            &mut w,
+            r#"{"do":"type-edit","name":"struct conn","op":"rename","index":0,"to":"sock"}"#,
+        );
+        assert_eq!(
+            s(
+                &t.get("fields").and_then(Json::as_array).unwrap()[0],
+                "name"
+            ),
+            "sock"
+        );
+        ask(
+            &mut w,
+            r#"{"do":"type-edit","name":"struct conn","op":"remove","index":1}"#,
+        );
+        ask(
+            &mut w,
+            r#"{"do":"type-edit","name":"struct conn","op":"retype","index":4,"type":"unsigned long long"}"#,
+        );
+        let t = ask(&mut w, r#"{"do":"type-info","name":"struct conn"}"#);
+        assert_eq!(
+            s(
+                &t.get("fields").and_then(Json::as_array).unwrap()[4],
+                "type"
+            ),
+            "unsigned long long"
+        );
+        assert!(w
+            .call_text(r#"{"do":"type-edit","name":"struct conn","op":"retype","index":0,"type":"struct nowhere"}"#)
+            .contains("error"));
+        let e = ask(
+            &mut w,
+            r#"{"do":"type-edit","name":"enum state","op":"add","member":"GONE"}"#,
+        );
+        let values = e.get("values").and_then(Json::as_array).unwrap();
+        assert_eq!(
+            (
+                s(&values[3], "name"),
+                values[3].get("value").and_then(Json::as_u64)
+            ),
+            ("GONE", Some(5))
+        );
+        ask(
+            &mut w,
+            r#"{"do":"type-edit","name":"enum state","op":"value","index":3,"value":"0x10"}"#,
+        );
+        let e = ask(&mut w, r#"{"do":"type-info","name":"enum state"}"#);
+        assert_eq!(
+            e.get("values").and_then(Json::as_array).unwrap()[3]
+                .get("value")
+                .and_then(Json::as_u64),
+            Some(16)
+        );
+
+        // Names, and typed data.
+        let names = ask(&mut w, r#"{"do":"list","what":"names"}"#);
+        assert!(
+            rows(&names)
+                .iter()
+                .any(|r| s(r, "name") == "count_busy" && s(r, "kind") == "function"),
+            "{names}"
+        );
+        let g = s(&ask(&mut w, r#"{"do":"locate","q":"g_config"}"#), "addr").to_string();
+        ask(
+            &mut w,
+            &format!(r#"{{"do":"data","addr":"{g}","type":"int"}}"#),
+        );
+        let data = ask(&mut w, r#"{"do":"list","what":"data"}"#);
+        assert!(
+            rows(&data)
+                .iter()
+                .any(|r| s(r, "name") == "g_config" && s(r, "type") == "int"),
+            "{data}"
+        );
+    }
+
+    #[test]
+    fn making_strings() {
+        let bytes = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../repx-core/tests/fixtures/hello_x64.o"
+        ))
+        .unwrap();
+        let mut w = Workbench::open("hello_x64.o", &bytes, None).unwrap();
+        let strs = ask(&mut w, r#"{"do":"list","what":"strings"}"#);
+        let hello = rows(&strs)
+            .iter()
+            .find(|r| s(r, "name").contains("elf probe"))
+            .unwrap_or_else(|| panic!("{strs}"));
+        let (at, text) = (s(hello, "addr").to_string(), s(hello, "name").to_string());
+        let r = ask(&mut w, &format!(r#"{{"do":"make-string","addr":"{at}"}}"#));
+        assert_eq!(s(&r, "type"), format!("char [{}]", text.len() + 1), "{r}");
+        assert!(s(&r, "value").contains("elf probe"), "{r}");
+        let data = ask(&mut w, r#"{"do":"list","what":"data"}"#);
+        assert_eq!(rows(&data).len(), 1);
     }
 }

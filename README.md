@@ -134,7 +134,7 @@ add your own.
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
 | Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
 | Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
-| The graphical workspace | headless Chrome, driving every command through its menus and keys | 29 scenarios; no error in the page's console |
+| The graphical workspace | headless Chrome, driving every command through its menus and keys | 35 scenarios; no error in the page's console |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
 | WebAssembly decoder | V8, on 58 modules | all 66,639 functions |

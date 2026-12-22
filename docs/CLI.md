@@ -89,6 +89,23 @@ command's key be changed. **Help ▸ What repX can do** lists every feature, rea
 planned, with what it matches in those tools; [FEATURES.md](FEATURES.md) is the same
 list.
 
+Constants and data are shown and defined as IDA does, with the same keys in repX's
+keymap and IDA's:
+
+| Key | Action |
+|---|---|
+| `Q`, `H`, `B`, `R` | show the picked instruction's constant in hex, decimal, binary or as characters (**Edit ▸ Operand** also has signed and octal) |
+| `M`, `T` | show it as an enum's member, or a displacement as a structure's field (`[rdi + conn.next]`) |
+| `D` | define data at the picked byte: byte, then word, dword, qword |
+| `A`, `*`, `U` | a C string to its end, an array, undefine |
+
+Pick a byte in the Bytes view (or go to data from a list), then define it; typed data
+is marked in the bytes with its declaration. **View ▸ Lists ▸ Names** (`Shift F4`)
+lists everything named and **Defined data** everything typed. **View ▸ Panels ▸
+Structures** and **Enums** edit types field by field: add, rename, change type,
+move or remove a field, add or renumber a member, or make a new one. Each edit is
+declared again as C, refused if it wouldn't compile, and undone like any other.
+
 The workspace also has a control-flow graph, a map of the whole file, and patches:
 edit bytes, remove an instruction, or flip a conditional jump. **Save patched
 copy** writes a new file. `Ctrl K` finds functions, addresses and commands.

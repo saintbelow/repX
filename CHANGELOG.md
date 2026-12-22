@@ -27,6 +27,12 @@
   Windows and Linux, Edge or Chrome in app mode. `repx app --install` adds repX to
   Applications or the app menu, and each release has `repX.app` for both kinds of
   Mac. The app's icon is new, drawn from the repX mark.
+- Phase 1 begins. Constants shown as hex, decimal, signed, octal, binary,
+  characters, an enum's member or a structure's field (Q, H, B, R, M, T); data
+  defined as bytes to qwords, floats, doubles, pointers, strings, UTF-16 strings
+  and arrays, or undefined (D, A, *, U), and marked in the bytes; the Structures
+  and Enums panels edit types field by field; the Names and Defined data lists;
+  Data and Operands toolbars. The feature plan now aims at 10,000.
 - Every list item has a ⋯ menu, and right-click gives it too: open it in any view,
   go to where it's used, show its bytes, rename, comment, bookmark, type or copy.
   Preferences ▸ Workspace chooses what a plain click does.

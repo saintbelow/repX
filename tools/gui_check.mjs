@@ -433,6 +433,72 @@ scenario("catalog", async (p) => {
   await closeDialogs(p);
 });
 
+const STATE_TYPES = "enum state { IDLE, BUSY = 3, DONE };\nstruct hdr { int kind; int len; };\nstruct conn { int fd; enum state state; struct hdr hdr; char name[24]; long sent; struct conn *next; };";
+const listingRow = (text) => `[...document.querySelectorAll('#listing .row')].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+const menuSays = (p, t) => p.wait(`document.querySelector('.rx-menu:popover-open')?.innerText.includes(${JSON.stringify(t)})`);
+
+scenario("operands", async (p) => {
+  await p.js(`window.repxAsk({ do: "declare", c: ${JSON.stringify(STATE_TYPES)} })`);
+  await gotoFn(p, "count_busy");
+  // c->state == BUSY: the constant, shown each way.
+  await p.js(`${listingRow(", 0x3")}.click()`);
+  await p.press("H");
+  await p.wait(`!!${listingRow("+ 0x4], 3")}`);
+  await p.press("R");
+  await p.wait(`!!${listingRow("x03'")}`);
+  await p.press("M");
+  await menuSays(p, "enum state");
+  await p.click(".rx-menu:popover-open button", "enum state");
+  await p.wait(`!!${listingRow("BUSY")}`);
+  await p.command("opReset");
+  await p.wait(`!!${listingRow(", 0x3")}`);
+  // c->next: a displacement as a structure's field.
+  await p.js(`${listingRow("0x30]")}.click()`);
+  await p.press("T");
+  await menuSays(p, "struct conn");
+  await p.click(".rx-menu:popover-open button", "struct conn");
+  await p.wait(`!!${listingRow("conn.next")}`);
+  // In the right-click menu too, and on the toolbar.
+  assert(await p.js("!!document.querySelector('#toolbar [data-bar=operand]')"), "an operands toolbar");
+  await p.js(`(() => { const r = ${listingRow("conn.next")}, b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); })()`);
+  await menuSays(p, "Binary");
+  await closeDialogs(p);
+  await p.command("editUndo");
+  await p.wait(`!!${listingRow("0x30]")}`);
+});
+
+scenario("structures", async (p) => {
+  await p.command("p.structs");
+  const pane = "document.getElementById('pane-structs')";
+  await p.wait(`${pane}.innerText.includes('conn')`);
+  await p.js(`[...${pane}.querySelectorAll('summary')].find((x) => x.textContent.includes('conn')).click()`);
+  await p.wait(`${pane}.querySelector('.rec-table')?.innerText.includes('next')`);
+  // Add a field, then rename it, as IDA's structure window does.
+  await p.click("#pane-structs button", "Add a field");
+  await p.answer("unsigned short port");
+  await p.wait(`${pane}.querySelector('.rec-table')?.innerText.includes('port')`);
+  await p.js(`[...${pane}.querySelectorAll('.rec-table tr')].find((r) => r.textContent.includes('port')).querySelector('.more').click()`);
+  await menuSays(p, "Rename");
+  await p.click(".rx-menu:popover-open button", "Rename");
+  await p.answer("remote_port");
+  await p.wait(`${pane}.querySelector('.rec-table')?.innerText.includes('remote_port')`);
+  // A new structure.
+  await p.click("#pane-structs button", "New structure");
+  await p.answer("packet");
+  await p.wait(`${pane}.innerText.includes('packet') && ${pane}.innerText.includes('field_0')`);
+  // Enums: a member added.
+  await p.command("p.enums");
+  const en = "document.getElementById('pane-enums')";
+  await p.wait(`${en}.innerText.includes('state')`);
+  await p.js(`[...${en}.querySelectorAll('summary')].find((x) => x.textContent.includes('state')).click()`);
+  await p.wait(`${en}.querySelector('.rec-table')?.innerText.includes('BUSY')`);
+  await p.click("#pane-enums button", "Add a member");
+  await p.answer("GONE = 0x10");
+  await p.wait(`${en}.querySelector('.rec-table')?.innerText.includes('GONE')`);
+  const t = await p.js(`window.repxAsk({ do: "type-info", name: "enum state" })`);
+  assert(t.values.some((v) => v.name === "GONE" && v.value === 16), "GONE is 16");
+});
+
 scenario("items", async (p) => {
   // hello_x64.o has a string, used by main.
   await p.command("projectHome");
@@ -485,6 +551,44 @@ scenario("items", async (p) => {
   await sleep(400);
   const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
   assert(kept.ui?.clickData === "uses", "the choice is kept");
+});
+
+scenario("data", async (p) => {
+  // Still in hello_x64.o, from the items scenario.
+  await p.command("names");
+  const nameRow = (n) => `[...document.querySelectorAll('#list .row')].find((r) => r.querySelector('.n')?.textContent === ${JSON.stringify(n)})`;
+  await p.wait(`!!${nameRow("global_counter")} && !!${nameRow("main")}`);
+  await p.js(`${nameRow("global_counter")}.querySelector('.more').click()`);
+  await menuSays(p, "Show its bytes");
+  await p.click(".rx-menu:popover-open button", "Show its bytes");
+  await p.wait("document.getElementById('hex').offsetParent !== null");
+  const at = await p.js("window.repxAsk({ do: 'locate', q: 'global_counter' }).then((r) => r.addr)");
+  const typeOf = () => p.js(`window.repxAsk({ do: 'data', addr: '${at}' }).then((r) => r.type || '')`);
+  // D cycles byte, word, dword, qword; U undefines; * makes an array.
+  await p.press("D");
+  await p.wait(`window.repxAsk({ do: 'data', addr: '${at}' }).then((r) => r.type === 'unsigned char')`);
+  await p.press("D");
+  await p.wait(`window.repxAsk({ do: 'data', addr: '${at}' }).then((r) => r.type === 'unsigned short')`);
+  await p.wait("!!document.querySelector('#hex .typed.first')");
+  await p.press("U");
+  await p.wait(`window.repxAsk({ do: 'data', addr: '${at}' }).then((r) => !r.type)`);
+  await p.press("*");
+  await p.answer("4");
+  assert((await typeOf()) === "unsigned char [4]", "an array of four bytes");
+  // Defined data lists it, with its type.
+  await p.command("dataList");
+  await p.wait(`${nameRow("global_counter")}?.textContent.includes("unsigned char [4]")`);
+  // A string: A, and right-click in the bytes has the data commands.
+  const str = await p.js("window.repxAsk({ do: 'list', what: 'strings' }).then((r) => r.rows[0].addr)");
+  await p.command("strs");
+  await p.js(`[...document.querySelectorAll('#list .row')][0].querySelector('.more').click()`);
+  await menuSays(p, "Show its bytes");
+  await p.click(".rx-menu:popover-open button", "Show its bytes");
+  await p.press("A");
+  await p.wait(`window.repxAsk({ do: 'data', addr: '${str}' }).then((r) => (r.type || '').startsWith('char ['))`);
+  await p.js("(() => { const r = document.querySelector('#hex .row'), b = r.getBoundingClientRect(); r.querySelector('[data-k]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: b.x + 90, clientY: b.y + 5 })); })()");
+  await menuSays(p, "Undefine");
+  await closeDialogs(p);
 });
 
 scenario("quit.ask", async (p) => {

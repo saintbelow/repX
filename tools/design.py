@@ -177,7 +177,7 @@ def rust(t):
 # ---- the feature catalog ----
 
 # What each area aims for; docs/FEATURES.md shows progress against it.
-TARGETS = {"commands": 900, "windows": 350, "formats": 500, "cpus": 400, "analysis": 300, "decompiler": 250, "debugger": 350, "types": 200, "scripting": 500, "interop": 120, "search": 140, "ui": 200, "repx": 150}
+TARGETS = {"commands": 1800, "windows": 700, "formats": 1200, "cpus": 1700, "analysis": 700, "decompiler": 500, "debugger": 900, "types": 600, "scripting": 800, "interop": 250, "search": 250, "ui": 300, "repx": 300}
 AREA_NAMES = {"commands": "Commands and actions", "windows": "Windows, columns and filters", "formats": "Formats and structures", "cpus": "CPUs and instruction sets", "analysis": "Analysis", "decompiler": "Decompiler", "debugger": "Debugger", "types": "Types and data", "scripting": "Scripting", "interop": "Import and export", "search": "Search and diff", "ui": "Interface", "repx": "repX's own"}
 MENUS = ["repX", "File", "Edit", "Jump", "Search", "View", "Debug", "Help", "Analysis", "Tools"]
 # A badge is drawn small in the corner of an icon: "function.plus".
@@ -269,6 +269,11 @@ def catalog(icon_names):
           "Every feature here is either ready, which means a test in this repository proves it,",
           "or planned for a numbered phase. `tools/design.py --check` fails if a ready feature's",
           "test doesn't exist. Planned areas are listed in full when their phase begins.", "",
+          "A feature is one thing an analyst can do or rely on that can be tested on its own:",
+          "a command, a window or a column of one, a structure of a file format read, an",
+          "instruction family decoded and checked against LLVM, an analysis, a decompiler",
+          "construct, a debugger action, a call in the scripting API. The target of 10,000 is",
+          "what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.", "",
           f"**{total_ready:,} ready, {total_planned:,} planned so far, toward {total_target:,}.**", "",
           "| Area | Ready | Planned so far | Target |", "|---|---:|---:|---:|"]
     for a in TARGETS:

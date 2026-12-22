@@ -4,10 +4,6 @@
 #   phase | menu | name | what it mirrors
 
 1 | Edit | Make code | IDA Edit ▸ Code (C); Ghidra Disassemble (D)
-1 | Edit | Make data | IDA Edit ▸ Data (D); Ghidra Data ▸ byte/word/dword
-1 | Edit | Make string | IDA Edit ▸ Strings ▸ String (A)
-1 | Edit | Make array | IDA Edit ▸ Array (*); Ghidra Create Array ([)
-1 | Edit | Undefine | IDA Edit ▸ Undefine (U); Ghidra Clear Code Bytes (C)
 1 | Edit | Make alignment directive | IDA Edit ▸ Other ▸ Create alignment directive
 1 | Edit | Repeatable comment | IDA Edit ▸ Comments ▸ Enter repeatable comment
 1 | Edit | Comment before | IDA Edit ▸ Comments ▸ Enter anterior lines; Ghidra Set Pre Comment
@@ -21,29 +17,14 @@
 1 | Edit | Change stack pointer delta | IDA Edit ▸ Functions ▸ Change stack pointer (Alt K)
 1 | Edit | Stack variables | IDA Edit ▸ Functions ▸ Stack variables (Ctrl K)
 1 | Edit | Rename register | IDA Edit ▸ Functions ▸ Rename register (V)
-1 | Edit/Operand type | Hexadecimal | IDA Q
-1 | Edit/Operand type | Decimal | IDA H
-1 | Edit/Operand type | Octal | IDA
-1 | Edit/Operand type | Binary | IDA B
-1 | Edit/Operand type | Character | IDA R
-1 | Edit/Operand type | Enum member | IDA M
 1 | Edit/Operand type | Offset | IDA O
 1 | Edit/Operand type | Stack variable | IDA K
-1 | Edit/Operand type | Structure offset | IDA T
 1 | Edit/Operand type | Negate | IDA _
 1 | Edit/Operand type | Bitwise not | IDA ~
 1 | Edit/Operand type | Manual operand | IDA Alt F1
 1 | Edit/Operand type | Set equate | Ghidra Set Equate (E)
-1 | Edit/Structs | Structures window | IDA Shift F9; Ghidra Data Type Manager
-1 | Edit/Structs | Add structure | IDA Structures ▸ Add (Ins)
-1 | Edit/Structs | Add member | IDA Structures ▸ Data (D)
-1 | Edit/Structs | Delete member | IDA Structures ▸ Undefine (U)
-1 | Edit/Structs | Expand and collapse structure | IDA Structures ▸ Unhide (Ctrl +)
 1 | Edit/Structs | Create structure from selection | IDA Edit ▸ Structs ▸ Create struct from selection
 1 | Edit/Structs | Apply structure to data | IDA Alt Q
-1 | Edit/Enums | Enums window | IDA Shift F10
-1 | Edit/Enums | Add enum | IDA Enums ▸ Add
-1 | Edit/Enums | Add enum member | IDA Enums ▸ Add member (N)
 1 | Edit/Enums | Bit-field enums | IDA Enums ▸ Bitfield
 1 | Edit | Hide and unhide | IDA View ▸ Hide (Ctrl Numpad-)
 1 | Edit | Collapse a block of pseudo-C | IDA Pseudocode ▸ Collapse item

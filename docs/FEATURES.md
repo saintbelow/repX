@@ -6,24 +6,30 @@ Every feature here is either ready, which means a test in this repository proves
 or planned for a numbered phase. `tools/design.py --check` fails if a ready feature's
 test doesn't exist. Planned areas are listed in full when their phase begins.
 
-**297 ready, 405 planned so far, toward 4,360.**
+A feature is one thing an analyst can do or rely on that can be tested on its own:
+a command, a window or a column of one, a structure of a file format read, an
+instruction family decoded and checked against LLVM, an analysis, a decompiler
+construct, a debugger action, a call in the scripting API. The target of 10,000 is
+what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
+
+**342 ready, 386 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 135 | 208 | 900 |
-| Windows, columns and filters | 30 | 20 | 350 |
-| Formats and structures | 34 | 61 | 500 |
-| CPUs and instruction sets | 5 | 16 | 400 |
-| Analysis | 27 | 19 | 300 |
-| Decompiler | 5 | 13 | 250 |
-| Debugger | 7 | 28 | 350 |
-| Types and data | 14 | 19 | 200 |
-| Scripting | 0 | 3 | 500 |
-| Import and export | 6 | 5 | 120 |
-| Search and diff | 3 | 3 | 140 |
-| Interface | 28 | 5 | 200 |
-| repX's own | 3 | 5 | 150 |
-| **All** | **297** | **405** | **4,360** |
+| Commands and actions | 160 | 189 | 1800 |
+| Windows, columns and filters | 35 | 20 | 700 |
+| Formats and structures | 34 | 61 | 1200 |
+| CPUs and instruction sets | 5 | 16 | 1700 |
+| Analysis | 27 | 19 | 700 |
+| Decompiler | 5 | 13 | 500 |
+| Debugger | 7 | 28 | 900 |
+| Types and data | 29 | 19 | 600 |
+| Scripting | 0 | 3 | 800 |
+| Import and export | 6 | 5 | 250 |
+| Search and diff | 3 | 3 | 250 |
+| Interface | 28 | 5 | 300 |
+| repX's own | 3 | 5 | 300 |
+| **All** | **342** | **386** | **10,000** |
 
 ## Commands and actions
 
@@ -69,6 +75,27 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Edit ▸ Comment… | ready | IDA Edit ▸ Comments ▸ Enter comment; Ghidra Comments ▸ Set EOL Comment; x64dbg Comment |
 | Edit ▸ Bookmark… | ready | IDA Jump ▸ Mark position; Ghidra Bookmarks; x64dbg Bookmark |
 | Edit ▸ Make a function here | ready | IDA Edit ▸ Functions ▸ Create function; Ghidra Function ▸ Create Function |
+| Edit ▸ Operand ▸ Hexadecimal | ready | IDA Operand type ▸ Number ▸ Hexadecimal; Ghidra Convert ▸ Unsigned Hex |
+| Edit ▸ Operand ▸ Decimal | ready | IDA Operand type ▸ Number ▸ Decimal; Ghidra Convert ▸ Unsigned Decimal |
+| Edit ▸ Operand ▸ Signed decimal | ready | IDA Change sign; Ghidra Convert ▸ Signed Decimal |
+| Edit ▸ Operand ▸ Octal | ready | IDA Operand type ▸ Number ▸ Octal; Ghidra Convert ▸ Unsigned Octal |
+| Edit ▸ Operand ▸ Binary | ready | IDA Operand type ▸ Number ▸ Binary; Ghidra Convert ▸ Unsigned Binary |
+| Edit ▸ Operand ▸ Character | ready | IDA Operand type ▸ Character; Ghidra Convert ▸ Char |
+| Edit ▸ Operand ▸ Enum member… | ready | IDA Operand type ▸ Enum member; Ghidra Set Equate |
+| Edit ▸ Operand ▸ Structure offset… | ready | IDA Operand type ▸ Offset ▸ Struct offset; Ghidra Set Structure Field |
+| Edit ▸ Operand ▸ As found | ready | IDA Operand type ▸ Default |
+| Edit ▸ Data ▸ Data: byte, word, dword, qword | ready | IDA Edit ▸ Data (D); Ghidra Cycle ▸ byte, word, dword, qword |
+| Edit ▸ Data ▸ Byte | ready | IDA db; Ghidra Data ▸ byte |
+| Edit ▸ Data ▸ Word (2 bytes) | ready | IDA dw; Ghidra Data ▸ word |
+| Edit ▸ Data ▸ Dword (4 bytes) | ready | IDA dd; Ghidra Data ▸ dword |
+| Edit ▸ Data ▸ Qword (8 bytes) | ready | IDA dq; Ghidra Data ▸ qword |
+| Edit ▸ Data ▸ Float | ready | IDA Edit ▸ Data ▸ float; Ghidra Data ▸ float |
+| Edit ▸ Data ▸ Double | ready | IDA Edit ▸ Data ▸ double; Ghidra Data ▸ double |
+| Edit ▸ Data ▸ Pointer | ready | IDA Offset (O); Ghidra Data ▸ pointer |
+| Edit ▸ Data ▸ String | ready | IDA Edit ▸ Strings ▸ C (A); Ghidra Data ▸ string |
+| Edit ▸ Data ▸ UTF-16 string | ready | IDA Edit ▸ Strings ▸ Unicode; Ghidra Data ▸ unicode |
+| Edit ▸ Data ▸ Array… | ready | IDA Edit ▸ Array (*); Ghidra Create Array ([) |
+| Edit ▸ Data ▸ Undefine | ready | IDA Edit ▸ Undefine (U); Ghidra Clear Code Bytes (C) |
 | Edit ▸ Set the type of data here… | ready | IDA Edit ▸ Struct var; Ghidra Data ▸ Choose Data Type |
 | Edit ▸ Declare types… | ready | IDA View ▸ Open subviews ▸ Local types; Ghidra Data Type Manager ▸ Parse C Source |
 | Edit ▸ Patch ▸ Edit bytes… | ready | IDA Edit ▸ Patch program ▸ Change byte; x64dbg Binary ▸ Edit |
@@ -116,6 +143,8 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | View ▸ Panels ▸ Bytes | ready |  |
 | View ▸ Panels ▸ Details | ready |  |
 | View ▸ Panels ▸ Types | ready | IDA Local types; Ghidra Data Type Manager |
+| View ▸ Panels ▸ Structures | ready | IDA Structures window; Ghidra Structure Editor |
+| View ▸ Panels ▸ Enums | ready | IDA Enums window; Ghidra Enum Editor |
 | View ▸ Panels ▸ Calls | ready |  |
 | View ▸ Panels ▸ Found | ready |  |
 | View ▸ Panels ▸ Findings | ready |  |
@@ -134,7 +163,9 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | View ▸ Lists ▸ Imports | ready | IDA Imports |
 | View ▸ Lists ▸ Exports | ready | IDA Exports |
 | View ▸ Lists ▸ Sections | ready | IDA Segments; Ghidra Memory Map |
-| View ▸ Lists ▸ Symbols | ready | IDA Names; Ghidra Symbol Table |
+| View ▸ Lists ▸ Symbols | ready | Ghidra Symbol Table |
+| View ▸ Lists ▸ Names | ready | IDA Names window; Ghidra Symbol Table |
+| View ▸ Lists ▸ Defined data | ready | Ghidra Defined Data; IDA data items in Names |
 | View ▸ Lists ▸ Bookmarks | ready | Ghidra Bookmarks; x64dbg Bookmarks |
 | View ▸ Lists ▸ Comments | ready | Ghidra Comments; x64dbg Comments |
 | View ▸ Lists ▸ Files in the project | ready |  |
@@ -165,10 +196,6 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Help ▸ Keyboard shortcuts | ready |  |
 | Help ▸ About repX | ready |  |
 | Edit ▸ Make code | phase 1 | IDA Edit ▸ Code (C); Ghidra Disassemble (D) |
-| Edit ▸ Make data | phase 1 | IDA Edit ▸ Data (D); Ghidra Data ▸ byte/word/dword |
-| Edit ▸ Make string | phase 1 | IDA Edit ▸ Strings ▸ String (A) |
-| Edit ▸ Make array | phase 1 | IDA Edit ▸ Array (*); Ghidra Create Array ([) |
-| Edit ▸ Undefine | phase 1 | IDA Edit ▸ Undefine (U); Ghidra Clear Code Bytes (C) |
 | Edit ▸ Make alignment directive | phase 1 | IDA Edit ▸ Other ▸ Create alignment directive |
 | Edit ▸ Repeatable comment | phase 1 | IDA Edit ▸ Comments ▸ Enter repeatable comment |
 | Edit ▸ Comment before | phase 1 | IDA Edit ▸ Comments ▸ Enter anterior lines; Ghidra Set Pre Comment |
@@ -182,29 +209,14 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Edit ▸ Change stack pointer delta | phase 1 | IDA Edit ▸ Functions ▸ Change stack pointer (Alt K) |
 | Edit ▸ Stack variables | phase 1 | IDA Edit ▸ Functions ▸ Stack variables (Ctrl K) |
 | Edit ▸ Rename register | phase 1 | IDA Edit ▸ Functions ▸ Rename register (V) |
-| Edit/Operand type ▸ Hexadecimal | phase 1 | IDA Q |
-| Edit/Operand type ▸ Decimal | phase 1 | IDA H |
-| Edit/Operand type ▸ Octal | phase 1 | IDA |
-| Edit/Operand type ▸ Binary | phase 1 | IDA B |
-| Edit/Operand type ▸ Character | phase 1 | IDA R |
-| Edit/Operand type ▸ Enum member | phase 1 | IDA M |
 | Edit/Operand type ▸ Offset | phase 1 | IDA O |
 | Edit/Operand type ▸ Stack variable | phase 1 | IDA K |
-| Edit/Operand type ▸ Structure offset | phase 1 | IDA T |
 | Edit/Operand type ▸ Negate | phase 1 | IDA _ |
 | Edit/Operand type ▸ Bitwise not | phase 1 | IDA ~ |
 | Edit/Operand type ▸ Manual operand | phase 1 | IDA Alt F1 |
 | Edit/Operand type ▸ Set equate | phase 1 | Ghidra Set Equate (E) |
-| Edit/Structs ▸ Structures window | phase 1 | IDA Shift F9; Ghidra Data Type Manager |
-| Edit/Structs ▸ Add structure | phase 1 | IDA Structures ▸ Add (Ins) |
-| Edit/Structs ▸ Add member | phase 1 | IDA Structures ▸ Data (D) |
-| Edit/Structs ▸ Delete member | phase 1 | IDA Structures ▸ Undefine (U) |
-| Edit/Structs ▸ Expand and collapse structure | phase 1 | IDA Structures ▸ Unhide (Ctrl +) |
 | Edit/Structs ▸ Create structure from selection | phase 1 | IDA Edit ▸ Structs ▸ Create struct from selection |
 | Edit/Structs ▸ Apply structure to data | phase 1 | IDA Alt Q |
-| Edit/Enums ▸ Enums window | phase 1 | IDA Shift F10 |
-| Edit/Enums ▸ Add enum | phase 1 | IDA Enums ▸ Add |
-| Edit/Enums ▸ Add enum member | phase 1 | IDA Enums ▸ Add member (N) |
 | Edit/Enums ▸ Bit-field enums | phase 1 | IDA Enums ▸ Bitfield |
 | Edit ▸ Hide and unhide | phase 1 | IDA View ▸ Hide (Ctrl Numpad-) |
 | Edit ▸ Collapse a block of pseudo-C | phase 1 | IDA Pseudocode ▸ Collapse item |
@@ -407,6 +419,11 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Comments list | ready | Ghidra Comments |
 | Project files list | ready |  |
 | Lists filter as you type | ready | IDA quick filter |
+| Names: everything named, with its kind | ready | IDA Names |
+| Defined data, with type and value | ready | Ghidra Defined Data |
+| Structures | ready | IDA Structures |
+| Enums | ready | IDA Enums |
+| Right-click menu in the bytes | ready |  |
 | Patched bytes window | phase 1 | IDA Patched bytes; x64dbg Patches |
 | Structures window | phase 1 | IDA Structures |
 | Enums window | phase 1 | IDA Enums |
@@ -686,6 +703,21 @@ test doesn't exist. Planned areas are listed in full when their phase begins.
 | Target macros for #if | ready |  |
 | Types kept in the project | ready |  |
 | Signatures, variables and globals by request | ready |  |
+| A constant shown as hex, decimal, signed, octal, binary or characters | ready | IDA Operand type; Ghidra Convert |
+| A constant shown as an enum's member, or as the flags that make it up | ready | IDA M; Ghidra Set Equate |
+| A displacement shown as a structure's field, nested and in arrays | ready | IDA T |
+| How each constant is shown is kept in the project, and undone like any edit | ready |  |
+| Data defined as bytes, words, dwords, qwords, floats, doubles or pointers | ready | IDA D; Ghidra Data |
+| A C string or UTF-16 string made from where it ends | ready | IDA A |
+| Arrays of any type | ready | IDA * |
+| Undefine data | ready | IDA U |
+| Typed data marked in the bytes, with its declaration | ready |  |
+| Any byte picked in the bytes, for data to start there | ready |  |
+| Structure fields: add, rename, change type, move, remove | ready | IDA Structures; Ghidra Structure Editor |
+| Enum members: add, rename, change value, remove | ready | IDA Enums; Ghidra Enum Editor |
+| New structures and enums from the panels | ready |  |
+| Structure layouts: offset, size and type of every field, bit-fields too | ready |  |
+| An edit that wouldn't compile is refused and changes nothing | ready |  |
 | Structure editor | phase 1 | IDA Structures; Ghidra Structure Editor |
 | Enum editor | phase 1 | IDA Enums |
 | Built-in type libraries: C library | phase 1 | IDA til files |

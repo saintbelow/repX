@@ -389,3 +389,25 @@ repx | Decrypt strings by emulating the decoder | phase 6 |
 repx | Solve for the input that takes a branch | phase 6 |
 repx | Fuzz one function in the emulator | phase 6 |
 repx | Coverage colouring of graph and pseudo-C | phase 6 |
+
+# Phase 1: data, operands, structures and enums.
+types | A constant shown as hex, decimal, signed, octal, binary or characters | test:a_constant_is_shown_each_way | IDA Operand type; Ghidra Convert
+types | A constant shown as an enum's member, or as the flags that make it up | test:operand_formats_strings_names_and_type_editing | IDA M; Ghidra Set Equate
+types | A displacement shown as a structure's field, nested and in arrays | test:a_constant_is_shown_each_way | IDA T
+types | How each constant is shown is kept in the project, and undone like any edit | test:operand_formats_strings_names_and_type_editing |
+types | Data defined as bytes, words, dwords, qwords, floats, doubles or pointers | gui:data | IDA D; Ghidra Data
+types | A C string or UTF-16 string made from where it ends | test:making_strings | IDA A
+types | Arrays of any type | gui:data | IDA *
+types | Undefine data | gui:data | IDA U
+types | Typed data marked in the bytes, with its declaration | gui:data |
+types | Any byte picked in the bytes, for data to start there | gui:data |
+types | Structure fields: add, rename, change type, move, remove | test:operand_formats_strings_names_and_type_editing | IDA Structures; Ghidra Structure Editor
+types | Enum members: add, rename, change value, remove | test:operand_formats_strings_names_and_type_editing | IDA Enums; Ghidra Enum Editor
+types | New structures and enums from the panels | gui:structures |
+types | Structure layouts: offset, size and type of every field, bit-fields too | test:operand_formats_strings_names_and_type_editing |
+types | An edit that wouldn't compile is refused and changes nothing | test:operand_formats_strings_names_and_type_editing |
+windows | Names: everything named, with its kind | gui:data | IDA Names
+windows | Defined data, with type and value | gui:data | Ghidra Defined Data
+windows | Structures | gui:structures | IDA Structures
+windows | Enums | gui:structures | IDA Enums
+windows | Right-click menu in the bytes | gui:data |

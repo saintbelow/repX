@@ -30,6 +30,9 @@ pub struct Project {
     pub bookmarks: BTreeMap<u64, String>,
     /// Functions the analyst said start here.
     pub entries: BTreeSet<u64>,
+    /// Instruction address -> how its constant is shown: hex, dec, signed,
+    /// oct, bin, char, `enum:T` or `offset:T` (see [`crate::operand`]).
+    pub formats: BTreeMap<u64, String>,
 }
 
 /// A variable's given name and type; empty means unchanged.
@@ -120,6 +123,11 @@ impl Project {
             locals,
             data: map("data"),
             bookmarks: map("bookmarks"),
+            formats: {
+                let mut f = map("formats");
+                f.retain(|_, h| crate::operand::known(h));
+                f
+            },
             entries: j
                 .get("functions")
                 .and_then(Json::as_array)
@@ -165,6 +173,7 @@ impl Project {
             ("locals".into(), locals),
             ("data".into(), map(&self.data)),
             ("bookmarks".into(), map(&self.bookmarks)),
+            ("formats".into(), map(&self.formats)),
             (
                 "functions".into(),
                 Json::Array(

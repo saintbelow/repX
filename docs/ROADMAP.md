@@ -23,12 +23,17 @@ Ordered by what helps most. Checked items are in the current code.
 ## Phases
 
 [FEATURES.md](FEATURES.md) lists every feature by phase, and counts what is ready
-against a target of 4,360. A feature counts as ready only when a test proves it.
+against a target of 10,000. A feature counts as ready only when a test proves it.
 
 - [x] Phase 0: docked panels, toolbars, keymaps of IDA, Ghidra and x64dbg,
   Preferences, projects of several files, undo for every edit
-- [ ] Phase 1: the analysis interface: structures, enums, operand display, make
-  code, data, string and array, more windows
+- [ ] Phase 1: the analysis interface. Done: operand display (hex, decimal, signed,
+  octal, binary, character, enum member, structure field), data (byte to qword,
+  float, double, pointer, string, UTF-16, array, undefine), the Structures and
+  Enums editors, and the Names and Defined data windows. Next: make code, delete
+  and edit functions, repeatable and block comments, stack variables, patched
+  bytes window, colours, and the pseudo-C actions (split, map and retype
+  variables)
 - [ ] Phase 2: the debugger as far as x64dbg goes
 - [ ] Phase 3: more formats and CPUs
 - [ ] Phase 4: analyzers: library signatures, RTTI, exception data, language
