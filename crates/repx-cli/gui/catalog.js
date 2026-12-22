@@ -2642,6 +2642,24 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Intel 8051 (8051:BE:16:default)",
+"test": "sleigh_8051_opcode_map",
+"m": "IDA 8051; Ghidra 8051"
+},
+{
+"area": "cpus",
+"name": "Dallas 80390 in flat mode (80390:BE:24:default)",
+"test": "sleigh_80390_flat_mode",
+"m": "Ghidra 8051"
+},
+{
+"area": "cpus",
+"name": "Intel 80251 binary mode, 8051 set (80251:BE:24:default)",
+"test": "sleigh_80251_binary_mode",
+"m": "Ghidra 8051"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
@@ -2667,12 +2685,6 @@ export const FEATURES = [
 {
 "area": "cpus",
 "name": "AArch64 SME",
-"phase": 2,
-"m": ""
-},
-{
-"area": "cpus",
-"name": "8051",
 "phase": 2,
 "m": ""
 },

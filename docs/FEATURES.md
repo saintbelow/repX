@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**378 ready, 397 planned so far, toward 10,000.**
+**381 ready, 396 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 41 | 7 | 1700 |
+| CPUs and instruction sets | 44 | 6 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **378** | **397** | **10,000** |
+| **All** | **381** | **396** | **10,000** |
 
 ## Commands and actions
 
@@ -610,12 +610,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | eBPF big-endian (eBPF:BE:64:default) | ready | IDA eBPF; Ghidra eBPF |
 | LoongArch32 (Loongarch:LE:32:ilp32d) | ready | Ghidra Loongarch |
 | LoongArch64 (Loongarch:LE:64:lp64d) | ready | IDA LoongArch; Ghidra Loongarch |
+| Intel 8051 (8051:BE:16:default) | ready | IDA 8051; Ghidra 8051 |
+| Dallas 80390 in flat mode (80390:BE:24:default) | ready | Ghidra 8051 |
+| Intel 80251 binary mode, 8051 set (80251:BE:24:default) | ready | Ghidra 8051 |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
-| 8051 | phase 2 |  |
 | Xtensa | phase 2 |  |
 
 ## Analysis

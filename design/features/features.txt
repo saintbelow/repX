@@ -201,12 +201,14 @@ cpus | eBPF little-endian (eBPF:LE:64:default) | test:sleigh_ebpf_le | IDA eBPF;
 cpus | eBPF big-endian (eBPF:BE:64:default) | test:sleigh_ebpf_be | IDA eBPF; Ghidra eBPF
 cpus | LoongArch32 (Loongarch:LE:32:ilp32d) | test:sleigh_loongarch32 | Ghidra Loongarch
 cpus | LoongArch64 (Loongarch:LE:64:lp64d) | test:sleigh_loongarch64 | IDA LoongArch; Ghidra Loongarch
+cpus | Intel 8051 (8051:BE:16:default) | test:sleigh_8051_opcode_map | IDA 8051; Ghidra 8051
+cpus | Dallas 80390 in flat mode (80390:BE:24:default) | test:sleigh_80390_flat_mode | Ghidra 8051
+cpus | Intel 80251 binary mode, 8051 set (80251:BE:24:default) | test:sleigh_80251_binary_mode | Ghidra 8051
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |
 cpus | AArch64 SVE and SVE2 | phase 2 |
 cpus | AArch64 SME | phase 2 |
-cpus | 8051 | phase 2 |
 cpus | Xtensa | phase 2 |
 
 # ---- analysis ----
