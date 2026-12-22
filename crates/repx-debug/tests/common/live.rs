@@ -39,6 +39,10 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
             .collect()
     };
     let check = |ok: bool, what: String| if ok { Ok(()) } else { Err(what) };
+    let ok = |done: &mut Vec<String>, what: String| {
+        eprintln!("ok    {what}");
+        done.push(what);
+    };
     let mut done = Vec::new();
     let arm = a.image.arch() == repx_core::Arch::AArch64;
     let arg0 = if arm { "x0" } else { "rdi" };
@@ -47,7 +51,10 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
     let env = [("REPX_CHECK".to_string(), "from-repx".to_string())];
     let mut s = Session::launch_with(&a, exe, &["features".into()], &env, true)?;
     check(s.status == Status::Stopped, format!("launch: {}", s.reason))?;
-    done.push("launched with arguments and an environment variable".into());
+    ok(
+        &mut done,
+        "launched with arguments and an environment variable".into(),
+    );
 
     // The memory map shows the program and a stack.
     let map = rows(&ask(&mut s, r#"{"act":"memmap"}"#)?);
@@ -68,7 +75,7 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         map.iter().any(|r| field(r, "perms").starts_with("rw")),
         "no writable region in the map".into(),
     )?;
-    done.push(format!("memory map: {} regions", map.len()));
+    ok(&mut done, format!("memory map: {} regions", map.len()));
 
     // A conditional breakpoint with log text pauses on the third hit.
     let tick = find("tick")?;
@@ -101,7 +108,10 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         format!("the program's environment: {env_seen}"),
     )?;
     check(s.points()[0].hits == 3, "hit count".into())?;
-    done.push("conditional breakpoint with log text paused on hit 3".into());
+    ok(
+        &mut done,
+        "conditional breakpoint with log text paused on hit 3".into(),
+    );
 
     // Disabled, it doesn't stop; a hardware breakpoint does.
     ask(&mut s, r#"{"act":"points-enable","on":false}"#)?;
@@ -117,7 +127,7 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
     )?;
     check(s.eval(arg0)? == 4, "the fourth call".into())?;
     ask(&mut s, r#"{"act":"points-clear"}"#)?;
-    done.push("hardware execute breakpoint".into());
+    ok(&mut done, "hardware execute breakpoint".into());
 
     // A watchpoint on the counter stops when it is written.
     let counter = s.eval("counter").or_else(|_| s.eval("_counter"))?;
@@ -137,7 +147,7 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         .or_else(|_| s.eval("dword [_counter]"))?;
     check(n == 10 || n == 6, format!("the counter at tick(4): {n}"))?;
     ask(&mut s, r#"{"act":"points-clear"}"#)?;
-    done.push("write watchpoint".into());
+    ok(&mut done, "write watchpoint".into());
 
     // SIGUSR1 stops, and is passed on, so the program's handler runs.
     s.go()?;
@@ -146,7 +156,7 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         s.reason.contains("SIGUSR1"),
         format!("signal stop: {}", s.reason),
     )?;
-    done.push("stopped on SIGUSR1".into());
+    ok(&mut done, "stopped on SIGUSR1".into());
 
     // In the worker thread: the threads are listed, and can be switched.
     let in_thread = find("in_thread")?;
@@ -177,7 +187,10 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
     check(s.pc() != in_thread, "the other thread is elsewhere".into())?;
     ask(&mut s, &format!(r#"{{"act":"thread","id":{me_}}}"#))?;
     check(s.pc() == in_thread, "back in the worker".into())?;
-    done.push(format!("{} threads listed and switched", threads.len()));
+    ok(
+        &mut done,
+        format!("{} threads listed and switched", threads.len()),
+    );
 
     // Handles: the program opened /dev/null.
     let h = rows(&ask(&mut s, r#"{"act":"handles"}"#)?);
@@ -185,18 +198,29 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         h.iter().any(|h| field(h, "name") == "/dev/null"),
         format!("handles: {h:?}"),
     )?;
-    done.push(format!("{} handles", h.len()));
+    ok(&mut done, format!("{} handles", h.len()));
 
-    // Snapshot, step, and the difference shows.
-    ask(&mut s, r#"{"act":"snapshot"}"#)?;
-    s.step()?;
-    let d = ask(&mut s, r#"{"act":"snapshot-diff"}"#)?;
-    let regs = d
-        .get("registers")
-        .and_then(Json::as_array)
-        .map_or(0, <[Json]>::len);
-    check(regs > 0, format!("snapshot difference: {d}"))?;
-    done.push("snapshot and difference".into());
+    // Symbols from a library's file: libc on Linux; on macOS the program's
+    // own, as system libraries are only in the shared cache there.
+    let mods = rows(&ask(&mut s, r#"{"act":"modules"}"#)?);
+    let lib = mods
+        .iter()
+        .map(|m| field(m, "path"))
+        .find(|p| {
+            if cfg!(target_os = "linux") {
+                p.contains("libc.so")
+            } else {
+                p.ends_with("/audit")
+            }
+        })
+        .ok_or(format!("no library to read symbols from: {mods:?}"))?;
+    let j = ask(&mut s, &format!(r#"{{"act":"symbols","module":"{lib}"}}"#))?;
+    let said = log_of(&j).join(" ");
+    check(
+        said.contains(" symbols from ") && !said.starts_with("0 "),
+        format!("symbols: {said}"),
+    )?;
+    ok(&mut done, said);
 
     // Search memory for text in the program.
     let found = rows(&ask(
@@ -204,7 +228,7 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         r#"{"act":"find","pattern":"\"repx-worker\"","limit":1}"#,
     )?);
     check(!found.is_empty(), "the thread's name in memory".into())?;
-    done.push("pattern search".into());
+    ok(&mut done, "pattern search".into());
 
     // Allocating: Apple's server can, gdbserver can't, and says so.
     match ask(&mut s, r#"{"act":"alloc","size":4096,"perms":"rw"}"#) {
@@ -216,11 +240,11 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
             )?;
             check(s.eval(&format!("byte [{at}+15]"))? == 0xab, "filled".into())?;
             ask(&mut s, &format!(r#"{{"act":"free","addr":"{at}"}}"#))?;
-            done.push("allocated, filled and freed memory".into());
+            ok(&mut done, "allocated, filled and freed memory".into());
         }
         Err(e) => {
             check(e.contains("can't allocate"), format!("allocation: {e}"))?;
-            done.push(format!("allocation refused honestly: {e}"));
+            ok(&mut done, format!("allocation refused honestly: {e}"));
         }
     }
 
@@ -238,7 +262,28 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         "libz is listed".into(),
     )?;
     ask(&mut s, r#"{"act":"points-clear"}"#)?;
-    done.push("library load breakpoint".into());
+    ok(&mut done, "library load breakpoint".into());
+    // In the loader now: run back to the program, after its dlopen.
+    check(
+        a.function_at(s.pc()).is_none(),
+        "stopped in the loader".into(),
+    )?;
+    let frames = s.frames(&a);
+    s.run_to_user(&a).map_err(|e| format!("{e}: {frames:x?}"))?;
+    settle(&mut s)?;
+    let back = s.pc();
+    check(
+        // features() is inlined into main.
+        a.function_at(back).is_some(),
+        format!(
+            "run to user code from the loader: {} at 0x{back:x}",
+            s.reason
+        ),
+    )?;
+    ok(
+        &mut done,
+        "ran from the loader back to the program's code".into(),
+    );
 
     // To the end, through the command line.
     let said = s.command(Some(&a), &format!("bp 0x{:x} + $slide; run", find("done")?))?;
@@ -254,6 +299,51 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         s.eval(arg0)? == 15 + usr1 + 1 + 1,
         format!("done({})", s.eval(arg0)?),
     )?;
+    // From inside a library function, back to the program's own code.
+    ask(&mut s, r#"{"act":"point-import","name":"printf"}"#)?;
+    s.go()?;
+    settle(&mut s)?;
+    check(s.reason == "breakpoint", format!("at printf: {}", s.reason))?;
+    let last = s.points().len() - 1;
+    ask(
+        &mut s,
+        &format!(r#"{{"act":"point-remove","index":{last}}}"#),
+    )?;
+    for _ in 0..50 {
+        if a.function_at(s.pc()).is_none() {
+            break;
+        }
+        s.step()?;
+    }
+    check(
+        a.function_at(s.pc()).is_none(),
+        "stepped into the library".into(),
+    )?;
+    s.run_to_user(&a)?;
+    settle(&mut s)?;
+    let back = s.pc();
+    check(
+        a.function_at(back).is_some(),
+        format!("run to user code: {} at 0x{back:x}", s.reason),
+    )?;
+    ok(
+        &mut done,
+        format!(
+            "ran from printf back to {}",
+            a.function_at(back).map_or("?", |f| f.name.as_str())
+        ),
+    );
+
+    // Snapshot, step, and the difference shows.
+    ask(&mut s, r#"{"act":"snapshot"}"#)?;
+    s.step()?;
+    let d = ask(&mut s, r#"{"act":"snapshot-diff"}"#)?;
+    let regs = d
+        .get("registers")
+        .and_then(Json::as_array)
+        .map_or(0, <[Json]>::len);
+    check(regs > 0, format!("snapshot difference: {d}"))?;
+    ok(&mut done, "snapshot and difference".into());
     s.go()?;
     settle(&mut s)?;
     let out = field(&s.state(&a), "output");
@@ -262,7 +352,10 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         format!("end: {}", s.reason),
     )?;
     let _ = out;
-    done.push("ran to the end: the signal reached the program's handler".into());
+    ok(
+        &mut done,
+        "ran to the end: the signal reached the program's handler".into(),
+    );
 
     // Restarted, with its breakpoints.
     s.restart(&a)?;
@@ -291,7 +384,10 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
         format!("the log says so: {log:?}"),
     )?;
     drop(s);
-    done.push("restarted with the same breakpoints; a signal passed without stopping".into());
+    ok(
+        &mut done,
+        "restarted with the same breakpoints; a signal passed without stopping".into(),
+    );
 
     // Attach to a running copy, stop it at a breakpoint, and let it go.
     let mut child = std::process::Command::new(exe)
@@ -320,6 +416,39 @@ pub fn live_features(exe: &str) -> Result<Vec<String>, String> {
     let _ = child.wait();
     result?;
     check(alive, "the process runs on after detaching".into())?;
-    done.push("attached from the process list, stopped, detached".into());
+    ok(
+        &mut done,
+        "attached from the process list, stopped, detached".into(),
+    );
+
+    // Pausing when a thread starts: gdbserver reports it; Apple's server
+    // can't, and that is said.
+    let mut s = Session::launch(&a, exe, &["features".into()])?;
+    let on = ask(&mut s, r#"{"act":"events","thread":true}"#);
+    if cfg!(target_os = "macos") {
+        let e = on.err().unwrap_or_default();
+        check(
+            e.contains("can't report new threads"),
+            format!("thread events on macOS: {e}"),
+        )?;
+        ok(
+            &mut done,
+            "thread start events refused honestly by Apple's server".into(),
+        );
+    } else {
+        on?;
+        for _ in 0..3 {
+            s.go()?;
+            settle(&mut s)?;
+            if s.reason == "a thread started" {
+                break;
+            }
+        }
+        check(
+            s.reason == "a thread started",
+            format!("thread start: {}", s.reason),
+        )?;
+        ok(&mut done, "paused when a thread started".into());
+    }
     Ok(done)
 }

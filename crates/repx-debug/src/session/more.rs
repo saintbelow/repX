@@ -539,6 +539,7 @@ impl Session {
                             let _ = self.with_remote(|r| r.point(false, p.kind.packet(), a, n));
                         }
                         return Err(match slots {
+                            _ if p.kind == Kind::Read => "this CPU or debug server can't watch reads alone (x86 can't); stop on reads or writes instead".into(),
                             Some(k) => format!("the CPU has {k} watch registers, and this range needs more than are free"),
                             None => "the debug server would not watch this memory: the CPU's watch registers may all be in use".into(),
                         });
@@ -1207,19 +1208,39 @@ impl Session {
         Ok(())
     }
 
-    /// Run until the program is back in its own code: the first frame up the
-    /// stack that is in the open file.
+    /// Run until the program is back in its own code: the first place up
+    /// the stack that is in the open file, just after a call. At the start
+    /// of a library function, before it has a frame, that is in the link
+    /// register or on top of the stack.
     pub fn run_to_user(&mut self, a: &Analysis) -> Result<(), String> {
         if a.function_at(self.pc()).is_some() {
             self.reason = "already in the program's own code".into();
             return Ok(());
         }
-        let back = self
-            .frames(a)
+        let (regs, _) = self.registers();
+        let mut maybe = Vec::new();
+        if self.arch == Arch::AArch64 {
+            maybe.push(regs[30]);
+        } else {
+            let sp = self.stack_pointer();
+            maybe.extend(self.pointer(sp));
+        }
+        maybe.extend(self.frames(a).into_iter().skip(1));
+        let after_call = |at: u64| {
+            a.function_at(at).is_some_and(|f| {
+                f.blocks.iter().any(|b| {
+                    b.start <= at
+                        && at <= b.end
+                        && a.insns(b)
+                            .iter()
+                            .any(|i| i.next() == at && i.flow == disasm::Flow::Call)
+                })
+            })
+        };
+        let back = maybe
             .into_iter()
-            .skip(1)
-            .map(|f| f.wrapping_sub(self.slide))
-            .find(|f| a.function_at(*f).is_some())
+            .map(|f| super::strip(f).wrapping_sub(self.slide))
+            .find(|&f| after_call(f))
             .ok_or("no frame up the stack is in this program's code")?;
         self.run_to(back)
     }

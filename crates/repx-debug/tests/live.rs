@@ -31,11 +31,7 @@ fn live_debugging_features() {
         return;
     }
     match common::live::live_features(path) {
-        Ok(done) => {
-            for d in done {
-                eprintln!("ok: {d}");
-            }
-        }
+        Ok(done) => eprintln!("{} features work on the real CPU", done.len()),
         Err(e) => panic!("{e}"),
     }
     let _ = std::fs::remove_dir_all(&dir);

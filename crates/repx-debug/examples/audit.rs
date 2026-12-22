@@ -21,12 +21,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     if a.get(1).map(String::as_str) == Some("features") {
         match live_features(&a[0]) {
-            Ok(done) => {
-                for d in &done {
-                    println!("ok    {d}");
-                }
-                println!("{} features work on the real CPU", done.len());
-            }
+            Ok(done) => println!("{} features work on the real CPU", done.len()),
             Err(e) => {
                 println!("FAIL  {e}");
                 std::process::exit(1);

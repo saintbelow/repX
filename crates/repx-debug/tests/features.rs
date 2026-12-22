@@ -253,6 +253,19 @@ fn tracing_records_coverage_and_stops_on_a_condition() {
             &format!(r#"{{"act":"origin","addr":"0x{:x}"}}"#, f.addr),
         );
         assert_eq!(s.pc(), f.addr);
+        // Tracing over, with a log line for each step.
+        let mut s = checksum(&a, 3);
+        let j = ask(
+            &mut s,
+            &a,
+            r#"{"act":"trace","over":true,"log":"at {a:pc}","max":5}"#,
+        );
+        let mut lines = log(&j);
+        settle(&mut s);
+        lines.extend(log(&s.state(&a)));
+        assert_eq!(lines.len(), 5, "{lines:?}");
+        assert!(lines.iter().all(|l| l.contains("checksum")), "{lines:?}");
+        assert_eq!(s.reason, "stepped 5 times");
         // Stopping a trace part way: checksum of 16 MB takes a while.
         let mut s = checksum(&a, 16 << 20);
         let buf = s.allocate(16 << 20, "rw").unwrap();
