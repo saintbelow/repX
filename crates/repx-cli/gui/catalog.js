@@ -2492,14 +2492,32 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
-"name": "32-bit ARM",
-"phase": 2,
+"name": "32-bit ARM, little-endian (ARM:LE:32:v8)",
+"test": "sleigh_arm_le",
 "m": "IDA ARM; Ghidra ARM"
 },
 {
 "area": "cpus",
-"name": "Thumb and Thumb-2",
-"phase": 2,
+"name": "32-bit ARM, big-endian (ARM:BE:32:v8)",
+"test": "sleigh_arm_be",
+"m": "IDA ARM; Ghidra ARM"
+},
+{
+"area": "cpus",
+"name": "Thumb-2, little-endian (ARM:LE:32:v8T)",
+"test": "sleigh_thumb_le",
+"m": "IDA ARM; Ghidra ARM"
+},
+{
+"area": "cpus",
+"name": "Thumb-2, big-endian (ARM:BE:32:v8T)",
+"test": "sleigh_thumb_be",
+"m": "IDA ARM; Ghidra ARM"
+},
+{
+"area": "cpus",
+"name": "ARM or Thumb chosen for an image from its symbols",
+"test": "sleigh_arm_images_pick_arm_or_thumb",
 "m": ""
 },
 {

@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**353 ready, 404 planned so far, toward 10,000.**
+**358 ready, 402 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 16 | 14 | 1700 |
+| CPUs and instruction sets | 21 | 12 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **353** | **404** | **10,000** |
+| **All** | **358** | **402** | **10,000** |
 
 ## Commands and actions
 
@@ -585,8 +585,11 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | MIPS64 big-endian (MIPS:BE:64:default) | ready | IDA MIPS; Ghidra MIPS |
 | MIPS64 little-endian (MIPS:LE:64:default) | ready | IDA MIPS; Ghidra MIPS |
 | Delay slots stay with their branch | ready | Ghidra delay slots |
-| 32-bit ARM | phase 2 | IDA ARM; Ghidra ARM |
-| Thumb and Thumb-2 | phase 2 |  |
+| 32-bit ARM, little-endian (ARM:LE:32:v8) | ready | IDA ARM; Ghidra ARM |
+| 32-bit ARM, big-endian (ARM:BE:32:v8) | ready | IDA ARM; Ghidra ARM |
+| Thumb-2, little-endian (ARM:LE:32:v8T) | ready | IDA ARM; Ghidra ARM |
+| Thumb-2, big-endian (ARM:BE:32:v8T) | ready | IDA ARM; Ghidra ARM |
+| ARM or Thumb chosen for an image from its symbols | ready |  |
 | RISC-V RV32I and RV64I | phase 2 |  |
 | RISC-V M, A, F, D extensions | phase 2 |  |
 | RISC-V compressed instructions | phase 2 |  |

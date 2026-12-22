@@ -260,21 +260,104 @@ const MIPS: &[(&str, &str)] = &[
     ("not", "nor"),
     ("b", "beq"),
 ];
+
 #[test]
 fn sleigh_mips_be32() {
     llvm("mips", "MIPS:BE:32:default", 1, MIPS, lower, 9.0);
 }
+
 #[test]
 fn sleigh_mips_le32() {
     llvm("mipsel", "MIPS:LE:32:default", 1, MIPS, lower, 9.0);
 }
+
 #[test]
 fn sleigh_mips_be64() {
     llvm("mips64", "MIPS:BE:64:default", 1, MIPS, lower, 14.0);
 }
+
 #[test]
 fn sleigh_mips_le64() {
     llvm("mips64el", "MIPS:LE:64:default", 1, MIPS, lower, 14.0);
+}
+
+// ARM: Ghidra spells shifts as `mov` with a shifted operand, the stack
+// forms as `stmdb`/`ldmia`, `mov` between registers as `cpy`, and puts a
+// dot before a Thumb IT condition (`bx.lt`); LLVM uses UAL aliases.
+const ARM: &[(&str, &str)] = &[
+    ("mov", "cpy"),
+    ("lsl", "mov"),
+    ("lsr", "mov"),
+    ("asr", "mov"),
+    ("ror", "mov"),
+    ("rrx", "mov"),
+    ("lsls", "movs"),
+    ("lsrs", "movs"),
+    ("asrs", "movs"),
+    ("add", "adr"),
+    ("sub", "adr"),
+    ("push", "stmdb"),
+    ("pop", "ldmia"),
+    ("str", "push"),
+    ("ldr", "pop"),
+    ("vorr", "vmov"),
+    ("vmov.32", "vmov.s32"),
+    ("vldr", "vldr.64"),
+    ("vldr", "vldr.32"),
+    ("vstr", "vstr.64"),
+    ("vstr", "vstr.32"),
+    ("vpush", "vstmdb"),
+    ("vpop", "vldmia"),
+    // Ghidra's Thumb `vcmp` reads the E bit at the ARM-mode position.
+    ("vcmp.f64", "vcmpe.f64"),
+    ("vcmp.f32", "vcmpe.f32"),
+];
+
+/// Lower case, no `.w`/`.n` width, no dot before an IT condition, and the
+/// `lo`/`hs` condition names as `cc`/`cs`.
+fn arm(m: &str) -> String {
+    let mut m = m.to_ascii_lowercase();
+    for w in [".w", ".n"] {
+        if let Some(x) = m.strip_suffix(w) {
+            m = x.to_string();
+        }
+    }
+    const CONDS: [&str; 16] = [
+        "eq", "ne", "cs", "cc", "hs", "lo", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt",
+        "le",
+    ];
+    if let Some((base, c)) = m.rsplit_once('.') {
+        if CONDS.contains(&c) {
+            m = format!("{base}{c}");
+        }
+    }
+    for (from, to) in [("lo", "cc"), ("hs", "cs")] {
+        if m.len() > 2 && m.ends_with(from) {
+            m.truncate(m.len() - 2);
+            m.push_str(to);
+        }
+    }
+    m
+}
+
+#[test]
+fn sleigh_arm_le() {
+    llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
+}
+
+#[test]
+fn sleigh_arm_be() {
+    llvm("armeb", "ARM:BE:32:v8", 1, ARM, arm, 57.0);
+}
+
+#[test]
+fn sleigh_thumb_le() {
+    llvm("thumb", "ARM:LE:32:v8T", 1, ARM, arm, 68.0);
+}
+
+#[test]
+fn sleigh_thumb_be() {
+    llvm("thumbeb", "ARM:BE:32:v8T", 1, ARM, arm, 69.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.
@@ -311,4 +394,31 @@ fn sleigh_mips_functions_and_delay_slots() {
     assert!(d.lines.is_empty() && d.notes[0].contains("not yet for this CPU"));
     let mut m = repx_core::emulate::Machine::call(&a.image, f.addr, &[1, 2, 3]);
     assert!(matches!(m.step(), repx_core::emulate::Stop::Unsupported(s) if s.contains("not yet")));
+}
+
+/// Every corpus function is found and decodes to its end.
+fn all_found(a: &repx_core::analysis::Analysis) {
+    for name in CORPUS {
+        let f = a.find(name).unwrap_or_else(|| panic!("no {name}"));
+        assert!(
+            !f.blocks.is_empty() && f.bad.is_none(),
+            "{name}: {:?}",
+            f.bad
+        );
+    }
+}
+
+#[test]
+fn sleigh_arm_images_pick_arm_or_thumb() {
+    let a = analyze("arm-O2.o");
+    assert_eq!(a.image.arch(), repx_core::Arch::Arm);
+    all_found(&a);
+    // Odd function symbols make the image Thumb, at even addresses.
+    let t = analyze("thumb-O2.o");
+    assert_eq!(t.image.arch(), repx_core::Arch::Thumb);
+    all_found(&t);
+    assert!(t.functions.keys().all(|a| a & 1 == 0));
+    let tb = analyze("thumbeb-O0.o");
+    assert_eq!(tb.image.arch(), repx_core::Arch::ThumbBe);
+    all_found(&tb);
 }
