@@ -575,12 +575,12 @@ impl<'a> Parse<'a> {
 
     // ---- flow ----
 
-    fn flow(&self) -> (u32, Option<u64>, u8) {
+    fn flow(&self) -> (u32, Vec<u64>, u8) {
         let mut f = FlowState::default();
         if let Some(sem) = self.sla.ctors[self.nodes[0].ctor as usize].sem.as_ref() {
             self.walk(0, &sem.body, None, &mut f, 0);
         }
-        (f.flags, f.target, f.delay)
+        (f.flags, f.targets, f.delay)
     }
 
     fn walk(&self, node: u32, body: &[Stmt], args: Option<&[Ex]>, f: &mut FlowState, depth: u32) {
@@ -751,8 +751,18 @@ impl<'a> Parse<'a> {
 
     pub fn insn(&self) -> Insn {
         let (mnemonic, mut ops) = self.print();
-        let (flags, target, delay) = self.flow();
-        let flow = to_flow(flags);
+        let (flags, targets, delay) = self.flow();
+        let mut flow = to_flow(flags);
+        let next = self.addr + self.len as u64;
+        let mut target = targets.first().copied();
+        // `goto a if c, else b` where one of a and b is the next
+        // instruction (classic BPF's jt/jf) branches to the other.
+        if flow == Flow::Jump && targets.len() > 1 && targets.contains(&next) {
+            if let Some(t) = targets.iter().find(|&&t| t != next) {
+                flow = Flow::Branch;
+                target = Some(*t);
+            }
+        }
         let target = match flow {
             Flow::Jump | Flow::Branch | Flow::Call => target,
             _ => None,
@@ -832,15 +842,14 @@ const LABEL: u32 = 0x100;
 #[derive(Default)]
 struct FlowState {
     flags: u32,
-    target: Option<u64>,
+    /// Constant destinations, in p-code order.
+    targets: Vec<u64>,
     delay: u8,
 }
 
 impl FlowState {
     fn add(&mut self, t: Option<u64>) {
-        if self.target.is_none() {
-            self.target = t;
-        }
+        self.targets.extend(t);
     }
 }
 

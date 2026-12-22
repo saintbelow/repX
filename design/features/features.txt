@@ -220,6 +220,7 @@ cpus | Motorola CPU32 (68000:BE:32:CPU32) | test:sleigh_cpu32 | IDA 680x0; Ghidr
 cpus | Freescale ColdFire (68000:BE:32:Coldfire) | test:sleigh_coldfire | IDA ColdFire; Ghidra 68000
 cpus | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | test:sleigh_xtensa_le | IDA Xtensa; Ghidra Xtensa
 cpus | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | test:sleigh_xtensa_be | IDA Xtensa; Ghidra Xtensa
+cpus | Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | test:sleigh_classic_bpf | Ghidra BPF
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |

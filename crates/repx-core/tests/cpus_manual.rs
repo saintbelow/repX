@@ -827,3 +827,65 @@ fn sleigh_xtensa_be() {
         &[],
     );
 }
+
+/// Linux, Documentation/networking/filter.rst, "BPF engine and instruction
+/// set": classic BPF's eight-byte `code jt jf k` instructions. Ghidra
+/// spells some differently (its LDI is the indirect `ld [x+k]`, RETW is
+/// `ret #k`, LDXB_MSH is `ldxb 4*([k]&0xf)`). Its spec lacks `ret a`
+/// (0x16) and the `#len` loads (0x80, 0x81), and prints 0x87 `txa` as
+/// TAX, so those aren't listed.
+#[test]
+fn sleigh_classic_bpf() {
+    let mut t = Vec::new();
+    for (code, m) in [
+        (0x00, "LD"),
+        (0x20, "LD"),
+        (0x28, "LDH"),
+        (0x30, "LDB"),
+        (0x40, "LDI"),
+        (0x48, "LDIH"),
+        (0x50, "LDIB"),
+        (0x60, "LD"),
+        (0x01, "LDX"),
+        (0x61, "LDX"),
+        (0xb1, "LDXB_MSH"),
+        (0x02, "ST"),
+        (0x03, "STX"),
+        (0x04, "ADD"),
+        (0x0c, "ADD"),
+        (0x14, "SUB"),
+        (0x1c, "SUB"),
+        (0x24, "MUL"),
+        (0x2c, "MUL"),
+        (0x34, "DIV"),
+        (0x3c, "DIV"),
+        (0x94, "MOD"),
+        (0x44, "OR"),
+        (0x4c, "OR"),
+        (0x54, "AND"),
+        (0x5c, "AND"),
+        (0xa4, "XOR"),
+        (0x64, "LSH"),
+        (0x6c, "LSH"),
+        (0x74, "RSH"),
+        (0x7c, "RSH"),
+        (0x84, "NEG"),
+        (0x05, "JA"),
+        (0x15, "JEQ"),
+        (0x25, "JGT"),
+        (0x35, "JGE"),
+        (0x45, "JSET"),
+        (0x06, "RETW"),
+        (0x07, "TAX"),
+    ] {
+        t.push((format!("{code:02x}00000005000000"), 8, m.to_string()));
+    }
+    check("BPF:LE:32:default", &t, &[]);
+    // `jeq #0x800, jt 0, jf 1` branches past the next instruction.
+    let l = Language::get("BPF:LE:32:default").unwrap();
+    let i = l.decode(&[0x15, 0, 0, 1, 0, 8, 0, 0], 0x1000).unwrap();
+    assert_eq!(
+        (i.flow, i.target),
+        (repx_core::disasm::Flow::Branch, Some(0x1010))
+    );
+}

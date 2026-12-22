@@ -2756,6 +2756,12 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default)",
+"test": "sleigh_classic_bpf",
+"m": "Ghidra BPF"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""

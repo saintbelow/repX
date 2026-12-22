@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**397 ready, 395 planned so far, toward 10,000.**
+**398 ready, 395 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 60 | 5 | 1700 |
+| CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **397** | **395** | **10,000** |
+| **All** | **398** | **395** | **10,000** |
 
 ## Commands and actions
 
@@ -629,6 +629,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Freescale ColdFire (68000:BE:32:Coldfire) | ready | IDA ColdFire; Ghidra 68000 |
 | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
+| Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | ready | Ghidra BPF |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
