@@ -188,6 +188,8 @@ cpus | PowerPC 32-bit big-endian (PowerPC:BE:32:default) | test:sleigh_ppc_be32 
 cpus | PowerPC 32-bit little-endian (PowerPC:LE:32:default) | test:sleigh_ppc_le32 | IDA PowerPC; Ghidra PowerPC
 cpus | Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT) | test:sleigh_ppc_be64 | IDA PowerPC; Ghidra PowerPC
 cpus | Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | test:sleigh_ppc_le64 | IDA PowerPC; Ghidra PowerPC
+cpus | SPARC V9, 32-bit addresses (sparc:BE:32:default) | test:sleigh_sparc32 | IDA SPARC; Ghidra Sparc
+cpus | SPARC V9, 64-bit (sparc:BE:64:default) | test:sleigh_sparc64 | IDA SPARC; Ghidra Sparc
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |

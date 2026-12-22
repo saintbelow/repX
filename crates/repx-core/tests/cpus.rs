@@ -484,6 +484,49 @@ fn ppc(m: &str) -> String {
     base.to_string()
 }
 
+// SPARC: Ghidra names the V9 predicted branches `bp<cc>,pt`, loads and
+// stores by width (`lduw`, `stw`), and `call reg` as `jmpl`.
+const SPARC: &[(&str, &str)] = &[
+    ("ld", "lduw"),
+    ("st", "stw"),
+    ("addxcc", "addccc"),
+    ("subxcc", "subccc"),
+    ("addx", "addc"),
+    ("subx", "subc"),
+    ("call", "jmpl"),
+    ("jmp", "jmpl"),
+    ("ret", "jmpl"),
+    ("retl", "jmpl"),
+    ("stx", "clrx"),
+    ("st", "clr"),
+    ("stb", "clrb"),
+    ("sth", "clrh"),
+    ("mov", "or"),
+    ("cmp", "subcc"),
+    ("tst", "orcc"),
+    ("clr", "or"),
+    ("neg", "sub"),
+    ("not", "xnor"),
+    ("inc", "add"),
+    ("dec", "sub"),
+];
+
+/// No `,pt`/`,pn`/`,a` hints, and `bp<cc>` (V9 BPcc) read as `b<cc>`.
+fn sparc(m: &str) -> String {
+    let m = m.to_ascii_lowercase();
+    let m = m.split(',').next().unwrap_or("").to_string();
+    let conds = [
+        "a", "n", "ne", "e", "g", "le", "ge", "l", "gu", "leu", "cc", "cs", "pos", "neg", "vc",
+        "vs",
+    ];
+    if let Some(c) = m.strip_prefix("bp") {
+        if conds.contains(&c) {
+            return format!("b{c}");
+        }
+    }
+    m
+}
+
 #[test]
 fn sleigh_arm_le() {
     llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
@@ -532,6 +575,16 @@ fn sleigh_ppc_be64() {
 #[test]
 fn sleigh_ppc_le64() {
     llvm("ppc64le", "PowerPC:LE:64:A2ALT", 1, PPC, ppc, 4.0);
+}
+
+#[test]
+fn sleigh_sparc32() {
+    llvm("sparc", "sparc:BE:32:default", 1, SPARC, sparc, 62.0);
+}
+
+#[test]
+fn sleigh_sparc64() {
+    llvm("sparcv9", "sparc:BE:64:default", 1, SPARC, sparc, 68.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.

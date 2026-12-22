@@ -2564,6 +2564,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "SPARC V9, 32-bit addresses (sparc:BE:32:default)",
+"test": "sleigh_sparc32",
+"m": "IDA SPARC; Ghidra Sparc"
+},
+{
+"area": "cpus",
+"name": "SPARC V9, 64-bit (sparc:BE:64:default)",
+"test": "sleigh_sparc64",
+"m": "IDA SPARC; Ghidra Sparc"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
