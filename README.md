@@ -187,3 +187,7 @@ permission to examine. See [SECURITY.md](SECURITY.md).
 
 [MIT](LICENSE). Written by Rishi Saha. Contributions are welcome; see
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The processor specifications in [`third_party/ghidra/`](third_party/ghidra/README.md)
+(Ghidra's `*.slaspec`, `*.sinc`, `*.ldefs`, `*.pspec` and `*.cspec` files) come
+from Ghidra and are under the Apache License 2.0; see [NOTICE](NOTICE).
