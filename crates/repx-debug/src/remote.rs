@@ -6,11 +6,14 @@
 //! parsed as untrusted text.
 
 use repx_core::{Arch, Json};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
+
+mod more;
+pub use more::Region;
 
 const REPLY: Duration = Duration::from_secs(10);
 const PAGE: u64 = 4096;
@@ -98,6 +101,17 @@ pub struct Remote {
     trace: bool,
     /// Packets sent, for measuring.
     pub packets: u64,
+    /// repX attached to a process it didn't start: leave it running at the end.
+    attached: bool,
+    /// Threads kept stopped while the others run.
+    pub suspended: BTreeSet<u64>,
+    /// A signal to deliver when the process next moves.
+    pub signal: Option<u8>,
+    /// The data address a watchpoint stopped on, from the last stop.
+    pub watched: Option<u64>,
+    /// Something besides a signal the last stop reports: `create` for a new
+    /// thread, `library` for a library loaded, `fork`.
+    pub event: Option<String>,
 }
 
 fn unhex(s: &[u8]) -> Option<Vec<u8>> {
@@ -184,11 +198,27 @@ impl Remote {
             server,
             trace: std::env::var_os("REPX_TRACE").is_some(),
             packets: 0,
+            attached: false,
+            suspended: BTreeSet::new(),
+            signal: None,
+            watched: None,
+            event: None,
         }
     }
 
     /// Start a program, stopped before its first instruction.
     pub fn launch(path: &str, args: &[String], arch: Arch) -> Result<Remote, String> {
+        Remote::launch_with(path, args, &[], arch)
+    }
+
+    /// [`launch`](Self::launch) with more environment variables. The program
+    /// gets repX's environment, with these added or replaced.
+    pub fn launch_with(
+        path: &str,
+        args: &[String],
+        env: &[(String, String)],
+        arch: Arch,
+    ) -> Result<Remote, String> {
         #[cfg(target_os = "macos")]
         {
             use std::os::unix::process::CommandExt;
@@ -198,8 +228,15 @@ impl Remote {
             no_sigpipe(&mine);
             let child = Command::new(server)
                 .arg("--fd=0")
+                // The program sees this server's environment, set below.
+                .args(if env.is_empty() {
+                    None
+                } else {
+                    Some("--forward-env")
+                })
                 .arg(path)
                 .args(args)
+                .envs(env.iter().map(|(k, v)| (k, v)))
                 .stdin(Stdio::from(std::os::fd::OwnedFd::from(theirs)))
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
@@ -220,6 +257,7 @@ impl Remote {
             )
             .args(["--once", "--no-startup-with-shell", "127.0.0.1:0", path])
             .args(args)
+            .envs(env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -701,19 +739,40 @@ impl Remote {
         self.complete = false;
         self.pages.clear();
         self.regions.clear();
+        self.watched = None;
+        self.event = None;
     }
 
     pub fn start_step(&mut self) -> Result<(), String> {
         self.moving();
+        let s = match self.signal.take() {
+            Some(n) => format!("S{n:02x}"),
+            None => "s".into(),
+        };
         let p = self
             .thread
-            .map_or("vCont;s".into(), |t| format!("vCont;s:{t:x}"));
+            .map_or(format!("vCont;{s}"), |t| format!("vCont;{s}:{t:x}"));
         self.send(p.as_bytes())
     }
 
     pub fn start_continue(&mut self) -> Result<(), String> {
         self.moving();
-        self.send(b"vCont;c")
+        let mut p = String::from("vCont");
+        if let (Some(n), Some(t)) = (self.signal.take(), self.thread) {
+            p += &format!(";C{n:02x}:{t:x}");
+        }
+        if self.suspended.is_empty() {
+            p += ";c";
+        } else {
+            // Threads with no action stay where they are.
+            let all = self.threads();
+            for t in all.iter().filter(|t| !self.suspended.contains(t)) {
+                if !p.contains(&format!(":{t:x}")) {
+                    p += &format!(";c:{t:x}");
+                }
+            }
+        }
+        self.send(p.as_bytes())
     }
 
     /// Wait for a running process to stop. `None` if it is still running.
@@ -751,13 +810,26 @@ impl Remote {
             b'T' => {}
             _ => return None,
         }
+        let mut described = None;
         for kv in p[3..].split(|&c| c == b';') {
             let Some(i) = kv.iter().position(|&c| c == b':') else {
                 continue;
             };
             let (k, v) = (&kv[..i], &kv[i + 1..]);
             let key = std::str::from_utf8(k).unwrap_or("");
-            if key == "thread" {
+            if matches!(key, "watch" | "rwatch" | "awatch") {
+                self.watched = u64::from_str_radix(&String::from_utf8_lossy(v), 16).ok();
+            } else if matches!(key, "create" | "library" | "fork" | "vfork" | "exec") {
+                self.event = Some(key.to_string());
+            } else if key == "reason" && v == b"watchpoint" {
+                self.event.get_or_insert_with(|| "watchpoint".into());
+            } else if key == "description" {
+                // Apple's, for a watchpoint: the watched address, its slot,
+                // the address hit.
+                let d = unhex(v).map(|d| String::from_utf8_lossy(&d).into_owned());
+                let first = d.as_deref().and_then(|d| d.split_whitespace().next());
+                described = first.and_then(|f| f.parse::<u64>().ok());
+            } else if key == "thread" {
                 // gdbserver writes `p<pid>.<tid>`.
                 let t = String::from_utf8_lossy(v);
                 self.thread = u64::from_str_radix(t.rsplit('.').next().unwrap_or(&t), 16).ok();
@@ -770,6 +842,9 @@ impl Remote {
                     self.values.insert(n, b);
                 }
             }
+        }
+        if self.event.as_deref() == Some("watchpoint") && self.watched.is_none() {
+            self.watched = described;
         }
         Some(Halt::Signal(code))
     }
@@ -793,8 +868,8 @@ impl Remote {
         out
     }
 
-    /// Loaded libraries, where the server can list them.
-    pub fn modules(&mut self) -> Vec<Module> {
+    /// Loaded libraries, as Apple's server lists them.
+    fn apple_modules(&mut self) -> Vec<Module> {
         let Ok(r) = self.ask("jGetLoadedDynamicLibrariesInfos:{\"fetch_all_solibs\":true}]") else {
             return vec![];
         };
@@ -855,7 +930,15 @@ impl Remote {
 
     /// End the program if repX started it, else leave it running.
     pub fn finish(&mut self) {
-        if let Some(mut c) = self.server.take() {
+        if self.attached {
+            self.attached = false;
+            let _ = self.send(b"D");
+            let _ = self.receive(Duration::from_millis(500));
+            if let Some(mut c) = self.server.take() {
+                let _ = c.kill();
+                let _ = c.wait();
+            }
+        } else if let Some(mut c) = self.server.take() {
             let _ = self.send(b"k");
             let _ = self.receive(Duration::from_millis(500));
             let _ = c.kill();
@@ -907,7 +990,7 @@ mod tests {
     }
 
     /// A scripted server, so the client is tested everywhere.
-    fn fake(script: Vec<(&'static str, &'static str)>) -> String {
+    pub(super) fn fake(script: Vec<(&'static str, &'static str)>) -> String {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let at = l.local_addr().unwrap().to_string();
         std::thread::spawn(move || {

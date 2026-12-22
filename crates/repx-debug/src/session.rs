@@ -3,11 +3,12 @@
 //! Addresses in this interface are the file's own, as shown in listings. The
 //! difference from where a live process was loaded is applied here.
 
+use crate::points::{Kind, Point};
 use repx_core::analysis::Analysis;
 use repx_core::disasm::{self, Flow};
 use repx_core::emulate::{Machine, Stop, EXIT};
 use repx_core::{Arch, Format, Json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::time::Duration;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
@@ -16,6 +17,9 @@ use std::time::Instant;
 use crate::remote::{Halt, Module, Remote};
 #[cfg(not(target_family = "wasm"))]
 use std::sync::{Arc, Mutex};
+
+mod more;
+pub use more::Snapshot;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Status {
@@ -51,7 +55,10 @@ pub struct Session {
     live: Option<Live>,
     pub status: Status,
     pub reason: String,
-    breakpoints: BTreeSet<u64>,
+    /// Breakpoints of every kind, in the order they were made.
+    points: Vec<Point>,
+    /// Everything beyond stepping: logs, traces, events, symbols.
+    x: more::Extra,
     /// Temporary stop for step-over, step-out and run-to: the file address,
     /// and the stack depth it must have returned to.
     goal: Option<(u64, u64)>,
@@ -134,7 +141,8 @@ impl Session {
             live: None,
             status: Status::Stopped,
             reason: String::new(),
-            breakpoints: BTreeSet::new(),
+            points: Vec::new(),
+            x: more::Extra::default(),
             goal: None,
             before: Vec::new(),
             output: String::new(),
@@ -150,16 +158,36 @@ impl Session {
         let mut s = Session::with(a.image.arch());
         s.machine = Some(Machine::call(&a.image, addr, args));
         s.reason = "ready to emulate".into();
+        s.x.learn(a);
+        s.x.origin = more::Origin::Emulated(addr, args.to_vec());
         s
     }
 
     /// Start a real program and stop it at its entry point.
     #[cfg(not(target_family = "wasm"))]
     pub fn launch(a: &Analysis, path: &str, args: &[String]) -> Result<Session, String> {
-        let r = Remote::launch(path, args, a.image.arch())?;
+        Session::launch_with(a, path, args, &[], true)
+    }
+
+    /// [`launch`](Self::launch) with environment variables, stopping at the
+    /// entry point or, if `entry` is false, where the system first stops it.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn launch_with(
+        a: &Analysis,
+        path: &str,
+        args: &[String],
+        env: &[(String, String)],
+        entry: bool,
+    ) -> Result<Session, String> {
+        let r = Remote::launch_with(path, args, env, a.image.arch())?;
         let mut s = Session::live(a, r)?;
+        s.x.origin = more::Origin::Launched(path.into(), args.to_vec(), env.to_vec());
+        s.x.events.entry = entry;
+        if !entry {
+            s.reason = "stopped by the system, before the program's own code".into();
+        }
         // Servers stop in the loader; go on to the program's own code.
-        if let Some(e) = a.image.entry {
+        if let Some(e) = a.image.entry.filter(|_| entry) {
             s.run_to(e)?;
             let end = Instant::now() + Duration::from_secs(20);
             while s.status == Status::Running && Instant::now() < end {
@@ -182,7 +210,18 @@ impl Session {
     /// Use a debug server that is already running.
     #[cfg(not(target_family = "wasm"))]
     pub fn connect(a: &Analysis, address: &str) -> Result<Session, String> {
-        Session::live(a, Remote::connect(address, a.image.arch())?)
+        let mut s = Session::live(a, Remote::connect(address, a.image.arch())?)?;
+        s.x.origin = more::Origin::Connected(address.into());
+        Ok(s)
+    }
+
+    /// Take over a process already running on this computer.
+    #[cfg(not(target_family = "wasm"))]
+    pub fn attach(a: &Analysis, pid: u32) -> Result<Session, String> {
+        let mut s = Session::live(a, Remote::attach(pid, a.image.arch())?)?;
+        s.x.origin = more::Origin::Attached(pid);
+        s.reason = format!("attached to process {pid}");
+        Ok(s)
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -207,6 +246,7 @@ impl Session {
             ahead: 0,
         });
         s.reason = "connected".into();
+        s.x.learn(a);
         Ok(s)
     }
 
@@ -355,17 +395,32 @@ impl Session {
     fn cpu_step(&mut self) -> Result<(), String> {
         self.sync()?;
         let here = self.registers().1;
-        let at = self.breakpoints.contains(&here.wrapping_sub(self.slide));
+        let traps = self.traps_at(here);
         let size = self.trap_size();
+        // Some CPUs report a write before making it: step past it unwatched.
+        let watches = if self.x.on_watch {
+            self.watch_pieces()
+        } else {
+            vec![]
+        };
+        self.x.take_signal(&mut self.live);
         let halt = self
             .with_remote(|r| {
-                if at {
-                    r.point(false, 0, here, size)?;
+                for &k in &traps {
+                    r.point(false, k, here, size)?;
+                }
+                for &(k, a, n) in &watches {
+                    r.point(false, k, a, n)?;
                 }
                 r.start_step()?;
                 let h = r.wait(Duration::from_secs(10))?;
-                if at && matches!(h, Some(Halt::Signal(_))) {
-                    r.point(true, 0, here, size)?;
+                if matches!(h, Some(Halt::Signal(_))) {
+                    for &k in &traps {
+                        r.point(true, k, here, size)?;
+                    }
+                    for &(k, a, n) in &watches {
+                        r.point(true, k, a, n)?;
+                    }
                 }
                 Ok::<_, String>(h)
             })
@@ -435,7 +490,7 @@ impl Session {
         l.written.extend(c.memory);
         l.ahead += 1;
         let here = self.pc();
-        self.reason = if self.breakpoints.contains(&here) {
+        self.reason = if self.armed(here) {
             "breakpoint"
         } else {
             "stepped"
@@ -620,7 +675,7 @@ impl Session {
         {
             // Step off a breakpoint here before running on.
             let here = self.registers().1;
-            if self.breakpoints.contains(&here.wrapping_sub(self.slide)) {
+            if !self.traps_at(here).is_empty() || self.x.on_watch {
                 if !self.quick_step() {
                     self.cpu_step()?;
                 }
@@ -629,6 +684,7 @@ impl Session {
                 }
             }
             self.sync()?;
+            self.x.take_signal(&mut self.live);
             self.with_remote(|r| r.start_continue())
                 .ok_or("no program")??;
             self.status = Status::Running;
@@ -644,58 +700,123 @@ impl Session {
             return Ok(());
         }
         let t = Instant::now();
+        if self.x.trace.is_some() {
+            return self.poll_trace(t);
+        }
         if self.machine.is_some() {
             self.poll_machine(t);
-            return Ok(());
+            return self.after_pause();
         }
         #[cfg(not(target_family = "wasm"))]
-        {
-            let halt = self.with_remote(|r| r.wait(SLICE)).ok_or("no program")??;
+        loop {
+            let left = SLICE.saturating_sub(t.elapsed());
+            let halt = self.with_remote(|r| r.wait(left)).ok_or("no program")??;
             if halt.is_none() {
                 return Ok(());
             }
             self.halted(halt);
-            if self.status == Status::Stopped && self.goal.is_some() && !self.at_goal()? {
+            if self.status != Status::Stopped {
+                return Ok(());
+            }
+            if self.goal.is_some() && self.at_goal()? {
+                return Ok(());
+            }
+            let here = self.pc();
+            if self.goal.map(|g| g.0) == Some(here) && !self.armed(here) {
                 // Reached the temporary point, but in a deeper call: go on.
-                if self.goal.map(|g| g.0) == Some(self.pc()) {
-                    return self.pass_goal();
+                self.pass_goal()?;
+                continue;
+            }
+            if self.judge()? {
+                if t.elapsed() >= SLICE {
+                    return Ok(());
                 }
-                self.clear_goal()?; // stopped for another reason
+                continue;
+            }
+            self.clear_goal()?; // stopped for another reason
+            self.after_pause()?;
+            if self.status != Status::Running || t.elapsed() >= SLICE {
+                return Ok(());
             }
         }
+        #[cfg(target_family = "wasm")]
         Ok(())
     }
 
     fn poll_machine(&mut self, t: Instant) {
         let slide = self.slide;
         let goal = self.goal.map(|g| (g.0.wrapping_add(slide), g.1));
-        let own = goal.is_some_and(|g| self.breakpoints.contains(&g.0.wrapping_sub(slide)));
-        let Some(m) = &mut self.machine else { return };
-        if let Some(g) = goal {
+        let own = goal.is_some_and(|g| self.armed(g.0.wrapping_sub(slide)));
+        if let (Some(g), Some(m)) = (goal, &mut self.machine) {
             m.breakpoints.insert(g.0);
         }
         let mut s;
         let mut reached = false;
         loop {
-            s = m.run(200_000);
+            let Some(m) = &mut self.machine else { return };
+            s = if self.x.recording {
+                // One at a time, to see every address run.
+                let mut s = Stop::Limit;
+                for _ in 0..20_000 {
+                    let pc = m.pc;
+                    s = m.run(1);
+                    if s == Stop::Limit || s == Stop::Breakpoint {
+                        self.x.covered.insert(pc);
+                    }
+                    if s != Stop::Limit {
+                        break;
+                    }
+                }
+                s
+            } else {
+                m.run(200_000)
+            };
+            let pc = m.pc;
+            let depth = m.stack_pointer();
             if let (Stop::Breakpoint, Some(g)) = (&s, goal) {
-                if m.pc == g.0 {
-                    reached = m.stack_pointer() >= g.1;
-                    if !reached {
+                if pc == g.0 {
+                    reached = depth >= g.1;
+                    if !reached && !own {
                         s = Stop::Limit; // a deeper call of the same code
                     }
+                }
+            }
+            if s == Stop::Breakpoint && !reached {
+                let at = pc.wrapping_sub(slide);
+                if let Some(i) = self
+                    .points
+                    .iter()
+                    .position(|p| p.enabled && p.kind.code() && p.at == at)
+                {
+                    if !self.hit(i) {
+                        s = Stop::Limit; // not this time
+                    }
+                }
+            }
+            if let Stop::Watch { addr, write } = s {
+                let i = self.points.iter().position(|p| {
+                    p.enabled
+                        && p.kind.data()
+                        && p.covers(addr, 1)
+                        && !(p.kind == Kind::Read && write)
+                });
+                match i {
+                    Some(i) if self.hit(i) => {}
+                    _ => s = Stop::Limit,
                 }
             }
             if s != Stop::Limit || t.elapsed() >= SLICE {
                 break;
             }
         }
-        if let Some(g) = goal.filter(|_| !own) {
+        if let (Some(g), Some(m)) = (goal.filter(|_| !own), &mut self.machine) {
             m.breakpoints.remove(&g.0);
         }
         self.after_machine(s, t);
         if reached {
             self.reason = "stepped".into();
+        } else if let Some(r) = self.x.hit_reason.take() {
+            self.reason = r;
         }
         if self.status != Status::Running {
             self.goal = None;
@@ -708,15 +829,23 @@ impl Session {
             .with_remote(|r| std::mem::take(&mut r.output))
             .unwrap_or_default();
         self.output.push_str(&out);
+        self.x.signal = match h {
+            Some(Halt::Signal(s)) => Some(s),
+            _ => None,
+        };
+        self.x.on_watch = self
+            .with_remote(|r| r.watched.is_some() || r.event.as_deref() == Some("watchpoint"))
+            .unwrap_or(false);
         (self.status, self.reason) = match h {
             None => (Status::Running, "running".into()),
             Some(Halt::Exited(c)) => (Status::Ended, format!("exited with code {c}")),
             Some(Halt::Killed(s)) => (Status::Ended, format!("killed by signal {s}")),
-            Some(Halt::Signal(5 | 17)) => {
+            // Apple's server stops for a watchpoint with no signal at all.
+            Some(Halt::Signal(0 | 5 | 17)) => {
                 let pc = self.pc();
                 (
                     Status::Stopped,
-                    if self.breakpoints.contains(&pc) {
+                    if self.armed(pc) {
                         "breakpoint"
                     } else {
                         "stopped"
@@ -762,7 +891,7 @@ impl Session {
     #[cfg(not(target_family = "wasm"))]
     fn clear_goal(&mut self) -> Result<(), String> {
         let goal = self.goal.take();
-        if let Some((at, _)) = goal.filter(|g| !self.breakpoints.contains(&g.0)) {
+        if let Some((at, _)) = goal.filter(|g| !self.armed(g.0)) {
             let (p, n) = (at.wrapping_add(self.slide), self.trap_size());
             self.with_remote(|r| r.point(false, 0, p, n))
                 .ok_or("no program")??;
@@ -791,7 +920,7 @@ impl Session {
     /// Run until a file address is reached at this stack depth or shallower.
     fn run_until(&mut self, at: u64, depth: u64) -> Result<(), String> {
         #[cfg(not(target_family = "wasm"))]
-        if self.machine.is_none() && !self.breakpoints.contains(&at) {
+        if self.machine.is_none() && !self.armed(at) {
             let (p, n) = (at.wrapping_add(self.slide), self.trap_size());
             self.with_remote(|r| r.point(true, 0, p, n))
                 .ok_or("no program")??;
@@ -877,47 +1006,31 @@ impl Session {
         if self.status == Status::Running {
             return Err("pause the program first".into());
         }
-        let set = !self.breakpoints.contains(&at);
-        #[cfg(not(target_family = "wasm"))]
-        if self.live.is_some() {
-            let (p, n) = (at.wrapping_add(self.slide), self.trap_size());
-            self.with_remote(|r| r.point(set, 0, p, n))
-                .ok_or("no program")??;
+        if let Some(i) = self.points.iter().position(|p| p.kind.code() && p.at == at) {
+            self.remove_point(i)?;
+            return Ok(false);
         }
-        if set {
-            self.breakpoints.insert(at);
-        } else {
-            self.breakpoints.remove(&at);
-        }
-        if let Some(m) = &mut self.machine {
-            let at = at.wrapping_add(self.slide);
-            if set {
-                m.breakpoints.insert(at)
-            } else {
-                m.breakpoints.remove(&at)
-            };
-        }
-        Ok(set)
+        self.add_point(Point::new(Kind::Software, at, 0))?;
+        Ok(true)
     }
 
     /// Stop when a runtime address is written, or also when it is read.
     pub fn watch(&mut self, at: u64, size: u8, reads: bool) -> Result<(), String> {
-        if let Some(m) = &mut self.machine {
-            m.watches.push((at, size as u64, !reads));
-            return Ok(());
-        }
-        #[cfg(not(target_family = "wasm"))]
-        if self.live.is_some() {
-            return self
-                .with_remote(|r| r.point(true, if reads { 4 } else { 2 }, at, size))
-                .ok_or("no program")?;
-        }
-        Err("no program".into())
+        let kind = if reads { Kind::Access } else { Kind::Write };
+        self.add_point(Point::new(kind, at, size as u64))
+            .map(|_| ())
     }
 
     /// Ask a running program to stop.
     pub fn pause(&mut self) -> Result<(), String> {
         if self.status != Status::Running {
+            return Ok(());
+        }
+        if let Some(t) = self.x.trace.take() {
+            // Tracing steps one at a time, so nothing is running between them.
+            self.status = Status::Stopped;
+            self.reason = format!("stopped tracing after {} steps", t.steps);
+            self.goal = None;
             return Ok(());
         }
         if self.machine.is_some() {
@@ -951,15 +1064,23 @@ impl Session {
             match n {
                 Some(n) => m.set_reg(n, v),
                 None if matches!(name, "pc" | "rip" | "eip") => m.pc = v,
-                None => return Err(format!("no register {name}")),
+                None => return self.set_other(name, v),
             }
             return Ok(());
         }
         #[cfg(not(target_family = "wasm"))]
         if self.live.is_some() {
             self.sync()?;
+            let arch = self.arch;
             return self
-                .with_remote(|r| r.set_register(name, v))
+                .with_remote(|r| {
+                    let name = if matches!(name, "pc" | "rip" | "eip") {
+                        counter(arch).to_string()
+                    } else {
+                        r.known_as(name)
+                    };
+                    r.set_register(&name, v)
+                })
                 .ok_or("no program")?;
         }
         Err("no program".into())
@@ -1029,12 +1150,8 @@ impl Session {
         let flags =
             flags.ok_or("this server doesn't show the CPU's flags, so a fork couldn't be exact")?;
         m.set_flags(flags as u64);
-        m.breakpoints = self
-            .breakpoints
-            .iter()
-            .map(|b| b.wrapping_add(self.slide))
-            .collect();
         self.machine = Some(m);
+        self.arm_machine();
         self.furthest = 0;
         self.reason = "forked: the process is paused, and you can step both ways from here".into();
         Ok(())
@@ -1089,6 +1206,9 @@ impl Session {
             if text.len() >= 4 {
                 return format!("{:?}", String::from_utf8_lossy(&text));
             }
+        }
+        if let Some(n) = self.x.symbolize(v) {
+            return n;
         }
         self.module_at(v)
     }
@@ -1171,9 +1291,20 @@ impl Session {
             ("took_us", Json::U64(self.took.as_micros() as u64)),
             (
                 "breakpoints",
-                Json::Array(self.breakpoints.iter().map(|b| hex(*b)).collect()),
+                Json::Array(
+                    self.points
+                        .iter()
+                        .filter(|p| p.kind.code())
+                        .map(|p| hex(p.at))
+                        .collect(),
+                ),
+            ),
+            (
+                "points",
+                Json::Array(self.points.iter().map(Point::to_json).collect()),
             ),
         ];
+        v.extend(self.x.state());
         if let Some(n) = &self.wants {
             v.push(("import", Json::str(n.clone())));
         }
@@ -1325,7 +1456,7 @@ impl Session {
                     .map(|i| u8::from_str_radix(t.get(i..i + 2)?, 16).ok())
                     .collect();
                 let b = b
-                    .filter(|b| !b.is_empty() && b.len() <= 4096)
+                    .filter(|b| !b.is_empty() && b.len() <= 16 << 20)
                     .ok_or("bytes must be pairs of hex digits")?;
                 self.write(number("addr")?, &b)?;
             }
@@ -1334,7 +1465,7 @@ impl Session {
             "fork" => self.fork()?,
             #[cfg(not(target_family = "wasm"))]
             "rejoin" => self.rejoin()?,
-            "threads" => return Ok(self.thread_list()),
+            "threads" => return Ok(self.thread_rows()),
             "modules" => return Ok(self.module_list()),
             "memory" => {
                 return self.memory(
@@ -1342,7 +1473,7 @@ impl Session {
                     number("len").unwrap_or(256).min(4096) as usize,
                 )
             }
-            other => return Err(format!("the debugger has no {other:?}")),
+            _ => return self.more_request(a, r),
         }
         Ok(self.state(a))
     }
@@ -1374,25 +1505,6 @@ impl Session {
         self.with_remote(|r| r.threads()).unwrap_or_default()
     }
 
-    /// The process's threads; emulation has one, which isn't a thread id.
-    fn thread_list(&mut self) -> Json {
-        #[cfg(not(target_family = "wasm"))]
-        let ids = self.threads();
-        #[cfg(target_family = "wasm")]
-        let ids: Vec<u64> = Vec::new();
-        Json::Object(vec![
-            ("live".into(), Json::Bool(!ids.is_empty())),
-            (
-                "rows".into(),
-                Json::Array(
-                    ids.iter()
-                        .map(|t| Json::Object(vec![("id".into(), Json::U64(*t))]))
-                        .collect(),
-                ),
-            ),
-        ])
-    }
-
     /// What the process has loaded, and where.
     fn module_list(&self) -> Json {
         #[cfg(not(target_family = "wasm"))]
@@ -1409,6 +1521,7 @@ impl Session {
                             ("path".into(), Json::str(m.path.clone())),
                             ("size".into(), Json::U64(size)),
                             ("segments".into(), Json::U64(m.ranges.len() as u64)),
+                            ("symbols".into(), Json::Bool(self.x.has_symbols(&m.path))),
                         ])
                     })
                     .collect()
@@ -1430,7 +1543,6 @@ impl Drop for Session {
     }
 }
 
-#[cfg(not(target_family = "wasm"))]
 fn flag_register(arch: Arch) -> &'static str {
     match arch {
         Arch::AArch64 => "cpsr",

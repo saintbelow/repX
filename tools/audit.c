@@ -1,6 +1,17 @@
 /* A varied workload for crates/repx-debug/examples/audit.rs: each stage() call
-   starts a different kind of code, much of it in the system's own library. */
+   starts a different kind of code, much of it in the system's own library.
+   `audit features` instead exercises the debugger's features (breakpoints with
+   conditions, watchpoints, signals, threads, libraries, the environment), and
+   `audit wait` runs until killed, to be attached to. */
 #include <ctype.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <signal.h>
+#include <unistd.h>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <setjmp.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -24,7 +35,56 @@ static unsigned crc(const unsigned char *p, size_t n) {
 }
 struct packed { unsigned a : 3, b : 11, c : 18; signed char d; short e; } ;
 
-int main(void) {
+/* ---- for the debugger's features ---- */
+volatile int counter;
+const char *volatile env_seen;
+static volatile int got_signal, release;
+__attribute__((noinline)) int tick(int n) { counter += n; return counter; }
+__attribute__((noinline)) void in_thread(void) { __asm__ volatile(""); }
+__attribute__((noinline)) void done(int n) { __asm__ volatile("" ::"r"(n)); }
+static void on_usr1(int s) { got_signal = s; }
+static void *worker(void *p) {
+#ifdef __APPLE__
+  pthread_setname_np("repx-worker");
+#else
+  pthread_setname_np(pthread_self(), "repx-worker");
+#endif
+  in_thread();
+  while (!release) usleep(1000);
+  return p;
+}
+static int features(void) {
+  const char *v = getenv("REPX_CHECK");
+  env_seen = v ? v : "unset";
+  printf("env %s\n", env_seen);
+  fflush(stdout);
+  int fd = open("/dev/null", O_RDONLY);
+  for (int i = 1; i <= 5; i++) tick(i);
+  signal(SIGUSR1, on_usr1);
+  raise(SIGUSR1);
+  pthread_t t;
+  pthread_create(&t, 0, worker, 0);
+  usleep(20000);
+  release = 1;
+  pthread_join(t, 0);
+#ifdef __APPLE__
+  void *h = dlopen("/usr/lib/libz.1.dylib", RTLD_NOW);
+#else
+  void *h = dlopen("libz.so.1", RTLD_NOW);
+#endif
+  done(counter + got_signal + (h != 0) + (fd >= 0));
+  printf("counter %d signal %d library %d\n", counter, got_signal, h != 0);
+  return 0;
+}
+
+int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "features")) return features();
+  if (argc > 1 && !strcmp(argv[1], "wait")) {
+#ifdef __linux__
+    prctl(PR_SET_PTRACER, (unsigned long)-1, 0, 0, 0); /* any debugger may attach */
+#endif
+    for (;;) { tick(1); usleep(2000); }
+  }
   char text[512];
   int v[64];
   stage(1);

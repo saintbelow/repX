@@ -375,9 +375,28 @@ impl Workbench {
                     .split_whitespace()
                     .map(str::to_string)
                     .collect();
+                // NAME=VALUE pairs, one per line or space.
+                let env: Vec<(String, String)> = text(r, "env")
+                    .split_whitespace()
+                    .filter_map(|kv| kv.split_once('='))
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect();
+                let entry = !matches!(r.get("entry"), Some(Json::Bool(false)));
                 self.debug = None; // ends an earlier process first
-                repx_debug::Session::launch(&self.a, self.path.as_deref().unwrap_or(""), &words)?
+                let path = self.path.clone().unwrap_or_default();
+                repx_debug::Session::launch_with(&self.a, &path, &words, &env, entry)?
             }
+            #[cfg(not(target_family = "wasm"))]
+            "attach" => {
+                let pid = r
+                    .get("pid")
+                    .and_then(|p| p.as_u64().or_else(|| p.as_str()?.trim().parse().ok()))
+                    .ok_or("pid is missing")?;
+                self.debug = None;
+                repx_debug::Session::attach(&self.a, pid as u32)?
+            }
+            #[cfg(not(target_family = "wasm"))]
+            "processes" => return Ok(self.processes()),
             #[cfg(not(target_family = "wasm"))]
             "connect" => {
                 self.debug = None;
@@ -397,12 +416,56 @@ impl Workbench {
         };
         for b in r.get("breakpoints").and_then(Json::as_array).unwrap_or(&[]) {
             if let Some(b) = b.as_str().and_then(repx_debug::session::parse_number) {
-                s.toggle_breakpoint(b)?;
+                if !s.points().iter().any(|p| p.kind.code() && p.at == b) {
+                    s.toggle_breakpoint(b)?;
+                }
+            }
+        }
+        // Breakpoints made before starting, with their conditions and logs.
+        for p in r.get("points").and_then(Json::as_array).unwrap_or(&[]) {
+            if let Json::Object(fields) = p {
+                let mut ask = fields.clone();
+                ask.retain(|(k, _)| k != "act" && k != "hits");
+                ask.push(("act".into(), Json::str("point")));
+                s.request(&self.a, &Json::Object(ask))?;
             }
         }
         let state = s.state(&self.a);
         self.debug = Some(s);
         Ok(state)
+    }
+
+    /// Processes on this computer to attach to: the open program's first.
+    #[cfg(not(target_family = "wasm"))]
+    fn processes(&self) -> Json {
+        let me = repx_debug::system::me();
+        let path = self
+            .path
+            .as_deref()
+            .and_then(|p| std::fs::canonicalize(p).ok());
+        let mut rows: Vec<(bool, Json)> = repx_debug::system::processes()
+            .into_iter()
+            .filter(|p| p.pid as u64 != u64::from(std::process::id()))
+            .map(|p| {
+                let same = path
+                    .as_deref()
+                    .is_some_and(|x| std::path::Path::new(&p.path) == x);
+                let row = obj(vec![
+                    ("pid", Json::U64(p.pid as u64)),
+                    ("name", Json::str(p.name)),
+                    ("path", Json::str(p.path)),
+                    ("parent", Json::U64(p.parent as u64)),
+                    ("mine", Json::Bool(p.uid == me)),
+                    ("same", Json::Bool(same)),
+                ]);
+                (same, row)
+            })
+            .collect();
+        rows.sort_by_key(|r| !r.0);
+        obj(vec![(
+            "rows",
+            Json::Array(rows.into_iter().map(|r| r.1).collect()),
+        )])
     }
 
     /// `{"do":"list","what":"functions|strings|imports","filter":"…"}`.
@@ -1170,6 +1233,46 @@ mod tests {
             r#"{"do":"debug","act":"nope"}"#,
         ] {
             assert!(ask(&mut w, bad).get("error").is_some(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn debugger_windows_by_request() {
+        let mut w = Workbench::open("mind", X64, None).unwrap();
+        let at = w.a.find("checksum").unwrap().addr;
+        // Breakpoints made before starting keep their conditions.
+        let s = ask(
+            &mut w,
+            &format!(
+                r#"{{"do":"debug","act":"emulate","addr":"0x{at:x}","args":["0","0"],"points":[{{"kind":"hardware","addr":"0x{:x}","condition":"rax == 1","log":"x","hits":9}}]}}"#,
+                at + 3
+            ),
+        );
+        let points = s.get("points").and_then(Json::as_array).unwrap();
+        assert_eq!(points.len(), 1, "{s}");
+        assert_eq!(
+            points[0].get("condition").and_then(Json::as_str),
+            Some("rax == 1")
+        );
+        assert_eq!(points[0].get("hits").and_then(Json::as_u64), Some(0));
+        let m = ask(&mut w, r#"{"do":"debug","act":"memmap"}"#);
+        assert!(m
+            .get("rows")
+            .and_then(Json::as_array)
+            .is_some_and(|r| !r.is_empty()));
+        let r = ask(&mut w, r#"{"do":"debug","act":"command","line":"? 6 * 7"}"#);
+        assert!(r.to_string().contains("0x2a = 42"), "{r}");
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            let p = ask(&mut w, r#"{"do":"debug","act":"processes"}"#);
+            assert!(
+                p.get("rows")
+                    .and_then(Json::as_array)
+                    .is_some_and(|r| !r.is_empty()),
+                "{p}"
+            );
+            let bad = ask(&mut w, r#"{"do":"debug","act":"attach","pid":"x"}"#);
+            assert!(bad.get("error").is_some());
         }
     }
 

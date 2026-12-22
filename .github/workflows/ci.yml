@@ -83,6 +83,8 @@ jobs:
         run: cargo run --release -p repx-debug --example audit -- ./audit 2
       - run: cargo run --release -p repx-debug --example audit -- ./audit 3000
       - run: cargo run --release -p repx-debug --example audit -- ./audit 3000 5
+      # debugger: breakpoints of every kind, signals, threads, memory, attaching
+      - run: cargo run --release -p repx-debug --example audit -- ./audit features
 
   nix:
     name: nix build

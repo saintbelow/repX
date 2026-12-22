@@ -66,9 +66,17 @@ impl Prompt {
         j.get(k).and_then(Json::as_str).unwrap_or("").to_string()
     }
 
+    /// Lines the debugger logged: breakpoint log text, events, commands.
+    fn log(j: &Json) {
+        for l in j.get("log").and_then(Json::as_array).unwrap_or(&[]) {
+            println!("  {}", design::paint("muted", l.as_str().unwrap_or("")));
+        }
+    }
+
     /// Say where we are: why it stopped, what changed, and what comes next.
     fn show(&mut self, j: &Json) {
         print!("{}", Self::field(j, "output"));
+        Self::log(j);
         let took = j.get("took_us").and_then(Json::as_u64).unwrap_or(0);
         let count = j.get("count").and_then(Json::as_u64);
         let mut head = format!("[{}] {}", Self::field(j, "mode"), Self::field(j, "reason"));
@@ -197,8 +205,10 @@ impl Prompt {
         let act = match arg(0) {
             "" => return Ok(true),
             "q" | "quit" | "exit" => return Ok(false),
-            "h" | "help" | "?" => {
+            "h" | "help" | "?" if w.len() == 1 => {
                 println!("{COMMANDS}");
+                println!("\nAnd x64dbg's, with addresses as the process has them:");
+                println!("{}", self.s.command(Some(&self.a), "help")?);
                 return Ok(true);
             }
             "s" | "step" => "step",
@@ -313,7 +323,24 @@ impl Prompt {
                     .answer_import(parse_number(arg(1)).ok_or("usage: ans VALUE")?)?;
                 "state"
             }
-            other => return Err(format!("no command {other:?}; type help")),
+            _ => {
+                // Everything else is a debugger command, as in x64dbg.
+                let before = (self.s.registers(), self.s.reason.clone());
+                let said = self.s.command(Some(&self.a), line)?;
+                if !said.is_empty() {
+                    println!("{said}");
+                }
+                if self.s.status != Status::Running {
+                    let j = self.s.state(&self.a);
+                    if (self.s.registers(), self.s.reason.clone()) != before {
+                        self.show(&j);
+                    } else {
+                        Self::log(&j);
+                    }
+                    return Ok(true);
+                }
+                "poll"
+            }
         };
         let request = |act: &str| Json::Object(vec![("act".into(), Json::str(act))]);
         INTERRUPTED.store(false, Ordering::SeqCst);
