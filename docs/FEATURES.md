@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**342 ready, 406 planned so far, toward 10,000.**
+**476 ready, 259 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 160 | 209 | 1800 |
-| Windows, columns and filters | 35 | 20 | 700 |
+| Commands and actions | 280 | 107 | 1800 |
+| Windows, columns and filters | 37 | 8 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
-| Analysis | 27 | 19 | 700 |
-| Decompiler | 5 | 13 | 500 |
+| Analysis | 28 | 17 | 700 |
+| Decompiler | 8 | 8 | 500 |
 | Debugger | 7 | 28 | 900 |
-| Types and data | 29 | 19 | 600 |
+| Types and data | 32 | 0 | 600 |
 | Scripting | 0 | 3 | 800 |
 | Import and export | 6 | 5 | 250 |
-| Search and diff | 3 | 3 | 250 |
-| Interface | 28 | 5 | 300 |
+| Search and diff | 3 | 1 | 250 |
+| Interface | 33 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **342** | **406** | **10,000** |
+| **All** | **476** | **259** | **10,000** |
 
 ## Commands and actions
 
@@ -81,7 +81,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit ▸ Operand ▸ Octal | ready | IDA Operand type ▸ Number ▸ Octal; Ghidra Convert ▸ Unsigned Octal |
 | Edit ▸ Operand ▸ Binary | ready | IDA Operand type ▸ Number ▸ Binary; Ghidra Convert ▸ Unsigned Binary |
 | Edit ▸ Operand ▸ Character | ready | IDA Operand type ▸ Character; Ghidra Convert ▸ Char |
-| Edit ▸ Operand ▸ Enum member… | ready | IDA Operand type ▸ Enum member; Ghidra Set Equate |
+| Edit ▸ Operand ▸ Enum member… | ready | IDA Operand type ▸ Enum member (M) |
 | Edit ▸ Operand ▸ Structure offset… | ready | IDA Operand type ▸ Offset ▸ Struct offset; Ghidra Set Structure Field |
 | Edit ▸ Operand ▸ As found | ready | IDA Operand type ▸ Default |
 | Edit ▸ Data ▸ Data: byte, word, dword, qword | ready | IDA Edit ▸ Data (D); Ghidra Cycle ▸ byte, word, dword, qword |
@@ -123,7 +123,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Jump ▸ References from this | ready | IDA Jump ▸ Jump to xref from current; Ghidra Show References from |
 | Jump ▸ Callers and callees | ready | IDA View ▸ Function calls; Ghidra Function Call Trees |
 | Jump ▸ Section | ready | IDA Jump ▸ Jump to segment |
-| Search ▸ Find anything… | ready | IDA Quick view / command palette |
+| Search ▸ Find anything… | ready | Ghidra Go To; x64dbg Find |
 | Search ▸ Filter the list | ready |  |
 | Search ▸ Bytes… | ready | IDA Search ▸ Sequence of bytes; Ghidra Search ▸ Memory; x64dbg Find pattern |
 | Search ▸ Text… | ready | IDA Search ▸ Text; Ghidra Search ▸ Program Text; x64dbg String references |
@@ -195,114 +195,128 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Help ▸ What repX can do | ready | IDA Help ▸ Contents; Ghidra Help ▸ Contents |
 | Help ▸ Keyboard shortcuts | ready |  |
 | Help ▸ About repX | ready |  |
-| Edit ▸ Make code | phase 1 | IDA Edit ▸ Code (C); Ghidra Disassemble (D) |
-| Edit ▸ Make alignment directive | phase 1 | IDA Edit ▸ Other ▸ Create alignment directive |
-| Edit ▸ Repeatable comment | phase 1 | IDA Edit ▸ Comments ▸ Enter repeatable comment |
-| Edit ▸ Comment before | phase 1 | IDA Edit ▸ Comments ▸ Enter anterior lines; Ghidra Set Pre Comment |
-| Edit ▸ Comment after | phase 1 | IDA Edit ▸ Comments ▸ Enter posterior lines; Ghidra Set Post Comment |
-| Edit ▸ Plate comment | phase 1 | Ghidra Set Plate Comment |
-| Edit ▸ Function comment | phase 1 | IDA Edit ▸ Functions ▸ Function comment |
-| Edit ▸ Delete function | phase 1 | IDA Edit ▸ Functions ▸ Delete function; Ghidra Delete Function |
-| Edit ▸ Edit function bounds | phase 1 | IDA Edit ▸ Functions ▸ Edit function; Ghidra Set Function Body |
-| Edit ▸ Append function tail | phase 1 | IDA Edit ▸ Functions ▸ Append function tail |
-| Edit ▸ Set function as no-return | phase 1 | IDA Edit ▸ Functions ▸ Does not return; Ghidra Edit Function ▸ No Return |
-| Edit ▸ Change stack pointer delta | phase 1 | IDA Edit ▸ Functions ▸ Change stack pointer (Alt K) |
-| Edit ▸ Stack variables | phase 1 | IDA Edit ▸ Functions ▸ Stack variables (Ctrl K) |
-| Edit ▸ Rename register | phase 1 | IDA Edit ▸ Functions ▸ Rename register (V) |
-| Edit/Operand type ▸ Offset | phase 1 | IDA O |
-| Edit/Operand type ▸ Stack variable | phase 1 | IDA K |
-| Edit/Operand type ▸ Negate | phase 1 | IDA _ |
-| Edit/Operand type ▸ Bitwise not | phase 1 | IDA ~ |
-| Edit/Operand type ▸ Manual operand | phase 1 | IDA Alt F1 |
-| Edit/Operand type ▸ Set equate | phase 1 | Ghidra Set Equate (E) |
-| Edit/Structs ▸ Create structure from selection | phase 1 | IDA Edit ▸ Structs ▸ Create struct from selection |
-| Edit/Structs ▸ Apply structure to data | phase 1 | IDA Alt Q |
-| Edit/Enums ▸ Bit-field enums | phase 1 | IDA Enums ▸ Bitfield |
-| Edit ▸ Hide and unhide | phase 1 | IDA View ▸ Hide (Ctrl Numpad-) |
-| Edit ▸ Collapse a block of pseudo-C | phase 1 | IDA Pseudocode ▸ Collapse item |
-| Edit ▸ Split variable | phase 1 | IDA Pseudocode ▸ Split variable |
-| Edit ▸ Map to another variable | phase 1 | IDA Pseudocode ▸ Map to another variable (=) |
-| Edit ▸ Reset pointer type | phase 1 | IDA Pseudocode ▸ Reset pointer type |
-| Edit ▸ Convert to structure pointer | phase 1 | IDA Pseudocode ▸ Convert to struct * |
-| Edit ▸ Create new structure type from variable | phase 1 | IDA Pseudocode ▸ Create new struct type |
-| Edit ▸ Jump to field xref | phase 1 | IDA Pseudocode ▸ Jump to xref to field (Ctrl X) |
-| Edit ▸ Edit block comments in pseudo-C | phase 1 | IDA Pseudocode ▸ Edit block comment (Ins) |
-| Edit ▸ Function tags | phase 1 | Ghidra Function Tags |
-| Edit ▸ Colour an instruction | phase 1 | IDA Edit ▸ Other ▸ Color instruction; x64dbg Highlight |
-| Edit ▸ Colour a function | phase 1 | IDA Edit ▸ Functions ▸ Set function color |
-| Edit/Patch ▸ Assemble an instruction | phase 1 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
-| Edit/Patch ▸ Fill a range with a byte | phase 1 | x64dbg Binary ▸ Fill |
-| Edit/Patch ▸ Patched bytes window | phase 1 | IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P) |
-| Edit/Patch ▸ Revert one patch | phase 1 | IDA Patched bytes ▸ Revert |
-| Edit/Patch ▸ Export patches as a diff | phase 1 | IDA Produce file ▸ Create DIF file |
-| Edit/Patch ▸ Import patches | phase 1 | x64dbg Patches ▸ Import |
-| Edit ▸ Select all | phase 1 | Ghidra Select ▸ All (Ctrl A) |
-| Edit ▸ Select function | phase 1 | Ghidra Select ▸ Function |
-| Edit ▸ Select a range | phase 1 | IDA Alt L (anchor) |
-| Jump ▸ Jump to function | phase 1 | IDA Jump ▸ Jump to function (Ctrl P) |
-| Jump ▸ Jump to name | phase 1 | IDA Jump ▸ Jump to name (Ctrl L) |
-| Jump ▸ Jump to segment start | phase 1 | IDA Jump ▸ Jump to segment |
-| Jump ▸ Jump to file offset | phase 1 | IDA Jump ▸ Jump to file offset |
-| Jump ▸ Jump to problem | phase 1 | IDA Jump ▸ Jump to problem (Ctrl Q) |
-| Jump ▸ Next code | phase 1 | IDA Jump ▸ Next code (Ctrl D) |
-| Jump ▸ Next data | phase 1 | IDA Jump ▸ Next data |
-| Jump ▸ Next unexplored | phase 1 | IDA Jump ▸ Next unexplored (Ctrl U) |
-| Jump ▸ Next explored | phase 1 | IDA Jump ▸ Next explored |
-| Jump ▸ Next void | phase 1 | IDA Jump ▸ Next void |
-| Jump ▸ Next immediate value | phase 1 | IDA Search ▸ Next immediate value |
-| Jump ▸ Jump to operand | phase 1 | IDA Enter on operand |
-| Jump ▸ Jump in a new window | phase 1 | IDA Alt Enter |
-| Jump ▸ Open in a new listing | phase 1 | Ghidra Snapshot |
-| Jump ▸ Jump to the matching brace in pseudo-C | phase 1 | IDA Pseudocode % |
-| Search ▸ Search with regular expressions | phase 1 | IDA Search ▸ Text (regex) |
-| Search ▸ Search not-functions | phase 1 | IDA Search ▸ Not function |
-| Search ▸ Search suspicious operands | phase 1 | IDA Search ▸ Suspicious operand |
-| Search ▸ Search error operands | phase 1 | IDA Search ▸ Error operand |
-| Search ▸ Search all occurrences | phase 1 | IDA Search ▸ Find all occurrences |
-| Search ▸ Search within a selection | phase 1 | Ghidra Search ▸ Selection |
-| Search ▸ Search for scalars in a range | phase 1 | Ghidra Search ▸ For Scalars |
-| Search ▸ Search for address tables | phase 1 | Ghidra Search ▸ For Address Tables |
-| Search ▸ Search for direct references | phase 1 | Ghidra Search ▸ For Direct References |
-| Search ▸ Search for encoded strings | phase 1 | Ghidra Search ▸ For Encoded Strings |
-| Search ▸ Search for matching instructions | phase 1 | Ghidra Search ▸ For Matching Instructions |
-| View ▸ Proximity browser | phase 1 | IDA View ▸ Open subviews ▸ Proximity browser |
-| View ▸ Call graph view | phase 1 | IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph |
-| View ▸ Xrefs graph to | phase 1 | IDA View ▸ Graphs ▸ Xrefs to |
-| View ▸ Xrefs graph from | phase 1 | IDA View ▸ Graphs ▸ Xrefs from |
-| View ▸ Graph overview | phase 1 | IDA Graph overview |
-| View ▸ Graph layout: lay out again | phase 1 | IDA Graph ▸ Layout graph |
-| View ▸ Graph: group nodes | phase 1 | IDA Graph ▸ Group nodes |
-| View ▸ Graph: zoom to fit | phase 1 | IDA Graph ▸ Fit window (W) |
-| View ▸ Graph: print or export image | phase 1 | IDA Graph ▸ Print |
-| View ▸ Program tree | phase 1 | Ghidra Program Trees |
-| View ▸ Symbol tree | phase 1 | Ghidra Symbol Tree |
-| View ▸ Data window | phase 1 | Ghidra Defined Data |
-| View ▸ Equates window | phase 1 | Ghidra Equates Table |
+| Edit ▸ Comments ▸ Repeatable comment… | ready | IDA Edit ▸ Comments ▸ Enter repeatable comment (;) |
+| Edit ▸ Comments ▸ Comment before… | ready | IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment |
+| Edit ▸ Comments ▸ Comment after… | ready | IDA Edit ▸ Comments ▸ Enter posterior lines (Shift Ins); Ghidra Set Post Comment |
+| Edit ▸ Comments ▸ Plate comment… | ready | Ghidra Comments ▸ Set Plate Comment |
+| Edit ▸ Comments ▸ Function comment… | ready | IDA Edit ▸ Functions ▸ Function comment |
+| Edit ▸ Comments ▸ Block comment in the pseudo-C… | ready | IDA Pseudocode ▸ Edit block comment (Ins) |
+| Edit ▸ Functions ▸ Make code | ready | IDA Edit ▸ Code (C); Ghidra Disassemble (D) |
+| Edit ▸ Functions ▸ Delete function… | ready | IDA Edit ▸ Functions ▸ Delete function; Ghidra Delete Function |
+| Edit ▸ Functions ▸ Edit function bounds… | ready | IDA Edit ▸ Functions ▸ Edit function (Alt P); Ghidra Set Function Body |
+| Edit ▸ Functions ▸ Append function tail… | ready | IDA Edit ▸ Functions ▸ Append function tail |
+| Edit ▸ Functions ▸ Does not return | ready | IDA Edit ▸ Functions ▸ Does not return; Ghidra Edit Function ▸ No Return |
+| Edit ▸ Functions ▸ Change stack pointer… | ready | IDA Edit ▸ Functions ▸ Change stack pointer (Alt K) |
+| Edit ▸ Functions ▸ Stack variables | ready | IDA Edit ▸ Functions ▸ Stack variables (Ctrl K); Ghidra Function ▸ Edit Stack Frame |
+| Edit ▸ Functions ▸ Rename register… | ready | IDA Edit ▸ Functions ▸ Rename register (V) |
+| Edit ▸ Functions ▸ Function tags… | ready | Ghidra Function Tags |
+| Edit ▸ Functions ▸ Function colour… | ready | IDA Edit ▸ Functions ▸ Set function color |
+| Edit ▸ Other ▸ Colour… | ready | IDA Edit ▸ Other ▸ Color instruction; x64dbg Highlight |
+| Edit ▸ Other ▸ Hide | ready | IDA View ▸ Hide (Ctrl Numpad-) |
+| Edit ▸ Other ▸ Unhide | ready | IDA View ▸ Unhide (Ctrl Numpad+) |
+| Edit ▸ Data ▸ Alignment directive… | ready | IDA Edit ▸ Other ▸ Create alignment directive |
+| Edit ▸ Data ▸ Pascal string | ready | IDA Edit ▸ Strings ▸ Pascal |
+| Edit ▸ Operand ▸ Offset | ready | IDA Operand type ▸ Offset (O); Ghidra Set Reference |
+| Edit ▸ Operand ▸ Stack variable | ready | IDA Operand type ▸ Stack variable (K) |
+| Edit ▸ Operand ▸ Negate | ready | IDA Operand type ▸ Change sign (_) |
+| Edit ▸ Operand ▸ Bitwise not | ready | IDA Operand type ▸ Bitwise negate (~) |
+| Edit ▸ Operand ▸ Manual… | ready | IDA Operand type ▸ Manual (Alt F1) |
+| Edit ▸ Operand ▸ Set equate… | ready | Ghidra Set Equate (E) |
+| Edit ▸ Types ▸ Create structure from selection… | ready | IDA Edit ▸ Structs ▸ Create struct from selection |
+| Edit ▸ Types ▸ Apply a structure here… | ready | IDA Edit ▸ Struct var (Alt Q); Ghidra Data ▸ Choose Data Type |
+| Edit ▸ Types ▸ Make an enum a bit field… | ready | IDA Enums ▸ Bitfield |
+| Edit ▸ Patch ▸ Fill a range with a byte… | ready | x64dbg Binary ▸ Fill |
+| Edit ▸ Patch ▸ Revert a patch… | ready | IDA Patched bytes ▸ Revert; x64dbg Patches ▸ Restore selected |
+| File ▸ Take patches from a DIF file… | ready | x64dbg Patches ▸ Import; IDA Edit ▸ Patch program ▸ Apply DIF |
+| File ▸ Export ▸ Patches (.dif) | ready | IDA File ▸ Produce file ▸ Create DIF file; x64dbg Patches ▸ Export |
+| Edit ▸ Select ▸ Select all | ready | Ghidra Select ▸ All (Ctrl A) |
+| Edit ▸ Select ▸ Select the function | ready | Ghidra Select ▸ Function |
+| Edit ▸ Select ▸ Anchor a selection | ready | IDA Edit ▸ Begin selection (Alt L) |
+| Edit ▸ Select ▸ Clear the selection | ready | Ghidra Select ▸ Clear Selection |
+| Edit ▸ Pseudo-C ▸ Split the variable here | ready | IDA Pseudocode ▸ Split variable (Shift S) |
+| Edit ▸ Pseudo-C ▸ Map to another variable… | ready | IDA Pseudocode ▸ Map to another variable (=) |
+| Edit ▸ Pseudo-C ▸ Reset pointer type | ready | IDA Pseudocode ▸ Reset pointer type |
+| Edit ▸ Pseudo-C ▸ Convert to structure pointer… | ready | IDA Pseudocode ▸ Convert to struct * |
+| Edit ▸ Pseudo-C ▸ Create a structure from this variable… | ready | IDA Pseudocode ▸ Create new struct type |
+| Edit ▸ Pseudo-C ▸ References to this field | ready | IDA Pseudocode ▸ Jump to xref to field (Ctrl X) |
+| Edit ▸ Pseudo-C ▸ Collapse this block | ready | IDA Pseudocode ▸ Collapse item (Numpad-) |
+| Edit ▸ Pseudo-C ▸ Expand every block | ready | IDA Pseudocode ▸ Uncollapse item |
+| Edit ▸ Pseudo-C ▸ Show this number as… | ready | IDA Pseudocode ▸ Hexadecimal, decimal, character (H, R) |
+| Jump ▸ Function… | ready | IDA Jump ▸ Jump to function (Ctrl P) |
+| Jump ▸ Name… | ready | IDA Jump ▸ Jump to name (Ctrl L) |
+| Jump ▸ File offset… | ready | IDA Jump ▸ Jump to file offset |
+| Jump ▸ Next problem | ready | IDA Jump ▸ Jump to problem (Ctrl Q) |
+| Jump ▸ Next ▸ Next code | ready | IDA Search ▸ Next code |
+| Jump ▸ Next ▸ Next data | ready | IDA Search ▸ Next data |
+| Jump ▸ Next ▸ Next unexplored | ready | IDA Search ▸ Next unexplored (Ctrl U) |
+| Jump ▸ Next ▸ Next explored | ready | IDA Search ▸ Next explored |
+| Jump ▸ Next ▸ Next void operand | ready | IDA Search ▸ Next void |
+| Jump ▸ Next ▸ Next immediate value… | ready | IDA Search ▸ Next immediate value |
+| Jump ▸ Follow the operand | ready | IDA Jump to operand (Enter) |
+| Jump ▸ Follow in the second listing | ready | IDA Jump in a new window (Alt Enter) |
+| Jump ▸ Open in the second listing | ready | Ghidra Snapshot |
+| Jump ▸ Matching brace in the pseudo-C | ready | IDA Pseudocode ▸ Jump to matching brace (%) |
+| Search ▸ Regular expression… | ready | IDA Search ▸ Text (regular expression); Ghidra Search ▸ Program Text (regex) |
+| Search ▸ Within the selection | ready | Ghidra Search ▸ Selection |
+| Search ▸ All occurrences… | ready | IDA Search ▸ Find all occurrences |
+| Search ▸ More ▸ Code outside functions | ready | IDA Search ▸ Not function |
+| Search ▸ More ▸ Suspicious operands | ready | IDA Search ▸ Suspicious operand |
+| Search ▸ More ▸ Error operands | ready | IDA Search ▸ Error operand |
+| Search ▸ More ▸ Scalars in a range… | ready | Ghidra Search ▸ For Scalars |
+| Search ▸ More ▸ Address tables | ready | Ghidra Search ▸ For Address Tables |
+| Search ▸ More ▸ Direct references… | ready | Ghidra Search ▸ For Direct References |
+| Search ▸ More ▸ Encoded strings | ready | Ghidra Search ▸ For Encoded Strings |
+| Search ▸ More ▸ Instructions like this one | ready | Ghidra Search ▸ For Matching Instructions |
+| View ▸ Panels ▸ Stack frame | ready | IDA Stack frame window |
+| View ▸ Panels ▸ Patched bytes | ready | IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P) |
+| View ▸ Panels ▸ Problems | ready | IDA View ▸ Open subviews ▸ Problems |
+| View ▸ Panels ▸ Program tree | ready | Ghidra Program Trees |
+| View ▸ Panels ▸ Symbol tree | ready | Ghidra Symbol Tree |
+| View ▸ Panels ▸ Equates | ready | Ghidra Equates Table |
+| View ▸ Panels ▸ Type libraries | ready | IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives |
+| View ▸ Panels ▸ Notepad | ready | IDA View ▸ Notepad; x64dbg Notes |
+| View ▸ Graphs ▸ Proximity browser | ready | IDA View ▸ Open subviews ▸ Proximity browser |
+| View ▸ Graphs ▸ Call graph | ready | IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph |
+| View ▸ Graphs ▸ References to, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs to |
+| View ▸ Graphs ▸ References from, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs from |
+| View ▸ Panels ▸ Second listing | ready | IDA View ▸ Open subviews ▸ Disassembly (a new IDA View) |
+| View ▸ Graphs ▸ Lay the graph out again | ready | IDA Graph ▸ Layout graph |
+| View ▸ Graphs ▸ Zoom the graph to fit | ready | IDA Graph ▸ Fit window |
+| View ▸ Graphs ▸ Graph overview | ready | IDA Graph overview |
+| View ▸ Graphs ▸ Save the graph as an image | ready | IDA Graph ▸ Print; Ghidra Export Graph |
+| View ▸ Lists ▸ String references | ready | x64dbg Search for ▸ String references |
+| View ▸ Lists ▸ Calls into other modules | ready | x64dbg Search for ▸ Intermodular calls |
+| View ▸ Lists ▸ Columns of the list… | ready | IDA Functions window columns; Ghidra table columns |
+| View ▸ Lists ▸ Strings: setup… | ready | IDA Strings ▸ Setup |
+| View ▸ Listing ▸ Opcode bytes | ready | IDA Options ▸ Number of opcode bytes |
+| View ▸ Listing ▸ Line prefixes | ready | IDA Options ▸ Line prefixes |
+| View ▸ Listing ▸ Stack pointer | ready | IDA Options ▸ Stack pointer |
+| View ▸ Listing ▸ Auto comments | ready | IDA Options ▸ Auto comments |
+| View ▸ Listing ▸ AT&T syntax | ready | x64dbg Options ▸ Appearance ▸ AT&T |
+| View ▸ Listing ▸ Uppercase mnemonics | ready | x64dbg Options ▸ Uppercase |
+| View ▸ Listing ▸ Highlight what is picked | ready | IDA highlight on click; x64dbg Highlight mode |
+| View ▸ Listing ▸ Synchronised views | ready | IDA Synchronize with |
+| View ▸ Bytes ▸ 8 bytes a row | ready | IDA Hex view ▸ Columns |
+| View ▸ Bytes ▸ 16 bytes a row | ready | IDA Hex view ▸ Columns |
+| View ▸ Bytes ▸ 32 bytes a row | ready | IDA Hex view ▸ Columns |
+| View ▸ Bytes ▸ 64 bytes a row | ready | IDA Hex view ▸ Columns |
+| View ▸ Bytes ▸ As bytes | ready | IDA Hex view ▸ Data format |
+| View ▸ Bytes ▸ As words | ready | IDA Hex view ▸ Data format ▸ 2-byte |
+| View ▸ Bytes ▸ As dwords | ready | IDA Hex view ▸ Data format ▸ 4-byte |
+| View ▸ Bytes ▸ As qwords | ready | IDA Hex view ▸ Data format ▸ 8-byte |
+| View ▸ Bytes ▸ As floats | ready | IDA Hex view ▸ Data format ▸ Float |
+| View ▸ Bytes ▸ Text as ASCII | ready | IDA Hex view ▸ Text |
+| View ▸ Bytes ▸ Text as Latin-1 | ready | IDA Hex view ▸ Text ▸ Windows-1252 |
+| View ▸ Bytes ▸ Text as UTF-16 | ready | IDA Hex view ▸ Text ▸ UTF-16LE |
+| View ▸ Bytes ▸ Text as EBCDIC | ready | IDA Hex view ▸ Text ▸ EBCDIC |
+| View ▸ Bytes ▸ Edit in place | ready | IDA Hex view ▸ Edit (F2); x64dbg Dump ▸ Binary edit |
+| View ▸ Layout ▸ Save this layout as… | ready | IDA Windows ▸ Save desktop; Ghidra Window ▸ Save Tool |
+| View ▸ Layout ▸ Layouts | ready | IDA Windows ▸ Load desktop |
+| View ▸ Layout ▸ Delete a layout… | ready | IDA Windows ▸ Delete desktop |
+| Analysis ▸ Analyse the program again | ready | IDA Options ▸ General ▸ Reanalyze program; Ghidra Analysis ▸ Auto Analyze |
+| Analysis ▸ Analyse this function again | ready | Ghidra Analysis ▸ Analyze Function |
 | View ▸ Relocations window | phase 1 | Ghidra Relocation Table |
-| View ▸ Problems window | phase 1 | IDA View ▸ Problems |
-| View ▸ Signatures window | phase 1 | IDA View ▸ Signatures (Shift F5) |
-| View ▸ Type libraries window | phase 1 | IDA View ▸ Type libraries (Shift F11) |
-| View ▸ Selectors window | phase 1 | IDA View ▸ Selectors |
-| View ▸ Notepad | phase 1 | IDA View ▸ Notepad; x64dbg Notes |
-| View ▸ Function window columns: size, locals, arguments, flags | phase 1 | IDA Functions window columns |
-| View ▸ String window settings: types and minimum length | phase 1 | IDA Strings ▸ Setup |
-| View ▸ Synchronize views | phase 1 | IDA Synchronize with |
-| View ▸ Show opcode bytes | phase 1 | IDA Options ▸ Number of opcode bytes |
-| View ▸ Show line prefixes | phase 1 | IDA Options ▸ Line prefixes |
-| View ▸ Show stack pointer | phase 1 | IDA Options ▸ Stack pointer |
-| View ▸ Auto comments | phase 1 | IDA Options ▸ Auto comments |
-| View ▸ Disassembly syntax: Intel or AT&T | phase 1 | x64dbg Options ▸ Appearance |
-| View ▸ Uppercase mnemonics | phase 1 | x64dbg Options |
-| View ▸ Hex view: 8, 16, 32 or 64 bytes per row | phase 1 | IDA Hex view ▸ Columns |
-| View ▸ Hex view: data as words, dwords, floats | phase 1 | IDA Hex view ▸ Data format |
-| View ▸ Hex view: text encoding | phase 1 | IDA Hex view ▸ Text |
-| View ▸ Hex view: edit in place | phase 1 | IDA Hex view ▸ Edit (F2) |
-| View ▸ Highlight register or identifier | phase 1 | IDA highlight on click |
-| Analysis ▸ Reanalyze the program | phase 1 | IDA Options ▸ General ▸ Reanalyze; Ghidra Analysis ▸ Auto Analyze |
-| Analysis ▸ Reanalyze one function | phase 1 | Ghidra Analysis ▸ Analyze function |
-| Analysis ▸ Analysis options | phase 1 | Ghidra Analysis Options |
-| Analysis ▸ Recover string references | phase 1 | x64dbg Search for ▸ String references |
-| Analysis ▸ Find intermodular calls | phase 1 | x64dbg Search for ▸ Intermodular calls |
+| Edit/Patch ▸ Assemble an instruction | phase 2 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
 | Debug ▸ Attach to a process | phase 2 | x64dbg File ▸ Attach (Alt A); IDA Debugger ▸ Attach |
 | Debug ▸ Detach | phase 2 | x64dbg Debug ▸ Detach |
 | Debug ▸ Restart | phase 2 | x64dbg Debug ▸ Restart (Ctrl F2) |
@@ -388,6 +402,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Debug ▸ Command line for debugger commands | phase 2 | x64dbg command bar |
 | Debug ▸ Log window | phase 2 | x64dbg Log |
 | Debug ▸ Source view with DWARF lines | phase 2 | x64dbg Source |
+| View ▸ Graph: group nodes | phase 4 | IDA Graph ▸ Group nodes |
+| Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
+| View ▸ Signatures window | phase 5 | IDA View ▸ Signatures (Shift F5) |
+| View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
 | File ▸ Script file | phase 5 | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
 | File ▸ Script command | phase 5 | IDA File ▸ Script command (Shift F2) |
 | File ▸ Load PDB file | phase 5 | IDA File ▸ Load file ▸ PDB file |
@@ -439,24 +457,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Comments list | ready | Ghidra Comments |
 | Project files list | ready |  |
 | Lists filter as you type | ready | IDA quick filter |
+| Columns chosen per list | ready |  |
+| Sort any list by any column | ready |  |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
 | Enums | ready | IDA Enums |
 | Right-click menu in the bytes | ready |  |
-| Patched bytes window | phase 1 | IDA Patched bytes; x64dbg Patches |
-| Structures window | phase 1 | IDA Structures |
-| Enums window | phase 1 | IDA Enums |
-| Names window with columns | phase 1 | IDA Names |
-| Problems window | phase 1 | IDA Problems |
-| Program tree | phase 1 | Ghidra Program Trees |
-| Equates window | phase 1 | Ghidra Equates |
 | Relocations window | phase 1 | Ghidra Relocation Table |
-| Proximity browser | phase 1 | IDA Proximity |
-| Call graph | phase 1 | Ghidra Function Call Graph |
-| Notepad | phase 1 | IDA Notepad; x64dbg Notes |
-| Columns chosen per list | phase 1 |  |
-| Sort any list by any column | phase 1 |  |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
@@ -622,8 +630,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File graph: links across files | ready |  |
 | File graph: two-level namespace bindings | ready |  |
 | Function diff between builds | ready | BinDiff; Ghidra Version Tracking |
-| Stack frame analysis | phase 1 | IDA stack view |
-| String references from code | phase 1 | x64dbg String references |
+| Stack frame analysis | ready | IDA stack view |
 | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
 | MSVC RTTI and vtables | phase 4 | IDA ClassInformer |
 | Itanium RTTI and vtables | phase 4 |  |
@@ -651,11 +658,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Members, arrays, enums and typed globals | ready |  |
 | Typed pointer arithmetic in elements | ready |  |
 | Output unchanged without types | ready |  |
-| Structures on the stack | phase 1 | IDA stack variables |
-| Floating-point return values | phase 1 |  |
-| Split and merge variables by hand | phase 1 | IDA Split variable |
-| Collapse and expand blocks | phase 1 | IDA Collapse item |
-| Number display per operand | phase 1 | IDA Number base |
+| Structures on the stack | ready | IDA stack variables |
+| Floating-point return values | ready |  |
+| Split and merge variables by hand | ready | IDA Split variable |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -723,6 +728,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Target macros for #if | ready |  |
 | Types kept in the project | ready |  |
 | Signatures, variables and globals by request | ready |  |
+| Built-in type libraries: C library | ready | IDA til files |
+| Built-in type libraries: POSIX | ready |  |
+| Built-in type libraries: Win32 | ready |  |
 | A constant shown as hex, decimal, signed, octal, binary or characters | ready | IDA Operand type; Ghidra Convert |
 | A constant shown as an enum's member, or as the flags that make it up | ready | IDA M; Ghidra Set Equate |
 | A displacement shown as a structure's field, nested and in arrays | ready | IDA T |
@@ -738,25 +746,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | New structures and enums from the panels | ready |  |
 | Structure layouts: offset, size and type of every field, bit-fields too | ready |  |
 | An edit that wouldn't compile is refused and changes nothing | ready |  |
-| Structure editor | phase 1 | IDA Structures; Ghidra Structure Editor |
-| Enum editor | phase 1 | IDA Enums |
-| Built-in type libraries: C library | phase 1 | IDA til files |
-| Built-in type libraries: POSIX | phase 1 |  |
-| Built-in type libraries: Win32 | phase 1 |  |
-| Make code | phase 1 | IDA C |
-| Make data (byte, word, dword, qword) | phase 1 | IDA D |
-| Make string (C, UTF-16, Pascal) | phase 1 | IDA A |
-| Make array | phase 1 | IDA * |
-| Undefine | phase 1 | IDA U |
-| Operand as hexadecimal | phase 1 | IDA Q |
-| Operand as decimal | phase 1 | IDA H |
-| Operand as octal | phase 1 |  |
-| Operand as binary | phase 1 | IDA B |
-| Operand as character | phase 1 | IDA R |
-| Operand as enum member | phase 1 | IDA M |
-| Operand as offset | phase 1 | IDA O |
-| Operand as stack variable | phase 1 | IDA K |
-| Equates | phase 1 | Ghidra Equates |
 
 ## Scripting
 
@@ -789,8 +778,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Byte patterns with wildcards | ready | IDA binary search; x64dbg find pattern |
 | Text in ASCII and UTF-16, and numbers in data | ready | IDA text search |
 | Bytes, text, numbers and instruction text by request | ready |  |
-| Regular expressions | phase 1 |  |
-| Search within a selection | phase 1 |  |
 | Search all files of a project | phase 5 |  |
 
 ## Interface
@@ -825,11 +812,11 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Save dialogs and file choosers of the desktop window | ready |  |
 | repX.app for macOS, with its icon, signed ad hoc | ready |  |
 | A menu entry and icon for Linux desktops | ready |  |
-| Layouts saved by name | phase 1 | IDA Save desktop |
-| Two listings of one file side by side | phase 1 | IDA new IDA View |
-| Synchronised views across panels | phase 1 | IDA Synchronize with |
-| Font choice | phase 1 |  |
-| Screen-reader labels for every tool | phase 1 |  |
+| Layouts saved by name | ready | IDA Save desktop |
+| Two listings of one file side by side | ready | IDA new IDA View |
+| Synchronised views across panels | ready | IDA Synchronize with |
+| Font choice | ready |  |
+| Screen-reader labels for every tool | ready |  |
 
 ## repX's own
 

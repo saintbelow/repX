@@ -39,6 +39,47 @@
 - In a browser, Back is Backspace, Alt ← and the mouse's back button, because a
   browser keeps Escape to leave full screen; in full screen Chrome and Edge leave
   Escape to repX. The desktop app keeps Escape for Back.
+- Phase 1 is done: the rest of IDA's, Ghidra's and x64dbg's analysis commands.
+  - Comments of every kind: repeatable ones shown wherever their address is used,
+    lines before and after, plate comments, function comments, and block comments
+    in the pseudo-C. Instructions and functions take colours, functions take
+    Ghidra's tags, and ranges of the listing can be hidden and shown again.
+  - Functions: make code (C), delete a function, move its end, append a tail,
+    mark it as never returning, change an instruction's stack pointer change
+    (Alt K), the stack frame (Ctrl K in IDA's keys), rename a register (V).
+  - Operands: offset (O), stack variable (K), negate (_), bitwise not (~),
+    written by hand (Alt F1), and Ghidra's equates (E) with an Equates window.
+  - Types: a structure made from a selection of bytes or from the accesses
+    through a variable, Alt Q to apply one, bit-field enums, alignment
+    directives and Pascal strings. Built-in type libraries for the C library,
+    POSIX and Win32 give real prototypes to the functions a program calls.
+  - Pseudo-C: split a variable, map one onto another (=), reset or convert a
+    pointer type, references to a field, collapse and expand blocks, the
+    matching brace (%), and a number shown another way. Structures on the stack
+    are shown as their members, and floating-point results come back typed.
+  - Windows: patched bytes (revert one, export and import IDA's DIF files),
+    problems, the program and symbol trees, the stack frame, type libraries, a
+    notepad, a second listing, and graphs: proximity, the call graph, references
+    to and from, with an overview, a new layout, zoom to fit and save as PNG.
+  - Lists: columns chosen per list and sorting by any column, string
+    references and calls into other modules, and the Strings window's setup.
+  - Search: regular expressions (a linear-time engine of repX's own), within a
+    selection, all occurrences, scalars in a range, address tables, direct
+    references, encoded strings, matching instructions, code outside functions,
+    and suspicious and error operands. Jump to a function, a name, a file offset,
+    the next problem, code, data, unexplored or explored bytes, void operand or
+    immediate.
+  - The listing can show opcode bytes, line prefixes, the stack pointer and
+    IDA's auto comments, in AT&T syntax or capitals, with what is picked lit
+    everywhere; views can stop following each other. The bytes view shows 8 to
+    64 bytes a row, words, dwords, qwords or floats, text as ASCII, Latin-1,
+    UTF-16 or EBCDIC, and can be typed over. Layouts are saved by name, the font
+    for code is chosen in Preferences, every tool has a screen-reader label, and
+    the program or one function can be analysed again.
+  - Moved on: assembling an instruction (phase 2, with the CPUs that can encode),
+    grouping graph nodes and analysis options (phase 4), the Signatures and
+    Selectors windows (phase 5). The Relocations window stays in phase 1, for
+    relocation parsing.
 
 ### Fixed
 

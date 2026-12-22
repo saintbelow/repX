@@ -99,7 +99,7 @@ export class Graph {
       if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
       if (drag.moved) { this.x += dx; this.y += dy; drag.x = e.clientX; drag.y = e.clientY; this.draw(); }
     });
-    canvas.addEventListener("pointerup", (e) => { if (drag && !drag.moved) this.pick(e, false); drag = null; });
+    canvas.addEventListener("pointerup", (e) => { if (drag && !drag.moved && !this.overviewPick(e)) this.pick(e, false); drag = null; });
     canvas.addEventListener("dblclick", (e) => this.pick(e, true));
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
@@ -175,6 +175,39 @@ export class Graph {
     this.draw();
   }
 
+  /** Where the overview sits, and the scale it draws the graph at. */
+  overviewBox() {
+    const { nodes } = this.g;
+    if (!this.overview || !nodes.length) return null;
+    const x0 = Math.min(...nodes.map((n) => n.x)), x1 = Math.max(...nodes.map((n) => n.x + n.w)), y1 = Math.max(...nodes.map((n) => n.y + n.h));
+    const w = 170, h = 120, k = Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1));
+    return { x: this.c.clientWidth - w - 10, y: this.c.clientHeight - h - 10, w, h, k, x0 };
+  }
+
+  /** A click in the overview brings that part of the graph into view. */
+  overviewPick(e) {
+    const b = this.overviewBox();
+    if (!b || e.offsetX < b.x || e.offsetY < b.y || e.offsetX > b.x + b.w || e.offsetY > b.y + b.h) return false;
+    const gx = (e.offsetX - b.x) / b.k + b.x0, gy = (e.offsetY - b.y) / b.k;
+    this.glide(this.c.clientWidth / 2 - gx * this.z, this.c.clientHeight / 2 - gy * this.z);
+    return true;
+  }
+
+  drawOverview(k, v) {
+    const b = this.overviewBox();
+    if (!b) return;
+    k.setTransform(devicePixelRatio || 1, 0, 0, devicePixelRatio || 1, 0, 0);
+    k.globalAlpha = 0.92;
+    k.fillStyle = v("raise"); k.strokeStyle = v("line");
+    k.fillRect(b.x, b.y, b.w, b.h); k.strokeRect(b.x, b.y, b.w, b.h);
+    k.fillStyle = v("dim");
+    for (const n of this.g.nodes) k.fillRect(b.x + (n.x - b.x0) * b.k, b.y + n.y * b.k, Math.max(1, n.w * b.k), Math.max(1, n.h * b.k));
+    // What the canvas shows now.
+    k.strokeStyle = v("accent");
+    k.strokeRect(b.x + (-this.x / this.z - b.x0) * b.k, b.y + (-this.y / this.z) * b.k, (this.c.clientWidth / this.z) * b.k, (this.c.clientHeight / this.z) * b.k);
+    k.globalAlpha = 1;
+  }
+
   pick(e, follow) {
     const [x, y] = [(e.offsetX - this.x) / this.z, (e.offsetY - this.y) / this.z];
     const n = this.g.nodes.find((n) => x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h);
@@ -242,5 +275,6 @@ export class Graph {
       k.restore();
       k.restore();
     }
+    this.drawOverview(k, v);
   }
 }

@@ -124,9 +124,15 @@ export class Prefs {
     size.value = this.ui.codeSize();
     const shown = el("b", "", `${size.value} px`);
     size.addEventListener("input", () => { this.ui.zoom(Number(size.value) - this.ui.codeSize()); shown.textContent = `${size.value} px`; });
+    // The font code is set in, from those this computer may have.
+    const font = el("select", "rx-field pv-font");
+    font.setAttribute("aria-label", "Code font");
+    for (const [v, label] of this.ui.fonts || []) { const o = el("option", "", label); o.value = v; o.selected = v === this.ui.font?.(); font.append(o); }
+    font.addEventListener("change", () => this.ui.setFont?.(font.value));
     return el("div", "pv-page", el("h3", "", "Code and size"),
       el("p", "dim", "The size of listings, pseudo-C, bytes and lists. Ctrl = and Ctrl - change it as you work; Ctrl 0 goes back to 12 px."),
       el("label", "pv-range", "Code size", size, shown),
+      el("label", "pv-range", "Code font", font),
       el("div", "pv-sample pv-inline", sample()));
   }
 
