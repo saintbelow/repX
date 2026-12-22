@@ -204,6 +204,8 @@ cpus | LoongArch64 (Loongarch:LE:64:lp64d) | test:sleigh_loongarch64 | IDA Loong
 cpus | Intel 8051 (8051:BE:16:default) | test:sleigh_8051_opcode_map | IDA 8051; Ghidra 8051
 cpus | Dallas 80390 in flat mode (80390:BE:24:default) | test:sleigh_80390_flat_mode | Ghidra 8051
 cpus | Intel 80251 binary mode, 8051 set (80251:BE:24:default) | test:sleigh_80251_binary_mode | Ghidra 8051
+cpus | MOS 6502 (6502:LE:16:default) | test:sleigh_6502_opcode_map | IDA M6502; Ghidra 6502
+cpus | WDC 65C02 (65C02:LE:16:default) | test:sleigh_65c02_additions | IDA M65C02; Ghidra 6502
 cpus | RISC-V vector extension | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |

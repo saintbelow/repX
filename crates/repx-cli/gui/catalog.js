@@ -2660,6 +2660,18 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "MOS 6502 (6502:LE:16:default)",
+"test": "sleigh_6502_opcode_map",
+"m": "IDA M6502; Ghidra 6502"
+},
+{
+"area": "cpus",
+"name": "WDC 65C02 (65C02:LE:16:default)",
+"test": "sleigh_65c02_additions",
+"m": "IDA M65C02; Ghidra 6502"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
