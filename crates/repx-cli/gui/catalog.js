@@ -2030,134 +2030,224 @@ export const FEATURES = [
 },
 {
 "area": "formats",
+"name": "File structure as a tree with offsets and sizes (repx structure)",
+"test": "tree_paths_and_text",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Base64 for pictures in the structure tree",
+"test": "base64_matches_the_rfc_vectors",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Dates and LEB128 numbers as formats store them",
+"test": "dates_and_leb128_read_as_their_formats_say",
+"m": ""
+},
+{
+"area": "formats",
 "name": "PE imports by name and ordinal",
-"phase": 2,
+"test": "pe_imports_by_name_and_ordinal",
 "m": "IDA Imports"
 },
 {
 "area": "formats",
 "name": "PE delay-load imports",
-"phase": 2,
+"test": "pe_delay_load_imports",
 "m": "Ghidra PE delay imports"
 },
 {
 "area": "formats",
 "name": "PE bound imports",
-"phase": 2,
+"test": "pe_bound_imports",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE exports with forwarders",
-"phase": 2,
+"test": "pe_exports_with_forwarders",
 "m": "IDA Exports"
 },
 {
 "area": "formats",
 "name": "PE base relocations",
-"phase": 2,
+"test": "pe_base_relocations",
 "m": "Ghidra Relocation Table"
 },
 {
 "area": "formats",
 "name": "PE TLS directory and callbacks",
-"phase": 2,
+"test": "pe_tls_directory_and_callbacks",
 "m": "IDA TLS callbacks"
 },
 {
 "area": "formats",
 "name": "PE load configuration and CFG tables",
-"phase": 2,
+"test": "pe_load_config_and_cfg_tables",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE exception directory (.pdata unwind info)",
-"phase": 2,
+"test": "pe_exception_directory_unwind_codes",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE debug directory and CodeView PDB path",
-"phase": 2,
+"test": "pe_debug_directory_codeview_pdb",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE Authenticode certificates",
-"phase": 2,
+"test": "pe_authenticode_signers_and_digest",
+"m": "sigcheck"
+},
+{
+"area": "formats",
+"name": "PE Authenticode image digest checked against the file",
+"test": "pe_authenticode_digest_detects_tampering",
+"m": "signtool verify"
+},
+{
+"area": "formats",
+"name": "DER, X.509 and PKCS #7 reader",
+"test": "der_lengths_tags_and_oids",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE Rich header",
-"phase": 2,
-"m": ""
+"test": "pe_rich_header_entries_and_checksum",
+"m": "PE-bear Rich header"
 },
 {
 "area": "formats",
 "name": "PE resources: tree",
-"phase": 2,
+"test": "pe_resource_tree",
 "m": "Resource Hacker"
 },
 {
 "area": "formats",
 "name": "PE resources: version information",
-"phase": 2,
+"test": "pe_resource_version_info",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: manifests",
-"phase": 2,
+"test": "pe_resource_manifest",
 "m": ""
 },
 {
 "area": "formats",
-"name": "PE resources: icons and bitmaps",
-"phase": 2,
+"name": "PE resources: icons, as PNG",
+"test": "pe_resource_icons_as_png",
+"m": "Resource Hacker"
+},
+{
+"area": "formats",
+"name": "PE resources: bitmaps, as PNG",
+"test": "pe_resource_bitmaps_as_png",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE resources: string tables",
-"phase": 2,
+"test": "pe_resource_string_tables",
 "m": ""
 },
 {
 "area": "formats",
-"name": "PE resources: dialogs and menus",
-"phase": 2,
+"name": "PE resources: dialogs",
+"test": "pe_resource_dialogs",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE resources: menus",
+"test": "pe_resource_menus",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE resources: menu templates with pop-ups and separators",
+"test": "menu_template_with_a_popup_and_a_separator",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE overlay data",
-"phase": 2,
+"test": "pe_overlay_data",
 "m": ""
 },
 {
 "area": "formats",
 "name": "PE checksum verification",
-"phase": 2,
+"test": "pe_checksum_verification",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE checksum arithmetic",
+"test": "pe_checksum_of_a_tiny_buffer",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE32 headers and directories",
+"test": "pe32_headers_and_directories",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PE hostile input read safely",
+"test": "pe_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "PNG writer for icons and bitmaps",
+"test": "png_encoder_writes_stored_zlib_with_checksums",
 "m": ""
 },
 {
 "area": "formats",
 "name": ".NET CLR header",
-"phase": 2,
+"test": "dotnet_clr_header",
 "m": "dnSpy"
 },
 {
 "area": "formats",
 "name": ".NET metadata tables",
-"phase": 2,
-"m": ""
+"test": "dotnet_metadata_tables",
+"m": "dnSpy"
 },
 {
 "area": "formats",
 "name": ".NET IL method bodies",
-"phase": 2,
+"test": "dotnet_il_method_bodies",
+"m": ""
+},
+{
+"area": "formats",
+"name": ".NET IL disassembler",
+"test": "dotnet_il_disassembly",
+"m": "ILSpy; ildasm"
+},
+{
+"area": "formats",
+"name": ".NET IL opcode table and compressed integers",
+"test": "compressed_integers_and_every_opcode_has_a_name",
+"m": ""
+},
+{
+"area": "formats",
+"name": ".NET hostile input read safely",
+"test": "dotnet_hostile_input_never_panics",
 "m": ""
 },
 {

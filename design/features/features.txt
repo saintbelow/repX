@@ -93,29 +93,46 @@ formats | tar with pax records | test:pax_records |
 formats | Archives with lying headers are errors | test:lying_headers_are_errors |
 formats | Damaged files never panic | test:damaged_files_never_panic |
 
+# ---- formats: file structure, phase 2 (formats) ----
+formats | File structure as a tree with offsets and sizes (repx structure) | test:tree_paths_and_text |
+formats | Base64 for pictures in the structure tree | test:base64_matches_the_rfc_vectors |
+formats | Dates and LEB128 numbers as formats store them | test:dates_and_leb128_read_as_their_formats_say |
+formats | PE imports by name and ordinal | test:pe_imports_by_name_and_ordinal | IDA Imports
+formats | PE delay-load imports | test:pe_delay_load_imports | Ghidra PE delay imports
+formats | PE bound imports | test:pe_bound_imports |
+formats | PE exports with forwarders | test:pe_exports_with_forwarders | IDA Exports
+formats | PE base relocations | test:pe_base_relocations | Ghidra Relocation Table
+formats | PE TLS directory and callbacks | test:pe_tls_directory_and_callbacks | IDA TLS callbacks
+formats | PE load configuration and CFG tables | test:pe_load_config_and_cfg_tables |
+formats | PE exception directory (.pdata unwind info) | test:pe_exception_directory_unwind_codes |
+formats | PE debug directory and CodeView PDB path | test:pe_debug_directory_codeview_pdb |
+formats | PE Authenticode certificates | test:pe_authenticode_signers_and_digest | sigcheck
+formats | PE Authenticode image digest checked against the file | test:pe_authenticode_digest_detects_tampering | signtool verify
+formats | DER, X.509 and PKCS #7 reader | test:der_lengths_tags_and_oids |
+formats | PE Rich header | test:pe_rich_header_entries_and_checksum | PE-bear Rich header
+formats | PE resources: tree | test:pe_resource_tree | Resource Hacker
+formats | PE resources: version information | test:pe_resource_version_info |
+formats | PE resources: manifests | test:pe_resource_manifest |
+formats | PE resources: icons, as PNG | test:pe_resource_icons_as_png | Resource Hacker
+formats | PE resources: bitmaps, as PNG | test:pe_resource_bitmaps_as_png |
+formats | PE resources: string tables | test:pe_resource_string_tables |
+formats | PE resources: dialogs | test:pe_resource_dialogs |
+formats | PE resources: menus | test:pe_resource_menus |
+formats | PE resources: menu templates with pop-ups and separators | test:menu_template_with_a_popup_and_a_separator |
+formats | PE overlay data | test:pe_overlay_data |
+formats | PE checksum verification | test:pe_checksum_verification |
+formats | PE checksum arithmetic | test:pe_checksum_of_a_tiny_buffer |
+formats | PE32 headers and directories | test:pe32_headers_and_directories |
+formats | PE hostile input read safely | test:pe_hostile_input_never_panics |
+formats | PNG writer for icons and bitmaps | test:png_encoder_writes_stored_zlib_with_checksums |
+formats | .NET CLR header | test:dotnet_clr_header | dnSpy
+formats | .NET metadata tables | test:dotnet_metadata_tables | dnSpy
+formats | .NET IL method bodies | test:dotnet_il_method_bodies |
+formats | .NET IL disassembler | test:dotnet_il_disassembly | ILSpy; ildasm
+formats | .NET IL opcode table and compressed integers | test:compressed_integers_and_every_opcode_has_a_name |
+formats | .NET hostile input read safely | test:dotnet_hostile_input_never_panics |
+
 # ---- formats: planned (phase 3) ----
-formats | PE imports by name and ordinal | phase 2 | IDA Imports
-formats | PE delay-load imports | phase 2 | Ghidra PE delay imports
-formats | PE bound imports | phase 2 |
-formats | PE exports with forwarders | phase 2 | IDA Exports
-formats | PE base relocations | phase 2 | Ghidra Relocation Table
-formats | PE TLS directory and callbacks | phase 2 | IDA TLS callbacks
-formats | PE load configuration and CFG tables | phase 2 |
-formats | PE exception directory (.pdata unwind info) | phase 2 |
-formats | PE debug directory and CodeView PDB path | phase 2 |
-formats | PE Authenticode certificates | phase 2 |
-formats | PE Rich header | phase 2 |
-formats | PE resources: tree | phase 2 | Resource Hacker
-formats | PE resources: version information | phase 2 |
-formats | PE resources: manifests | phase 2 |
-formats | PE resources: icons and bitmaps | phase 2 |
-formats | PE resources: string tables | phase 2 |
-formats | PE resources: dialogs and menus | phase 2 |
-formats | PE overlay data | phase 2 |
-formats | PE checksum verification | phase 2 |
-formats | .NET CLR header | phase 2 | dnSpy
-formats | .NET metadata tables | phase 2 |
-formats | .NET IL method bodies | phase 2 |
 formats | ELF dynamic section | phase 2 |
 formats | ELF symbol versions | phase 2 |
 formats | ELF GNU hash table | phase 2 |

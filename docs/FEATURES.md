@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**342 ready, 406 planned so far, toward 10,000.**
+**379 ready, 384 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
-| Formats and structures | 34 | 61 | 1200 |
+| Formats and structures | 71 | 39 | 1200 |
 | CPUs and instruction sets | 5 | 16 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **342** | **406** | **10,000** |
+| **All** | **379** | **384** | **10,000** |
 
 ## Commands and actions
 
@@ -503,28 +503,43 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | tar with pax records | ready |  |
 | Archives with lying headers are errors | ready |  |
 | Damaged files never panic | ready |  |
-| PE imports by name and ordinal | phase 2 | IDA Imports |
-| PE delay-load imports | phase 2 | Ghidra PE delay imports |
-| PE bound imports | phase 2 |  |
-| PE exports with forwarders | phase 2 | IDA Exports |
-| PE base relocations | phase 2 | Ghidra Relocation Table |
-| PE TLS directory and callbacks | phase 2 | IDA TLS callbacks |
-| PE load configuration and CFG tables | phase 2 |  |
-| PE exception directory (.pdata unwind info) | phase 2 |  |
-| PE debug directory and CodeView PDB path | phase 2 |  |
-| PE Authenticode certificates | phase 2 |  |
-| PE Rich header | phase 2 |  |
-| PE resources: tree | phase 2 | Resource Hacker |
-| PE resources: version information | phase 2 |  |
-| PE resources: manifests | phase 2 |  |
-| PE resources: icons and bitmaps | phase 2 |  |
-| PE resources: string tables | phase 2 |  |
-| PE resources: dialogs and menus | phase 2 |  |
-| PE overlay data | phase 2 |  |
-| PE checksum verification | phase 2 |  |
-| .NET CLR header | phase 2 | dnSpy |
-| .NET metadata tables | phase 2 |  |
-| .NET IL method bodies | phase 2 |  |
+| File structure as a tree with offsets and sizes (repx structure) | ready |  |
+| Base64 for pictures in the structure tree | ready |  |
+| Dates and LEB128 numbers as formats store them | ready |  |
+| PE imports by name and ordinal | ready | IDA Imports |
+| PE delay-load imports | ready | Ghidra PE delay imports |
+| PE bound imports | ready |  |
+| PE exports with forwarders | ready | IDA Exports |
+| PE base relocations | ready | Ghidra Relocation Table |
+| PE TLS directory and callbacks | ready | IDA TLS callbacks |
+| PE load configuration and CFG tables | ready |  |
+| PE exception directory (.pdata unwind info) | ready |  |
+| PE debug directory and CodeView PDB path | ready |  |
+| PE Authenticode certificates | ready | sigcheck |
+| PE Authenticode image digest checked against the file | ready | signtool verify |
+| DER, X.509 and PKCS #7 reader | ready |  |
+| PE Rich header | ready | PE-bear Rich header |
+| PE resources: tree | ready | Resource Hacker |
+| PE resources: version information | ready |  |
+| PE resources: manifests | ready |  |
+| PE resources: icons, as PNG | ready | Resource Hacker |
+| PE resources: bitmaps, as PNG | ready |  |
+| PE resources: string tables | ready |  |
+| PE resources: dialogs | ready |  |
+| PE resources: menus | ready |  |
+| PE resources: menu templates with pop-ups and separators | ready |  |
+| PE overlay data | ready |  |
+| PE checksum verification | ready |  |
+| PE checksum arithmetic | ready |  |
+| PE32 headers and directories | ready |  |
+| PE hostile input read safely | ready |  |
+| PNG writer for icons and bitmaps | ready |  |
+| .NET CLR header | ready | dnSpy |
+| .NET metadata tables | ready | dnSpy |
+| .NET IL method bodies | ready |  |
+| .NET IL disassembler | ready | ILSpy; ildasm |
+| .NET IL opcode table and compressed integers | ready |  |
+| .NET hostile input read safely | ready |  |
 | ELF dynamic section | phase 2 |  |
 | ELF symbol versions | phase 2 |  |
 | ELF GNU hash table | phase 2 |  |

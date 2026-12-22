@@ -21,14 +21,33 @@ pub enum Kind {
     Zip,
     Gzip,
     Tar,
+    Xz,
+    /// The older `.lzma` ("LZMA alone") stream.
+    Lzma,
+    SevenZip,
+    Bzip2,
+    Zstd,
+    /// Apple's dyld shared cache: its images are the members.
+    DyldCache,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Packing {
+#[allow(dead_code)] // the decompressors come next
+pub(crate) enum Packing {
     Stored,
     Deflate,
     /// A method repX can't undo, by its ZIP number.
     Other(u16),
+    /// One of the streams [`crate::compress`] undoes, whole.
+    Stream(Kind),
+    /// A file in a 7z folder: the folder's index, and where the file starts
+    /// in the folder once unpacked.
+    SevenZip {
+        folder: usize,
+        start: u64,
+    },
+    /// An image of a dyld shared cache, by its index.
+    DyldImage(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,13 +59,13 @@ pub struct Member {
     /// Size once unpacked, as the container states it.
     pub size: u64,
     pub encrypted: bool,
-    packing: Packing,
+    pub(crate) packing: Packing,
     /// CRC-32 of the unpacked bytes, when the container records one.
-    crc: Option<u32>,
+    pub(crate) crc: Option<u32>,
 }
 
 impl Member {
-    fn plain(name: String, offset: usize, size: usize) -> Member {
+    pub(crate) fn plain(name: String, offset: usize, size: usize) -> Member {
         Member {
             name,
             offset,
@@ -74,7 +93,7 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
     } else if b.get(257..262) == Some(b"ustar") {
         Some(Kind::Tar)
     } else {
-        None
+        crate::compress::detect(b)
     }
 }
 
@@ -85,7 +104,11 @@ pub fn members(b: &[u8]) -> Result<Vec<Member>, String> {
         Some(Kind::Zip) => zip(b),
         Some(Kind::Gzip) => gzip(b).map(|m| vec![m]),
         Some(Kind::Tar) => Ok(tar(b)),
-        None => Err("not an archive repX can open (ar, zip, gzip or tar)".into()),
+        Some(k) => crate::compress::members(b, k),
+        None => Err(
+            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd or a dyld shared cache)"
+                .into(),
+        ),
     }
 }
 
@@ -101,6 +124,9 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
     let out = match m.packing {
         Packing::Stored => data.to_vec(),
         Packing::Deflate => inflate(data, MAX_OUTPUT)?,
+        Packing::Stream(_) | Packing::SevenZip { .. } | Packing::DyldImage(_) => {
+            crate::compress::extract(b, m)?
+        }
         Packing::Other(n) => {
             return Err(format!(
                 "{} uses compression method {n}, which repX can't undo",
@@ -114,6 +140,11 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
         }
         _ => Ok(out),
     }
+}
+
+/// The container's own headers, for the structure view.
+pub fn header_structure(b: &[u8]) -> Option<crate::structure::Node> {
+    crate::compress::header_structure(b)
 }
 
 /// Find a member by exact name, else by a unique trailing path.

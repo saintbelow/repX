@@ -79,6 +79,9 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
     if let Some((rva, size)) = dir(0) {
         parse_exports(b, &mut p, rva, size, &at);
     }
+    if let Some((rva, _)) = dir(13) {
+        parse_delay_imports(b, &mut p, rva, &at);
+    }
     if let Some((rva, size)) = dir(3) {
         parse_pdata(b, &mut p, rva, size, &at);
     }
@@ -196,6 +199,69 @@ fn parse_imports(b: &[u8], p: &mut Program, import_rva: u32, sect_base: usize, n
 }
 
 type RvaMap<'a> = &'a dyn Fn(u32) -> Option<usize>;
+
+/// Delay-load imports: their address-table slots are called through like
+/// any import's, once the helper has filled them.
+fn parse_delay_imports(b: &[u8], p: &mut Program, rva: u32, at: RvaMap) {
+    let base = p.image_base.unwrap_or(0);
+    let wide = p.word_size == crate::arch::WordSize::Bits64;
+    let step = if wide { 8u32 } else { 4 };
+    for i in 0..1024u32 {
+        let Some(d) = at(rva.wrapping_add(i * 32)) else {
+            break;
+        };
+        let f = |k: usize| u32_at(b, d + 4 * k, Little).unwrap_or(0);
+        let attrs = f(0);
+        if (0..8).all(|k| f(k) == 0) {
+            break;
+        }
+        // Old descriptors hold addresses, not RVAs.
+        let fix = |v: u32| {
+            if attrs & 1 != 0 || v == 0 {
+                v
+            } else {
+                (v as u64).wrapping_sub(base) as u32
+            }
+        };
+        let Some(dll) = at(fix(f(1))).and_then(|o| cstr_at(b, o)) else {
+            continue;
+        };
+        p.libraries.push(dll.clone());
+        let (iat, names) = (fix(f(3)), fix(f(4)));
+        for k in 0..MAX_THUNKS as u32 {
+            let Some(o) = at(names.wrapping_add(k * step)) else {
+                break;
+            };
+            let v = if wide {
+                u64_at(b, o, Little)
+            } else {
+                u32_at(b, o, Little).map(u64::from)
+            };
+            let Some(v) = v.filter(|&v| v != 0) else {
+                break;
+            };
+            let name = if v >> (step * 8 - 1) == 1 {
+                format!("{dll}#{}", v & 0xffff)
+            } else {
+                match at(fix(v as u32 & 0x7fff_ffff)).and_then(|o| cstr_at(b, o + 2)) {
+                    Some(n) if !n.is_empty() => n,
+                    _ => continue,
+                }
+            };
+            let slot = base.wrapping_add(iat as u64 + (k * step) as u64);
+            p.slots.push((slot, name.clone()));
+            p.symbols.push(Symbol {
+                name,
+                value: slot,
+                size: 0,
+                kind: SymKind::Function,
+                global: true,
+                defined: false,
+                lib_ordinal: None,
+            });
+        }
+    }
+}
 
 fn parse_exports(b: &[u8], p: &mut Program, rva: u32, size: u32, at: RvaMap) {
     let Some(d) = at(rva) else { return };
