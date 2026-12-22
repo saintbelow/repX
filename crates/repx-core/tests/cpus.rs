@@ -397,6 +397,93 @@ fn riscv(m: &str) -> String {
     m.strip_prefix("c.").map_or(m.clone(), str::to_string)
 }
 
+// PowerPC: LLVM prints extended mnemonics (`mr`, `nop`, `slwi`, `bt 2`),
+// Ghidra the base instruction or its own extended form.
+const PPC: &[(&str, &str)] = &[
+    ("nop", "ori"),
+    ("mr", "or"),
+    ("mr.", "or."),
+    ("not", "nor"),
+    ("addi", "subi"),
+    ("addis", "subis"),
+    ("addic", "subic"),
+    ("sub", "subf"),
+    ("sub.", "subf."),
+    ("subc", "subfc"),
+    ("sube", "subfe"),
+    ("mflr", "mfspr"),
+    ("mtlr", "mtspr"),
+    ("mfctr", "mfspr"),
+    ("mtctr", "mtspr"),
+    ("mfxer", "mfspr"),
+    ("mtxer", "mtspr"),
+    ("slwi", "rlwinm"),
+    ("srwi", "rlwinm"),
+    ("rotlwi", "rlwinm"),
+    ("clrlwi", "rlwinm"),
+    ("clrrwi", "rlwinm"),
+    ("extlwi", "rlwinm"),
+    ("rotlw", "rlwnm"),
+    ("inslwi", "rlwimi"),
+    ("insrwi", "rlwimi"),
+    ("sldi", "rldicr"),
+    ("srdi", "rldicl"),
+    ("clrldi", "rldicl"),
+    ("clrrdi", "rldicr"),
+    ("rotldi", "rldicl"),
+    ("extldi", "rldicr"),
+    ("insrdi", "rldimi"),
+    ("rotld", "rldcl"),
+    ("cmpw", "cmpw"),
+    ("bcl", "bl"),
+    ("xxswapd", "xxpermdi"),
+    ("xxmrghd", "xxpermdi"),
+    ("xxmrgld", "xxpermdi"),
+    ("xxlnot", "xxlnor"),
+    ("mtvsrd", "mtvsrd"),
+    ("crclr", "crxor"),
+    ("crset", "creqv"),
+    ("crmove", "cror"),
+    ("crnot", "crnor"),
+    ("vmr", "vor"),
+    ("vnot", "vnor"),
+    ("mffprwz", "mfvsrwz"),
+    ("mffprd", "mfvsrd"),
+    ("mtfprd", "mtvsrd"),
+    ("mtfprwa", "mtvsrwa"),
+    ("mtfprwz", "mtvsrwz"),
+];
+
+/// LLVM spells a branch on a condition-register bit `bt 2`/`bf 0`; Ghidra
+/// names the condition. Both are the same `bc` instruction.
+fn ppc(m: &str) -> String {
+    let m = m.to_ascii_lowercase();
+    let base = m.trim_end_matches(['+', '-']);
+    let conds = [
+        "lt", "gt", "eq", "so", "ge", "le", "ne", "ns", "un", "nu", "nl", "ng",
+    ];
+    for (prefix, rest) in [
+        ("b", base.strip_prefix('b')),
+        ("bt", base.strip_prefix("bt")),
+        ("bf", base.strip_prefix("bf")),
+    ] {
+        let _ = prefix;
+        if let Some(r) = rest {
+            for c in conds {
+                if let Some(tail) = r.strip_prefix(c) {
+                    if ["", "a", "l", "la", "lr", "lrl", "ctr", "ctrl"].contains(&tail) {
+                        return format!("bc{tail}");
+                    }
+                }
+            }
+            if ["", "a", "l", "la", "lr", "lrl", "ctr", "ctrl"].contains(&r) && prefix != "b" {
+                return format!("bc{r}");
+            }
+        }
+    }
+    base.to_string()
+}
+
 #[test]
 fn sleigh_arm_le() {
     llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
@@ -425,6 +512,26 @@ fn sleigh_riscv32() {
 #[test]
 fn sleigh_riscv64() {
     llvm("rv64", "RISCV:LE:64:default", 1, RISCV, riscv, 30.0);
+}
+
+#[test]
+fn sleigh_ppc_be32() {
+    llvm("ppc", "PowerPC:BE:32:default", 1, PPC, ppc, 6.0);
+}
+
+#[test]
+fn sleigh_ppc_le32() {
+    llvm("ppcle", "PowerPC:LE:32:default", 1, PPC, ppc, 6.0);
+}
+
+#[test]
+fn sleigh_ppc_be64() {
+    llvm("ppc64", "PowerPC:BE:64:A2ALT", 1, PPC, ppc, 7.0);
+}
+
+#[test]
+fn sleigh_ppc_le64() {
+    llvm("ppc64le", "PowerPC:LE:64:A2ALT", 1, PPC, ppc, 4.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.

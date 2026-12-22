@@ -184,8 +184,11 @@ cpus | ARM or Thumb chosen for an image from its symbols | test:sleigh_arm_image
 cpus | RISC-V RV32GC (RISCV:LE:32:default) | test:sleigh_riscv32 | IDA RISC-V; Ghidra RISCV
 cpus | RISC-V RV64GC (RISCV:LE:64:default) | test:sleigh_riscv64 | IDA RISC-V; Ghidra RISCV
 cpus | RISC-V functions found and ended by their returns | test:sleigh_riscv_functions_are_found |
+cpus | PowerPC 32-bit big-endian (PowerPC:BE:32:default) | test:sleigh_ppc_be32 | IDA PowerPC; Ghidra PowerPC
+cpus | PowerPC 32-bit little-endian (PowerPC:LE:32:default) | test:sleigh_ppc_le32 | IDA PowerPC; Ghidra PowerPC
+cpus | Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT) | test:sleigh_ppc_be64 | IDA PowerPC; Ghidra PowerPC
+cpus | Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | test:sleigh_ppc_le64 | IDA PowerPC; Ghidra PowerPC
 cpus | RISC-V vector extension | phase 2 |
-cpus | PowerPC 32 and 64 | phase 2 |
 cpus | x86 AVX-512 | phase 2 |
 cpus | x86 AMX | phase 2 |
 cpus | AArch64 SVE and SVE2 | phase 2 |

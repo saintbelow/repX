@@ -2540,13 +2540,31 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
-"name": "RISC-V vector extension",
-"phase": 2,
-"m": ""
+"name": "PowerPC 32-bit big-endian (PowerPC:BE:32:default)",
+"test": "sleigh_ppc_be32",
+"m": "IDA PowerPC; Ghidra PowerPC"
 },
 {
 "area": "cpus",
-"name": "PowerPC 32 and 64",
+"name": "PowerPC 32-bit little-endian (PowerPC:LE:32:default)",
+"test": "sleigh_ppc_le32",
+"m": "IDA PowerPC; Ghidra PowerPC"
+},
+{
+"area": "cpus",
+"name": "Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT)",
+"test": "sleigh_ppc_be64",
+"m": "IDA PowerPC; Ghidra PowerPC"
+},
+{
+"area": "cpus",
+"name": "Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT)",
+"test": "sleigh_ppc_le64",
+"m": "IDA PowerPC; Ghidra PowerPC"
+},
+{
+"area": "cpus",
+"name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
 },

@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**361 ready, 399 planned so far, toward 10,000.**
+**365 ready, 398 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 160 | 209 | 1800 |
 | Windows, columns and filters | 35 | 20 | 700 |
 | Formats and structures | 34 | 61 | 1200 |
-| CPUs and instruction sets | 24 | 9 | 1700 |
+| CPUs and instruction sets | 28 | 8 | 1700 |
 | Analysis | 27 | 19 | 700 |
 | Decompiler | 5 | 13 | 500 |
 | Debugger | 7 | 28 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 3 | 250 |
 | Interface | 28 | 5 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **361** | **399** | **10,000** |
+| **All** | **365** | **398** | **10,000** |
 
 ## Commands and actions
 
@@ -593,8 +593,11 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | RISC-V RV32GC (RISCV:LE:32:default) | ready | IDA RISC-V; Ghidra RISCV |
 | RISC-V RV64GC (RISCV:LE:64:default) | ready | IDA RISC-V; Ghidra RISCV |
 | RISC-V functions found and ended by their returns | ready |  |
+| PowerPC 32-bit big-endian (PowerPC:BE:32:default) | ready | IDA PowerPC; Ghidra PowerPC |
+| PowerPC 32-bit little-endian (PowerPC:LE:32:default) | ready | IDA PowerPC; Ghidra PowerPC |
+| Power ISA 64-bit big-endian with VSX (PowerPC:BE:64:A2ALT) | ready | IDA PowerPC; Ghidra PowerPC |
+| Power ISA 64-bit little-endian with VSX (PowerPC:LE:64:A2ALT) | ready | IDA PowerPC; Ghidra PowerPC |
 | RISC-V vector extension | phase 2 |  |
-| PowerPC 32 and 64 | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
