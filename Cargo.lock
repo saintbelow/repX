@@ -60,7 +60,6 @@ version = "0.2.0"
 dependencies = [
  "repx-core",
  "repx-debug",
- "repx-slm",
 ]
 
 [[package]]
@@ -71,7 +70,6 @@ dependencies = [
  "repx-assist",
  "repx-core",
  "repx-debug",
- "repx-slm",
  "trnx-node",
 ]
 
@@ -90,19 +88,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "repx-slm"
-version = "0.2.0"
-dependencies = [
- "repx-core",
-]
-
-[[package]]
 name = "repx-wasm"
 version = "0.2.0"
 dependencies = [
  "repx-assist",
  "repx-core",
- "repx-slm",
  "serde",
  "serde_json",
  "wasm-bindgen",

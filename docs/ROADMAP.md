@@ -9,11 +9,8 @@ Ordered by what helps most. Checked items are in the current code.
 - [x] Decoders for x86, x86-64, AArch64 and WebAssembly
 - [x] Functions, control flow, jump tables, references, call graphs
 - [x] Decompiler, tested by recompiling its output
-- [x] Reasoning engine, questions and name suggestions
-- [x] repX's own small model: conversation, and agents that start others
-- [x] A larger model, fine-tuned for repX, that learns from its user
-- [x] An offline library, and a person's own documents
-- [x] Comparing two builds
+- [x] Findings with evidence: capabilities, packers, entropy, embedded addresses
+- [x] Comparing two builds, function by function
 - [x] Debugger: live on macOS and Linux, remote servers, and emulation with exact undo
 - [x] GUI, TUI, and the same workspace in a web page, with shared themes
 - [x] Names, comments and reversible patches
@@ -30,8 +27,6 @@ Ordered by what helps most. Checked items are in the current code.
 - [ ] Types: structures, arrays, and signatures you can edit
 - [ ] Searching for byte patterns and instructions
 
-- [ ] Running the larger model on graphics processors
-
 ## Later
 
 - [ ] 32-bit ARM and Thumb, then RISC-V and MIPS
@@ -41,7 +36,7 @@ Ordered by what helps most. Checked items are in the current code.
 
 ## Not planned
 
-- Models that run on somebody else's computer.
+- Language models, chat or agents: repX shows evidence, people draw conclusions.
 - Sending a file, or any part of one, anywhere.
 - Patching without a person choosing each change.
 - Running a file without being asked to.

@@ -5,10 +5,9 @@
 | Crate | Role |
 |---|---|
 | `repx-asm` | Hash kernel in AArch64 and x86-64 assembly, with a Rust reference |
-| `repx-core` | Formats, decoding, analysis, decompiler, identification, graphs |
+| `repx-core` | Formats, decoding, analysis, decompiler, identification, diffing, graphs |
 | `repx-debug` | Debugging sessions: remote protocol client and emulation |
-| `repx-slm` | The language models: the small one's weights, the code that runs both, and fine-tuning |
-| `repx-assist` | Findings, reasoning, conversation, agents, notes, projects, the workbench |
+| `repx-assist` | Findings, projects (names and comments), the workbench |
 | `repx-cli` | The `repx` command, GUI server and terminal interface |
 | `repx-wasm` | The same engine for browsers |
 | `trnx-node` | In-memory node registry; a prototype, not used by the tools |
@@ -68,50 +67,20 @@ refuses instructions whose result it can't be sure of, and the CPU takes every
 256th step regardless, so memory shared with other processes is read again.
 `Session::audit_step` does both and compares them.
 
-## Reasoning
+## Findings
 
-`repx-assist::mind` works in three steps.
+`repx-assist::findings` runs rules over an `Inspection` and the file's strings:
+imports that give a capability, packer marks, high entropy, an entry point outside
+code, embedded addresses. Each finding has a severity, an id and the evidence that
+fired it. Rule text that would match itself, such as a packer's name, is stored
+masked, so repX scanning its own binary stays quiet.
 
-1. **Observe.** For each function, record its API calls, strings, constants, the
-   lookup tables it uses and what its tightest loop does.
-2. **Infer.** Rules add weighted evidence to a claim. Independent evidence
-   combines as `1 - Π(1 - w)`, so several weak signs can outweigh a strong one and
-   nothing reaches certainty.
-3. **Explain.** Every claim carries its evidence and addresses.
+## Diffing
 
-Rules see argument values from the decompiler, which is how `mprotect(p, n, 7)`
-differs from `mprotect(p, n, 3)`.
-
-`ask` parses a question into a `Query`, resolves the names in it against the
-file, and runs it. A question it can't parse gets a list of what can be asked.
-
-## Conversation and agents
-
-`crew` holds one conversation and any number of agents. Both are the same loop:
-
-```text
-request ─ mark ─▶ model ─ action ─▶ desk ─ result as marks ─▶ model ─ ... ─▶ words
-                                                                            │
-                                      names, addresses and claims filled in ┘
-```
-
-- **`mark`** replaces names, addresses, numbers and known subjects in what a person
-  typed with marks. Typed text can't pass for a mark.
-- **The model** (`repx-slm`) writes an action or a sentence. While it writes, only
-  valid actions and marks it has already seen are open to it.
-- **`desk`** carries the action out with the reasoning engine and describes the
-  result in marks. The model never reads a name or a string from the file.
-
-`library` looks things up in the pack that `tools/slm/library.py` makes: sorted names
-and words, and deflated blocks of pages, so that a question inflates only what it
-needs. `knowledge` holds the written reference and a person's documents. Agents take
-one step per request, so an interface stays responsive.
-
-`talker` is the conversation with the larger model. It gets tools and their results as
-text, and works in slices of a tenth of a second for the same reason. `lessons` keeps
-what a person confirmed, and has `repx-slm::train` learn from it.
-
-[MODEL.md](MODEL.md) covers the models themselves.
+`repx-core::diff` reduces each function to a fingerprint: a 128-dimension
+histogram of instruction classes and pairs, the calls and strings it refers to and
+its block shape, plus a hash of the code with addresses removed. Two builds are
+paired by name first, then by identical hash, then by closeness, best pairs first.
 
 ## Interfaces
 

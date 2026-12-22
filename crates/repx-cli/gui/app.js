@@ -3,7 +3,6 @@
 // as markup.
 import { Graph } from "./graph.js";
 import { Band } from "./map.js";
-import { Crew } from "./crew.js";
 import { Debugger, shade } from "./debug.js";
 import { fluid } from "./fluid.js";
 import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
@@ -31,14 +30,12 @@ class Server {
   async exported() { return (await fetch("api/export", { headers: this.headers })).blob(); }
   async settings() { return (await fetch("api/gui", { headers: this.headers })).json(); }
   keep(settings) { fetch("api/settings", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(settings) }); }
-  async claude(body) { return (await fetch("api/claude", { method: "POST", headers: { ...this.headers, "Content-Type": "application/json" }, body: JSON.stringify(body) })).json(); }
 }
 class InPage {
   constructor(wasm) { this.wasm = wasm; }
   async call(request) {
     if (!this.w) return { error: "no file is open" };
     const reply = JSON.parse(this.w.call(JSON.stringify(request)));
-    if (request.do === "knowledge" && request.act !== "list") try { localStorage.setItem("repx-knowledge", JSON.parse(this.w.call('{"do":"knowledge","act":"export"}')).text); } catch { /* storage is off, or full */ }
     if (request.do === "rename" || request.do === "comment") try { localStorage.setItem("repx:" + this.hash, this.w.project()); } catch { /* storage is off */ }
     return reply;
   }
@@ -48,12 +45,10 @@ class InPage {
     this.w?.free();
     this.w = w;
     this.hash = JSON.parse(w.call('{"do":"info"}')).hash;
-    try { const text = localStorage.getItem("repx-knowledge"); if (text && !this.recalled) w.call(JSON.stringify({ do: "knowledge", act: "import", text })); this.recalled = true; } catch { /* storage is off */ }
     try { const saved = localStorage.getItem("repx:" + this.hash); if (saved) w.attach(saved); } catch { /* storage is off */ }
     return this.call({ do: "info" });
   }
   async exported() { return new Blob([this.w.exported()]); }
-  async model() { const r = await fetch("model.slm"); if (!r.ok) throw new Error(r.statusText); if (!this.wasm.provide_model(new Uint8Array(await r.arrayBuffer()))) throw new Error("not a model"); }
   settings() { try { return JSON.parse(localStorage.getItem("repx-look")) || {}; } catch { return {}; } }
   keep(settings) { try { localStorage.setItem("repx-look", JSON.stringify(settings)); } catch { /* storage is off */ } }
 }
@@ -347,25 +342,17 @@ const title = (pic, text, name) => el("h2", "rx-label", icon(pic), text, el("spa
 const button = (label, act, pic) => { const b = el("button", "rx-key", pic ? icon(pic) : null, label); b.addEventListener("click", act); return b; };
 const jump = (addr, text, cls = "") => { const s = el("button", "go " + cls, clean(text)); s.dataset.go = addr; s.addEventListener("click", () => quiet(go(addr))); return s; };
 
-/** A picture for a behaviour, from what its claim is about. */
-function topicIcon(b) {
-  const about = `${b.id} ${b.claim}`.toLowerCase();
-  return [["network", /network|connect|host|socket|download|http|tcp/], ["crypto", /crypt|hash|key|xor|checksum|cipher|encod/], ["debug", /debug|trace/], ["process", /process|command|runs |thread|inject|execut/], ["file", /file|director|read|writ/], ["memory", /memor|alloc|buffer|cop(y|ies)/], ["info", /help|version|print/], ["options", /option|argument|sort/], ["warn", /error|problem|abort|ends/]].find(([, r]) => r.test(about))?.[0] || "function";
-}
-
 function about() {
-  const box = $("about");
-  box.replaceChildren(el("h2", "rx-label", icon("identify"), "What it does"));
-  if (!fn.beliefs.length) box.append(el("p", "dim", "Nothing here matches a behaviour repX knows."));
-  for (const b of fn.beliefs) {
-    const gauge = el("span", "rx-gauge");
-    gauge.style.setProperty("--v", b.confidence);
-    box.append(el("p", "claim", gauge, icon(topicIcon(b)), el("b", "", clean(b.claim)), el("span", "", Math.round(b.confidence * 100) + "%")));
-    box.append(el("ul", "evidence", ...b.evidence.map((e) => { return el("li", "", jump(e.addr, e.addr.slice(2)), " " + clean(e.text)); })));
-  }
+  const box = $("about"), fact = (pic, label, value) => el("p", "claim", icon(pic), el("b", "", label), el("span", "", value));
+  const calls = new Set(fn.pseudo.filter((l) => l.g).map((l) => l.g)).size;
+  box.replaceChildren(el("h2", "rx-label", icon("function"), "Function"),
+    fact("bytes", "Size", `${fn.size.toLocaleString()} bytes`),
+    fact("graph", "Blocks", `${fn.blocks.length}, complexity ${fn.complexity}`),
+    fact("xref", "Referenced", `${fn.refs} time${fn.refs === 1 ? "" : "s"}`),
+    fact("calls", "Calls", `${calls} function${calls === 1 ? "" : "s"}`));
+  if (fn.noreturn) box.append(fact("stop", "Never returns", ""));
   const acts = el("div", "actions");
-  if (fn.suggested) acts.append(button(`Name it ${fn.suggested}`, () => quiet(rename(fn.addr, fn.suggested)), "check"));
-  acts.append(button("Rename", () => promptRename(fn.addr), "rename"), button("Similar", () => quiet(crew.say(`functions similar to ${fn.addr}`)), "similar"));
+  acts.append(button("Rename", () => promptRename(fn.addr), "rename"), button("Comment", () => promptComment(sel || fn.addr), "comment"), button("References", () => quiet(references(fn.addr)), "xref"));
   box.append(acts);
 }
 
@@ -415,27 +402,9 @@ async function rename(addr, name) {
 
 function pane(name) {
   for (const b of $("info-tabs").querySelectorAll("button")) b.setAttribute("aria-selected", String(b.dataset.pane === name));
-  for (const p of ["details", "chat", "agents"]) { const e = $("pane-" + p), was = e.hidden; e.hidden = p !== name; if (was && !e.hidden) enter(e, { y: 14 }); }
+  for (const p of ["details"]) { const e = $("pane-" + p), was = e.hidden; e.hidden = p !== name; if (was && !e.hidden) enter(e, { y: 14 }); }
 }
-for (const b of $("info-tabs").querySelectorAll("button")) b.addEventListener("click", () => { pane(b.dataset.pane); if (b.dataset.pane === "chat") $("q").focus(); if (b.dataset.pane === "agents") quiet(crew.refresh()); });
-const crew = new Crew({
-  el, clean, jump, pane, setView: (v) => setView(v), go: (a) => quiet(go(a)),
-  get server() { return !!api?.server; },
-  ask: async (r, q) => { await needModel(); return ask(r, q); },
-  /** What the person is looking at, so that "this" and "the graph" mean something. */
-  screen: () => (fn ? { at: fn.addr, view } : {}),
-  /** Which model answers, and how its learning goes. */
-  model: async () => (api.server ? api.settings() : {}),
-  /** Switch Claude on or off, sign in, or ask how things stand. */
-  claude: (body) => (api.server ? api.claude(body) : Promise.resolve(null)),
-  paint: (lines) => lines.flatMap((l) => [...spans(paintC({ i: 0, t: l }, {})), "\n"]),
-  /** Names were approved: show them everywhere. */
-  changed: () => quiet(Promise.all([fill(), load(fn.addr, sel)])),
-});
-/** On the web the model is a separate download, fetched the first time it is wanted. */
-let modelReady = null;
-const needModel = () => (api.server ? null : (modelReady ||= (async () => { toast("Fetching repX's model, once", { icon: "save" }); await api.model(); })().catch((e) => { modelReady = null; toast("The model could not be fetched", { icon: "warn", kind: "bad" }); throw e; })));
-
+for (const b of $("info-tabs").querySelectorAll("button")) b.addEventListener("click", () => pane(b.dataset.pane));
 // ---- prompts and keys ----
 
 /** The selected row on screen, to open things from. */
@@ -454,7 +423,7 @@ function prompt(label, value, act) {
     try { await act(input.value); d.close(); } catch (x) { $("prompt-error").textContent = x.message; }
   };
 }
-const promptRename = (a) => prompt(`Name for ${a} (empty restores the original)`, a === fn.addr ? (fn.named ? fn.name : fn.suggested || "") : "", (v) => rename(a, v));
+const promptRename = (a) => prompt(`Name for ${a} (empty restores the original)`, a === fn.addr && fn.named ? fn.name : "", (v) => rename(a, v));
 const promptComment = (a) => prompt(`Comment at ${a}`, listing.rows.find((r) => r.a === a)?.n || "", async (v) => { await ask({ do: "comment", addr: a, text: v }); await load(fn.addr, a); });
 const promptBytes = (a, b) => prompt(`Bytes at ${a}, in hex`, b.match(/../g).join(" "), (v) => patch({ addr: a, bytes: v }));
 
@@ -502,10 +471,9 @@ function where(addr) {
 const debugging = (act) => () => { setView("debug"); return dbg.act(act); };
 const COMMANDS = [
   ["View: Read", "1", () => setView("read"), "read"], ["View: Graph", "2", () => setView("graph"), "graph"], ["View: Bytes", "3", () => setView("hex"), "bytes"], ["View: Debug", "4", () => setView("debug"), "debug"],
-  ["Rename this function", "n", () => promptRename(fn.addr), "rename"], ["Comment here", ";", () => promptComment(sel), "comment"], ["References to this", "x", () => references(row()?.t || sel || fn.addr), "xref"], ["Ask a question", "?", () => { pane("chat"); $("q").focus(); }, "ask"],
+  ["Rename this function", "n", () => promptRename(fn.addr), "rename"], ["Comment here", ";", () => promptComment(sel), "comment"], ["References to this", "x", () => references(row()?.t || sel || fn.addr), "xref"],
   ["Debug: emulate this function", "", () => { setView("debug"); return dbg.start("emulate"); }, "emulate"], ["Debug: toggle breakpoint", "F2", () => dbg.toggle(sel), "breakpoint"], ["Debug: run to here", "F4", () => dbg.act("to", { addr: sel }), "go"],
   ["Debug: continue", "F9", debugging("go"), "go"], ["Debug: step into", "F7", debugging("step"), "into"], ["Debug: step over", "F8", debugging("over"), "over"], ["Debug: step out", "Ctrl F9", debugging("out"), "out"], ["Debug: step back", "Shift F7", debugging("back"), "back"], ["Debug: rewind", "Shift F9", debugging("rewind"), "rewind"], ["Debug: pause", "p", debugging("pause"), "pause"],
-  ["Chat with repX", "?", () => { pane("chat"); $("q").focus(); }, "ask"], ["Agents: analyse everything", "", () => crew.start("lead"), "agents"], ["Learn about something", "", () => crew.learning(), "guide"], ["Agents: show", "", () => { pane("agents"); quiet(crew.refresh()); }, "agents"],
   ["Choose a theme", "", () => $("themes").click(), "theme"], ["Follow the system theme", "", () => setTheme(null), "system"], ["Open a file", "", () => $("picker").click(), "open"],
 ];
 const row = () => listing.rows.find((r) => r.a === sel);
@@ -538,7 +506,7 @@ addEventListener("keydown", (e) => {
   if (f && (e.key === "F2" || dbg.active)) { e.preventDefault(); return quiet(Promise.resolve(f())); }
   if (e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey) return;
   const act = {
-    g: openFinder, "/": () => $("filter").focus(), "?": () => { pane("chat"); $("q").focus(); },
+    g: openFinder, "/": () => $("filter").focus(),
     Escape: () => quiet(back()), Backspace: () => quiet(back()),
     x: () => quiet(references(row()?.t || sel || fn.addr)), n: () => promptRename(fn.addr), ";": () => sel && promptComment(sel),
     p: () => dbg.active && dbg.act("pause"),
@@ -560,7 +528,6 @@ function codeMenu(at) {
     null,
     { icon: "breakpoint", name: dbg.stops.has(sel) ? "Remove breakpoint" : "Set breakpoint", keys: "F2", act: () => dbg.toggle(sel) },
     { icon: "go", name: "Run to here", keys: "F4", off: dbg.s?.status !== "stopped", act: () => dbg.act("to", { addr: sel }) },
-    { icon: "agents", name: "Put an agent on this function", act: () => crew.start("explain", `explain ${fn.name}`) },
     { icon: "emulate", name: "Emulate this function", off: dbg.active, act: () => { setView("debug"); quiet(Promise.resolve(dbg.start("emulate"))); } },
     null,
     { icon: "comment", name: "Comment", keys: ";", act: () => promptComment(sel) },
@@ -576,8 +543,6 @@ const nameMenu = (at, addr, name) => menu(at, [
   { icon: "right", name: "Open", keys: "Enter", act: () => quiet(go(addr)) },
   { icon: "xref", name: "References", act: () => quiet(references(addr)) },
   { icon: "rename", name: "Rename", off: which !== "functions", act: () => prompt(`Name for ${addr} (empty restores the original)`, name, (v) => rename(addr, v)) },
-  { icon: "agents", name: "Put an agent on it", off: which !== "functions", act: () => crew.start("explain", `explain ${name}`) },
-  { icon: "similar", name: "Similar functions", off: which !== "functions", act: () => { quiet(crew.say(`functions similar to ${addr}`)); } },
   null,
   { icon: "copy", name: "Copy name", act: () => copy(name) },
   { icon: "copy", name: "Copy address", act: () => copy(addr) },
@@ -594,7 +559,6 @@ peek("[data-go]", async (t) => {
   const p = await ask({ do: "peek", addr: t.dataset.go }, true), pic = { function: "function", import: "import", string: "string", code: "read", data: "bytes" }[p.kind];
   const head = el("div", "peek-head rx-rise", icon(pic), el("b", "", clean(p.name)), el("span", "dim", p.kind === "function" ? `${p.size} bytes · ${p.refs} reference${p.refs === 1 ? "" : "s"}` : p.kind === "import" ? "from another library" : p.region || p.kind));
   const out = el("div", "", head);
-  if (p.belief) out.append(el("p", "peek-belief rx-rise", icon(topicIcon(p.belief)), clean(p.belief.claim)));
   if (p.lines) { const pre = el("div", "peek-code rx-rise"); for (const [i, l] of p.lines) pre.append(el("div", "", ...spans(paintC({ i, t: l }, {})))); if (p.total > p.lines.length) pre.append(el("div", "dim", `${p.total - p.lines.length} more lines`)); out.append(pre); }
   if (p.text) out.append(el("div", "rx-rise " + (p.kind === "string" ? "str" : ""), p.kind === "string" ? JSON.stringify(p.text) : clean(p.text)));
   if (p.bytes) out.append(el("div", "rx-rise", ...p.bytes.match(/../g).map((x) => el("span", shade(x), x + " "))));
@@ -632,17 +596,11 @@ async function show(i) {
   $("file").replaceChildren(el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
-  await crew.reset();
   $("filter").value = "";
   if (view === "hex") setView("read");
   pane("details");
   await fill();
   if (i.start) { await load(i.start, i.start); await references(i.start); }
-  const b = await ask({ do: "behaviour" });
-  const facts = b.claims.slice(0, 7).map((c) => el("div", "line", "• " + clean(c.belief.claim) + " ", jump(c.addr, c.name || c.addr)));
-  crew.message(el("div", "", facts.length ? "From its code, this program:" : "I've read this file. Ask me about it."), ...facts);
-  // Reading only, so it is safe to begin at once.
-  if (api.server && $("scout-box").checked) quiet(crew.start("lead", "", true).then(() => {}));
   status(`${i.functions.toLocaleString()} functions, ${i.imports} imports`);
 }
 async function open(file) {
@@ -671,14 +629,10 @@ try {
   const look = await api.settings();
   // The theme's own choices, and those that belong to this page.
   let kept = look;
-  const mine = { scout: look.scout === true, brain: look.brain !== false, learn: look.learn !== false }, keep = () => api.keep({ ...kept, ...mine });
+  const keep = () => api.keep(kept);
   startThemes({ theme: look.theme, effects: look.effects, motion: look.motion, save: (s) => { kept = s; keep(); } }, api.server ? null : DEFAULT.site);
   attachPicker($("themes"), { motionBox: true });
   for (const box of [$("views"), document.querySelector("#side .tabs"), $("info-tabs")]) flowTabs(box);
-  $("learn-box").checked = mine.learn;
-  $("learn-box").addEventListener("change", () => { mine.learn = $("learn-box").checked; keep(); });
-  $("scout-box").checked = mine.scout;
-  $("scout-box").addEventListener("change", () => { mine.scout = $("scout-box").checked; keep(); });
   tips();
   pointerLight();
   const i = await api.call({ do: "info" });

@@ -386,3 +386,85 @@ pub fn run_tui(bytes: &[u8], args: &Args) -> ExitCode {
         Err(e) => fail(e),
     }
 }
+
+/// `repx diff <old> <new>`: pair functions between two builds, structurally.
+pub fn run_diff(args: &Args) -> ExitCode {
+    let (Some(old), Some(new)) = (args.at(1), args.at(2)) else {
+        return fail("usage: repx diff <old> <new>");
+    };
+    let mut loaded = Vec::new();
+    for p in [old, new] {
+        match crate::archive_cmd::read(p) {
+            Ok(b) => match open(&b, args) {
+                Ok(a) => loaded.push(a),
+                Err(c) => return c,
+            },
+            Err(e) => return fail(e),
+        }
+    }
+    let (a, b) = (&loaded[0], &loaded[1]);
+    if a.image.arch() != b.image.arch() {
+        eprintln!(
+            "{} {} and {} are different architectures; only names can match",
+            design::paint_err("warn", "note:"),
+            a.image.arch(),
+            b.image.arch()
+        );
+    }
+    let matches = repx_core::diff::diff(a, b);
+    let name =
+        |x: &Analysis, v: Option<u64>| v.and_then(|v| x.name_of(v)).unwrap_or("-").to_string();
+    if args.json {
+        let hex = |v: Option<u64>| v.map_or(Json::Null, |v| Json::str(format!("0x{v:x}")));
+        let rows = matches
+            .iter()
+            .map(|m| {
+                Json::Object(vec![
+                    ("old".into(), hex(m.old)),
+                    ("old_name".into(), Json::str(name(a, m.old))),
+                    ("new".into(), hex(m.new)),
+                    ("new_name".into(), Json::str(name(b, m.new))),
+                    (
+                        "similarity".into(),
+                        Json::F64((m.similarity as f64 * 1000.0).round() / 1000.0),
+                    ),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(rows).to_string_pretty(2));
+        return ExitCode::SUCCESS;
+    }
+    let same = matches.iter().filter(|m| m.similarity >= 1.0).count();
+    let (gone, added): (Vec<_>, Vec<_>) = matches
+        .iter()
+        .filter(|m| m.old.is_none() || m.new.is_none())
+        .partition(|m| m.new.is_none());
+    let changed: Vec<_> = matches
+        .iter()
+        .filter(|m| m.old.is_some() && m.new.is_some() && m.similarity < 1.0)
+        .collect();
+    println!(
+        "{} {same} identical, {} changed, {} removed, {} added",
+        design::paint("accent", "diff    :"),
+        changed.len(),
+        gone.len(),
+        added.len()
+    );
+    let limit = args.len.unwrap_or(60);
+    for m in changed.iter().take(limit) {
+        println!(
+            "  {} {:>5.1}%  {} → {}",
+            design::paint("warn", "~"),
+            m.similarity * 100.0,
+            name(a, m.old),
+            name(b, m.new)
+        );
+    }
+    for m in gone.iter().take(limit) {
+        println!("  {} {}", design::paint("err", "-"), name(a, m.old));
+    }
+    for m in added.iter().take(limit) {
+        println!("  {} {}", design::paint("ok", "+"), name(b, m.new));
+    }
+    ExitCode::SUCCESS
+}

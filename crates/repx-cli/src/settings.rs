@@ -51,15 +51,6 @@ pub struct Choices {
     pub effects: bool,
     /// Whether interfaces animate; `None` follows the system.
     pub motion: Option<bool>,
-    /// Whether agents begin when a file is opened in the GUI.
-    pub scout: bool,
-    /// Whether to use the larger model where it is installed.
-    pub brain: bool,
-    /// Whether it may learn by itself while nobody is using it.
-    pub learn: bool,
-    /// Whether Claude answers, over the internet. Only `repx claude` and the
-    /// GUI's switch for it change this.
-    pub claude: bool,
 }
 
 impl Choices {
@@ -73,10 +64,6 @@ impl Choices {
                 .map(|p| p.id),
             effects: set("effects").unwrap_or(true),
             motion: set("motion"),
-            scout: set("scout").unwrap_or(false),
-            brain: set("brain").unwrap_or(true),
-            learn: set("learn").unwrap_or(true),
-            claude: set("claude").unwrap_or(false),
         }
     }
 
@@ -88,15 +75,7 @@ impl Choices {
         let mut v = vec![];
         v.extend(self.theme.map(|t| ("theme".to_string(), Json::str(t))));
         v.extend(self.motion.map(|m| ("motion".to_string(), Json::Bool(m))));
-        for (k, on) in [
-            ("effects", self.effects),
-            ("scout", self.scout),
-            ("brain", self.brain),
-            ("learn", self.learn),
-            ("claude", self.claude),
-        ] {
-            v.push((k.to_string(), Json::Bool(on)));
-        }
+        v.push(("effects".to_string(), Json::Bool(self.effects)));
         Json::Object(v)
     }
 

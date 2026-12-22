@@ -23,13 +23,11 @@ These keys work in both:
 | `Esc` | go back |
 | `g` | go to a name or address |
 | `x` | show references |
-| `n` | rename; suggests a name from what the function does |
+| `n` | rename |
 | `;` | comment |
 | `/` | filter the list |
-| `?` | chat |
-| `A` | agents, in the terminal |
 
-In the GUI, the **Chat** and **Agents** tabs are on the right. The GUI also has a
+The GUI also has a details panel for the function at hand, a
 control-flow graph, a map of the whole file, and patches: edit
 bytes, remove an instruction, or flip a conditional jump. **Save patched copy**
 writes a new file. `Ctrl K` finds functions, addresses and commands.
@@ -79,46 +77,9 @@ it needs `gdbserver`. `REPX_DEBUGSERVER` names a different server program, and
 
 | Command | What it does |
 |---|---|
-| `explain <file>` | Findings about the file and behaviour found in its code. |
-| `ask <file> <question>` | One question, from a fixed set. Exits with an error if it isn't understood, so it suits scripts. |
 | `id <file>` | Compiler, packer, libraries, crypto tables, embedded files, next steps. |
 | `info <file>` | Format, architecture, layout, entry point, library list. |
-| `scan <file>` | `info` plus entropy and leading bytes. |
-
-Questions `ask` understands:
-
-```text
-what does this program do?           where should I start?
-what does NAME do?                   what does it call?
-who calls NAME?                      how does NAME reach NAME?
-does it use the network?             any encryption? does it detect debuggers?
-where is "TEXT" used?                what is at 0xADDRESS?
-which functions are most complex?    which are recursive? never called?
-functions similar to NAME            what would you name things?
-```
-
-Every answer starts with how the question was read.
-
-## Conversation and agents
-
-| Command | What it does |
-|---|---|
-| `chat [file]` | A conversation that can act. Works without a file too. |
-| `agent <file> [goal]` | Works on the file unattended, then reports. Without a goal, a lead analyses everything with a team. `--role ROLE` names the kind of agent. |
-| `learn <subject>` | A researcher reads around a subject in the library and reports. |
-| `learn <file>...` | Takes in your own notes, manuals or source code. |
-| `knowledge` | Lists what your documents hold. `forget NAME` or `forget --all` removes it. |
-| `brain` | The larger model: `install FILE`, `on`, `off`, `remove`. |
-| `train` | Learns from your corrections now, not when idle. `train forget` undoes it. |
-
-In `chat`, "it", "the second one" and "tell me more" refer to what was just said. Say
-`approve` or `reject` to settle names an agent suggested, and `exit` to leave.
-
-Roles: `lead`, `network`, `crypto`, `files`, `naming`, `strings`, `packing`,
-`threats`, `bugs`, `explain`, `trace`, `emulate`, `research`.
-
-Agents only read. They can't run the program, change it or rename anything.
-[MODEL.md](MODEL.md) describes the models and what they learn from.
+| `scan <file>` | `info` plus entropy, leading bytes, and findings: capabilities, packers, embedded addresses and other things worth a look, each with its evidence. |
 
 ## Code
 
@@ -130,7 +91,7 @@ Agents only read. They can't run the program, change it or rename anything.
 | `cfg <file> --func F` | Its control flow, as DOT or `--format text`. |
 | `callgraph <file>` | Who calls whom. `--func F --depth N` for a neighbourhood. |
 | `xrefs <file> <name>` | Everything that refers to a function, import or `0x` address. |
-| `diff <old> <new>` | Functions that changed, were added or were removed. |
+| `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
 
 `F` is a name or an address inside the function. Without `--func`, repX uses the
 entry point.
@@ -161,22 +122,11 @@ WebAssembly modules work with `disasm` and `callgraph`.
 | `members <file> [filter]` | Lists what is inside and what each part is. |
 | `extract <file>!<member> [-o OUT]` | Unpacks one member. Never overwrites a file. |
 
-## Notes
-
-| Command | What it does |
-|---|---|
-| `note <text> [--file F]` | Saves a note. |
-| `notes [query]` | Lists or searches notes. `--forget N` deletes one. |
-
 ## Where things are kept
 
 | Path | Contents | Change it with |
 |---|---|---|
 | `~/.repx/projects/` | names and comments, one file per program | `REPX_PROJECTS` |
-| `~/.repx/notes.jsonl` | notes | `REPX_NOTES` |
-| `~/.repx/knowledge.jsonl` | your documents | `REPX_KNOWLEDGE` |
-| `~/.repx/brain.bin` | the larger model | `REPX_BRAIN` |
-| `~/.repx/lessons.jsonl`, `learned.bin` | what it learns from, and what it learned | beside `REPX_BRAIN` |
 | `~/.repx/settings.json` | the theme and other choices | `REPX_SETTINGS` |
 
 `NO_COLOR` turns off color. `REPX_THEME` picks a theme for one run.

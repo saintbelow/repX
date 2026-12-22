@@ -5,14 +5,9 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "repX's own analysis intelligence: deterministic, evidence-citing reasoning and analyst notes"
+description = "repX's workbench: one open file behind JSON requests, with deterministic findings"
 
 # Zero third-party dependencies, like the rest of the native toolchain.
 [dependencies]
 repx-core = { path = "../repx-core" }
 repx-debug = { path = "../repx-debug" }
-repx-slm = { path = "../repx-slm", default-features = false }
-
-[dev-dependencies]
-# Conversations and agents are tested with the model that ships.
-repx-slm = { path = "../repx-slm" }

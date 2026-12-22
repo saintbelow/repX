@@ -99,11 +99,11 @@ pub fn inspect_slice_json(data: &[u8], slice: i32) -> String {
     inspect_with_slice(data, slice).to_json().to_string()
 }
 
-/// repX's deterministic, offline findings (`repx explain`) as
+/// repX's deterministic, offline findings (`repx scan`) as
 /// `{"findings":[{"severity","id","title","evidence"}…]}`. This
 /// runs entirely in the page.
 #[wasm_bindgen]
-pub fn explain_json(data: &[u8], slice: i32) -> String {
+pub fn findings_json(data: &[u8], slice: i32) -> String {
     let ins = inspect_with_slice(data, slice);
     let strings = repx_core::strings::extract(data, 5);
     let findings = repx_assist::analyze(&ins, &strings);
@@ -287,17 +287,7 @@ impl WasmModuleHandle {
     }
 }
 
-/// Give the page repX's model, which conversations and agents need. Returns
-/// whether it was one.
-#[wasm_bindgen]
-pub fn provide_model(bytes: &[u8]) -> bool {
-    let model = repx_slm::Slm::read(bytes);
-    let ok = model.is_some();
-    model.into_iter().for_each(repx_slm::provide);
-    ok
-}
-
-/// One open program: functions, disassembly, pseudo-C, behaviour, questions and
+/// One open program: functions, disassembly, pseudo-C, cross-references and
 /// patches, through the same JSON requests `repx gui` uses.
 ///
 /// ```js
@@ -433,9 +423,9 @@ mod tests {
     }
 
     #[test]
-    fn explain_json_reports_rule_findings() {
+    fn findings_json_reports_rule_findings() {
         let b = include_bytes!("../../repx-core/tests/fixtures/hello_x64.o");
-        let json = explain_json(b, -1);
+        let json = findings_json(b, -1);
         assert!(json.starts_with("{\"findings\":["), "{json}");
         assert!(json.contains("\"id\":\"relocatable-object\""), "{json}");
     }

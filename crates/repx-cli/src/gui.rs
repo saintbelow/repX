@@ -7,7 +7,7 @@
 //! checks from [`serve`](crate::serve) keep web pages out.
 
 use crate::serve::{error, json, query_param, read_request, respond, same_origin, Request};
-use crate::{claude_cmd, design, native_cmd, settings, Args};
+use crate::{design, native_cmd, settings, Args};
 use repx_assist::project::Project;
 use repx_assist::Workbench;
 use repx_core::Json;
@@ -15,7 +15,7 @@ use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex};
 
-const ASSETS: [(&str, &str, &str); 13] = [
+const ASSETS: [(&str, &str, &str); 12] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -40,11 +40,6 @@ const ASSETS: [(&str, &str, &str); 13] = [
         "/map.js",
         "text/javascript; charset=utf-8",
         include_str!("../gui/map.js"),
-    ),
-    (
-        "/crew.js",
-        "text/javascript; charset=utf-8",
-        include_str!("../gui/crew.js"),
     ),
     (
         "/liquid.js",
@@ -115,7 +110,6 @@ pub(crate) fn load(title: &str, bytes: &[u8], args: Option<&Args>) -> Result<Wor
         None => Workbench::open(title, bytes, args.and_then(|a| a.slice))?,
     };
     w.attach(Project::open(w.hash()));
-    crate::knowledge_cmd::remember();
     Ok(w)
 }
 
@@ -174,16 +168,6 @@ pub fn run_gui(args: &Args) -> ExitCode {
         Err(e) => return fail(format!("127.0.0.1:{want}: {e}")),
     };
     let port = listener.local_addr().map_or(want, |a| a.port());
-    // Two gigabytes take a moment; the window needn't wait.
-    std::thread::spawn(|| {
-        claude_cmd::refresh();
-        // With Claude answering, this one is loaded only when it is needed.
-        if !claude_cmd::on() {
-            crate::brain_cmd::load();
-        }
-        crate::train_cmd::remember();
-        crate::train_cmd::by_itself();
-    });
     let st = Arc::new(Gui {
         port,
         token: token(),
@@ -238,15 +222,6 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
             "open the address `repx gui` printed, including the part after #",
         );
     }
-    // This may wait for the internet, so it doesn't hold up the open file.
-    if (req.method.as_str(), req.path.as_str()) == ("POST", "/api/claude") {
-        let typed = req.header("content-type");
-        let r = Json::parse(&String::from_utf8_lossy(&req.body)).ok();
-        return match r.filter(|_| typed.is_some_and(|c| c.starts_with("application/json"))) {
-            Some(r) => json(&mut s, "200 OK", &claude_cmd::request(&r)),
-            None => error(&mut s, "400 Bad Request", "body is not JSON"),
-        };
-    }
     api(st, &req, &mut s)
 }
 
@@ -258,19 +233,8 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         ("GET", "/api/gui") => {
             let mut j = settings::Choices::now().to_json();
             if let Json::Object(v) = &mut j {
-                v.retain(|f| f.0 != "theme" && f.0 != "claude");
-                v.push(("claude".into(), claude_cmd::state()));
+                v.retain(|f| f.0 != "theme");
                 v.push(("version".into(), Json::str(env!("CARGO_PKG_VERSION"))));
-                let brain =
-                    repx_slm::brain::shared().map_or(Json::Null, |b| Json::str(b.name.clone()));
-                v.push(("model".into(), brain));
-                let learning = crate::train_cmd::progress().map_or(Json::Null, Json::U64);
-                v.push(("learning".into(), learning));
-                let (new, all) = repx_assist::lessons::count();
-                v.push((
-                    "lessons".into(),
-                    Json::Array(vec![Json::U64(new as u64), Json::U64(all as u64)]),
-                ));
                 let theme = settings::theme().map_or(Json::Null, |p| Json::str(p.id));
                 v.push(("theme".into(), theme));
             }
@@ -280,12 +244,7 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
             let Ok(r) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
-            // A page that was open for a while must not switch Claude on or off.
-            let chosen = settings::Choices {
-                claude: settings::Choices::now().claude,
-                ..settings::Choices::read(&r)
-            };
-            match chosen.save() {
+            match settings::Choices::read(&r).save() {
                 Ok(()) => json(s, "200 OK", &Json::Object(vec![])),
                 Err(e) => error(s, "200 OK", &e),
             }
@@ -310,12 +269,6 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                     )]);
                 }
             }
-            if r.get("act").and_then(Json::as_str) == Some("forget") {
-                crate::knowledge_cmd::forget(r.get("name").and_then(Json::as_str));
-            }
-            crate::knowledge_cmd::keep();
-            crate::train_cmd::touched();
-            crate::train_cmd::keep();
             json(s, "200 OK", &reply)
         }
         ("POST", "/api/open") if typed("application/octet-stream") => {

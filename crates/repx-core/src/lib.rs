@@ -25,6 +25,7 @@ pub mod analysis;
 pub mod arch;
 pub mod container;
 pub mod decompile;
+pub mod diff;
 pub mod disasm;
 pub mod emulate;
 pub mod entropy;

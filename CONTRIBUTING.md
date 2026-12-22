@@ -12,10 +12,9 @@ Contributions are welcome. repX is MIT-licensed.
    bounds-checked and every size in a header is a claim. Nothing may panic, hang
    or allocate without limit.
 4. **No new dependencies** in the native crates. Only `repx-wasm` has any.
-5. **Facts come from the analysis.** The reasoning engine is rules that cite
-   evidence. Add a rule, with a function that should match it and a look-alike
-   that shouldn't. The built-in model only chooses and phrases, and is trained on
-   nothing but examples repX writes itself.
+5. **Facts come from the bytes.** Findings are rules that cite evidence. Add a rule
+   with a file that should trigger it and a look-alike that shouldn't. repX has no
+   language model and shouldn't gain one.
 6. **Authorized use only.** Don't add features whose only purpose is abuse.
 
 ## Build and test
@@ -50,26 +49,11 @@ cargo run --release -p repx-debug --example audit -- ./audit 10000
 
 After editing anything in `design/`, run `python3 tools/design.py`.
 
-## Teach the model something
+## Add a finding
 
-1. Add phrases, or a new kind of request, to `tools/slm/generate.py`. A new action
-   also needs a line in `spec.py` and code in `crew.rs` or `desk.rs`.
-2. Add questions to `tools/slm/exam.txt` in your own words. The generator refuses to
-   train on them. Look only at the odd half while you work.
-3. Train with `tools/slm/train.py`, which needs an Apple silicon Mac, and report the
-   scores in [docs/MODEL.md](docs/MODEL.md).
-
-To add to what repX knows, write an entry in `knowledge/languages.txt` or
-`knowledge/topics.txt`. That needs no training.
-
-## Add a behaviour to the reasoning engine
-
-1. Write a small function that shows it in
-   `crates/repx-core/tests/fixtures/mind.c`, and an innocent one that looks
-   similar. The build command is at the top of that file.
-2. Add a `Case` to `infer` in `crates/repx-assist/src/mind.rs`. Give each piece
-   of evidence a weight and the address it came from.
-3. Add both functions to `crates/repx-assist/tests/mind.rs`.
+1. Add a rule to `analyze` in `crates/repx-assist/src/findings.rs`, with a severity,
+   an id, a title, and the evidence that fired it.
+2. Add a test there with input that triggers it and input that shouldn't.
 
 Reference bytes that repX also searches for must be stored masked, or repX will
 find them in itself.

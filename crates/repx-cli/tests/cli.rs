@@ -23,12 +23,8 @@ fn repx_env(args: &[&str], env: &[(&str, &str)]) -> Output {
         .env("REPX_MODELS", "/nonexistent/repx-models")
         .env("OLLAMA_MODELS", "/nonexistent/ollama")
         .env("REPX_MEMORY", "/nonexistent/repx-memory.jsonl")
-        // Nor may a test ask Claude on a developer's account.
-        .env("REPX_SETTINGS", "/nonexistent/repx/settings.json")
-        .env("REPX_BRAIN", "/nonexistent/repx/brain.bin")
-        .env("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
-        .env_remove("ANTHROPIC_API_KEY")
-        .env_remove("ANTHROPIC_AUTH_TOKEN");
+        // Nor a developer's saved settings.
+        .env("REPX_SETTINGS", "/nonexistent/repx/settings.json");
     for (k, v) in env {
         c.env(k, v);
     }
@@ -203,11 +199,11 @@ const WASM: &str = concat!(
 );
 
 #[test]
-fn explain_does_not_report_its_own_rules() {
+fn scan_does_not_report_its_own_rules() {
     // The findings rules carry UPX/shell/URL needles; they are stored masked,
-    // so repx explaining itself must not flag its own rule text.
+    // so repx scanning itself must not flag its own rule text.
     let me = env!("CARGO_BIN_EXE_repx");
-    let o = repx(&["explain", me, "--offline"]);
+    let o = repx(&["scan", me]);
     assert!(o.status.success());
     let s = stdout(&o);
     assert!(!s.contains("packer-upx"), "self-reported: {s}");
@@ -319,10 +315,15 @@ fn scratch(tag: &str) -> std::path::PathBuf {
 }
 
 #[test]
-fn explain_reports_findings_as_text_and_json() {
-    let s = stdout(&repx(&["explain", FIXTURE]));
-    assert!(s.contains("relocatable-object"), "{s}");
-    let j = stdout(&repx(&["explain", FIXTURE, "--json"]));
+fn scan_reports_findings_as_text_and_json() {
+    let s = stdout(&repx(&["scan", FIXTURE]));
+    assert!(
+        s.contains("relocatable-object") && s.contains("findings:"),
+        "{s}"
+    );
+    // `info` stays short: no findings there.
+    assert!(!stdout(&repx(&["info", FIXTURE])).contains("findings:"));
+    let j = stdout(&repx(&["scan", FIXTURE, "--json"]));
     let v = repx_core::Json::parse(&j).expect("one JSON document");
     let f = v
         .get("findings")
@@ -335,29 +336,26 @@ fn explain_reports_findings_as_text_and_json() {
 
 #[test]
 fn model_commands_are_gone() {
-    for c in ["models", "pull"] {
+    // repX is a structural tool: no models, chat, agents or notes.
+    for c in [
+        "models",
+        "pull",
+        "chat",
+        "ask",
+        "explain",
+        "agent",
+        "learn",
+        "brain",
+        "claude",
+        "train",
+        "knowledge",
+        "note",
+        "notes",
+    ] {
         let o = repx(&[c]);
         assert!(!o.status.success());
         assert!(String::from_utf8_lossy(&o.stderr).contains("unknown command"));
     }
-}
-
-#[test]
-fn notes_are_saved_searched_and_deleted() {
-    let d = scratch("notes");
-    let file = d.join("notes.jsonl");
-    let env = [("REPX_NOTES", file.to_str().unwrap())];
-    let ok = |a: &[&str]| assert!(repx_env(a, &env).status.success(), "{a:?}");
-    ok(&["note", "func", "280", "is", "the", "license", "check"]);
-    ok(&["note", "uses BoringSSL", "--file", FIXTURE]);
-    let l = stdout(&repx_env(&["notes"], &env));
-    assert!(l.contains("2 of 2") && l.contains("hello_x64.o"), "{l}");
-    let q = stdout(&repx_env(&["notes", "license"], &env));
-    assert!(q.contains("1 of 2") && q.contains("func 280"), "{q}");
-    ok(&["notes", "--forget", "1"]);
-    assert!(!repx_env(&["notes", "--forget", "1"], &env).status.success());
-    assert!(stdout(&repx_env(&["notes", "--json"], &env)).contains("\"id\": 2"));
-    std::fs::remove_dir_all(d).unwrap();
 }
 
 #[test]
@@ -373,7 +371,6 @@ fn serve_is_same_origin_and_stays_inside_the_site() {
         .args(["serve", "--port", &port.to_string()])
         .args(["--site", site.to_str().unwrap()])
         .env("NO_COLOR", "1")
-        .env("REPX_NOTES", d.join("notes.jsonl"))
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -388,7 +385,7 @@ fn serve_is_same_origin_and_stays_inside_the_site() {
     let host = format!("127.0.0.1:{port}");
     let get = |path: &str| req(format!("GET {path} HTTP/1.1\r\nHost: {host}\r\n\r\n"));
     let post = |ctype: &str, body: &str, extra: &str| {
-        req(format!("POST /api/notes HTTP/1.1\r\nHost: {host}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n{extra}\r\n{body}", body.len()))
+        req(format!("POST /api/status HTTP/1.1\r\nHost: {host}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n{extra}\r\n{body}", body.len()))
     };
     let up = (0..100).any(|_| {
         let ok = std::net::TcpStream::connect(("127.0.0.1", port)).is_ok();
@@ -404,21 +401,21 @@ fn serve_is_same_origin_and_stays_inside_the_site() {
         assert!(get("/%2e%2e/secret.txt").starts_with("HTTP/1.1 400"));
         assert!(get("/api/status").contains(env!("CARGO_PKG_VERSION")));
         assert!(get("/api/remx").starts_with("HTTP/1.1 404"));
-        let note = r#"{"text":"func 12 parses headers"}"#;
-        // Other sites can't write through the user's browser...
-        let x = post("application/json", note, "Origin: https://evil.example\r\n");
+        let body = r#"{"a":1}"#;
+        // Other sites can't call the API through the user's browser...
+        let x = post("application/json", body, "Origin: https://evil.example\r\n");
         assert!(x.starts_with("HTTP/1.1 403"), "{x}");
-        // ...nor reach the API through a rebound DNS name...
+        // ...nor reach it through a rebound DNS name...
         let r = req(format!(
-            "GET /api/notes HTTP/1.1\r\nHost: evil.example:{port}\r\n\r\n"
+            "GET /api/status HTTP/1.1\r\nHost: evil.example:{port}\r\n\r\n"
         ));
         assert!(r.starts_with("HTTP/1.1 403"), "{r}");
         // ...and a cross-site form post (text/plain) is refused.
-        let f = post("text/plain", note, "");
+        let f = post("text/plain", body, "");
         assert!(f.starts_with("HTTP/1.1 415"), "{f}");
-        let m = post("application/json", note, "");
-        assert!(m.contains("{\"id\":1}"), "{m}");
-        assert!(get("/api/notes?q=headers").contains("func 12 parses headers"));
+        // There is nothing to write to.
+        let m = post("application/json", body, "");
+        assert!(m.starts_with("HTTP/1.1 404"), "{m}");
     });
     let _ = child.kill();
     let _ = child.wait();
@@ -579,9 +576,6 @@ fn help_lists_every_command() {
         "gui",
         "debug",
         "tui",
-        "explain",
-        "ask",
-        "chat",
         "id",
         "info",
         "scan",
@@ -599,8 +593,6 @@ fn help_lists_every_command() {
         "graph",
         "members",
         "extract",
-        "note",
-        "notes",
         "serve",
     ] {
         assert!(
@@ -653,177 +645,4 @@ fn debugging_from_a_script() {
     ] {
         assert!(!debug(&args, script).status.success(), "{args:?} {script}");
     }
-}
-
-/// Someone who answers like Anthropic does, on this computer. `replies` are
-/// given to questions in turn: a status, and the body. Returns the address, and
-/// every request as it came.
-fn stand_in(
-    replies: Vec<(u16, String)>,
-) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
-    use std::io::{BufRead, BufReader, Read, Write};
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let at = format!("http://{}", l.local_addr().unwrap());
-    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let kept = seen.clone();
-    std::thread::spawn(move || {
-        let mut replies = replies.into_iter();
-        for s in l.incoming() {
-            let mut s = s.unwrap();
-            let (mut head, mut r) = (String::new(), BufReader::new(s.try_clone().unwrap()));
-            while r.read_line(&mut head).unwrap() > 2 {}
-            let len = head.lines().find_map(|l| {
-                l.to_lowercase()
-                    .strip_prefix("content-length: ")?
-                    .parse()
-                    .ok()
-            });
-            let mut body = vec![0; len.unwrap_or(0)];
-            r.read_exact(&mut body).unwrap();
-            let asked = head.starts_with("POST");
-            head += &String::from_utf8_lossy(&body);
-            kept.lock().unwrap().push(head);
-            let (status, body) = if asked {
-                replies.next().expect("asked too often")
-            } else {
-                (200, "{}".into())
-            };
-            let _ = write!(
-                s,
-                "HTTP/1.1 {status} X\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
-                body.len()
-            );
-        }
-    });
-    (at, seen)
-}
-
-/// A reply as it comes over the wire.
-fn events(block: &str, stop: &str) -> (u16, String) {
-    let all = [
-        r#"{"type":"message_start","message":{"model":"claude-opus-5-5","usage":{"input_tokens":5000}}}"#.to_string(),
-        format!(r#"{{"type":"content_block_start","index":0,"content_block":{block}}}"#),
-        r#"{"type":"content_block_stop","index":0}"#.to_string(),
-        format!(r#"{{"type":"message_delta","delta":{{"stop_reason":"{stop}"}},"usage":{{"output_tokens":100}}}}"#),
-        r#"{"type":"message_stop"}"#.to_string(),
-    ];
-    let each = all.iter().map(|e| format!("event: x\ndata: {e}\n\n"));
-    (200, each.collect())
-}
-
-#[test]
-fn claude_answers_only_when_it_was_switched_on() {
-    const KEY: &str = "sk-ant-test-0123456789";
-    let no = |s: u16, m: &str| {
-        (
-            s,
-            format!(r#"{{"type":"error","error":{{"message":"{m}"}}}}"#),
-        )
-    };
-    let (at, seen) = stand_in(vec![
-        no(529, "Overloaded"),
-        events(
-            r#"{"type":"tool_use","id":"t","name":"overview","input":{}}"#,
-            "tool_use",
-        ),
-        events(
-            r#"{"type":"text","text":"It is a small test."}"#,
-            "end_turn",
-        ),
-        no(401, "invalid x-api-key"),
-    ]);
-    let dir = scratch("claude");
-    let settings = dir.join("settings.json");
-    let run = |args: &[&str], input: &str, at: &str| {
-        use std::io::Write;
-        let mut c = Command::new(env!("CARGO_BIN_EXE_repx"));
-        c.args(args)
-            .env("NO_COLOR", "1")
-            // Nothing called `ant` may be found and sign us in.
-            .env("PATH", "/nonexistent")
-            .env("REPX_SETTINGS", &settings)
-            .env("REPX_BRAIN", dir.join("brain.bin"))
-            .env("HOME", &dir)
-            .env("USERPROFILE", &dir)
-            .env("ANTHROPIC_BASE_URL", at)
-            .env_remove("ANTHROPIC_API_KEY")
-            .env_remove("ANTHROPIC_AUTH_TOKEN")
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        let mut child = c.spawn().unwrap();
-        let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
-        let o = child.wait_with_output().unwrap();
-        let all = stdout(&o) + &String::from_utf8_lossy(&o.stderr);
-        assert!(!all.contains(KEY), "the key was shown: {all}");
-        (o.status.success(), all)
-    };
-    let asked = || seen.lock().unwrap().len();
-
-    // It can't be switched on without a sign-in, and having a key isn't enough.
-    assert!(!run(&["claude", "on"], "", &at).0);
-    let (ok, said) = run(&["claude", "key"], &format!("{KEY}\n"), &at);
-    assert!(ok && said.contains("sent to Anthropic"), "{said}");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let m = std::fs::metadata(dir.join("claude.key")).unwrap();
-        assert_eq!(m.permissions().mode() & 0o777, 0o600);
-    }
-    assert_eq!(asked(), 1);
-    run(&["chat", FIXTURE], "what does this do?\n", &at);
-    assert_eq!(asked(), 1, "it was asked while it was off");
-
-    let (ok, said) = run(&["claude", "on"], "", &at);
-    assert!(ok && said.contains("a few cents"), "{said}");
-    let (_, said) = run(&["chat", FIXTURE], "what does this do?\n", &at);
-    assert!(said.contains("It is a small test."), "{said}");
-    assert!(said.contains("Looked the program over"), "{said}");
-    assert!(said.contains("Claude Opus 5.5, about 4 cents"), "{said}");
-    {
-        let seen = seen.lock().unwrap();
-        // Two checks of the key, one try that was refused, and two rounds.
-        assert_eq!(seen.len(), 5);
-        assert!(seen[0].starts_with("GET /v1/models/claude-opus-5-5 "));
-        for r in &seen[2..] {
-            assert!(r.starts_with("POST /v1/messages "), "{r}");
-            let head = r.to_lowercase();
-            for h in [
-                "anthropic-version: 2026-10-21",
-                "content-type: application/json",
-                KEY,
-            ] {
-                assert!(head.contains(h), "{h}");
-            }
-        }
-        assert!(seen[4].contains("tool_result"));
-    }
-
-    // Not in this run, whatever was chosen.
-    let (_, said) = run(&["chat", FIXTURE, "--offline"], "who calls main?\n", &at);
-    assert!(!said.contains("Claude"), "{said}");
-    assert_eq!(asked(), 5);
-    // Nobody there: the local model answers and says so.
-    let (_, said) = run(
-        &["chat", FIXTURE],
-        "what does this do?\n",
-        "http://127.0.0.1:9",
-    );
-    assert!(
-        said.contains("A model on this computer answers instead"),
-        "{said}"
-    );
-    // A sign-in that no longer works is said plainly.
-    let (_, said) = run(&["chat", FIXTURE], "hello\n", &at);
-    assert!(said.contains("didn't accept the sign-in"), "{said}");
-
-    run(&["claude", "off"], "", &at);
-    run(&["claude", "forget"], "", &at);
-    let left: Vec<String> = std::fs::read_dir(&dir)
-        .unwrap()
-        .flatten()
-        .map(|f| f.file_name().to_string_lossy().into_owned())
-        .filter(|n| n.contains("claude"))
-        .collect();
-    assert!(left.is_empty(), "left behind: {left:?}");
 }

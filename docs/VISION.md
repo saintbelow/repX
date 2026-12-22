@@ -2,7 +2,7 @@
 
 Reverse engineering should be open, local and honest about what it knows. repX
 aims to be the tool you reach for first: install it in one step, open any
-executable, and see what it does and why repX thinks so.
+executable, and see exactly what is in it, with every fact traceable to the bytes.
 
 ## Principles
 
@@ -10,13 +10,11 @@ executable, and see what it does and why repX thinks so.
    says so; when it can't follow something, it says where.
 2. **Evidence for every conclusion.** An answer without an address to check is
    not an answer.
-3. **Our own engine.** The analysis and the reasoning are written here, in code you
-   can read. The built-in model is trained here from nothing and never supplies a
-   fact. The larger one starts from an open model, and says so.
-4. **You decide.** repX suggests names and shows behaviour. A person chooses each
-   rename and each patch, and every patch can be undone.
-5. **Local first.** Files, questions and what repX learns from you stay on your
-   machine.
+3. **Our own engine.** Parsing, decoding, analysis and decompiling are written here,
+   in code you can read, with no language model guessing at what code means.
+4. **You decide.** repX shows structure and evidence. A person chooses each name,
+   comment and patch, and every patch can be undone.
+5. **Local first.** Files and everything you do with them stay on your machine.
 6. **Authorized use.** repX is for work you have permission to do.
 7. **Open source.** MIT-licensed.
 

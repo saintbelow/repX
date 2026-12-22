@@ -3,8 +3,6 @@
 //! Serves the `site/` directory and, beside it:
 //!
 //! - `GET  /api/status`: version
-//! - `GET  /api/notes?q=…&hash=…`: the analyst's notes
-//! - `POST /api/notes`: `{text, file?, hash?}`
 //! - `GET  /api/atlas/…`: Malware Atlas feeds
 //!
 //! Hand-rolled HTTP/1.1 (one request per connection), no dependencies.
@@ -14,7 +12,6 @@
 //! without a CORS preflight this server never approves.
 
 use crate::{design, Args};
-use repx_assist::{Note, Notebook};
 use repx_core::Json;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -25,7 +22,6 @@ use std::sync::{Arc, Mutex};
 struct Server {
     site: Option<PathBuf>,
     port: u16,
-    notes: Mutex<Notebook>,
     atlas_locks: [Mutex<()>; 3],
 }
 
@@ -50,7 +46,6 @@ pub fn run_serve(args: &Args) -> ExitCode {
         site: site.clone(),
         port,
         atlas_locks: [Mutex::new(()), Mutex::new(()), Mutex::new(())],
-        notes: Mutex::new(Notebook::open_default()),
     });
     println!(
         "{} http://127.0.0.1:{port}/  {}",
@@ -206,8 +201,6 @@ fn handle(st: &Server, mut s: TcpStream) -> std::io::Result<()> {
                     Json::str(env!("CARGO_PKG_VERSION")),
                 )]),
             ),
-            ("GET", "/api/notes") => list_notes(st, &req, &mut s),
-            ("POST", "/api/notes") => add_note(st, &req, &mut s),
             _ => error(&mut s, "404 Not Found", "no such API"),
         };
     }
@@ -222,51 +215,6 @@ pub fn query_param(q: &str, key: &str) -> Option<String> {
         let (k, v) = kv.split_once('=')?;
         (k == key).then(|| percent_decode(&v.replace('+', " ")))
     })
-}
-
-fn list_notes(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
-    let q = query_param(&req.query, "q").unwrap_or_default();
-    let hash = query_param(&req.query, "hash");
-    let book = st.notes.lock().unwrap();
-    let hits: Vec<&Note> = if q.is_empty() && hash.is_none() {
-        book.notes.iter().rev().take(50).collect()
-    } else {
-        book.recall(&q, hash.as_deref(), 20)
-    };
-    let rows = hits.iter().map(|n| n.to_json()).collect();
-    json(
-        s,
-        "200 OK",
-        &Json::Object(vec![
-            ("notes".into(), Json::Array(rows)),
-            ("total".into(), Json::U64(book.notes.len() as u64)),
-        ]),
-    )
-}
-
-fn add_note(st: &Server, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
-    let Ok(body) = Json::parse(&String::from_utf8_lossy(&req.body)) else {
-        return error(s, "400 Bad Request", "body is not JSON");
-    };
-    let get = |k: &str| body.get(k).and_then(Json::as_str).map(str::to_string);
-    let Some(text) = get("text").filter(|t| !t.trim().is_empty()) else {
-        return error(s, "400 Bad Request", "text is required");
-    };
-    let note = Note {
-        id: 0,
-        at: 0,
-        text,
-        file: get("file"),
-        hash: get("hash"),
-    };
-    match st.notes.lock().unwrap().add(note) {
-        Ok(id) => json(
-            s,
-            "200 OK",
-            &Json::Object(vec![("id".into(), Json::U64(id))]),
-        ),
-        Err(e) => error(s, "500 Internal Server Error", &e.to_string()),
-    }
 }
 
 fn percent_decode(s: &str) -> String {

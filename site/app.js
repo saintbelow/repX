@@ -12,14 +12,13 @@
 import init, {
   inspect_json,
   inspect_slice_json,
-  explain_json,
+  findings_json,
   ident_json,
   triage_json,
   strings_json,
   version,
   GraphBuilder,
   WasmModule,
-  content_hash,
   Workbench,
 } from "./pkg/repx_wasm.js";
 import { $, h, store, fx, FX_KEYS, applyTheme, setFx, graphViews, scrollMode, ensureOpen, showWindow } from "./desktop.js";
@@ -120,7 +119,7 @@ function run(slice) {
   const { bytes } = current;
   current.slice = slice;
   current.inspection = JSON.parse(slice >= 0 ? inspect_slice_json(bytes, slice) : inspect_json(bytes));
-  current.findings = JSON.parse(explain_json(bytes, slice)).findings;
+  current.findings = JSON.parse(findings_json(bytes, slice)).findings;
   current.ident = JSON.parse(ident_json(bytes, slice));
 }
 
@@ -1302,60 +1301,6 @@ for (const btn of document.querySelectorAll("[data-export]")) {
   });
 }
 
-// ---------- questions and notes ----------
-// `ask` runs repX's own reasoning over the decoded code, in this page. Notes
-// go to `repx serve` when it is serving the page, else to this browser.
-
-let bench = null; // the native program last asked about
-
-/** The loaded file as a native program, analyzed once. */
-function workbench() {
-  if (!current) throw new Error("load a file in INSPECT first");
-  if (bench && bench.bytes === current.bytes) return bench.w;
-  bench?.w.free();
-  bench = null;
-  bench = { bytes: current.bytes, w: new Workbench(current.name, current.bytes) };
-  return bench.w;
-}
-
-function askProgram(question) {
-  let w;
-  try {
-    w = workbench();
-  } catch (e) {
-    return err(current && current.wasm ? "questions cover native code; for WebAssembly use funcs, disasm and calls" : e.message);
-  }
-  const a = JSON.parse(w.call(JSON.stringify({ do: "ask", q: question })));
-  if (a.understood) out(`[${a.read_as}]`, "ln-dim");
-  for (const line of a.lines) out(line);
-}
-
-const NOTES = "repx-notes";
-function localNotes() {
-  try {
-    return JSON.parse(store.get(NOTES) || "[]") || [];
-  } catch {
-    return [];
-  }
-}
-
-async function notesApi(init) {
-  const r = await fetch("api/notes", { cache: "no-store", ...init }).catch(() => null);
-  // Static hosting answers with a page or a 404 instead of JSON.
-  return r && r.ok && (r.headers.get("content-type") || "").includes("json") ? r.json() : null;
-}
-
-async function addNote(text) {
-  const note = { text, file: current ? current.name : null, hash: current ? content_hash(current.bytes) : null };
-  const saved = await notesApi({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(note) });
-  if (saved) return `note #${saved.id} saved by repx serve`;
-  const all = localNotes();
-  const id = all.reduce((m, n) => Math.max(m, n.id), 0) + 1;
-  all.push({ id, ...note });
-  store.set(NOTES, JSON.stringify(all));
-  return `note #${id} saved in this browser`;
-}
-
 // ---------- shell ----------
 // The CLI, in the page: same engine, commands act on what INSPECT has loaded.
 // Every line is written with textContent — names from binaries stay text.
@@ -1513,9 +1458,9 @@ const COMMANDS = {
       });
     },
   },
-  explain: {
-    usage: "explain",
-    about: "rule-based findings (offline)",
+  scan: {
+    usage: "scan",
+    about: "what stands out, with evidence",
     run() {
       if (!needFile()) return;
       if (!current.findings.length) return out("no rules fired", "ln-dim");
@@ -1647,25 +1592,6 @@ const COMMANDS = {
       const cross = g.edges.filter((e) => e.target.startsWith("bin:") && (e.kind === "links" || e.kind === "resolves"));
       for (const e of cross.slice(0, 80)) out(`  ${label.get(e.source)} ─${e.kind}→ ${label.get(e.target)}  ${e.kind === "resolves" ? e.label : ""}`);
       if (!cross.length) out("  (no links between your files)", "ln-dim");
-    },
-  },
-  ask: {
-    usage: "ask <question>",
-    about: "ask about the loaded program, e.g. who calls malloc?",
-    run: (args) => (args.length ? askProgram(args.join(" ")) : err("ask what? e.g. `ask does it use the network?`")),
-  },
-  note: {
-    usage: "note <text>",
-    about: "write down what you learned about the loaded file",
-    run: async (args) => (args.length ? out(await addNote(args.join(" ")), "ln-dim") : err("note <text>")),
-  },
-  notes: {
-    usage: "notes",
-    about: "your notes",
-    async run() {
-      const list = (await notesApi())?.notes ?? localNotes();
-      if (!list.length) return out("no notes yet; `note <text>` adds one", "ln-dim");
-      for (const n of list) out(`#${n.id}${n.file ? ` [${n.file}]` : ""} ${n.text.replace(/\s+/g, " ").slice(0, 160)}`);
     },
   },
   theme: {

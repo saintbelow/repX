@@ -5,25 +5,18 @@
 //! the trnX node registry. Run `repx help` for the command list.
 
 mod archive_cmd;
-mod ask_cmd;
-mod brain_cmd;
-mod claude_cmd;
-mod crew_cmd;
 mod debug_cmd;
 mod design;
 mod gui;
-mod knowledge_cmd;
 mod native_cmd;
-mod notes_cmd;
 mod palettes;
 mod serve;
 mod settings;
-mod train_cmd;
 mod tui;
 
 use repx_core::ir::{Cfg, EdgeKind};
 use repx_core::parse::Program;
-use repx_core::{inspect, strings, Inspection};
+use repx_core::{inspect, strings, Inspection, Json};
 use std::process::ExitCode;
 use std::time::Duration;
 use trnx_node::{Capability, NodeRegistry};
@@ -75,24 +68,12 @@ fn main() -> ExitCode {
         .unwrap_or("help");
 
     match cmd {
-        "explain" => with_file(&args, 1, run_explain),
-        "ask" => with_file(&args, 1, ask_cmd::run_ask),
-        "chat" if args.at(1).is_none() => crew_cmd::run_chat(None, &args),
-        "chat" => with_file(&args, 1, |b, a| crew_cmd::run_chat(Some(b), a)),
-        "learn" => crew_cmd::run_learn(&args),
-        "knowledge" => knowledge_cmd::run_knowledge(&args),
-        "brain" => brain_cmd::run(&args),
-        "claude" => claude_cmd::run(&args),
-        "train" => train_cmd::run(&args),
-        "agent" | "agents" => with_file(&args, 1, crew_cmd::run_agent),
         "members" => with_file(&args, 1, archive_cmd::run_members),
         "extract" => with_file(&args, 1, archive_cmd::run_extract),
         "debug" => with_file(&args, 1, debug_cmd::run_debug),
-        "diff" => ask_cmd::run_diff(&args),
+        "diff" => native_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
         "tui" => with_file(&args, 1, native_cmd::run_tui),
-        "note" | "remember" => notes_cmd::run_note(&args),
-        "notes" | "memory" => notes_cmd::run_notes(&args),
         "theme" => settings::run_theme(&args),
         "serve" => serve::run_serve(&args),
         "id" | "identify" => with_file(&args, 1, run_id),
@@ -167,8 +148,6 @@ fn main() -> ExitCode {
 struct Args {
     positional: Vec<String>,
     json: bool,
-    /// `knowledge forget --all`
-    all: bool,
     min: Option<usize>,
     /// Fat/universal Mach-O slice to parse instead of the host-preferred one.
     slice: Option<usize>,
@@ -195,8 +174,6 @@ struct Args {
     // `debug` options
     emulate: Option<String>,
     connect: Option<String>,
-    // `agent` options
-    role: Option<String>,
     /// Everything after `--`.
     rest: Vec<String>,
     errors: Vec<String>,
@@ -216,11 +193,8 @@ impl Args {
             };
             match arg.as_str() {
                 "--json" => a.json = true,
-                // Whatever was chosen with `repx claude`, not in this run.
-                "--offline" | "--no-model" => {
-                    claude_cmd::OFFLINE.store(true, std::sync::atomic::Ordering::Relaxed);
-                }
-                "--all" => a.all = true,
+                // Accepted for scripts from older repX; repX is offline.
+                "--offline" | "--no-model" => {}
                 "--no-open" => a.no_open = true,
                 "-o" | "--out" => a.out = value("--out"),
                 "--min" => {
@@ -263,7 +237,6 @@ impl Args {
                 "--site" => a.site = value("--site"),
                 "--emulate" => a.emulate = value("--emulate"),
                 "--connect" => a.connect = value("--connect"),
-                "--role" => a.role = value("--role"),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -351,12 +324,47 @@ fn run_inspect(bytes: &[u8], args: &Args, full: bool) -> ExitCode {
         Ok(i) => i,
         Err(code) => return code,
     };
+    let findings = if full {
+        repx_assist::analyze(&ins, &strings::extract(bytes, 5))
+    } else {
+        vec![]
+    };
     if args.json {
-        println!("{}", ins.to_json().to_string_pretty(2));
+        let mut j = ins.to_json();
+        if full {
+            if let Json::Object(v) = &mut j {
+                v.push((
+                    "findings".into(),
+                    Json::Array(findings.iter().map(|f| f.to_json()).collect()),
+                ));
+            }
+        }
+        println!("{}", j.to_string_pretty(2));
     } else {
         print_inspection(path, &ins, full);
+        if full {
+            print_findings(&findings);
+        }
     }
     ExitCode::SUCCESS
+}
+
+/// The deterministic findings: what is worth a person's attention, with
+/// evidence. Shown by `scan`.
+fn print_findings(findings: &[repx_assist::Finding]) {
+    let field = |k: &str| design::paint("accent", k);
+    println!("{} {}", field("findings:"), findings.len());
+    for f in findings {
+        let sev = match f.severity {
+            repx_assist::Severity::Warning => design::paint("warn", "warn  "),
+            repx_assist::Severity::Notice => design::paint("accent2", "notice"),
+            repx_assist::Severity::Info => design::paint("muted", "info  "),
+        };
+        println!("  {sev} {:<20} {}", f.id, f.title);
+        for e in &f.evidence {
+            println!("         {} {}", design::paint("muted", "·"), e);
+        }
+    }
 }
 
 fn print_inspection(path: &str, ins: &Inspection, full: bool) {
@@ -573,56 +581,6 @@ fn run_strings(bytes: &[u8], args: &Args) -> ExitCode {
         found.len(),
         min
     );
-    ExitCode::SUCCESS
-}
-
-/// `repx explain`: what the evidence in the file says about it.
-fn run_explain(bytes: &[u8], args: &Args) -> ExitCode {
-    let path = args.at(1).unwrap_or("<file>");
-    let ins = match inspect_args(bytes, args) {
-        Ok(i) => i,
-        Err(code) => return code,
-    };
-    let findings = repx_assist::analyze(&ins, &strings::extract(bytes, 5));
-    let beliefs = ask_cmd::program_beliefs(bytes, &ins);
-    if args.json {
-        use repx_core::Json;
-        let out = Json::Object(vec![
-            ("file".into(), Json::str(path)),
-            (
-                "findings".into(),
-                Json::Array(findings.iter().map(|f| f.to_json()).collect()),
-            ),
-            ("behaviour".into(), ask_cmd::beliefs_json(&beliefs)),
-        ]);
-        println!("{}", out.to_string_pretty(2));
-        return ExitCode::SUCCESS;
-    }
-
-    let d = &ins.triage.detection;
-    let field = |k: &str| design::paint("accent", k);
-    println!("{} {}", field("explain :"), path);
-    let arch = ins.program.as_ref().map(|p| p.arch).unwrap_or(d.arch);
-    println!(
-        "{} {} · {} · {} bytes",
-        field("target  :"),
-        d.format,
-        arch,
-        ins.triage.size
-    );
-    println!("{} {}", field("findings:"), findings.len());
-    for f in &findings {
-        let sev = match f.severity {
-            repx_assist::Severity::Warning => design::paint("warn", "warn  "),
-            repx_assist::Severity::Notice => design::paint("accent2", "notice"),
-            repx_assist::Severity::Info => design::paint("muted", "info  "),
-        };
-        println!("  {sev} {:<20} {}", f.id, f.title);
-        for e in &f.evidence {
-            println!("         {} {}", design::paint("muted", "·"), e);
-        }
-    }
-    ask_cmd::print_beliefs(&beliefs);
     ExitCode::SUCCESS
 }
 
@@ -1408,18 +1366,8 @@ WORK IN
   tui <file>              the same in a terminal
 
 ORIENT
-  explain <file>          findings, and what the code does, with evidence
-  ask <file> <question>   e.g. \"who calls malloc?\"
-  chat [file]             talk with repX about the file; it can start agents
-  learn <subject|file>... read up on something, or take in your own documents
-  knowledge               the documents it has read       forget NAME | --all
-  brain                   the larger model                install FILE | on | off
-  claude                  let Claude answer, online       on | off | key | forget
-                          --offline keeps one run on this computer
-  train                   learn from your corrections now  forget
-  agent <file> [goal]     work on it unattended, then report    --role ROLE
   id <file>               compiler, packer, libraries, crypto, embedded files
-  info | scan <file>      format, architecture, layout; scan adds entropy
+  info | scan <file>      format and layout; scan adds entropy and findings
 
 RUN IT
   debug <file> [-- ARGS]         start it, stopped at its entry point
@@ -1446,9 +1394,6 @@ READ DATA
 ARCHIVES     .a .lib .rlib .zip .apk .jar .gz .tar
   members <file> [filter]                list
   extract <file>!<member> [-o OUT]       unpack one; never overwrites
-
-KEEP
-  note <text> [--file F] | notes [query] [--forget N]
 
 OTHER
   theme [NAME]                           colours for every interface; lists them
