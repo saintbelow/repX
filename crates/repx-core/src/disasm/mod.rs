@@ -193,6 +193,9 @@ pub enum Operand {
 pub enum Syntax {
     Intel,
     Arm,
+    /// Ghidra's SLEIGH display: the operand pieces are printed one after
+    /// another, separators included, exactly as the specification says.
+    Sleigh,
 }
 
 fn signed_hex(f: &mut fmt::Formatter<'_>, v: i64) -> fmt::Result {
@@ -356,6 +359,12 @@ impl fmt::Display for Insn {
             write!(f, "{} ", self.prefix)?;
         }
         f.write_str(&self.mnemonic)?;
+        if self.syntax == Syntax::Sleigh {
+            if !self.ops.is_empty() {
+                f.write_str(" ")?;
+            }
+            return self.ops.iter().try_for_each(|o| write!(f, "{o}"));
+        }
         for (i, o) in self.ops.iter().enumerate() {
             f.write_str(if i == 0 { " " } else { ", " })?;
             if self.syntax == Syntax::Arm && matches!(o, Operand::Imm(_)) {

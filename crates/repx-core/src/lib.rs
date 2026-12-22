@@ -43,6 +43,7 @@ pub mod lift;
 pub mod parse;
 pub mod read;
 pub mod search;
+pub mod sleigh;
 pub mod strings;
 pub mod types;
 pub mod wasm;
