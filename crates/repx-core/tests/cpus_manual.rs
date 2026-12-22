@@ -497,3 +497,151 @@ fn sleigh_z180_additions() {
     }
     check("z180:LE:16:default", &t, &[]);
 }
+
+/// Encodings as `hex length mnemonic` triples.
+fn list(rows: &[(&str, u8, &str)]) -> Vec<(String, u8, String)> {
+    rows.iter()
+        .map(|(h, l, m)| (h.to_string(), *l, m.to_string()))
+        .collect()
+}
+
+/// Renesas, "SH-4 Software Manual" (REJ09B0318), section 9 instruction
+/// codes; the same for SH-1/SH-2 in "SH-1/SH-2/SH-DSP Software Manual"
+/// (REJ09B0171), less what each lacks.
+const SH_COMMON: &[(&str, u8, &str)] = &[
+    ("0009", 2, "nop"),
+    ("000b", 2, "rts"),
+    ("6123", 2, "mov"),
+    ("e17f", 2, "mov"),
+    ("312c", 2, "add"),
+    ("7104", 2, "add"),
+    ("a010", 2, "bra"),
+    ("b010", 2, "bsr"),
+    ("8902", 2, "bt"),
+    ("8b02", 2, "bf"),
+    ("410b", 2, "jsr"),
+    ("412b", 2, "jmp"),
+    ("d102", 2, "mov.l"),
+    ("9102", 2, "mov.w"),
+    ("4f22", 2, "sts.l"),
+    ("4f26", 2, "lds.l"),
+    ("2108", 2, "tst"),
+    ("c805", 2, "tst"),
+    ("4100", 2, "shll"),
+    ("4101", 2, "shlr"),
+    ("4120", 2, "shal"),
+    ("4121", 2, "shar"),
+    ("4104", 2, "rotl"),
+    ("4105", 2, "rotr"),
+    ("3120", 2, "cmp/eq"),
+    ("3123", 2, "cmp/ge"),
+    ("3127", 2, "cmp/gt"),
+    ("3126", 2, "cmp/hi"),
+    ("0019", 2, "div0u"),
+    ("2127", 2, "div0s"),
+    ("3124", 2, "div1"),
+    ("2129", 2, "and"),
+    ("212b", 2, "or"),
+    ("212a", 2, "xor"),
+    ("6127", 2, "not"),
+    ("612b", 2, "neg"),
+    ("610c", 2, "extu.b"),
+    ("610e", 2, "exts.b"),
+    ("2122", 2, "mov.l"),
+    ("6122", 2, "mov.l"),
+    ("2126", 2, "mov.l"),
+    ("6126", 2, "mov.l"),
+    ("c300", 2, "trapa"),
+    ("002b", 2, "rte"),
+    ("0008", 2, "clrt"),
+    ("0018", 2, "sett"),
+    ("012a", 2, "sts"),
+    ("0029", 2, "movt"),
+];
+/// SH-2 adds these to SH-1.
+const SH2: &[(&str, u8, &str)] = &[
+    ("4110", 2, "dt"),
+    ("0127", 2, "mul.l"),
+    ("0123", 2, "braf"),
+    ("0103", 2, "bsrf"),
+    ("312d", 2, "dmuls.l"),
+    ("8d02", 2, "bt/s"),
+    ("8f02", 2, "bf/s"),
+];
+/// SH-4's floating point.
+const SH4: &[(&str, u8, &str)] = &[
+    ("f12c", 2, "fmov"),
+    ("f120", 2, "fadd"),
+    ("f121", 2, "fsub"),
+    ("f122", 2, "fmul"),
+    ("f123", 2, "fdiv"),
+    ("f124", 2, "fcmp/eq"),
+    ("f12d", 2, "float"),
+    ("f13d", 2, "ftrc"),
+    ("f18d", 2, "fldi0"),
+    ("f19d", 2, "fldi1"),
+    ("f3fd", 2, "fschg"),
+];
+
+fn sh(parts: &[&[(&str, u8, &str)]], swap: bool) -> Vec<(String, u8, String)> {
+    let mut t = Vec::new();
+    for p in parts {
+        for (h, l, m) in *p {
+            // Little-endian SH stores each 16-bit word low byte first.
+            let h = if swap {
+                format!("{}{}", &h[2..4], &h[0..2])
+            } else {
+                h.to_string()
+            };
+            t.push((h, *l, m.to_string()));
+        }
+    }
+    t
+}
+
+#[test]
+fn sleigh_superh4_be() {
+    check(
+        "SuperH4:BE:32:default",
+        &sh(&[SH_COMMON, SH2, SH4], false),
+        &["ffff"],
+    );
+}
+
+#[test]
+fn sleigh_superh4_le() {
+    check(
+        "SuperH4:LE:32:default",
+        &sh(&[SH_COMMON, SH2, SH4], true),
+        &["ffff"],
+    );
+}
+
+#[test]
+fn sleigh_superh_sh2() {
+    check(
+        "SuperH:BE:32:SH-2",
+        &sh(&[SH_COMMON, SH2], false),
+        &["f12c"],
+    );
+}
+
+#[test]
+fn sleigh_superh_sh1() {
+    // SH-1 has none of SH-2's additions.
+    let undefined: Vec<&str> = SH2.iter().map(|x| x.0).collect();
+    check("SuperH:BE:32:SH-1", &sh(&[SH_COMMON], false), &undefined);
+}
+
+/// Renesas, "SH-2A, SH2A-FPU Software Manual" (REJ09B0051), section 3: the
+/// SH-2A's 32-bit instructions.
+#[test]
+fn sleigh_superh_sh2a() {
+    let mut t = sh(&[SH_COMMON, SH2], false);
+    t.extend(list(&[
+        ("01001234", 4, "movi20"),
+        ("01011234", 4, "movi20s"),
+        ("4f4b", 2, "jsr/n"),
+    ]));
+    check("SuperH:BE:32:SH-2A", &t, &[]);
+}

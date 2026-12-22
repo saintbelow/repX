@@ -2684,6 +2684,36 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "SuperH SH-4/SH-4A big-endian (SuperH4:BE:32:default)",
+"test": "sleigh_superh4_be",
+"m": "IDA SuperH; Ghidra SuperH4"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-4/SH-4A little-endian (SuperH4:LE:32:default)",
+"test": "sleigh_superh4_le",
+"m": "IDA SuperH; Ghidra SuperH4"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-2 (SuperH:BE:32:SH-2)",
+"test": "sleigh_superh_sh2",
+"m": "IDA SuperH; Ghidra SuperH"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-1 (SuperH:BE:32:SH-1)",
+"test": "sleigh_superh_sh1",
+"m": "IDA SuperH; Ghidra SuperH"
+},
+{
+"area": "cpus",
+"name": "SuperH SH-2A (SuperH:BE:32:SH-2A)",
+"test": "sleigh_superh_sh2a",
+"m": "IDA SuperH; Ghidra SuperH"
+},
+{
+"area": "cpus",
 "name": "RISC-V vector extension",
 "phase": 2,
 "m": ""
