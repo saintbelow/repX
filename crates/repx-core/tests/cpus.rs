@@ -340,6 +340,63 @@ fn arm(m: &str) -> String {
     m
 }
 
+// RISC-V: Ghidra names compressed instructions (`c.add`, `c.lwsp`);
+// LLVM prints the base instruction or a pseudo-instruction.
+const RISCV: &[(&str, &str)] = &[
+    ("addi", "addi16sp"),
+    ("addi", "addi4spn"),
+    ("lw", "lwsp"),
+    ("sw", "swsp"),
+    ("ld", "ldsp"),
+    ("sd", "sdsp"),
+    ("fld", "fldsp"),
+    ("fsd", "fsdsp"),
+    ("flw", "flwsp"),
+    ("fsw", "fswsp"),
+    ("li", "addi"),
+    ("li", "lui"),
+    ("mv", "addi"),
+    ("nop", "addi"),
+    ("ret", "jr"),
+    ("ret", "jalr"),
+    ("jr", "jalr"),
+    ("j", "jal"),
+    ("beqz", "beq"),
+    ("bnez", "bne"),
+    ("blez", "bge"),
+    ("bgez", "bge"),
+    ("bltz", "blt"),
+    ("bgtz", "blt"),
+    ("bgt", "blt"),
+    ("ble", "bge"),
+    ("bgtu", "bltu"),
+    ("bleu", "bgeu"),
+    ("seqz", "sltiu"),
+    ("snez", "sltu"),
+    ("sltz", "slt"),
+    ("sgtz", "slt"),
+    ("neg", "sub"),
+    ("negw", "subw"),
+    ("not", "xori"),
+    ("sext.w", "addiw"),
+    ("zext.b", "andi"),
+    ("fmv.d", "fsgnj.d"),
+    ("fmv.s", "fsgnj.s"),
+    ("fneg.d", "fsgnjn.d"),
+    ("fneg.s", "fsgnjn.s"),
+    ("fabs.d", "fsgnjx.d"),
+    ("fabs.s", "fsgnjx.s"),
+    ("frflags", "csrrs"),
+    ("fsflags", "csrrw"),
+    ("call", "auipc"),
+    ("tail", "auipc"),
+];
+
+fn riscv(m: &str) -> String {
+    let m = m.to_ascii_lowercase();
+    m.strip_prefix("c.").map_or(m.clone(), str::to_string)
+}
+
 #[test]
 fn sleigh_arm_le() {
     llvm("arm", "ARM:LE:32:v8", 1, ARM, arm, 57.0);
@@ -358,6 +415,16 @@ fn sleigh_thumb_le() {
 #[test]
 fn sleigh_thumb_be() {
     llvm("thumbeb", "ARM:BE:32:v8T", 1, ARM, arm, 69.0);
+}
+
+#[test]
+fn sleigh_riscv32() {
+    llvm("rv32", "RISCV:LE:32:default", 1, RISCV, riscv, 32.0);
+}
+
+#[test]
+fn sleigh_riscv64() {
+    llvm("rv64", "RISCV:LE:64:default", 1, RISCV, riscv, 30.0);
 }
 
 /// Functions, blocks and a listing from a fixture, as `repx funcs` sees it.
@@ -405,6 +472,22 @@ fn all_found(a: &repx_core::analysis::Analysis) {
             "{name}: {:?}",
             f.bad
         );
+    }
+}
+
+#[test]
+fn sleigh_riscv_functions_are_found() {
+    for (file, arch) in [
+        ("rv64-O2.o", repx_core::Arch::RiscV64),
+        ("rv32-O0.o", repx_core::Arch::RiscV32),
+    ] {
+        let a = analyze(file);
+        assert_eq!(a.image.arch(), arch);
+        all_found(&a);
+        // A compressed `ret` ends the function.
+        let f = a.find("add3").unwrap();
+        let last = a.insns(f.blocks.last().unwrap()).pop().unwrap();
+        assert_eq!(last.flow, repx_core::disasm::Flow::Return, "{last}");
     }
 }
 

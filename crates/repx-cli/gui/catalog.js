@@ -2522,20 +2522,20 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
-"name": "RISC-V RV32I and RV64I",
-"phase": 2,
-"m": ""
+"name": "RISC-V RV32GC (RISCV:LE:32:default)",
+"test": "sleigh_riscv32",
+"m": "IDA RISC-V; Ghidra RISCV"
 },
 {
 "area": "cpus",
-"name": "RISC-V M, A, F, D extensions",
-"phase": 2,
-"m": ""
+"name": "RISC-V RV64GC (RISCV:LE:64:default)",
+"test": "sleigh_riscv64",
+"m": "IDA RISC-V; Ghidra RISCV"
 },
 {
 "area": "cpus",
-"name": "RISC-V compressed instructions",
-"phase": 2,
+"name": "RISC-V functions found and ended by their returns",
+"test": "sleigh_riscv_functions_are_found",
 "m": ""
 },
 {
