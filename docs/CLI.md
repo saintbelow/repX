@@ -156,6 +156,74 @@ At the prompt, `help` lists every command. Commands can also come from a file:
 | step back, rewind | `bk`, `rw` | `Shift F7`, `Shift F9` | `B`, `R` |
 | fork, rejoin | `fork`, `join` | buttons | `f` |
 | stop when memory is written | `watch ADDR` | | |
+| x64dbg's commands, below | as typed | Debug ▸ Debugger command line | |
+
+### As in x64dbg
+
+Breakpoints are records: each can be switched off and on, and has a condition,
+log text, a command run when it pauses, a hit count, a first hit to pause on, and
+one-shot. Debug ▸ Breakpoint makes them, and the Breakpoints window edits them in
+a table. Besides trap instructions there are:
+
+- hardware execute breakpoints, which change nothing in memory;
+- memory written, read, or either, on up to 32 bytes: a range is split over the
+  CPU's watch registers (most have four), and repX says when it runs out. x86
+  can't watch reads alone. Whole pages, as x64dbg watches them on Windows, are
+  not possible over the gdb remote protocol;
+- a library loading, from dyld's notifier on macOS or the Linux loader's
+  `r_debug`;
+- a library function by name: in the library where its file on disk can be read
+  for symbols, else at the program's own stub, which catches the program's calls.
+
+Expressions, in conditions, log text and the command line, read registers by any
+name (`rax`, `eax`, `al`, `w0`, `lr`, `zf`), memory as `[addr]` or
+`byte`/`word`/`dword`/`qword [addr]`, and symbols, with C's operators. Numbers
+are decimal unless written `0x` or `0b`. `$hits`, `$count`, `$pid`, `$tid`, `$sp`,
+`$result` and `$slide` are there too. Log text puts `{expr}` in hex, `{d:expr}` in
+decimal, `{s:expr}` as the text there and `{a:expr}` with a name.
+
+The command line, at `repx debug`'s prompt and in the GUI's Log window, takes
+x64dbg's commands; `help` lists them:
+
+```text
+bp main+0x10, rax == 0      bph ADDR, w, 4      bpm buf, 16, a      bpdll libz
+bpimport malloc             bpcond/bplog/bpcmd/bpafter ADDR, TEXT    bpe  bpd  bc
+sti 5   sto   rtr   rtu   skip   origin ADDR   tracein rax == 0, 10000
+rax = rax + 1   ? [rsp+8]   log rdi={rdi}   fill ADDR, 16, 0x90   find "text"
+alloc 4096   savedata out.bin, ADDR, LEN   loaddata in.bin, ADDR   snapshot   diff
+thread ID   suspend ID   resume ID   symbols libc.so.6   signal 14, nostop, pass
+```
+
+Addresses there are the process's; the listing shows the file's, which differ by
+`$slide` when the system loads the program elsewhere.
+
+**Running:** attach to a process from the system's list (Debug ▸ Attach), detach,
+restart with the same breakpoints, launch with environment variables, and stop
+at the entry point or where the system first stops the program. Step N, skip an
+instruction, set the next instruction, run until an expression holds, trace into
+or over with a condition and a log line per step, animate, run to the program's
+own code, and record what runs to colour it in the listing and graph.
+
+**Signals** stop and are passed to the program as GDB does by default (timers and
+`SIGCHLD` go straight through); the Signals window changes either for each.
+
+**Memory:** the Memory map; Dumps 2 to 5 as bytes, words, dwords, qwords, floats,
+doubles, addresses with what they point to, or disassembly; following a value
+in a dump, the disassembly or the stack; saving a range to a file and loading
+one in; filling; searching for bytes with `??` or text, everywhere or in the
+modules; copying as a C array and editing as text. Apple's server can allocate
+and free memory in the process; gdbserver can't, and says so. Changing a page's
+protection would need code run in the process, which the protocol has no request
+for, so repX doesn't offer it.
+
+**State:** threads with names, switched and suspended while the others run (the
+protocol can't end one thread); modules, with symbols read from their files; the
+Handles window, from `/proc` or `libproc`; every register the server describes,
+x87, SSE, AVX and NEON included, with flags flipped by clicking; Watch; Locals,
+the decompiler's variables with values from the frame repX works out; snapshots
+of registers and writable memory, compared and saved.
+
+Pausing when a thread starts needs gdbserver; Apple's server can't report it.
 
 **Going back** works while emulating. To go back in a live program, fork it
 first: repX copies its state into the emulator as it is needed, the process stays

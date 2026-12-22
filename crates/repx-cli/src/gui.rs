@@ -27,12 +27,15 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 20] = assets![
+const ASSETS: [(&str, &str, &str); 22] = assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
     "dock.js": JS,
     "debug.js": JS,
+    // debugger: its windows and their styles
+    "debugwin.js": JS,
+    "debugwin.css": CSS,
     "graph.js": JS,
     "map.js": JS,
     "liquid.js": JS,

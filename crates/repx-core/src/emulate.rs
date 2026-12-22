@@ -390,6 +390,22 @@ impl Machine {
         }
     }
 
+    /// Memory in use: start, size and whether it is writable, with
+    /// neighbouring pages of the same kind merged, lowest first.
+    pub fn mapped(&self) -> Vec<(u64, u64, bool)> {
+        let mut pages: Vec<(u64, bool)> = self.pages.iter().map(|(n, p)| (*n, p.write)).collect();
+        pages.sort_unstable();
+        let mut out: Vec<(u64, u64, bool)> = Vec::new();
+        for (n, w) in pages {
+            let at = n * PAGE as u64;
+            match out.last_mut() {
+                Some(r) if r.0 + r.1 == at && r.2 == w => r.1 += PAGE as u64,
+                _ => out.push((at, PAGE as u64, w)),
+            }
+        }
+        out
+    }
+
     /// Write without permissions, logging or watches: for setting up.
     fn fill(&mut self, at: u64, data: &[u8]) {
         for (k, &b) in data.iter().enumerate() {

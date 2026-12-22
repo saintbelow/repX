@@ -1157,6 +1157,7 @@ export const COMMANDS = [
 "name": "Call stack",
 "menu": "View/Panels",
 "icon": "calls",
+"x64": "Alt K",
 "on": true,
 "m": "x64dbg Call Stack"
 },
@@ -1188,6 +1189,7 @@ export const COMMANDS = [
 "name": "Threads",
 "menu": "View/Panels",
 "icon": "process",
+"x64": "Alt T",
 "on": true,
 "m": "x64dbg Threads"
 },
@@ -1196,8 +1198,115 @@ export const COMMANDS = [
 "name": "Modules",
 "menu": "View/Panels",
 "icon": "library",
+"x64": "Alt E",
 "on": true,
 "m": "x64dbg Symbols ▸ Modules; IDA Modules"
+},
+{
+"id": "p.bps",
+"name": "Breakpoints",
+"menu": "View/Panels",
+"sep": true,
+"icon": "breakpoint",
+"k": "Ctrl Alt B",
+"x64": "Alt B",
+"on": true,
+"tb": "debug",
+"m": "x64dbg Breakpoints"
+},
+{
+"id": "p.memmap",
+"name": "Memory map",
+"menu": "View/Panels",
+"icon": "map",
+"k": "Ctrl Alt M",
+"x64": "Alt M",
+"on": true,
+"tb": "debug",
+"m": "x64dbg Memory Map"
+},
+{
+"id": "p.dump2",
+"name": "Dump 2",
+"menu": "View/Panels",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 2"
+},
+{
+"id": "p.dump3",
+"name": "Dump 3",
+"menu": "View/Panels",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 3"
+},
+{
+"id": "p.dump4",
+"name": "Dump 4",
+"menu": "View/Panels",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 4"
+},
+{
+"id": "p.dump5",
+"name": "Dump 5",
+"menu": "View/Panels",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 5"
+},
+{
+"id": "p.cpu",
+"name": "All registers",
+"menu": "View/Panels",
+"icon": "registers.plus",
+"x64": "Alt C",
+"on": true,
+"m": "x64dbg Registers: FPU, SSE, AVX"
+},
+{
+"id": "p.handles",
+"name": "Handles",
+"menu": "View/Panels",
+"icon": "handle",
+"on": true,
+"m": "x64dbg Handles"
+},
+{
+"id": "p.watch",
+"name": "Watch",
+"menu": "View/Panels",
+"icon": "watch",
+"on": true,
+"m": "x64dbg Watch"
+},
+{
+"id": "p.locals",
+"name": "Locals",
+"menu": "View/Panels",
+"icon": "data",
+"on": true,
+"m": "IDA Debugger ▸ Locals"
+},
+{
+"id": "p.signals",
+"name": "Signals",
+"menu": "View/Panels",
+"icon": "exception",
+"on": true,
+"m": "x64dbg Options ▸ Exceptions"
+},
+{
+"id": "p.log",
+"name": "Log",
+"menu": "View/Panels",
+"icon": "terminal",
+"x64": "Alt L",
+"on": true,
+"tb": "debug",
+"m": "x64dbg Log"
 },
 {
 "id": "funcs",
@@ -1494,6 +1603,508 @@ export const COMMANDS = [
 "x64": "Alt F2",
 "tb": "debug",
 "m": "IDA Terminate process; x64dbg Stop"
+},
+{
+"id": "attach",
+"name": "Attach to a process…",
+"menu": "Debug",
+"sep": true,
+"icon": "process.in",
+"x64": "Alt A",
+"tb": "debug",
+"m": "x64dbg File ▸ Attach; IDA Debugger ▸ Attach to process"
+},
+{
+"id": "detach",
+"name": "Detach",
+"menu": "Debug",
+"icon": "process.out",
+"x64": "Ctrl Alt F2",
+"m": "x64dbg Debug ▸ Detach; IDA Debugger ▸ Detach from process"
+},
+{
+"id": "restart",
+"name": "Restart",
+"menu": "Debug",
+"icon": "rewind.clock",
+"k": "Ctrl Shift F2",
+"x64": "Ctrl F2",
+"tb": "debug",
+"m": "x64dbg Debug ▸ Restart; IDA Debugger ▸ Restart"
+},
+{
+"id": "runOptions",
+"name": "Arguments and environment…",
+"menu": "Debug",
+"icon": "options",
+"m": "x64dbg File ▸ Change command line; IDA Debugger ▸ Process options"
+},
+{
+"id": "runToUser",
+"name": "Run to user code",
+"menu": "Debug",
+"sep": true,
+"icon": "go.up",
+"k": "Alt F9",
+"x64": "Alt F9",
+"tb": "debug",
+"m": "x64dbg Debug ▸ Run to user code"
+},
+{
+"id": "stepN",
+"name": "Step into N instructions…",
+"menu": "Debug",
+"icon": "into.plus",
+"m": "x64dbg Step into until (sti N)"
+},
+{
+"id": "skip",
+"name": "Skip the next instruction",
+"menu": "Debug",
+"icon": "right",
+"m": "x64dbg Debug ▸ Skip next instruction"
+},
+{
+"id": "setIp",
+"name": "Set the next instruction here",
+"menu": "Debug",
+"icon": "go.right",
+"k": "Ctrl *",
+"ida": "Ctrl N",
+"x64": "Ctrl *",
+"ctx": [
+"listing"
+],
+"m": "x64dbg Set New Origin; IDA Set IP"
+},
+{
+"id": "runUntil",
+"name": "Run until an expression is true…",
+"menu": "Debug",
+"icon": "go.search",
+"m": "x64dbg Run until expression"
+},
+{
+"id": "traceInto",
+"name": "Trace into…",
+"menu": "Debug/Trace",
+"icon": "trace.in",
+"k": "Ctrl Alt F7",
+"x64": "Ctrl Alt F7",
+"tb": "debug",
+"m": "x64dbg Trace ▸ Trace into"
+},
+{
+"id": "traceOver",
+"name": "Trace over…",
+"menu": "Debug/Trace",
+"icon": "trace",
+"k": "Ctrl Alt F8",
+"x64": "Ctrl Alt F8",
+"tb": "debug",
+"m": "x64dbg Trace ▸ Trace over"
+},
+{
+"id": "animateInto",
+"name": "Animate into",
+"menu": "Debug/Trace",
+"icon": "into.clock",
+"x64": "Ctrl F7",
+"on": true,
+"m": "x64dbg Debug ▸ Animate into"
+},
+{
+"id": "animateOver",
+"name": "Animate over",
+"menu": "Debug/Trace",
+"icon": "over.clock",
+"x64": "Ctrl F8",
+"on": true,
+"m": "x64dbg Debug ▸ Animate over"
+},
+{
+"id": "stopTrace",
+"name": "Stop tracing and animating",
+"menu": "Debug/Trace",
+"icon": "stop",
+"m": "x64dbg Trace ▸ Stop"
+},
+{
+"id": "traceRecord",
+"name": "Trace record",
+"menu": "Debug/Trace",
+"sep": true,
+"icon": "trace.eye",
+"on": true,
+"m": "x64dbg Trace ▸ Trace record"
+},
+{
+"id": "coverage",
+"name": "Colour what has run",
+"menu": "Debug/Trace",
+"icon": "color",
+"on": true,
+"m": "Lighthouse; x64dbg trace coverage"
+},
+{
+"id": "clearCoverage",
+"name": "Clear what has run",
+"menu": "Debug/Trace",
+"icon": "color.x"
+},
+{
+"id": "snapshot",
+"name": "Take a snapshot",
+"menu": "Debug/Snapshot",
+"icon": "save.clock",
+"m": "IDA Debugger ▸ Take memory snapshot"
+},
+{
+"id": "compareSnapshot",
+"name": "Compare with the snapshot",
+"menu": "Debug/Snapshot",
+"icon": "compare",
+"m": "IDA snapshot comparison"
+},
+{
+"id": "saveSnapshot",
+"name": "Save the snapshot to a file",
+"menu": "Debug/Snapshot",
+"icon": "save"
+},
+{
+"id": "bpCondition",
+"name": "Conditional breakpoint…",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.edit",
+"k": "Shift F2",
+"x64": "Shift F2",
+"ctx": [
+"listing"
+],
+"m": "x64dbg Edit breakpoint ▸ Break condition"
+},
+{
+"id": "bpLog",
+"name": "Log breakpoint…",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.edit",
+"ctx": [
+"listing"
+],
+"m": "x64dbg Edit breakpoint ▸ Log text"
+},
+{
+"id": "bpHits",
+"name": "Pause from hit number…",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.clock",
+"m": "x64dbg Edit breakpoint ▸ Hit count; IDA pass count"
+},
+{
+"id": "bpCommand",
+"name": "Breakpoint command…",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.edit",
+"m": "x64dbg Edit breakpoint ▸ Command text"
+},
+{
+"id": "bpOnce",
+"name": "One-shot breakpoint",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.check",
+"m": "x64dbg Single shoot"
+},
+{
+"id": "bpHardware",
+"name": "Hardware breakpoint",
+"menu": "Debug/Breakpoint",
+"sep": true,
+"icon": "breakpoint.bolt",
+"ctx": [
+"listing"
+],
+"m": "x64dbg Breakpoint ▸ Hardware ▸ Execute"
+},
+{
+"id": "bpWrite",
+"name": "Stop when memory is written…",
+"menu": "Debug/Breakpoint",
+"icon": "watch",
+"m": "x64dbg Hardware ▸ Write; Memory ▸ Write"
+},
+{
+"id": "bpRead",
+"name": "Stop when memory is read…",
+"menu": "Debug/Breakpoint",
+"icon": "watch.eye",
+"m": "x64dbg Memory ▸ Read"
+},
+{
+"id": "bpAccess",
+"name": "Stop when memory is read or written…",
+"menu": "Debug/Breakpoint",
+"icon": "watch.bolt",
+"m": "x64dbg Hardware ▸ Access; Memory ▸ Access"
+},
+{
+"id": "bpLibrary",
+"name": "Stop when a library loads…",
+"menu": "Debug/Breakpoint",
+"icon": "library",
+"m": "x64dbg DLL breakpoint"
+},
+{
+"id": "bpImport",
+"name": "Breakpoint on a library function…",
+"menu": "Debug/Breakpoint",
+"icon": "import",
+"m": "x64dbg bp kernel32.CreateFileW"
+},
+{
+"id": "bpToggle",
+"name": "Enable or disable breakpoint",
+"menu": "Debug/Breakpoint",
+"sep": true,
+"icon": "breakpoint.minus",
+"ctx": [
+"listing"
+],
+"m": "x64dbg Breakpoints ▸ Enable/Disable"
+},
+{
+"id": "bpEnableAll",
+"name": "Enable all breakpoints",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.check",
+"m": "x64dbg Breakpoints ▸ Enable all"
+},
+{
+"id": "bpDisableAll",
+"name": "Disable all breakpoints",
+"menu": "Debug/Breakpoint",
+"icon": "breakpoint.minus",
+"m": "x64dbg Breakpoints ▸ Disable all"
+},
+{
+"id": "followDump",
+"name": "Follow in dump",
+"menu": "Debug/Memory",
+"icon": "memory.right",
+"m": "x64dbg Follow in Dump"
+},
+{
+"id": "followCode",
+"name": "Follow in disassembly",
+"menu": "Debug/Memory",
+"icon": "read.right",
+"m": "x64dbg Follow in Disassembler"
+},
+{
+"id": "followStack",
+"name": "Follow in stack",
+"menu": "Debug/Memory",
+"icon": "stack.right",
+"m": "x64dbg Follow in Stack"
+},
+{
+"id": "gotoDump",
+"name": "Go to an expression in a dump…",
+"menu": "Debug/Memory",
+"icon": "memory.search",
+"m": "x64dbg Dump ▸ Go to ▸ Expression"
+},
+{
+"id": "saveMemory",
+"name": "Save memory to a file…",
+"menu": "Debug/Memory",
+"sep": true,
+"icon": "save",
+"m": "x64dbg Memory Map ▸ Dump memory to file"
+},
+{
+"id": "loadMemory",
+"name": "Load a file into memory…",
+"menu": "Debug/Memory",
+"icon": "open",
+"m": "x64dbg Memory Map ▸ Load"
+},
+{
+"id": "fillMemory",
+"name": "Fill memory…",
+"menu": "Debug/Memory",
+"icon": "patch",
+"m": "x64dbg Dump ▸ Binary ▸ Fill"
+},
+{
+"id": "findMemory",
+"name": "Search memory for a pattern…",
+"menu": "Debug/Memory",
+"icon": "search",
+"m": "x64dbg Search for ▸ Pattern"
+},
+{
+"id": "findModules",
+"name": "Search every module…",
+"menu": "Debug/Memory",
+"icon": "search.plus",
+"m": "x64dbg Search ▸ All modules"
+},
+{
+"id": "allocMemory",
+"name": "Allocate memory…",
+"menu": "Debug/Memory",
+"sep": true,
+"icon": "memory.plus",
+"m": "x64dbg Memory Map ▸ Allocate memory"
+},
+{
+"id": "freeMemory",
+"name": "Free memory…",
+"menu": "Debug/Memory",
+"icon": "memory.minus",
+"m": "x64dbg Memory Map ▸ Free memory"
+},
+{
+"id": "copyC",
+"name": "Copy as C bytes",
+"menu": "Debug/Memory",
+"sep": true,
+"icon": "copy",
+"m": "x64dbg Dump ▸ Copy ▸ C array"
+},
+{
+"id": "editText",
+"name": "Edit memory as text…",
+"menu": "Debug/Memory",
+"icon": "rename",
+"m": "x64dbg Dump ▸ Binary ▸ Edit"
+},
+{
+"id": "regIncrement",
+"name": "Increment the register",
+"menu": "Debug/Registers",
+"icon": "plus",
+"m": "x64dbg Registers ▸ Increment"
+},
+{
+"id": "regDecrement",
+"name": "Decrement the register",
+"menu": "Debug/Registers",
+"icon": "minus",
+"m": "x64dbg Registers ▸ Decrement"
+},
+{
+"id": "regZero",
+"name": "Zero the register",
+"menu": "Debug/Registers",
+"icon": "close",
+"m": "x64dbg Registers ▸ Zero"
+},
+{
+"id": "copyRegisters",
+"name": "Copy every register",
+"menu": "Debug/Registers",
+"icon": "copy",
+"m": "x64dbg Registers ▸ Copy all"
+},
+{
+"id": "stackFollowSp",
+"name": "Stack at the stack pointer",
+"menu": "Debug/Registers",
+"sep": true,
+"icon": "stack.down",
+"m": "x64dbg Stack ▸ Follow RSP"
+},
+{
+"id": "stackFollowFp",
+"name": "Stack at the frame pointer",
+"menu": "Debug/Registers",
+"icon": "stack.up",
+"m": "x64dbg Stack ▸ Follow RBP"
+},
+{
+"id": "stackLock",
+"name": "Lock the stack view",
+"menu": "Debug/Registers",
+"icon": "pin",
+"on": true,
+"m": "x64dbg Stack ▸ Freeze stack"
+},
+{
+"id": "copyCallStack",
+"name": "Copy the call stack",
+"menu": "Debug/Registers",
+"icon": "copy",
+"m": "x64dbg Call Stack ▸ Copy"
+},
+{
+"id": "eventEntry",
+"name": "Pause at the entry point",
+"menu": "Debug/Events",
+"icon": "debug.check",
+"on": true,
+"m": "x64dbg Options ▸ Events ▸ Entry breakpoint"
+},
+{
+"id": "eventLibrary",
+"name": "Pause when a library loads",
+"menu": "Debug/Events",
+"icon": "library.check",
+"on": true,
+"m": "x64dbg Options ▸ Events ▸ DLL load"
+},
+{
+"id": "eventThread",
+"name": "Pause when a thread starts",
+"menu": "Debug/Events",
+"icon": "thread",
+"on": true,
+"m": "x64dbg Options ▸ Events ▸ Thread start"
+},
+{
+"id": "threadSwitch",
+"name": "Switch to the thread",
+"menu": "Debug/Threads",
+"icon": "thread.right",
+"m": "x64dbg Threads ▸ Switch thread"
+},
+{
+"id": "threadSuspend",
+"name": "Suspend the thread",
+"menu": "Debug/Threads",
+"icon": "pause",
+"m": "x64dbg Threads ▸ Suspend"
+},
+{
+"id": "threadResume",
+"name": "Resume the thread",
+"menu": "Debug/Threads",
+"icon": "go",
+"m": "x64dbg Threads ▸ Resume"
+},
+{
+"id": "loadSymbols",
+"name": "Load a library's symbols…",
+"menu": "Debug/Threads",
+"icon": "tag",
+"m": "x64dbg Symbols ▸ Download symbols for this module"
+},
+{
+"id": "commandLine",
+"name": "Debugger command line",
+"menu": "Debug",
+"sep": true,
+"icon": "terminal",
+"tb": "debug",
+"m": "x64dbg command bar"
+},
+{
+"id": "watchAdd",
+"name": "Watch an expression…",
+"menu": "Debug",
+"icon": "watch.plus",
+"m": "x64dbg Watch ▸ Add"
 },
 {
 "id": "palette",
@@ -3147,127 +3758,127 @@ export const FEATURES = [
 {
 "area": "debugger",
 "name": "Memory map",
-"phase": 2,
+"test": "memory_map_search_fill_alloc_and_snapshots",
 "m": "x64dbg Memory Map"
 },
 {
 "area": "debugger",
 "name": "Modules list",
-"phase": 2,
+"test": "live_debugging_features",
 "m": "x64dbg Symbols"
 },
 {
 "area": "debugger",
 "name": "Threads list and switching",
-"phase": 2,
+"test": "live_debugging_features",
 "m": "x64dbg Threads"
 },
 {
 "area": "debugger",
 "name": "Conditional breakpoints",
-"phase": 2,
+"test": "conditional_breakpoints_count_log_and_pause",
 "m": "x64dbg Breakpoint condition"
 },
 {
 "area": "debugger",
 "name": "Log breakpoints",
-"phase": 2,
+"test": "conditional_breakpoints_count_log_and_pause",
 "m": "x64dbg Log text"
 },
 {
 "area": "debugger",
 "name": "Hit counts",
-"phase": 2,
-"m": ""
+"test": "conditional_breakpoints_count_log_and_pause",
+"m": "x64dbg Hit count"
 },
 {
 "area": "debugger",
 "name": "Hardware breakpoints",
-"phase": 2,
+"test": "live_debugging_features",
 "m": "x64dbg Hardware breakpoints"
 },
 {
 "area": "debugger",
-"name": "Memory access breakpoints",
-"phase": 2,
+"name": "Memory access breakpoints, up to 32 bytes on watch registers",
+"test": "data_breakpoints_watch_reads_and_writes",
 "m": "x64dbg Memory breakpoints"
 },
 {
 "area": "debugger",
 "name": "Library load breakpoints",
-"phase": 2,
+"test": "live_debugging_features",
 "m": "x64dbg DLL breakpoints"
 },
 {
 "area": "debugger",
-"name": "Exception breakpoints",
-"phase": 2,
+"name": "Signals stop, and pass to the program or not",
+"test": "live_debugging_features",
 "m": "x64dbg Exceptions"
 },
 {
 "area": "debugger",
 "name": "Enable and disable breakpoints",
-"phase": 2,
-"m": ""
+"test": "conditional_breakpoints_count_log_and_pause",
+"m": "x64dbg Breakpoints ▸ Enable"
 },
 {
 "area": "debugger",
 "name": "Attach to a running process",
-"phase": 2,
+"test": "live_debugging_features",
 "m": "x64dbg File ▸ Attach"
 },
 {
 "area": "debugger",
 "name": "Detach",
-"phase": 2,
+"test": "live_debugging_features",
 "m": "x64dbg Detach"
 },
 {
 "area": "debugger",
 "name": "Restart",
-"phase": 2,
+"test": "a_session_restarts_with_its_breakpoints",
 "m": "x64dbg Restart"
 },
 {
 "area": "debugger",
 "name": "Set the instruction pointer here",
-"phase": 2,
+"test": "tracing_records_coverage_and_stops_on_a_condition",
 "m": "x64dbg Set New Origin"
 },
 {
 "area": "debugger",
 "name": "Trace into with a log",
-"phase": 2,
+"test": "tracing_records_coverage_and_stops_on_a_condition",
 "m": "x64dbg Trace into"
 },
 {
 "area": "debugger",
 "name": "Trace over with a log",
-"phase": 2,
+"test": "tracing_records_coverage_and_stops_on_a_condition",
 "m": "x64dbg Trace over"
 },
 {
 "area": "debugger",
 "name": "Coverage from a run",
-"phase": 2,
+"test": "tracing_records_coverage_and_stops_on_a_condition",
 "m": "Lighthouse"
 },
 {
 "area": "debugger",
 "name": "Dump memory to a file",
-"phase": 2,
+"test": "gui:debug.memory",
 "m": "x64dbg Dump memory"
 },
 {
 "area": "debugger",
 "name": "Search memory",
-"phase": 2,
+"test": "memory_map_search_fill_alloc_and_snapshots",
 "m": "x64dbg Find pattern in memory"
 },
 {
 "area": "debugger",
 "name": "Fill memory",
-"phase": 2,
+"test": "memory_map_search_fill_alloc_and_snapshots",
 "m": "x64dbg Fill"
 },
 {
@@ -3278,20 +3889,338 @@ export const FEATURES = [
 },
 {
 "area": "debugger",
-"name": "Watch expressions",
+"name": "Expressions of registers, sized memory, symbols and C operators",
+"test": "expressions_read_registers_memory_and_symbols",
+"m": "x64dbg expressions"
+},
+{
+"area": "debugger",
+"name": "Conditions with comparisons, and (&&), or",
+"test": "conditions_compare_and_combine",
+"m": "x64dbg Break condition"
+},
+{
+"area": "debugger",
+"name": "Log text with {expressions} in hex, decimal, text or names",
+"test": "log_text_shows_values",
+"m": "x64dbg string formatting"
+},
+{
+"area": "debugger",
+"name": "Malformed expressions are errors, never crashes",
+"test": "bad_expressions_are_errors",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Breakpoint commands run when it pauses",
+"test": "conditional_breakpoints_count_log_and_pause",
+"m": "x64dbg Command text"
+},
+{
+"area": "debugger",
+"name": "One-shot breakpoints",
+"test": "conditional_breakpoints_count_log_and_pause",
+"m": "x64dbg Single shoot"
+},
+{
+"area": "debugger",
+"name": "Pause only from the Nth hit",
+"test": "conditional_breakpoints_count_log_and_pause",
+"m": "IDA pass count"
+},
+{
+"area": "debugger",
+"name": "Breakpoints as records with JSON for the GUI",
+"test": "breakpoints_edit_and_describe_themselves",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Stop on reads alone, on writes, or on either",
+"test": "data_breakpoints_watch_reads_and_writes",
+"m": "x64dbg Hardware ▸ Access"
+},
+{
+"area": "debugger",
+"name": "A range split over the CPU's watch registers",
+"test": "ranges_split_into_watch_registers",
+"m": "x64dbg Memory ▸ Write"
+},
+{
+"area": "debugger",
+"name": "Write watchpoints on the real CPU",
+"test": "live_debugging_features",
+"m": "x64dbg Hardware ▸ Write"
+},
+{
+"area": "debugger",
+"name": "Watchpoint stops as Apple's server reports them",
+"test": "apple_watchpoint_stops_name_the_address",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Stepping past a watched write reported before it happens",
+"test": "live_debugging_features",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Breakpoint on a library function by name",
+"test": "breakpoints_on_imports_and_library_names",
+"m": "x64dbg bp kernel32.CreateFileW"
+},
+{
+"area": "debugger",
+"name": "A library's symbols, read from its file",
+"test": "live_debugging_features",
+"m": "x64dbg Symbols"
+},
+{
+"area": "debugger",
+"name": "Breakpoints made before starting keep their settings",
+"test": "debugger_windows_by_request",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Signals passed without stopping, as GDB does for timers",
+"test": "live_debugging_features",
+"m": "GDB handle nostop pass"
+},
+{
+"area": "debugger",
+"name": "Signal choices sent to gdbserver",
+"test": "regions_allocation_and_registers_over_the_protocol",
+"m": "GDB QPassSignals"
+},
+{
+"area": "debugger",
+"name": "A passed signal goes to the thread that stopped",
+"test": "continuing_passes_signals_and_keeps_threads_suspended",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Suspend a thread while the others run",
+"test": "continuing_passes_signals_and_keeps_threads_suspended",
+"m": "x64dbg Threads ▸ Suspend"
+},
+{
+"area": "debugger",
+"name": "Thread names",
+"test": "regions_allocation_and_registers_over_the_protocol",
+"m": "x64dbg Threads ▸ Name"
+},
+{
+"area": "debugger",
+"name": "Pause when a thread starts, on gdbserver",
 "phase": 2,
+"m": "x64dbg Events ▸ Thread start"
+},
+{
+"area": "debugger",
+"name": "Pause when a library loads",
+"test": "live_debugging_features",
+"m": "x64dbg Events ▸ DLL load"
+},
+{
+"area": "debugger",
+"name": "Pause at the entry point, or where the system first stops",
+"test": "live_debugging_features",
+"m": "x64dbg Events ▸ Entry breakpoint"
+},
+{
+"area": "debugger",
+"name": "Libraries on Linux from gdbserver's svr4 list",
+"test": "linux_libraries_come_from_svr4",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Processes to attach to, from /proc or libproc",
+"test": "this_process_is_listed_with_its_open_files",
+"m": "x64dbg Attach list"
+},
+{
+"area": "debugger",
+"name": "The memory map from /proc on Linux",
+"test": "maps_lines_become_regions",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "The memory map from the server",
+"test": "regions_allocation_and_registers_over_the_protocol",
+"m": "x64dbg Memory Map"
+},
+{
+"area": "debugger",
+"name": "Allocate and free memory, where Apple's server can",
+"test": "live_debugging_features",
+"m": "x64dbg Allocate memory"
+},
+{
+"area": "debugger",
+"name": "Servers that can't do something say so",
+"test": "unsupported_requests_say_so",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Environment variables for a launched program",
+"test": "live_debugging_features",
+"m": "x64dbg Change command line"
+},
+{
+"area": "debugger",
+"name": "Step N instructions",
+"test": "tracing_records_coverage_and_stops_on_a_condition",
+"m": "x64dbg sti N"
+},
+{
+"area": "debugger",
+"name": "Skip an instruction",
+"test": "tracing_records_coverage_and_stops_on_a_condition",
+"m": "x64dbg Skip next instruction"
+},
+{
+"area": "debugger",
+"name": "Run until an expression is true",
+"test": "tracing_records_coverage_and_stops_on_a_condition",
+"m": "x64dbg Run until expression"
+},
+{
+"area": "debugger",
+"name": "Stop a trace part way",
+"test": "tracing_records_coverage_and_stops_on_a_condition",
+"m": "x64dbg Trace ▸ Stop"
+},
+{
+"area": "debugger",
+"name": "Run to user code, from a library or the loader",
+"test": "live_debugging_features",
+"m": "x64dbg Run to user code"
+},
+{
+"area": "debugger",
+"name": "Snapshot registers and memory, and compare",
+"test": "memory_map_search_fill_alloc_and_snapshots",
+"m": "IDA memory snapshot"
+},
+{
+"area": "debugger",
+"name": "Snapshots as files",
+"test": "patterns_and_snapshots_round_trip",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Search for bytes with wildcards, or text",
+"test": "patterns_and_snapshots_round_trip",
+"m": "x64dbg Find pattern"
+},
+{
+"area": "debugger",
+"name": "Disassemble any address in the process, named",
+"test": "memory_map_search_fill_alloc_and_snapshots",
+"m": "x64dbg Disassembly"
+},
+{
+"area": "debugger",
+"name": "Words of memory with what each points to",
+"test": "memory_map_search_fill_alloc_and_snapshots",
+"m": "x64dbg Dump ▸ Address"
+},
+{
+"area": "debugger",
+"name": "Flip flags, set vector registers",
+"test": "registers_flags_and_vectors_can_be_changed",
+"m": "x64dbg Registers"
+},
+{
+"area": "debugger",
+"name": "Registers by any name: eax, al, w0, lr, zf",
+"test": "registers_flags_and_vectors_can_be_changed",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Locals: the decompiler's variables with their values",
+"test": "frame_offsets_match_the_emulator",
+"m": "IDA Locals"
+},
+{
+"area": "debugger",
+"name": "The stack frame worked out at any instruction",
+"test": "frame_offsets_match_the_emulator",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "x64dbg's commands in a command line",
+"test": "the_command_line_drives_the_session",
+"m": "x64dbg command bar"
+},
+{
+"area": "debugger",
+"name": "x64dbg's commands at repx debug's prompt",
+"test": "x64dbg_commands_at_the_debug_prompt",
+"m": "x64dbg command bar"
+},
+{
+"area": "debugger",
+"name": "Comments and labels while debugging, kept in the project",
+"test": "gui:debug.state",
+"m": "x64dbg comments database"
+},
+{
+"area": "debugger",
+"name": "Coverage colouring in the listing and graph",
+"test": "gui:debug.run",
+"m": "Lighthouse"
+},
+{
+"area": "debugger",
+"name": "Animate into and over",
+"test": "gui:debug.run",
+"m": "x64dbg Animate"
+},
+{
+"area": "debugger",
+"name": "Dumps as words, dwords, qwords, floats, doubles, addresses, code",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump formats"
+},
+{
+"area": "debugger",
+"name": "Edit breakpoints in their window's table",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoints window"
+},
+{
+"area": "debugger",
+"name": "The register and flag menus",
+"test": "gui:debug.state",
+"m": "x64dbg Registers menu"
+},
+{
+"area": "debugger",
+"name": "Watch expressions",
+"test": "gui:debug.state",
 "m": "x64dbg Watch"
 },
 {
 "area": "debugger",
-"name": "FPU, SSE and AVX registers",
-"phase": 2,
+"name": "FPU, SSE and AVX registers, as the server describes them",
+"test": "regions_allocation_and_registers_over_the_protocol",
 "m": "x64dbg FPU registers"
 },
 {
 "area": "debugger",
 "name": "Handles",
-"phase": 2,
+"test": "this_process_is_listed_with_its_open_files",
 "m": "x64dbg Handles"
 },
 {
@@ -4556,138 +5485,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "Debug ▸ Attach to a process",
-"phase": 2,
-"m": "x64dbg File ▸ Attach (Alt A); IDA Debugger ▸ Attach"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Detach",
-"phase": 2,
-"m": "x64dbg Debug ▸ Detach"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Restart",
-"phase": 2,
-"m": "x64dbg Debug ▸ Restart (Ctrl F2)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Run to user code",
-"phase": 2,
-"m": "x64dbg Run to user code (Alt F9)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Step into N instructions",
-"phase": 2,
-"m": "x64dbg Step into until"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Skip an instruction",
-"phase": 2,
-"m": "x64dbg Skip next instruction"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Set the instruction pointer here",
-"phase": 2,
-"m": "x64dbg Set New Origin (Ctrl *); IDA Set IP"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Run until an expression is true",
-"phase": 2,
-"m": "x64dbg Run until expression"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Trace into with a condition",
-"phase": 2,
-"m": "x64dbg Trace into (Ctrl Alt F7)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Trace over with a condition",
-"phase": 2,
-"m": "x64dbg Trace over (Ctrl Alt F8)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Trace record",
-"phase": 2,
-"m": "x64dbg Trace record"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Stop tracing",
-"phase": 2,
-"m": "x64dbg Animate ▸ Stop"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Animate into",
-"phase": 2,
-"m": "x64dbg Animate into (Ctrl F7)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Animate over",
-"phase": 2,
-"m": "x64dbg Animate over (Ctrl F8)"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Conditional breakpoint",
-"phase": 2,
-"m": "x64dbg Edit breakpoint ▸ Break condition"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Log breakpoint",
-"phase": 2,
-"m": "x64dbg Edit breakpoint ▸ Log text"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Breakpoint hit count",
-"phase": 2,
-"m": "x64dbg Edit breakpoint ▸ Hit count"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Breakpoint command",
-"phase": 2,
-"m": "x64dbg Edit breakpoint ▸ Command text"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ One-shot breakpoint",
-"phase": 2,
-"m": "x64dbg Single shoot"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Hardware execute breakpoint",
-"phase": 2,
-"m": "x64dbg Hardware ▸ Execute"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Hardware write breakpoint",
-"phase": 2,
-"m": "x64dbg Hardware ▸ Write"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Hardware access breakpoint",
-"phase": 2,
-"m": "x64dbg Hardware ▸ Access"
-},
-{
-"area": "commands",
 "name": "Debug/Breakpoint ▸ Memory execute breakpoint",
 "phase": 2,
 "m": "x64dbg Memory ▸ Execute"
@@ -4706,141 +5503,21 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "Debug/Breakpoint ▸ Library load breakpoint",
-"phase": 2,
-"m": "x64dbg DLL breakpoint"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Exception breakpoint",
-"phase": 2,
-"m": "x64dbg Exception breakpoint"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Enable and disable",
-"phase": 2,
-"m": "x64dbg Breakpoints ▸ Enable/Disable (Space)"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Enable all and disable all",
-"phase": 2,
-"m": "x64dbg Breakpoints ▸ Enable all"
-},
-{
-"area": "commands",
-"name": "Debug/Breakpoint ▸ Breakpoint on an import by name",
-"phase": 2,
-"m": "x64dbg bp kernel32.CreateFileW"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Memory map",
-"phase": 2,
-"m": "x64dbg Memory Map (Alt M)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Change memory protection",
+"name": "Debug ▸ Change memory protection (needs code run in the process)",
 "phase": 2,
 "m": "x64dbg Memory Map ▸ Set page rights"
 },
 {
 "area": "commands",
-"name": "Debug ▸ Allocate memory",
+"name": "Debug ▸ Dump as 80-bit long double",
 "phase": 2,
-"m": "x64dbg Memory Map ▸ Allocate memory"
+"m": "x64dbg Dump ▸ Float ▸ Long double"
 },
 {
 "area": "commands",
-"name": "Debug ▸ Dump a memory range to a file",
-"phase": 2,
-"m": "x64dbg Memory Map ▸ Dump"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Load a file into memory",
-"phase": 2,
-"m": "x64dbg Memory Map ▸ Load"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Follow in dump",
-"phase": 2,
-"m": "x64dbg Follow in Dump"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Follow in disassembly",
-"phase": 2,
-"m": "x64dbg Follow in Disassembler"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Follow in stack",
-"phase": 2,
-"m": "x64dbg Follow in Stack"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Multiple dump views",
-"phase": 2,
-"m": "x64dbg Dump 1 to 5"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Dump as addresses with symbols",
-"phase": 2,
-"m": "x64dbg Dump ▸ Address"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Dump as float, double, long double",
-"phase": 2,
-"m": "x64dbg Dump ▸ Float"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Dump as disassembly",
-"phase": 2,
-"m": "x64dbg Dump ▸ Disassembly"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Search memory for a pattern",
-"phase": 2,
-"m": "x64dbg Search for ▸ Pattern"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Search all modules",
-"phase": 2,
-"m": "x64dbg Search ▸ All modules"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Threads: switch, suspend and resume",
-"phase": 2,
-"m": "x64dbg Threads ▸ Switch, Suspend, Resume"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Threads: kill",
+"name": "Debug ▸ Threads: kill (the gdb remote protocol has no request for it)",
 "phase": 2,
 "m": "x64dbg Threads ▸ Kill"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Modules: load symbols",
-"phase": 2,
-"m": "x64dbg Symbols ▸ Download symbols"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Handles window",
-"phase": 2,
-"m": "x64dbg Handles"
 },
 {
 "area": "commands",
@@ -4850,99 +5527,15 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "Debug ▸ Watch window",
-"phase": 2,
-"m": "x64dbg Watch"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Locals window",
-"phase": 2,
-"m": "IDA Debugger ▸ Locals"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Registers: edit flags by clicking",
-"phase": 2,
-"m": "x64dbg Registers ▸ toggle flag"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Registers: FPU",
-"phase": 2,
-"m": "x64dbg FPU registers"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Registers: SSE and AVX",
-"phase": 2,
-"m": "x64dbg XMM/YMM registers"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Registers: increment and decrement",
-"phase": 2,
-"m": "x64dbg Increment register (+)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Registers: zero",
-"phase": 2,
-"m": "x64dbg Zero (0)"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Stack: follow ESP and EBP",
-"phase": 2,
-"m": "x64dbg Stack ▸ Follow"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Stack: lock",
-"phase": 2,
-"m": "x64dbg Stack ▸ Freeze"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Call stack: go to frame",
-"phase": 2,
-"m": "x64dbg Call Stack ▸ Follow"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Exceptions: pass or swallow",
-"phase": 2,
-"m": "x64dbg Options ▸ Exceptions"
-},
-{
-"area": "commands",
 "name": "Debug ▸ Hide the debugger from the program",
 "phase": 2,
 "m": "x64dbg ScyllaHide; Options ▸ Hide debugger"
 },
 {
 "area": "commands",
-"name": "Debug ▸ Environment and arguments",
-"phase": 2,
-"m": "x64dbg Change command line"
-},
-{
-"area": "commands",
 "name": "Debug ▸ Debug a child process",
 "phase": 2,
 "m": "x64dbg Options ▸ Debug child processes"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Take a snapshot of the process",
-"phase": 2,
-"m": "IDA Debugger ▸ Take memory snapshot"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Coverage colouring",
-"phase": 2,
-"m": "Lighthouse"
 },
 {
 "area": "commands",
@@ -5066,93 +5659,15 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "Debug/Trace ▸ Step until user code",
-"phase": 2,
-"m": "x64dbg Run to user code"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Pause on the first instruction of every new thread",
-"phase": 2,
-"m": "x64dbg Options ▸ Events ▸ Thread start"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Pause when a library loads",
-"phase": 2,
-"m": "x64dbg Options ▸ Events ▸ DLL load"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Pause at the entry point",
-"phase": 2,
-"m": "x64dbg Options ▸ Events ▸ Entry breakpoint"
-},
-{
-"area": "commands",
 "name": "Debug ▸ Pause at TLS callbacks",
 "phase": 2,
 "m": "x64dbg Options ▸ Events ▸ TLS callbacks"
 },
 {
 "area": "commands",
-"name": "Debug ▸ Copy the call stack",
-"phase": 2,
-"m": "x64dbg Call Stack ▸ Copy"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Copy registers",
-"phase": 2,
-"m": "x64dbg Registers ▸ Copy all"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Copy a dump selection as C bytes",
-"phase": 2,
-"m": "x64dbg Dump ▸ Copy ▸ C array"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Edit memory as text",
-"phase": 2,
-"m": "x64dbg Dump ▸ Binary ▸ Edit"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Goto expression in dump",
-"phase": 2,
-"m": "x64dbg Dump ▸ Go to ▸ Expression (Ctrl G)"
-},
-{
-"area": "commands",
 "name": "Debug ▸ Bookmarks in the dump",
 "phase": 2,
 "m": "x64dbg Dump ▸ Bookmark"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Comments while debugging, kept in the project",
-"phase": 2,
-"m": "x64dbg comments database"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Labels while debugging, kept in the project",
-"phase": 2,
-"m": "x64dbg labels database"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Command line for debugger commands",
-"phase": 2,
-"m": "x64dbg command bar"
-},
-{
-"area": "commands",
-"name": "Debug ▸ Log window",
-"phase": 2,
-"m": "x64dbg Log"
 },
 {
 "area": "commands",
@@ -5900,6 +6415,78 @@ export const FEATURES = [
 },
 {
 "area": "commands",
+"name": "View ▸ Panels ▸ Breakpoints",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoints"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Memory map",
+"test": "gui:debug.memory",
+"m": "x64dbg Memory Map"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Dump 2",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 2"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Dump 3",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 3"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Dump 4",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 4"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Dump 5",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 5"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ All registers",
+"test": "gui:debug.state",
+"m": "x64dbg Registers: FPU, SSE, AVX"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Handles",
+"test": "gui:debug.state",
+"m": "x64dbg Handles"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Watch",
+"test": "gui:debug.state",
+"m": "x64dbg Watch"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Locals",
+"test": "gui:debug.state",
+"m": "IDA Debugger ▸ Locals"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Signals",
+"test": "gui:debug.state",
+"m": "x64dbg Options ▸ Exceptions"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Log",
+"test": "gui:debug.state",
+"m": "x64dbg Log"
+},
+{
+"area": "commands",
 "name": "View ▸ Lists ▸ Functions",
 "test": "gui:lists",
 "m": "IDA Functions window"
@@ -6095,6 +6682,390 @@ export const FEATURES = [
 "name": "Debug ▸ End the session",
 "test": "gui:debug",
 "m": "IDA Terminate process; x64dbg Stop"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Attach to a process…",
+"test": "gui:debug.attach",
+"m": "x64dbg File ▸ Attach; IDA Debugger ▸ Attach to process"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Detach",
+"test": "gui:debug.run",
+"m": "x64dbg Debug ▸ Detach; IDA Debugger ▸ Detach from process"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Restart",
+"test": "gui:debug.run",
+"m": "x64dbg Debug ▸ Restart; IDA Debugger ▸ Restart"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Arguments and environment…",
+"test": "gui:debug.run",
+"m": "x64dbg File ▸ Change command line; IDA Debugger ▸ Process options"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Run to user code",
+"test": "gui:debug.run",
+"m": "x64dbg Debug ▸ Run to user code"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Step into N instructions…",
+"test": "gui:debug.run",
+"m": "x64dbg Step into until (sti N)"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Skip the next instruction",
+"test": "gui:debug.run",
+"m": "x64dbg Debug ▸ Skip next instruction"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Set the next instruction here",
+"test": "gui:debug.run",
+"m": "x64dbg Set New Origin; IDA Set IP"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Run until an expression is true…",
+"test": "gui:debug.run",
+"m": "x64dbg Run until expression"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Trace into…",
+"test": "gui:debug.run",
+"m": "x64dbg Trace ▸ Trace into"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Trace over…",
+"test": "gui:debug.run",
+"m": "x64dbg Trace ▸ Trace over"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Animate into",
+"test": "gui:debug.run",
+"m": "x64dbg Debug ▸ Animate into"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Animate over",
+"test": "gui:debug.run",
+"m": "x64dbg Debug ▸ Animate over"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Stop tracing and animating",
+"test": "gui:debug.run",
+"m": "x64dbg Trace ▸ Stop"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Trace record",
+"test": "gui:debug.run",
+"m": "x64dbg Trace ▸ Trace record"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Colour what has run",
+"test": "gui:debug.run",
+"m": "Lighthouse; x64dbg trace coverage"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Trace ▸ Clear what has run",
+"test": "gui:debug.run",
+"m": ""
+},
+{
+"area": "commands",
+"name": "Debug ▸ Snapshot ▸ Take a snapshot",
+"test": "gui:debug.state",
+"m": "IDA Debugger ▸ Take memory snapshot"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Snapshot ▸ Compare with the snapshot",
+"test": "gui:debug.state",
+"m": "IDA snapshot comparison"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Snapshot ▸ Save the snapshot to a file",
+"test": "gui:debug.state",
+"m": ""
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Conditional breakpoint…",
+"test": "gui:debug.points",
+"m": "x64dbg Edit breakpoint ▸ Break condition"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Log breakpoint…",
+"test": "gui:debug.points",
+"m": "x64dbg Edit breakpoint ▸ Log text"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Pause from hit number…",
+"test": "gui:debug.points",
+"m": "x64dbg Edit breakpoint ▸ Hit count; IDA pass count"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Breakpoint command…",
+"test": "gui:debug.points",
+"m": "x64dbg Edit breakpoint ▸ Command text"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ One-shot breakpoint",
+"test": "gui:debug.points",
+"m": "x64dbg Single shoot"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Hardware breakpoint",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoint ▸ Hardware ▸ Execute"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Stop when memory is written…",
+"test": "gui:debug.points",
+"m": "x64dbg Hardware ▸ Write; Memory ▸ Write"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Stop when memory is read…",
+"test": "gui:debug.points",
+"m": "x64dbg Memory ▸ Read"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Stop when memory is read or written…",
+"test": "gui:debug.points",
+"m": "x64dbg Hardware ▸ Access; Memory ▸ Access"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Stop when a library loads…",
+"test": "gui:debug.points",
+"m": "x64dbg DLL breakpoint"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Breakpoint on a library function…",
+"test": "gui:debug.points",
+"m": "x64dbg bp kernel32.CreateFileW"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Enable or disable breakpoint",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoints ▸ Enable/Disable"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Enable all breakpoints",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoints ▸ Enable all"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Breakpoint ▸ Disable all breakpoints",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoints ▸ Disable all"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Follow in dump",
+"test": "gui:debug.memory",
+"m": "x64dbg Follow in Dump"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Follow in disassembly",
+"test": "gui:debug.memory",
+"m": "x64dbg Follow in Disassembler"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Follow in stack",
+"test": "gui:debug.memory",
+"m": "x64dbg Follow in Stack"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Go to an expression in a dump…",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump ▸ Go to ▸ Expression"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Save memory to a file…",
+"test": "gui:debug.memory",
+"m": "x64dbg Memory Map ▸ Dump memory to file"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Load a file into memory…",
+"test": "gui:debug.memory",
+"m": "x64dbg Memory Map ▸ Load"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Fill memory…",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump ▸ Binary ▸ Fill"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Search memory for a pattern…",
+"test": "gui:debug.memory",
+"m": "x64dbg Search for ▸ Pattern"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Search every module…",
+"test": "gui:debug.memory",
+"m": "x64dbg Search ▸ All modules"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Allocate memory…",
+"test": "gui:debug.memory",
+"m": "x64dbg Memory Map ▸ Allocate memory"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Free memory…",
+"test": "gui:debug.memory",
+"m": "x64dbg Memory Map ▸ Free memory"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Copy as C bytes",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump ▸ Copy ▸ C array"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Memory ▸ Edit memory as text…",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump ▸ Binary ▸ Edit"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Increment the register",
+"test": "gui:debug.state",
+"m": "x64dbg Registers ▸ Increment"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Decrement the register",
+"test": "gui:debug.state",
+"m": "x64dbg Registers ▸ Decrement"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Zero the register",
+"test": "gui:debug.state",
+"m": "x64dbg Registers ▸ Zero"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Copy every register",
+"test": "gui:debug.state",
+"m": "x64dbg Registers ▸ Copy all"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Stack at the stack pointer",
+"test": "gui:debug.state",
+"m": "x64dbg Stack ▸ Follow RSP"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Stack at the frame pointer",
+"test": "gui:debug.state",
+"m": "x64dbg Stack ▸ Follow RBP"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Lock the stack view",
+"test": "gui:debug.state",
+"m": "x64dbg Stack ▸ Freeze stack"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Registers ▸ Copy the call stack",
+"test": "gui:debug.state",
+"m": "x64dbg Call Stack ▸ Copy"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Events ▸ Pause at the entry point",
+"test": "gui:debug.state",
+"m": "x64dbg Options ▸ Events ▸ Entry breakpoint"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Events ▸ Pause when a library loads",
+"test": "gui:debug.state",
+"m": "x64dbg Options ▸ Events ▸ DLL load"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Events ▸ Pause when a thread starts",
+"test": "gui:debug.state",
+"m": "x64dbg Options ▸ Events ▸ Thread start"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Threads ▸ Switch to the thread",
+"test": "live_debugging_features",
+"m": "x64dbg Threads ▸ Switch thread"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Threads ▸ Suspend the thread",
+"test": "continuing_passes_signals_and_keeps_threads_suspended",
+"m": "x64dbg Threads ▸ Suspend"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Threads ▸ Resume the thread",
+"test": "continuing_passes_signals_and_keeps_threads_suspended",
+"m": "x64dbg Threads ▸ Resume"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Threads ▸ Load a library's symbols…",
+"test": "live_debugging_features",
+"m": "x64dbg Symbols ▸ Download symbols for this module"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Debugger command line",
+"test": "gui:debug.state",
+"m": "x64dbg command bar"
+},
+{
+"area": "commands",
+"name": "Debug ▸ Watch an expression…",
+"test": "gui:debug.state",
+"m": "x64dbg Watch ▸ Add"
 },
 {
 "area": "commands",

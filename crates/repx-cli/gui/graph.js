@@ -236,6 +236,8 @@ export class Graph {
         if (r.addr && r.addr === this.sel) { k.fillStyle = v("sel"); k.fillRect(n.x + 1, y, n.w - 2, LINE); }
         if (r.addr && r.addr === this.pc) { k.fillStyle = v("accent"); k.fillRect(n.x + 1, y, 4, LINE); k.globalAlpha = 0.18 * s; k.fillRect(n.x + 1, y, n.w - 2, LINE); k.globalAlpha = s; }
         if (this.stops.has(r.addr)) { k.fillStyle = v("ret"); k.beginPath(); k.arc(n.x + 6, y + LINE / 2, 3.2, 0, 7); k.fill(); }
+        // What a trace or recorded run went through (debugwin.js sets it).
+        if (this.covered?.has(r.addr)) { k.fillStyle = v("second"); k.globalAlpha = 0.16 * s; k.fillRect(n.x + 1, y, n.w - 2, LINE); k.globalAlpha = s; }
         let x = n.x + PAD;
         for (const [t, cls] of r) { k.fillStyle = v({ a: "dim", dim: "dim", call: "call", jump: "jump", branch: "jump", return: "ret", stop: "ret", str: "str", note: "note", label: "second" }[cls.replace(/^m /, "")] || "text"); k.fillText(t, x, y + LINE / 2); x += t.length * CHAR; }
       });

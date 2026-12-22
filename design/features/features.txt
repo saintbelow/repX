@@ -290,32 +290,86 @@ debugger | gdb remote protocol | test:talks_to_a_gdb_style_server | IDA remote g
 debugger | Debugging by request | test:debugging_by_request |
 debugger | Debugging from a script | test:debugging_from_a_script | x64dbg scripts
 debugger | Emulating in the terminal both ways | test:emulating_a_function_in_both_directions |
-debugger | Memory map | phase 2 | x64dbg Memory Map
-debugger | Modules list | phase 2 | x64dbg Symbols
-debugger | Threads list and switching | phase 2 | x64dbg Threads
-debugger | Conditional breakpoints | phase 2 | x64dbg Breakpoint condition
-debugger | Log breakpoints | phase 2 | x64dbg Log text
-debugger | Hit counts | phase 2 |
-debugger | Hardware breakpoints | phase 2 | x64dbg Hardware breakpoints
-debugger | Memory access breakpoints | phase 2 | x64dbg Memory breakpoints
-debugger | Library load breakpoints | phase 2 | x64dbg DLL breakpoints
-debugger | Exception breakpoints | phase 2 | x64dbg Exceptions
-debugger | Enable and disable breakpoints | phase 2 |
-debugger | Attach to a running process | phase 2 | x64dbg File ▸ Attach
-debugger | Detach | phase 2 | x64dbg Detach
-debugger | Restart | phase 2 | x64dbg Restart
-debugger | Set the instruction pointer here | phase 2 | x64dbg Set New Origin
-debugger | Trace into with a log | phase 2 | x64dbg Trace into
-debugger | Trace over with a log | phase 2 | x64dbg Trace over
-debugger | Coverage from a run | phase 2 | Lighthouse
-debugger | Dump memory to a file | phase 2 | x64dbg Dump memory
-debugger | Search memory | phase 2 | x64dbg Find pattern in memory
-debugger | Fill memory | phase 2 | x64dbg Fill
+debugger | Memory map | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Memory Map
+debugger | Modules list | test:live_debugging_features | x64dbg Symbols
+debugger | Threads list and switching | test:live_debugging_features | x64dbg Threads
+debugger | Conditional breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Breakpoint condition
+debugger | Log breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Log text
+debugger | Hit counts | test:conditional_breakpoints_count_log_and_pause | x64dbg Hit count
+debugger | Hardware breakpoints | test:live_debugging_features | x64dbg Hardware breakpoints
+debugger | Memory access breakpoints, up to 32 bytes on watch registers | test:data_breakpoints_watch_reads_and_writes | x64dbg Memory breakpoints
+debugger | Library load breakpoints | test:live_debugging_features | x64dbg DLL breakpoints
+debugger | Signals stop, and pass to the program or not | test:live_debugging_features | x64dbg Exceptions
+debugger | Enable and disable breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Breakpoints ▸ Enable
+debugger | Attach to a running process | test:live_debugging_features | x64dbg File ▸ Attach
+debugger | Detach | test:live_debugging_features | x64dbg Detach
+debugger | Restart | test:a_session_restarts_with_its_breakpoints | x64dbg Restart
+debugger | Set the instruction pointer here | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Set New Origin
+debugger | Trace into with a log | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Trace into
+debugger | Trace over with a log | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Trace over
+debugger | Coverage from a run | test:tracing_records_coverage_and_stops_on_a_condition | Lighthouse
+debugger | Dump memory to a file | gui:debug.memory | x64dbg Dump memory
+debugger | Search memory | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Find pattern in memory
+debugger | Fill memory | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Fill
 debugger | Patch memory, then the file | phase 2 | x64dbg Patches
-debugger | Watch expressions | phase 2 | x64dbg Watch
-debugger | FPU, SSE and AVX registers | phase 2 | x64dbg FPU registers
-# Ready when Windows CI first passes it: test:handles_are_listed_with_their_types
-debugger | Handles | phase 2 | x64dbg Handles
+# ---- debugger: x64dbg's level (repx-debug expr, points, session/more, remote/more, system, frame) ----
+debugger | Expressions of registers, sized memory, symbols and C operators | test:expressions_read_registers_memory_and_symbols | x64dbg expressions
+debugger | Conditions with comparisons, and (&&), or | test:conditions_compare_and_combine | x64dbg Break condition
+debugger | Log text with {expressions} in hex, decimal, text or names | test:log_text_shows_values | x64dbg string formatting
+debugger | Malformed expressions are errors, never crashes | test:bad_expressions_are_errors |
+debugger | Breakpoint commands run when it pauses | test:conditional_breakpoints_count_log_and_pause | x64dbg Command text
+debugger | One-shot breakpoints | test:conditional_breakpoints_count_log_and_pause | x64dbg Single shoot
+debugger | Pause only from the Nth hit | test:conditional_breakpoints_count_log_and_pause | IDA pass count
+debugger | Breakpoints as records with JSON for the GUI | test:breakpoints_edit_and_describe_themselves |
+debugger | Stop on reads alone, on writes, or on either | test:data_breakpoints_watch_reads_and_writes | x64dbg Hardware ▸ Access
+debugger | A range split over the CPU's watch registers | test:ranges_split_into_watch_registers | x64dbg Memory ▸ Write
+debugger | Write watchpoints on the real CPU | test:live_debugging_features | x64dbg Hardware ▸ Write
+debugger | Watchpoint stops as Apple's server reports them | test:apple_watchpoint_stops_name_the_address |
+debugger | Stepping past a watched write reported before it happens | test:live_debugging_features |
+debugger | Breakpoint on a library function by name | test:breakpoints_on_imports_and_library_names | x64dbg bp kernel32.CreateFileW
+debugger | A library's symbols, read from its file | test:live_debugging_features | x64dbg Symbols
+debugger | Breakpoints made before starting keep their settings | test:debugger_windows_by_request |
+debugger | Signals passed without stopping, as GDB does for timers | test:live_debugging_features | GDB handle nostop pass
+debugger | Signal choices sent to gdbserver | test:regions_allocation_and_registers_over_the_protocol | GDB QPassSignals
+debugger | A passed signal goes to the thread that stopped | test:continuing_passes_signals_and_keeps_threads_suspended |
+debugger | Suspend a thread while the others run | test:continuing_passes_signals_and_keeps_threads_suspended | x64dbg Threads ▸ Suspend
+debugger | Thread names | test:regions_allocation_and_registers_over_the_protocol | x64dbg Threads ▸ Name
+# Ready when CI first passes it (the live-debugging job's "audit features" step): ci:live-debugging
+debugger | Pause when a thread starts, on gdbserver | phase 2 | x64dbg Events ▸ Thread start
+debugger | Pause when a library loads | test:live_debugging_features | x64dbg Events ▸ DLL load
+debugger | Pause at the entry point, or where the system first stops | test:live_debugging_features | x64dbg Events ▸ Entry breakpoint
+debugger | Libraries on Linux from gdbserver's svr4 list | test:linux_libraries_come_from_svr4 |
+debugger | Processes to attach to, from /proc or libproc | test:this_process_is_listed_with_its_open_files | x64dbg Attach list
+debugger | The memory map from /proc on Linux | test:maps_lines_become_regions |
+debugger | The memory map from the server | test:regions_allocation_and_registers_over_the_protocol | x64dbg Memory Map
+debugger | Allocate and free memory, where Apple's server can | test:live_debugging_features | x64dbg Allocate memory
+debugger | Servers that can't do something say so | test:unsupported_requests_say_so |
+debugger | Environment variables for a launched program | test:live_debugging_features | x64dbg Change command line
+debugger | Step N instructions | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg sti N
+debugger | Skip an instruction | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Skip next instruction
+debugger | Run until an expression is true | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Run until expression
+debugger | Stop a trace part way | test:tracing_records_coverage_and_stops_on_a_condition | x64dbg Trace ▸ Stop
+debugger | Run to user code, from a library or the loader | test:live_debugging_features | x64dbg Run to user code
+debugger | Snapshot registers and memory, and compare | test:memory_map_search_fill_alloc_and_snapshots | IDA memory snapshot
+debugger | Snapshots as files | test:patterns_and_snapshots_round_trip |
+debugger | Search for bytes with wildcards, or text | test:patterns_and_snapshots_round_trip | x64dbg Find pattern
+debugger | Disassemble any address in the process, named | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Disassembly
+debugger | Words of memory with what each points to | test:memory_map_search_fill_alloc_and_snapshots | x64dbg Dump ▸ Address
+debugger | Flip flags, set vector registers | test:registers_flags_and_vectors_can_be_changed | x64dbg Registers
+debugger | Registers by any name: eax, al, w0, lr, zf | test:registers_flags_and_vectors_can_be_changed |
+debugger | Locals: the decompiler's variables with their values | test:frame_offsets_match_the_emulator | IDA Locals
+debugger | The stack frame worked out at any instruction | test:frame_offsets_match_the_emulator |
+debugger | x64dbg's commands in a command line | test:the_command_line_drives_the_session | x64dbg command bar
+debugger | x64dbg's commands at repx debug's prompt | test:x64dbg_commands_at_the_debug_prompt | x64dbg command bar
+debugger | Comments and labels while debugging, kept in the project | gui:debug.state | x64dbg comments database
+debugger | Coverage colouring in the listing and graph | gui:debug.run | Lighthouse
+debugger | Animate into and over | gui:debug.run | x64dbg Animate
+debugger | Dumps as words, dwords, qwords, floats, doubles, addresses, code | gui:debug.memory | x64dbg Dump formats
+debugger | Edit breakpoints in their window's table | gui:debug.points | x64dbg Breakpoints window
+debugger | The register and flag menus | gui:debug.state | x64dbg Registers menu
+debugger | Watch expressions | gui:debug.state | x64dbg Watch
+debugger | FPU, SSE and AVX registers, as the server describes them | test:regions_allocation_and_registers_over_the_protocol | x64dbg FPU registers
+debugger | Handles | test:this_process_is_listed_with_its_open_files | x64dbg Handles
 # Ready when Windows CI first passes it: ci:live-debugging-windows-32
 debugger | SEH chain | phase 2 | x64dbg SEH
 # Ready when Windows CI first passes it: test:a_windows_program_launches_stops_and_exits

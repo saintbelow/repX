@@ -14,9 +14,14 @@
 //! and memory are copied as they are touched, so you can run ahead, look
 //! around, step back, and return to a process that never moved.
 
+pub mod expr;
+pub mod frame;
+pub mod points;
 #[cfg(not(target_family = "wasm"))]
 pub mod remote;
 pub mod session;
+#[cfg(not(target_family = "wasm"))]
+pub mod system;
 #[cfg(not(target_family = "wasm"))]
 pub mod target;
 /// Windows' own debugging interface. The layouts and decoders build

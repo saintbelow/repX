@@ -113,6 +113,12 @@ pub trait Target: Send {
 
     /// End the program if repX started it, else leave it running.
     fn finish(&mut self);
+
+    /// The debug-server client behind this target, for what only the gdb
+    /// remote protocol offers; `None` for Windows' own interface.
+    fn as_remote(&mut self) -> Option<&mut Remote> {
+        None
+    }
 }
 
 /// Start a program, stopped before its first instruction: with the system's
@@ -192,6 +198,10 @@ impl Target for Remote {
     fn auxv(&mut self, want: u64) -> Option<u64> {
         Remote::auxv(self, want)
     }
+    fn as_remote(&mut self) -> Option<&mut Remote> {
+        Some(self)
+    }
+
     fn finish(&mut self) {
         Remote::finish(self)
     }

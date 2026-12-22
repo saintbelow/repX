@@ -4,6 +4,7 @@
 import { Graph } from "./graph.js";
 import { Band } from "./map.js";
 import { Debugger, shade } from "./debug.js";
+import { debugWindows } from "./debugwin.js";
 import { fluid } from "./fluid.js";
 import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
 import { keys, markingMenu, menuBar } from "./menubar.js";
@@ -827,6 +828,8 @@ const C = {
   aboutHelp: { act: () => C.about.act() },
   themes: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
 };
+// debugger: x64dbg's windows and commands (debugwin.js)
+Object.assign(C, debugWindows({ ask, dbg, dock, PANES, el, clean, jump, prompt, listing, graph, go: (a) => quiet(go(a)), view: (v) => setView(v), sel: () => sel, fn: () => fn, info: () => info, server: () => !!api?.server }));
 for (const [id] of PANELS) C["p." + id] = panelCmd(id);
 // Catalog entries gain their behaviour; the menus, toolbars and keys below
 // come from the catalog, so a command reads the same everywhere.

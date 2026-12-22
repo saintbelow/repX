@@ -414,6 +414,369 @@ scenario("debug", async (p) => {
   await p.wait("!document.body.dataset.session");
   await p.command("read");
 });
+// ---- debugger: x64dbg's windows and commands (gui/debugwin.js) ----
+// Each runs an emulated session of checksum() in mind_a64.o, which loops
+// over the bytes it is given; a live process can't run here, so live-only
+// commands are checked to be unavailable, and tests/live.rs runs them.
+const DW = "window.repxDebugWindows";
+/** Wait, and say where the session is if it times out. */
+async function want(p, expr, ms = 20000) {
+  try { await p.wait(expr, ms); } catch (e) { throw new Error(`${e.message} | ${JSON.stringify(await p.js(`({ reason: ${DW}.dbg.s?.reason, status: ${DW}.dbg.s?.status, count: ${DW}.dbg.s?.count, running: ${DW}.dbg.running })`))}`); }
+}
+const dbgState = (p, k) => p.js(`${DW}.dbg.s?.${k}`);
+const stoppedHere = (p) => p.wait(`${DW}.dbg.s?.status === 'stopped' && !${DW}.dbg.running`);
+/** As if just opened: other scenarios run every command, toggles included. */
+const fresh = (p) => p.js(`${DW}.cover = false; ${DW}.stopAnimating(); Object.assign(${DW}.events, { entry: true, library: false, thread: false }); if (document.getElementById('start-entry')) document.getElementById('start-entry').checked = true; if (!${DW}.dbg.s) { ${DW}.dbg.pending = []; ${DW}.dbg.stops.clear(); }`);
+async function openFile(p, name) {
+  await p.command("projectHome");
+  await want(p, "document.querySelector('#pane-project .go')");
+  await p.js(`[...document.querySelectorAll('#pane-project .go')].find((b) => b.textContent === ${JSON.stringify(name)}).click()`);
+  await want(p, `document.getElementById('file').textContent.includes(${JSON.stringify(name)})`);
+  await sleep(300);
+}
+/** checksum's loop head, its start, and the address of bytes to sum. */
+async function checksumFacts(p) {
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'checksum' })")).addr;
+  const f = await p.js(`window.repxAsk({ do: 'function', addr: ${JSON.stringify(at)} })`);
+  const head = f.blocks.find((b) => f.blocks.some((o) => BigInt(o.a) >= BigInt(b.a) && o.succ.some(([t]) => t === b.a))).a;
+  const data = (await p.js("window.repxAsk({ do: 'locate', q: 'matmul' })")).addr;
+  return { at, head, data };
+}
+const pickRow = (p, addr) => p.js(`(() => { const r = [...document.querySelectorAll('#listing .row')].find((r) => r.querySelector('.a')?.textContent.trim() === ${JSON.stringify(addr.slice(2))}); r?.click(); return !!r; })()`);
+async function emulateChecksum(p, n = 6) {
+  await fresh(p);
+  await openFile(p, "mind_a64.o");
+  await gotoFn(p, "checksum");
+  const f = await checksumFacts(p);
+  await p.js(`document.getElementById('start-input').value = ${JSON.stringify(`${f.data} ${n}`)}`);
+  await p.command("emulate");
+  await want(p, "document.body.dataset.session");
+  await stoppedHere(p);
+  return f;
+}
+async function endDebugging(p) {
+  await closeDialogs(p);
+  if (await p.js("!!document.body.dataset.session")) { await p.command("end"); await want(p, "!document.body.dataset.session"); }
+  await p.js(`${DW}.dbg.pending = []; ${DW}.dbg.stops.clear()`);
+  await openFile(p, "types_x64.o");
+  await p.command("read");
+}
+const dialogButton = (p, text) => p.click("dialog[open] .actions button", text);
+const off = (p, id) => p.js(`window.repxCommandList()[${JSON.stringify(id)}]`);
+
+scenario("debug.points", async (p) => {
+  await fresh(p);
+  await openFile(p, "mind_a64.o");
+  await gotoFn(p, "checksum");
+  const f = await checksumFacts(p);
+  // Made before starting: kept with its condition and log, and sent at the start.
+  assert(await pickRow(p, f.head), "the loop head is in the listing");
+  await p.command("bpCondition");
+  await want(p, "document.querySelector('dialog.dw-editor[open]')");
+  await p.js("document.querySelector('dialog.dw-editor input[data-k=condition]').value = '$hits == 3'; document.querySelector('dialog.dw-editor input[data-k=log]').value = 'pass {d:$hits}'");
+  await dialogButton(p, "Save");
+  assert((await p.js(`${DW}.dbg.pending.find((x) => x.addr === ${JSON.stringify(f.head)})?.condition`)) === "$hits == 3", "kept before starting");
+  await p.command("p.bps");
+  await want(p, "document.querySelector('#pane-bps .dw-bps')");
+  await p.js(`document.getElementById('start-input').value = ${JSON.stringify(`${f.data} 6`)}`);
+  await p.command("emulate");
+  await want(p, "document.body.dataset.session");
+  await stoppedHere(p);
+  assert((await dbgState(p, "points[0]?.condition")) === "$hits == 3", "sent with the start");
+  await p.press("F9");
+  await want(p, `${DW}.dbg.s?.reason === 'breakpoint' && ${DW}.dbg.s?.points[0]?.hits === 3`);
+  await p.command("p.log");
+  await want(p, "document.getElementById('dw-log')?.textContent.includes('pass 3')");
+  // Edited in the table: from hit 5, then off and on.
+  await p.command("p.bps");
+  await want(p, "document.querySelector('#pane-bps input[data-k=after]')");
+  await p.js("{ const f = document.querySelector('#pane-bps input[data-k=after]'); f.value = '5'; f.dispatchEvent(new Event('change')) }");
+  await want(p, `${DW}.dbg.s?.points[0]?.after === 5`);
+  await p.js("{ const c = document.querySelector('#pane-bps input[data-k=enabled]'); c.checked = false; c.dispatchEvent(new Event('change')) }");
+  await want(p, `${DW}.dbg.s?.points[0]?.enabled === false`);
+  await p.command("bpEnableAll");
+  await want(p, `${DW}.dbg.s?.points[0]?.enabled === true`);
+  await p.command("bpDisableAll");
+  await want(p, `${DW}.dbg.s?.points[0]?.enabled === false`);
+  await pickRow(p, f.head);
+  await p.command("bpToggle");
+  await want(p, `${DW}.dbg.s?.points[0]?.enabled === true`);
+  await p.command("bpOnce");
+  await want(p, `${DW}.dbg.s?.points[0]?.once === true`);
+  for (const [cmd, k, v] of [["bpLog", "log", "x={x0}"], ["bpCommand", "command", "log from a command"], ["bpHits", "after", "6"]]) {
+    await p.command(cmd);
+    await want(p, `document.activeElement?.dataset.k === ${JSON.stringify(k)}`);
+    await p.js(`document.activeElement.value = ${JSON.stringify(v)}`);
+    await dialogButton(p, "Save");
+    await want(p, `String(${DW}.dbg.s?.points[0]?.${k}) === ${JSON.stringify(v)}`);
+  }
+  // Every other kind.
+  await pickRow(p, f.at);
+  await p.command("bpHardware");
+  await want(p, `${DW}.dbg.s?.points.some((x) => x.kind === 'hardware')`);
+  for (const [cmd, kind] of [["bpWrite", "write"], ["bpRead", "read"], ["bpAccess", "access"]]) {
+    await p.command(cmd);
+    await p.answer("sp - 16, 8");
+    await want(p, `${DW}.dbg.s?.points.some((x) => x.kind === ${JSON.stringify(kind)} && x.size === 8)`);
+  }
+  await p.command("bpLibrary");
+  await p.answer("libz");
+  await want(p, `${DW}.dbg.s?.points.some((x) => x.kind === 'library' && x.name === 'libz')`);
+  await p.command("bpImport");
+  await p.answer("malloc");
+  await want(p, `${DW}.dbg.s?.points.some((x) => x.name === 'malloc')`);
+  await want(p, "document.querySelectorAll('#pane-bps tbody tr').length === 7");
+  // Removed from a row's menu.
+  await p.js("document.querySelectorAll('#pane-bps tbody tr')[6].querySelector('.more').click()");
+  await menuSays(p, "Remove");
+  await p.click(".rx-menu:popover-open button", "Remove");
+  await want(p, `${DW}.dbg.s?.points.length === 6`);
+  // Without its condition, the one-shot pauses on hit 6, runs its command,
+  // and is gone.
+  await p.js("{ const f = document.querySelector('#pane-bps input[data-k=condition]'); f.value = ''; f.dispatchEvent(new Event('change')) }");
+  await want(p, `${DW}.dbg.s?.points[0]?.condition === ''`);
+  await p.command("go");
+  await want(p, `${DW}.dbg.s?.status === 'stopped' && !${DW}.dbg.s.points.some((x) => x.once)`);
+  assert((await dbgState(p, "reason")) === "breakpoint", "paused at it");
+  await want(p, "document.getElementById('dw-log')?.textContent.includes('from a command')");
+  await endDebugging(p);
+});
+
+scenario("debug.run", async (p) => {
+  const f = await emulateChecksum(p);
+  const count = () => dbgState(p, "count");
+  await p.command("stepN");
+  await p.answer("5");
+  await want(p, `${DW}.dbg.s?.count === 5 && !${DW}.dbg.running`);
+  const pc = await dbgState(p, "pc");
+  await p.command("skip");
+  await want(p, `${DW}.dbg.s?.pc !== ${JSON.stringify(pc)} && ${DW}.dbg.s?.count === 5`);
+  await pickRow(p, f.at);
+  await p.command("setIp");
+  await want(p, `${DW}.dbg.s?.pc === ${JSON.stringify(f.at)}`);
+  await p.command("runUntil");
+  await p.answer("$count >= 12");
+  await want(p, `${DW}.dbg.s?.reason?.includes('after') && !${DW}.dbg.running`);
+  assert((await count()) >= 12, "ran until");
+  await p.command("traceInto");
+  await want(p, "document.querySelector('dialog[open] input[data-k=until]')");
+  await p.js("document.querySelector('dialog[open] input[data-k=until]').value = '$count >= 20'; document.querySelector('dialog[open] input[data-k=log]').value = 'traced {a:pc}'");
+  await dialogButton(p, "Trace into");
+  await want(p, `${DW}.dbg.s?.reason?.includes('after') && ${DW}.dbg.s?.count >= 20 && !${DW}.dbg.running`);
+  await p.command("p.log");
+  await want(p, "document.getElementById('dw-log')?.textContent.includes('traced 0x')");
+  await p.command("traceOver");
+  await want(p, "document.querySelector('dialog[open] input[data-k=max]')");
+  await p.js("document.querySelector('dialog[open] input[data-k=max]').value = '3'");
+  await dialogButton(p, "Trace over");
+  await want(p, `${DW}.dbg.s?.reason === 'stepped 3 times' && !${DW}.dbg.running`);
+  // Animating steps until stopped.
+  const before = await count();
+  await p.js("window.repxCommand('animateInto')");
+  await want(p, `${DW}.dbg.s?.count >= ${before + 3}`);
+  await p.command("stopTrace");
+  await want(p, `!${DW}.animating && !${DW}.dbg.running`);
+  const mid = await count();
+  await p.js("window.repxCommand('animateOver')");
+  await want(p, `${DW}.dbg.s?.count >= ${mid + 2}`);
+  await p.command("animateOver");
+  await want(p, `!${DW}.animating && !${DW}.dbg.running`);
+  // Record what runs, colour it, and clear it.
+  await p.command("traceRecord");
+  await want(p, `${DW}.dbg.s?.recording === true`);
+  await p.command("coverage");
+  await p.command("go");
+  await want(p, `${DW}.dbg.s?.status === 'ended'`);
+  await want(p, `${DW}.covered.size > 5`);
+  // The run returned, so the listing shows where it went; come back.
+  await gotoFn(p, "checksum");
+  await want(p, "document.querySelectorAll('#listing .row.covered').length > 3");
+  assert(await p.js("window.repxDebugWindows.ui.graph.covered?.size > 5"), "the graph is told");
+  await p.command("clearCoverage");
+  await want(p, `${DW}.covered.size === 0`);
+  await p.command("coverage");
+  // Restarted with the same breakpoints; at the start again.
+  await p.command("restart");
+  await want(p, `${DW}.dbg.s?.reason?.startsWith('restarted') && ${DW}.dbg.s?.pc === ${JSON.stringify(f.at)}`);
+  await p.command("runToUser");
+  await want(p, `${DW}.dbg.s?.reason === "already in the program's own code"`);
+  assert(await off(p, "detach"), "detaching is for live processes");
+  assert(await off(p, "threadSuspend") && await off(p, "loadSymbols") && await off(p, "freeMemory"), "live only");
+  await p.command("runOptions");
+  await want(p, "document.getElementById('start-env') && document.getElementById('start-entry')?.checked");
+  await endDebugging(p);
+});
+
+scenario("debug.memory", async (p) => {
+  const f = await emulateChecksum(p);
+  await p.command("p.memmap");
+  await want(p, "document.querySelector('#pane-memmap .dw-map')?.innerText.includes('[stack]')");
+  await p.command("allocMemory");
+  await p.answer("4096, rw");
+  await want(p, `${DW}.allocated`);
+  const buf = await p.js(`${DW}.allocated`);
+  await p.command("fillMemory");
+  await p.answer(`${buf}, 32, de ad`);
+  await p.command("findMemory");
+  await p.answer("de ad ?? ad");
+  await want(p, "document.querySelector('dialog[open]')?.innerText.includes('15 found')");
+  await closeDialogs(p);
+  const code = (await p.js(`window.repxAsk({ do: 'hex', addr: ${JSON.stringify(f.at)}, len: 4 })`)).bytes.match(/../g).join(" ");
+  await p.command("findModules");
+  await p.answer(code);
+  await want(p, "/[1-9]\\d* found/.test(document.querySelector('dialog[open]')?.innerText || '')");
+  await closeDialogs(p);
+  // Dump 2 at an expression, in every format.
+  await p.command("gotoDump");
+  await p.answer(buf);
+  await want(p, "document.querySelector('#pane-dump2 .dw-row')?.innerText.includes('de ad de ad')");
+  for (const fmt of ["words", "dwords", "qwords", "addresses", "floats", "doubles", "code", "bytes"]) {
+    await p.js(`{ const s = document.querySelector('#pane-dump2 select'); s.value = ${JSON.stringify(fmt)}; s.dispatchEvent(new Event('change')) }`);
+    await want(p, "document.querySelectorAll('#pane-dump2 .dw-row').length > 3");
+  }
+  assert((await p.text("#pane-dump2 .dw-row")).includes("de ad"), "bytes again");
+  for (const id of ["p.dump3", "p.dump4", "p.dump5"]) { await p.command(id); await want(p, `document.querySelector('#pane-${id.slice(2)} select')`); }
+  await p.command("p.dump2");
+  // Copy as C, edit as text, save to a file, and load one in.
+  await p.js("document.querySelector('#pane-dump2 .dw-row').click()");
+  await p.command("copyC");
+  assert((await p.js(`${DW}.copied`)).includes("unsigned char data[16] = {\n  0xde, 0xad"), "a C array");
+  await p.command("editText");
+  await p.answer("hi\\0");
+  assert((await p.js(`window.repxAsk({ do: 'debug', act: 'read', addr: ${JSON.stringify(buf)}, len: 3 })`)).bytes === "686900", "written as text");
+  await p.command("saveMemory");
+  await p.answer(`${buf}, 64`);
+  await want(p, `${DW}.saved?.size === 64`);
+  await p.js(`${DW}.nextFile = new File([new Uint8Array([0x41, 0x42, 0x43])], 'abc.bin')`);
+  await p.command("loadMemory");
+  await p.answer(buf);
+  await want(p, `window.repxAsk({ do: 'debug', act: 'read', addr: ${JSON.stringify(buf)}, len: 3 }).then((r) => r.bytes === '414243')`);
+  // Follow a register's value in the dump, the code and the stack.
+  await p.js("[...document.querySelectorAll('#reg-rows tr')].find((r) => r.firstChild.textContent === 'sp').click()");
+  await p.command("followStack");
+  await p.command("followDump");
+  await want(p, "document.querySelector('#dump .row')");
+  await p.js("[...document.querySelectorAll('#reg-rows tr')].find((r) => r.firstChild.textContent === 'pc').click()");
+  await p.command("followCode");
+  await want(p, "document.getElementById('name').textContent === 'checksum'");
+  await p.js("document.querySelector('#pane-memmap tbody tr')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 }))");
+  await menuSays(p, "Follow in dump");
+  await closeDialogs(p);
+  await endDebugging(p);
+});
+
+scenario("debug.state", async (p) => {
+  const f = await emulateChecksum(p);
+  // Every register; flags flip when clicked, here and in Registers.
+  await p.command("p.cpu");
+  await want(p, "document.querySelector('#pane-cpu .dw-flags .flag')");
+  assert(await p.js("document.getElementById('pane-cpu').textContent.includes('v31')"), "vector registers too");
+  const z = await p.js(`${DW}.dbg.s.flags.z`);
+  await p.js("document.querySelector('#pane-cpu .flag[data-flag=zf]').click()");
+  await want(p, `${DW}.dbg.s.flags.z === ${!z}`);
+  await p.js("[...document.querySelectorAll('#flags .flag')].find((b) => b.textContent === 'z').click()");
+  await want(p, `${DW}.dbg.s.flags.z === ${z}`);
+  // Increment, decrement and zero the picked register.
+  await p.js("[...document.querySelectorAll('#reg-rows tr')].find((r) => r.firstChild.textContent === 'x5').click()");
+  const x5 = () => p.js(`${DW}.dbg.s.registers.find((r) => r.name === 'x5').value`);
+  const v = BigInt(await x5());
+  await p.command("regIncrement");
+  await want(p, `${DW}.dbg.s.registers.find((r) => r.name === 'x5').value === ${JSON.stringify("0x" + (v + 1n).toString(16))}`);
+  await p.command("regDecrement");
+  await want(p, `${DW}.dbg.s.registers.find((r) => r.name === 'x5').value === ${JSON.stringify("0x" + v.toString(16))}`);
+  await p.command("regZero");
+  await want(p, `${DW}.dbg.s.registers.find((r) => r.name === 'x5').value === '0x0'`);
+  assert((await x5()) === "0x0", "zeroed");
+  await p.js("[...document.querySelectorAll('#reg-rows tr')].find((r) => r.firstChild.textContent === 'x1').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 }))");
+  await menuSays(p, "Increment");
+  await closeDialogs(p);
+  await p.command("copyRegisters");
+  assert((await p.js(`${DW}.copied`)).includes("x0 "), "every register copied");
+  // The stack: at the frame pointer, locked, and back at the stack pointer.
+  await p.command("stackFollowFp");
+  await p.command("stackLock");
+  await want(p, `${DW}.dbg.stackAt === null`);
+  await p.command("stackLock");
+  await want(p, `${DW}.dbg.stackAt`);
+  await p.press("F7");
+  await stoppedHere(p);
+  assert(await p.js(`${DW}.dbg.stackAt`), "stays locked");
+  await p.command("stackFollowSp");
+  await want(p, `${DW}.dbg.stackAt === null`);
+  await p.command("copyCallStack");
+  assert((await p.js(`${DW}.copied`)).includes("checksum"), "the call stack copied");
+  // Watch, Locals, Handles, Signals, Threads and Modules.
+  await p.command("watchAdd");
+  await p.answer("x1 + 1");
+  await want(p, "document.querySelector('#pane-watch .dw-watch')?.innerText.includes('0x7')");
+  await p.command("p.locals");
+  await want(p, "document.getElementById('pane-locals').innerText.includes('Locals of checksum')");
+  await p.command("p.handles");
+  await want(p, "document.getElementById('pane-handles').innerText.includes('live process')");
+  await p.command("p.signals");
+  await want(p, "document.querySelector('#pane-signals input[data-signal=\"14\"][data-k=stop]')");
+  await p.js("const c = document.querySelector('#pane-signals input[data-signal=\"14\"][data-k=stop]'); c.checked = true; c.dispatchEvent(new Event('change'))");
+  await want(p, "window.repxAsk({ do: 'debug', act: 'signals' }).then((r) => r.rows.find((s) => s.signal === 14).stop)");
+  await p.command("p.threads");
+  await want(p, "document.getElementById('pane-threads').innerText.includes('one thread')");
+  await p.command("p.modules");
+  await want(p, "document.getElementById('pane-modules').innerText.includes('only this file')");
+  // The command line, and the log.
+  await p.command("commandLine");
+  await want(p, "document.activeElement?.id === 'dw-command'");
+  await p.js("document.getElementById('dw-command').value = '? 6 * 7'; document.querySelector('.dw-command').requestSubmit()");
+  await want(p, "document.getElementById('dw-log').textContent.includes('0x2a = 42')");
+  // Events, chosen for the next start too.
+  for (const [cmd, k] of [["eventLibrary", "library"], ["eventThread", "thread"]]) {
+    await p.command(cmd);
+    await want(p, `${DW}.dbg.s?.events?.${k} === true`);
+    await p.command(cmd);
+    await want(p, `${DW}.dbg.s?.events?.${k} === false`);
+  }
+  await p.command("eventEntry");
+  assert(!(await p.js(`${DW}.events.entry`)) && !(await p.js("document.getElementById('start-entry').checked")), "entry off");
+  await p.command("eventEntry");
+  // A snapshot, a change, the difference, and the file.
+  await p.command("snapshot");
+  await want(p, `${DW}.dbg.s?.snapshots === 1`);
+  await p.command("regZero");
+  await p.press("F7");
+  await stoppedHere(p);
+  await p.command("compareSnapshot");
+  await want(p, "document.querySelector('dialog[open]')?.innerText.includes('Changed since the snapshot')");
+  assert((await p.js(`${DW}.diffShown.registers`)) > 0, "registers changed");
+  await closeDialogs(p);
+  await p.command("saveSnapshot");
+  await want(p, `${DW}.saved?.name === 'repx-snapshot.bin' && ${DW}.saved.size > 100`);
+  // Comments and labels made while debugging are kept in the project.
+  await pickRow(p, f.head);
+  await p.command("comment");
+  await p.answer("seen while debugging");
+  await p.command("rename");
+  await p.answer("crc_loop");
+  const project = await p.js("window.repxAsk({ do: 'project' })");
+  assert(JSON.stringify(project).includes("seen while debugging") && JSON.stringify(project).includes("crc_loop"), "kept in the project");
+  await p.command("rename");
+  await p.answer("");
+  await p.command("comment");
+  await p.answer("");
+  await endDebugging(p);
+});
+
+scenario("debug.attach", async (p) => {
+  // The process picker lists what this user can see, and filters it.
+  await p.command("attach");
+  await want(p, "document.querySelectorAll('dialog.dw-attach[open] .dw-proc').length > 1");
+  const total = await p.js("document.querySelectorAll('dialog.dw-attach .dw-proc').length");
+  const path = await p.js("[...document.querySelectorAll('dialog.dw-attach .dw-proc')].map((b) => b.lastChild.textContent).find((t) => t.length > 12)");
+  await p.js(`{ const f = document.querySelector('dialog.dw-attach input'); f.value = ${JSON.stringify(path)}; f.dispatchEvent(new Event('input')) }`);
+  await want(p, `[...document.querySelectorAll('dialog.dw-attach .dw-proc')].every((b) => b.textContent.toLowerCase().includes(${JSON.stringify(path.toLowerCase())}))`);
+  assert((await p.js("document.querySelectorAll('dialog.dw-attach .dw-proc').length")) < total, "filtered");
+  await dialogButton(p, "Attach");
+  await want(p, "document.querySelector('dialog.dw-attach[open] .error')?.textContent.includes('Pick a process')");
+  await dialogButton(p, "Cancel");
+  await closeDialogs(p);
+});
 
 scenario("history", async (p) => {
   await gotoFn(p, "conn_fd");

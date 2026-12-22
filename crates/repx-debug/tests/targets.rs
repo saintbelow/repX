@@ -346,7 +346,10 @@ fn views_need_a_live_process() {
     let e = s
         .request(&a, &Json::parse(r#"{"act":"handles"}"#).unwrap())
         .unwrap_err();
-    assert!(e.contains("live process"), "{e}");
+    assert!(
+        e.contains("live process") || e.contains("start the program"),
+        "{e}"
+    );
     // Elsewhere than Windows, attaching says what to do instead.
     if !cfg!(windows) {
         let e = repx_debug::target::attach(1).err().unwrap_or_default();

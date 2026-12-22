@@ -646,3 +646,21 @@ fn debugging_from_a_script() {
         assert!(!debug(&args, script).status.success(), "{args:?} {script}");
     }
 }
+
+#[test]
+fn x64dbg_commands_at_the_debug_prompt() {
+    let f = "../repx-core/tests/fixtures/mind_x64.o";
+    let s = stdout(&debug(
+        &[f, "--emulate", "checksum", "0x400000", "5"],
+        "bp checksum+0x20, $hits == 2\nbplog checksum+0x20, rcx={d:rcx}\nrun\n? rsi\nrax = 7\nlog {rax}\nbplist\nhelp\n",
+    ));
+    assert!(s.contains("breakpoint 0 at 0x400060"), "{s}");
+    assert!(s.contains("rcx=0") && s.contains("rcx=1"), "log text: {s}");
+    assert!(s.contains("[emulated] breakpoint"), "{s}");
+    assert!(
+        s.contains("0x5 = 5") && s.contains("rax = 0x7") && s.contains("0x7\n"),
+        "{s}"
+    );
+    assert!(s.contains("if $hits == 2 hits 2"), "{s}");
+    assert!(s.contains("bpcond/bplog/bpcmd"), "the help lists them: {s}");
+}
