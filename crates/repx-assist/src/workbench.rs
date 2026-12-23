@@ -29,6 +29,8 @@ mod analyzers;
 mod interop;
 // Phase 5: the calculator, checksums, entropy, snapshots and comparing.
 mod tools;
+// Phase 6: Ghidra's language specifications.
+mod language;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -267,6 +269,8 @@ impl Workbench {
             "constants" => self.constants(),
             "panics" => self.panics(r),
             "hidden" => self.hidden(),
+            "languages" => self.languages(),
+            "language" => self.language(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)

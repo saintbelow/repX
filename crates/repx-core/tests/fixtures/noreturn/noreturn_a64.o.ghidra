@@ -1,0 +1,24 @@
+language AARCH64:LE:64:v8A default
+imagebase 100000
+function 100000
+function 10002c
+function 100050
+function 100074
+function 1000a0
+function 1000cc
+function 101000
+function 101008
+function 101010
+function 101018
+function 101020
+function 101028
+noreturn panic
+noreturn reboot
+noreturn __cxa_terminate
+noreturn terminate
+noreturn __longjmp_chk
+noreturn panic
+noreturn reboot
+noreturn __cxa_terminate
+noreturn terminate
+noreturn __longjmp_chk

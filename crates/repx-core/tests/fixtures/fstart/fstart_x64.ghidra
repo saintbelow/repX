@@ -1,0 +1,25 @@
+language x86:LE:64:default gcc
+imagebase 200000
+function 201160
+function 201180
+function 2011b0
+function 201210
+function 201240
+function 2012c0
+function 2012e0
+function 201330
+function 2013d0
+function 201430
+function 201450
+function 201498
+pattern 201160 Function_Start_Search
+pattern 201180 Function_Start_Search
+pattern 2011b0 Function_Start_Search
+pattern 201210 Function_Start_Search
+pattern 201240 Function_Start_Search
+pattern 2012c0 Function_Start_Search
+pattern 2012e0 Function_Start_Search
+pattern 201330 Function_Start_Search
+pattern 2013d0 Function_Start_Search
+pattern 201430 Function_Start_Search
+pattern 201450 Function_Start_Search

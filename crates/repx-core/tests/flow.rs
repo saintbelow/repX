@@ -137,8 +137,16 @@ fn functions_only_a_table_in_data_reaches() {
         }
     }
     // Lazy-binding GOT entries, which point into the PLT, are no such table.
+    // (Without Ghidra's function-start patterns, which also find
+    // libflow_a64's PLT header, as Ghidra 12.0.3's do.)
     for f in ["libflow_x64.so", "libflow_a64.so"] {
-        let a = analysis(f);
+        let b =
+            std::fs::read(format!("{}/tests/fixtures/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let hints = repx_core::analysis::Hints {
+            no_patterns: true,
+            ..Default::default()
+        };
+        let a = Analysis::run_with(Image::load(&b).unwrap(), &hints);
         assert_eq!(a.functions.len(), 19, "{f}");
     }
 }

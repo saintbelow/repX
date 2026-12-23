@@ -307,6 +307,23 @@ struct Abi {
 }
 
 fn abi(arch: Arch, format: Format) -> Abi {
+    // Ghidra's compiler specification for the target, where it is bundled;
+    // the tables below agree with it (spec::tests check) and stand in when
+    // it isn't.
+    if let Some(c) = crate::spec::abi::of(arch, format) {
+        return Abi {
+            args: &c.args,
+            saved: &c.saved,
+            stack: c.args.is_empty(),
+            stack_varargs: arch == Arch::AArch64
+                && matches!(format, Format::MachO | Format::MachOFat),
+        };
+    }
+    abi_table(arch, format)
+}
+
+/// The conventions written out, for builds without the bundled specs.
+fn abi_table(arch: Arch, format: Format) -> Abi {
     match arch {
         Arch::AArch64 => Abi {
             args: &[0, 1, 2, 3, 4, 5, 6, 7],
@@ -4720,4 +4737,25 @@ pub fn calls(a: &Analysis, f: &Function) -> Vec<(u64, String, Vec<String>)> {
     }
     out.sort_by_key(|c| c.0);
     out
+}
+
+#[cfg(test)]
+mod abi_tests {
+    use super::*;
+
+    #[test]
+    fn conventions_come_from_ghidras_cspecs() {
+        // Ghidra's .cspec gives the same conventions the tables write out.
+        for arch in [Arch::X86_64, Arch::X86, Arch::AArch64] {
+            for format in [Format::Elf, Format::Pe, Format::MachO] {
+                let c = crate::spec::abi::of(arch, format).expect("bundled cspec");
+                let t = abi_table(arch, format);
+                assert_eq!(
+                    (c.args.as_slice(), c.saved.as_slice(), c.args.is_empty()),
+                    (t.args, t.saved, t.stack),
+                    "{arch:?} {format:?}"
+                );
+            }
+        }
+    }
 }

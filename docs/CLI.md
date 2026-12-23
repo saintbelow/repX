@@ -354,6 +354,7 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `sigmake <lib.a\|file.o>... [--name N]` | Signatures of a library's functions, printed to save as a `.sig` file; `--sig FILE` on any command names the library's functions in a stripped program linked with it. |
 | `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |
 | `demangle [NAME...]` | C++ names (GCC, Clang, MSVC) and Rust names in their language. With no names it reads standard input and rewrites mangled words where they stand, as `c++filt` does. `--names short` for the short form. |
+| `languages [filter]` | Every language variant Ghidra's `.ldefs` define, with its compilers. `languages ID [COMPILER]` prints one's specification: what its `.ldefs`, `.pspec` and the compiler's `.cspec` say (stack pointer, type sizes, prototype models with where each parameter goes, call fixups, context defaults). `languages --file FILE` names the language and compiler Ghidra's loader would pick for a file. `--json` too. |
 
 `F` is a name or an address inside the function. Without `--func`, repX uses the
 entry point.
@@ -365,6 +366,7 @@ entry point.
 | `--slice N` | Choose from a universal Mach-O. |
 | `--len N` | List more lines. |
 | `--names short\|full\|off` | How mangled names show: `A::f` (the default), `int A::f(char) const`, or as the file spells them. |
+| `--no-patterns` | Find functions without Ghidra's function-start patterns, which otherwise search the code nothing reached for the prologues the language's compilers write. |
 
 WebAssembly modules work with `disasm` and `callgraph`.
 

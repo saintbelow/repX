@@ -121,6 +121,9 @@ pub struct Analysis {
     pub panics: Vec<crate::panics::Location>,
     /// The file's DWARF: functions, types, globals and source lines.
     pub debug: Option<crate::dwarf::Debug>,
+    /// Ghidra's names of functions that never return, for this kind of file
+    /// and compiler.
+    known_noreturn: &'static crate::spec::noreturn::Names,
 }
 
 /// Library functions that never return.
@@ -171,6 +174,18 @@ struct Explored {
 pub struct Hints {
     pub noreturn: BTreeSet<u64>,
     pub returns: BTreeSet<u64>,
+    /// Leave out Ghidra's function-start patterns (on by default where
+    /// Ghidra has patterns for the language).
+    pub no_patterns: bool,
+}
+
+static PATTERNS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Turn Ghidra's function-start patterns on or off for every analysis this
+/// process runs from now on (`repx --no-patterns`); [`Hints::no_patterns`]
+/// turns them off for one.
+pub fn set_patterns(on: bool) {
+    PATTERNS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// Functions known never to return, and those the analyst says do.
@@ -178,6 +193,8 @@ pub struct Hints {
 struct Ends<'a> {
     found: &'a HashSet<u64>,
     returns: &'a BTreeSet<u64>,
+    /// Ghidra's lists of functions that never return.
+    known: &'a crate::spec::noreturn::Names,
 }
 
 impl Ends<'_> {
@@ -187,7 +204,8 @@ impl Ends<'_> {
             return false;
         }
         let name = image.imports.get(&t).or_else(|| image.names.get(&t));
-        self.found.contains(&t) || name.is_some_and(|n| NORETURN.contains(&n.as_str()))
+        self.found.contains(&t)
+            || name.is_some_and(|n| NORETURN.contains(&n.as_str()) || self.known.matches(n))
     }
 }
 
@@ -199,6 +217,7 @@ impl Analysis {
     /// [`run`](Self::run), taking the analyst's word on what returns.
     pub fn run_with(image: Image, hints: &Hints) -> Analysis {
         let mut known: BTreeSet<u64> = image.seeds.iter().copied().collect();
+        let known_noreturn = crate::spec::noreturn::known_for(&image.data, &image.program);
         let mut functions: BTreeMap<u64, Function> = BTreeMap::new();
         let mut noreturn: HashSet<u64> = hints.noreturn.iter().copied().collect();
         let mut round: Vec<u64> = known.iter().copied().collect();
@@ -207,6 +226,7 @@ impl Analysis {
                 let ends = Ends {
                     found: &noreturn,
                     returns: &hints.returns,
+                    known: known_noreturn,
                 };
                 let results = explore_all(&image, &round, &known, ends);
                 let mut next = BTreeSet::new();
@@ -243,6 +263,7 @@ impl Analysis {
                 let ends = Ends {
                     found: &noreturn,
                     returns: &hints.returns,
+                    known: known_noreturn,
                 };
                 for e in explore_all(&image, &redo, &known, ends) {
                     functions.insert(e.function.addr, e.function);
@@ -272,6 +293,7 @@ impl Analysis {
             tries: Vec::new(),
             panics: Vec::new(),
             debug: None,
+            known_noreturn,
         };
         // Functions only tables of pointers in data reach: callbacks, handlers.
         let tabled = a.pointer_tables();
@@ -279,6 +301,10 @@ impl Analysis {
         // Debug information: its functions are functions, named as written.
         if let Some(d) = crate::dwarf::read(&a.image) {
             a.use_debug(d);
+        }
+        // Ghidra's function-start patterns, over the code nothing reached.
+        if !hints.no_patterns && PATTERNS.load(std::sync::atomic::Ordering::Relaxed) {
+            crate::spec::fstart::apply(&mut a);
         }
         // C++ and Rust names read as their language writes them.
         crate::demangle::show(&mut a, crate::demangle::Style::Short);
@@ -315,6 +341,7 @@ impl Analysis {
         let ends = Ends {
             found: &noreturn,
             returns: &returns,
+            known: self.known_noreturn,
         };
         let f = explore(&self.image, addr, &known, ends).function;
         let changed = self.functions.get(&addr).map_or(true, |o| {
@@ -359,6 +386,7 @@ impl Analysis {
             let ends = Ends {
                 found: &noreturn,
                 returns: &returns,
+                known: self.known_noreturn,
             };
             let f = explore(&self.image, addr, &known, ends).function;
             for r in &f.refs {
