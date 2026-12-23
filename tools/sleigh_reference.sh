@@ -35,12 +35,20 @@ for P in $PROCS; do
     DST="$OUT/Ghidra/Processors/$P/data/languages"
     rm -rf "$DST"
     mkdir -p "$DST"
-    cp "$SRC"/* "$DST"/
+    cp -R "$SRC"/. "$DST"/
 done
 # One compiler run per .slaspec, eight at a time.
 for P in $PROCS; do
-    ls "$OUT/Ghidra/Processors/$P/data/languages"/*.slaspec
+    find "$OUT/Ghidra/Processors/$P/data/languages" -name '*.slaspec'
 done | xargs -P 8 -I{} sh -c '"$0" "$1" > "$1.log" 2>&1 || { echo "failed: $1"; tail -5 "$1.log"; exit 255; }' "$SLEIGH" {}
+# Ghidra's C++ looks register names up by case and V850.cspec spells one
+# lower case; the reference's copy names it as the spec defines it, so the
+# language loads. Only the compiler specification is touched, and only for
+# loading: the SLEIGH text is as vendored.
+V850="$OUT/Ghidra/Processors/V850/data/languages/V850.cspec"
+if [ -f "$V850" ]; then
+    sed -i.orig 's/name="ctbp"/name="CTBP"/' "$V850" && rm -f "$V850.orig"
+fi
 ORACLE=${ORACLE:-$HERE/target/ghidra-oracle}
 clang++ -arch x86_64 -O2 -std=c++11 -I"$ORACLE/cpp" -o "$OUT/sleigh_dump" \
     "$HERE/tools/ghidra_oracle/sleigh_dump.cc" "$ORACLE/cpp/libdecomp.a" -lz

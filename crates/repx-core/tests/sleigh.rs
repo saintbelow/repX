@@ -83,8 +83,13 @@ fn sleigh_random_bytes_never_panic() {
                 accepted += 1;
             }
         }
-        // Real decoders accept a good share of random words.
-        assert!(accepted > 0, "{} accepted nothing", d.id);
+        // Real decoders accept a good share of random words; Ghidra's DATA
+        // languages, for data alone, have next to no instructions.
+        assert!(
+            accepted > 0 || d.id.starts_with("DATA:"),
+            "{} accepted nothing",
+            d.id
+        );
     }
 }
 

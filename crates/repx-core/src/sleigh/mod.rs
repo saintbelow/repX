@@ -40,6 +40,9 @@ pub struct LangDef {
     /// The `.pspec`'s context settings as ranges of byte addresses:
     /// (first, last, bit start, bit end, value).
     pub context_sets: &'static [(u64, u64, u16, u16, u64)],
+    /// Spaces this variant narrows (Ghidra's `<truncate_space>`): name and
+    /// address size in bytes.
+    pub truncate: &'static [(&'static str, u8)],
 }
 
 mod generated {
@@ -85,6 +88,32 @@ fn loaded(i: usize) -> Option<&'static Loaded> {
         .as_ref()
 }
 
+/// A variant whose spaces are narrower than its specification's (Ghidra's
+/// `<truncate_space>`): its own copy of the tables, the spaces narrowed.
+fn truncated(i: usize) -> Option<&'static Loaded> {
+    static CACHE: OnceLock<Vec<OnceLock<Option<Loaded>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| languages().iter().map(|_| OnceLock::new()).collect());
+    cache
+        .get(i)?
+        .get_or_init(|| {
+            let def = languages().get(i)?;
+            let base = loaded(def.sla)?;
+            let mut sla = base.sla.clone();
+            for (name, size) in def.truncate {
+                if let Some(s) = sla.spaces.iter_mut().find(|s| s.name == *name) {
+                    s.size = *size;
+                }
+            }
+            let trees = sla
+                .tables
+                .iter()
+                .map(|t| decode::build_tree(t, (0..t.patterns.len() as u32).collect(), 0))
+                .collect();
+            Some(Loaded { sla, trees })
+        })
+        .as_ref()
+}
+
 /// A ready-to-use language.
 #[derive(Clone, Copy)]
 pub struct Language {
@@ -115,10 +144,12 @@ impl Language {
     /// The language at this index of [`languages`].
     pub fn by_index(i: usize) -> Option<Language> {
         let def = languages().get(i)?;
-        Some(Language {
-            def,
-            l: loaded(def.sla)?,
-        })
+        let l = if def.truncate.is_empty() {
+            loaded(def.sla)?
+        } else {
+            truncated(i)?
+        };
+        Some(Language { def, l })
     }
 
     /// The language that decodes `arch`, if one is embedded.

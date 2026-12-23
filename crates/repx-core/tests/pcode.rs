@@ -16,6 +16,20 @@ use repx_core::sleigh::{languages, pcode_listing, Language};
 
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/pcode/");
 
+/// A language id as a file name: anything but letters, digits, `.`, `_`
+/// and `-` becomes `_` (as in tools/make_pcode_fixtures.py).
+fn stem(id: &str) -> String {
+    id.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
 /// One instruction's lines.
 fn blocks(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -34,7 +48,7 @@ fn blocks(text: &str) -> Vec<&str> {
 /// Every corpus of `lang`; returns how many instructions were compared.
 fn check(lang: &str) -> usize {
     let l = Language::get(lang).unwrap_or_else(|| panic!("{lang} isn't embedded"));
-    let prefix = format!("{}.", lang.replace(':', "_"));
+    let prefix = format!("{}.", stem(lang));
     let mut names: Vec<String> = std::fs::read_dir(DIR)
         .expect("fixtures/pcode")
         .flatten()
@@ -72,228 +86,871 @@ fn variant(id: &str) {
 }
 
 #[test]
-fn pcode_arm_le_v8() {
+fn pcode_arm_le_32_v8() {
     variant("ARM:LE:32:v8");
 }
 
 #[test]
-fn pcode_arm_le_v8t() {
+fn pcode_arm_le_32_v8t() {
     variant("ARM:LE:32:v8T");
 }
 
 #[test]
-fn pcode_arm_be_v8() {
+fn pcode_arm_be_32_v8() {
     variant("ARM:BE:32:v8");
 }
 
 #[test]
-fn pcode_arm_be_v8t() {
+fn pcode_arm_be_32_v8t() {
     variant("ARM:BE:32:v8T");
 }
 
 #[test]
-fn pcode_mips_be32() {
+fn pcode_mips_be_32_default() {
     variant("MIPS:BE:32:default");
 }
 
 #[test]
-fn pcode_mips_le32() {
+fn pcode_mips_le_32_default() {
     variant("MIPS:LE:32:default");
 }
 
 #[test]
-fn pcode_mips_be64() {
+fn pcode_mips_be_64_default() {
     variant("MIPS:BE:64:default");
 }
 
 #[test]
-fn pcode_mips_le64() {
+fn pcode_mips_le_64_default() {
     variant("MIPS:LE:64:default");
 }
 
 #[test]
-fn pcode_riscv32() {
+fn pcode_riscv_le_32_default() {
     variant("RISCV:LE:32:default");
 }
 
 #[test]
-fn pcode_riscv64() {
+fn pcode_riscv_le_64_default() {
     variant("RISCV:LE:64:default");
 }
 
 #[test]
-fn pcode_ppc_be32() {
+fn pcode_powerpc_be_32_default() {
     variant("PowerPC:BE:32:default");
 }
 
 #[test]
-fn pcode_ppc_le32() {
+fn pcode_powerpc_le_32_default() {
     variant("PowerPC:LE:32:default");
 }
 
 #[test]
-fn pcode_ppc_be64() {
+fn pcode_powerpc_be_64_default() {
     variant("PowerPC:BE:64:default");
 }
 
 #[test]
-fn pcode_ppc_le64() {
+fn pcode_powerpc_le_64_default() {
     variant("PowerPC:LE:64:default");
 }
 
 #[test]
-fn pcode_ppc_be64_a2alt() {
+fn pcode_powerpc_be_64_a2alt() {
     variant("PowerPC:BE:64:A2ALT");
 }
 
 #[test]
-fn pcode_ppc_le64_a2alt() {
+fn pcode_powerpc_le_64_a2alt() {
     variant("PowerPC:LE:64:A2ALT");
 }
 
 #[test]
-fn pcode_sparc32() {
+fn pcode_sparc_be_32_default() {
     variant("sparc:BE:32:default");
 }
 
 #[test]
-fn pcode_sparc64() {
+fn pcode_sparc_be_64_default() {
     variant("sparc:BE:64:default");
 }
 
 #[test]
-fn pcode_msp430() {
+fn pcode_ti_msp430_le_16_default() {
     variant("TI_MSP430:LE:16:default");
 }
 
 #[test]
-fn pcode_msp430x() {
+fn pcode_ti_msp430x_le_32_default() {
     variant("TI_MSP430X:LE:32:default");
 }
 
 #[test]
-fn pcode_hexagon() {
+fn pcode_hexagon_le_32_default() {
     variant("Hexagon:LE:32:default");
 }
 
 #[test]
-fn pcode_xtensa_le() {
+fn pcode_xtensa_le_32_default() {
     variant("Xtensa:LE:32:default");
 }
 
 #[test]
-fn pcode_xtensa_be() {
+fn pcode_xtensa_be_32_default() {
     variant("Xtensa:BE:32:default");
 }
 
 #[test]
-fn pcode_sh1() {
+fn pcode_superh_be_32_sh_1() {
     variant("SuperH:BE:32:SH-1");
 }
 
 #[test]
-fn pcode_sh2() {
+fn pcode_superh_be_32_sh_2() {
     variant("SuperH:BE:32:SH-2");
 }
 
 #[test]
-fn pcode_sh2a() {
+fn pcode_superh_be_32_sh_2a() {
     variant("SuperH:BE:32:SH-2A");
 }
 
 #[test]
-fn pcode_sh4_be() {
+fn pcode_superh4_be_32_default() {
     variant("SuperH4:BE:32:default");
 }
 
 #[test]
-fn pcode_sh4_le() {
+fn pcode_superh4_le_32_default() {
     variant("SuperH4:LE:32:default");
 }
 
 #[test]
-fn pcode_68000() {
+fn pcode_68000_be_32_default() {
     variant("68000:BE:32:default");
 }
 
 #[test]
-fn pcode_68030() {
+fn pcode_68000_be_32_mc68030() {
     variant("68000:BE:32:MC68030");
 }
 
 #[test]
-fn pcode_68020() {
+fn pcode_68000_be_32_mc68020() {
     variant("68000:BE:32:MC68020");
 }
 
 #[test]
-fn pcode_coldfire() {
+fn pcode_68000_be_32_coldfire() {
     variant("68000:BE:32:Coldfire");
 }
 
 #[test]
-fn pcode_cpu32() {
+fn pcode_68000_be_32_cpu32() {
     variant("68000:BE:32:CPU32");
 }
 
 #[test]
-fn pcode_z80() {
+fn pcode_z80_le_16_default() {
     variant("z80:LE:16:default");
 }
 
 #[test]
-fn pcode_z180() {
+fn pcode_z180_le_16_default() {
     variant("z180:LE:16:default");
 }
 
 #[test]
-fn pcode_6502() {
+fn pcode_6502_le_16_default() {
     variant("6502:LE:16:default");
 }
 
 #[test]
-fn pcode_65c02() {
+fn pcode_65c02_le_16_default() {
     variant("65C02:LE:16:default");
 }
 
 #[test]
-fn pcode_8051() {
+fn pcode_8051_be_16_default() {
     variant("8051:BE:16:default");
 }
 
 #[test]
-fn pcode_80251() {
+fn pcode_80251_be_24_default() {
     variant("80251:BE:24:default");
 }
 
 #[test]
-fn pcode_80390() {
+fn pcode_80390_be_24_default() {
     variant("80390:BE:24:default");
 }
 
 #[test]
-fn pcode_ebpf_le() {
+fn pcode_ebpf_le_64_default() {
     variant("eBPF:LE:64:default");
 }
 
 #[test]
-fn pcode_ebpf_be() {
+fn pcode_ebpf_be_64_default() {
     variant("eBPF:BE:64:default");
 }
 
 #[test]
-fn pcode_bpf() {
+fn pcode_bpf_le_32_default() {
     variant("BPF:LE:32:default");
 }
 
 #[test]
-fn pcode_loongarch32() {
+fn pcode_loongarch_le_32_ilp32d() {
     variant("Loongarch:LE:32:ilp32d");
 }
 
 #[test]
-fn pcode_loongarch64() {
+fn pcode_loongarch_le_64_lp64d() {
     variant("Loongarch:LE:64:lp64d");
+}
+
+#[test]
+fn pcode_8048_le_16_default() {
+    variant("8048:LE:16:default");
+}
+
+#[test]
+fn pcode_8051_be_24_mx51() {
+    variant("8051:BE:24:mx51");
+}
+
+#[test]
+fn pcode_8051_be_24_cip_51() {
+    variant("8051:BE:24:cip-51");
+}
+
+#[test]
+fn pcode_8085_le_16_default() {
+    variant("8085:LE:16:default");
+}
+
+#[test]
+fn pcode_aarch64_le_64_v8a() {
+    variant("AARCH64:LE:64:v8A");
+}
+
+#[test]
+fn pcode_aarch64_be_64_v8a() {
+    variant("AARCH64:BE:64:v8A");
+}
+
+#[test]
+fn pcode_aarch64_le_32_ilp32() {
+    variant("AARCH64:LE:32:ilp32");
+}
+
+#[test]
+fn pcode_aarch64_be_32_ilp32() {
+    variant("AARCH64:BE:32:ilp32");
+}
+
+#[test]
+fn pcode_aarch64_le_64_applesilicon() {
+    variant("AARCH64:LE:64:AppleSilicon");
+}
+
+#[test]
+fn pcode_arm_lebe_32_v8leinstruction() {
+    variant("ARM:LEBE:32:v8LEInstruction");
+}
+
+#[test]
+fn pcode_arm_le_32_v7() {
+    variant("ARM:LE:32:v7");
+}
+
+#[test]
+fn pcode_arm_lebe_32_v7leinstruction() {
+    variant("ARM:LEBE:32:v7LEInstruction");
+}
+
+#[test]
+fn pcode_arm_be_32_v7() {
+    variant("ARM:BE:32:v7");
+}
+
+#[test]
+fn pcode_arm_le_32_cortex() {
+    variant("ARM:LE:32:Cortex");
+}
+
+#[test]
+fn pcode_arm_be_32_cortex() {
+    variant("ARM:BE:32:Cortex");
+}
+
+#[test]
+fn pcode_arm_le_32_v8_m() {
+    variant("ARM:LE:32:v8-m");
+}
+
+#[test]
+fn pcode_arm_be_32_v8_m() {
+    variant("ARM:BE:32:v8-m");
+}
+
+#[test]
+fn pcode_arm_le_32_v6() {
+    variant("ARM:LE:32:v6");
+}
+
+#[test]
+fn pcode_arm_be_32_v6() {
+    variant("ARM:BE:32:v6");
+}
+
+#[test]
+fn pcode_arm_le_32_v5t() {
+    variant("ARM:LE:32:v5t");
+}
+
+#[test]
+fn pcode_arm_be_32_v5t() {
+    variant("ARM:BE:32:v5t");
+}
+
+#[test]
+fn pcode_arm_le_32_v5() {
+    variant("ARM:LE:32:v5");
+}
+
+#[test]
+fn pcode_arm_be_32_v5() {
+    variant("ARM:BE:32:v5");
+}
+
+#[test]
+fn pcode_arm_le_32_v4t() {
+    variant("ARM:LE:32:v4t");
+}
+
+#[test]
+fn pcode_arm_be_32_v4t() {
+    variant("ARM:BE:32:v4t");
+}
+
+#[test]
+fn pcode_arm_le_32_v4() {
+    variant("ARM:LE:32:v4");
+}
+
+#[test]
+fn pcode_arm_be_32_v4() {
+    variant("ARM:BE:32:v4");
+}
+
+#[test]
+fn pcode_avr32_be_32_default() {
+    variant("avr32:BE:32:default");
+}
+
+#[test]
+fn pcode_cr16c_le_16_default() {
+    variant("CR16C:LE:16:default");
+}
+
+#[test]
+fn pcode_data_le_64_default() {
+    variant("DATA:LE:64:default");
+}
+
+#[test]
+fn pcode_data_be_64_default() {
+    variant("DATA:BE:64:default");
+}
+
+#[test]
+fn pcode_dalvik_le_32_default() {
+    variant("Dalvik:LE:32:default");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_base() {
+    variant("Dalvik:LE:32:DEX_Base");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_kitkat() {
+    variant("Dalvik:LE:32:DEX_KitKat");
+}
+
+#[test]
+fn pcode_dalvik_le_32_odex_kitkat() {
+    variant("Dalvik:LE:32:ODEX_KitKat");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_lollipop() {
+    variant("Dalvik:LE:32:DEX_Lollipop");
+}
+
+#[test]
+fn pcode_dalvik_le_32_marshmallow() {
+    variant("Dalvik:LE:32:Marshmallow");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_nougat() {
+    variant("Dalvik:LE:32:DEX_Nougat");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_oreo() {
+    variant("Dalvik:LE:32:DEX_Oreo");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_pie() {
+    variant("Dalvik:LE:32:DEX_Pie");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_android10() {
+    variant("Dalvik:LE:32:DEX_Android10");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_android11() {
+    variant("Dalvik:LE:32:DEX_Android11");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_android12() {
+    variant("Dalvik:LE:32:DEX_Android12");
+}
+
+#[test]
+fn pcode_dalvik_le_32_dex_android13() {
+    variant("Dalvik:LE:32:DEX_Android13");
+}
+
+#[test]
+fn pcode_hc05_be_16_default() {
+    variant("HC05:BE:16:default");
+}
+
+#[test]
+fn pcode_hc05_be_16_m68hc05tb() {
+    variant("HC05:BE:16:M68HC05TB");
+}
+
+#[test]
+fn pcode_hc08_be_16_default() {
+    variant("HC08:BE:16:default");
+}
+
+#[test]
+fn pcode_hc08_be_16_mc68hc908qy4() {
+    variant("HC08:BE:16:MC68HC908QY4");
+}
+
+#[test]
+fn pcode_hcs08_be_16_default() {
+    variant("HCS08:BE:16:default");
+}
+
+#[test]
+fn pcode_hcs08_be_16_mc9s08gb60() {
+    variant("HCS08:BE:16:MC9S08GB60");
+}
+
+#[test]
+fn pcode_hc_12_be_16_default() {
+    variant("HC-12:BE:16:default");
+}
+
+#[test]
+fn pcode_hcs_12_be_24_default() {
+    variant("HCS-12:BE:24:default");
+}
+
+#[test]
+fn pcode_hcs_12x_be_24_default() {
+    variant("HCS-12X:BE:24:default");
+}
+
+#[test]
+fn pcode_hcs12_be_24_default() {
+    variant("HCS12:BE:24:default");
+}
+
+#[test]
+fn pcode_jvm_be_32_default() {
+    variant("JVM:BE:32:default");
+}
+
+#[test]
+fn pcode_loongarch_le_32_ilp32f() {
+    variant("Loongarch:LE:32:ilp32f");
+}
+
+#[test]
+fn pcode_loongarch_le_64_lp64f() {
+    variant("Loongarch:LE:64:lp64f");
+}
+
+#[test]
+fn pcode_m16c_60_le_16_default() {
+    variant("M16C/60:LE:16:default");
+}
+
+#[test]
+fn pcode_m16c_80_le_16_default() {
+    variant("M16C/80:LE:16:default");
+}
+
+#[test]
+fn pcode_m8c_be_16_default() {
+    variant("M8C:BE:16:default");
+}
+
+#[test]
+fn pcode_6809_be_16_default() {
+    variant("6809:BE:16:default");
+}
+
+#[test]
+fn pcode_h6309_be_16_default() {
+    variant("H6309:BE:16:default");
+}
+
+#[test]
+fn pcode_6805_be_16_default() {
+    variant("6805:BE:16:default");
+}
+
+#[test]
+fn pcode_mcs96_le_16_default() {
+    variant("MCS96:LE:16:default");
+}
+
+#[test]
+fn pcode_mips_be_32_16e() {
+    variant("MIPS:BE:32:16e");
+}
+
+#[test]
+fn pcode_mips_le_32_16e() {
+    variant("MIPS:LE:32:16e");
+}
+
+#[test]
+fn pcode_mips_be_32_r6() {
+    variant("MIPS:BE:32:R6");
+}
+
+#[test]
+fn pcode_mips_le_32_r6() {
+    variant("MIPS:LE:32:R6");
+}
+
+#[test]
+fn pcode_mips_be_64_16e() {
+    variant("MIPS:BE:64:16e");
+}
+
+#[test]
+fn pcode_mips_le_64_16e() {
+    variant("MIPS:LE:64:16e");
+}
+
+#[test]
+fn pcode_mips_be_64_micro() {
+    variant("MIPS:BE:64:micro");
+}
+
+#[test]
+fn pcode_mips_le_64_micro() {
+    variant("MIPS:LE:64:micro");
+}
+
+#[test]
+fn pcode_mips_be_64_r6() {
+    variant("MIPS:BE:64:R6");
+}
+
+#[test]
+fn pcode_mips_le_64_r6() {
+    variant("MIPS:LE:64:R6");
+}
+
+#[test]
+fn pcode_mips_be_64_64_32addr() {
+    variant("MIPS:BE:64:64-32addr");
+}
+
+#[test]
+fn pcode_mips_le_64_64_32addr() {
+    variant("MIPS:LE:64:64-32addr");
+}
+
+#[test]
+fn pcode_mips_le_64_micro64_32addr() {
+    variant("MIPS:LE:64:micro64-32addr");
+}
+
+#[test]
+fn pcode_mips_be_64_micro64_32addr() {
+    variant("MIPS:BE:64:micro64-32addr");
+}
+
+#[test]
+fn pcode_mips_be_64_64_32r6addr() {
+    variant("MIPS:BE:64:64-32R6addr");
+}
+
+#[test]
+fn pcode_mips_le_64_64_32r6addr() {
+    variant("MIPS:LE:64:64-32R6addr");
+}
+
+#[test]
+fn pcode_mips_be_32_micro() {
+    variant("MIPS:BE:32:micro");
+}
+
+#[test]
+fn pcode_mips_le_32_micro() {
+    variant("MIPS:LE:32:micro");
+}
+
+#[test]
+fn pcode_nds32_be_32_default() {
+    variant("NDS32:BE:32:default");
+}
+
+#[test]
+fn pcode_nds32_le_32_default() {
+    variant("NDS32:LE:32:default");
+}
+
+#[test]
+fn pcode_pa_risc_be_32_default() {
+    variant("pa-risc:BE:32:default");
+}
+
+#[test]
+fn pcode_pic_18_le_24_pic_18() {
+    variant("PIC-18:LE:24:PIC-18");
+}
+
+#[test]
+fn pcode_powerpc_be_64_64_32addr() {
+    variant("PowerPC:BE:64:64-32addr");
+}
+
+#[test]
+fn pcode_powerpc_le_64_64_32addr() {
+    variant("PowerPC:LE:64:64-32addr");
+}
+
+#[test]
+fn pcode_powerpc_be_32_4xx() {
+    variant("PowerPC:BE:32:4xx");
+}
+
+#[test]
+fn pcode_powerpc_le_32_4xx() {
+    variant("PowerPC:LE:32:4xx");
+}
+
+#[test]
+fn pcode_powerpc_be_32_mpc8270() {
+    variant("PowerPC:BE:32:MPC8270");
+}
+
+#[test]
+fn pcode_powerpc_be_32_quicc() {
+    variant("PowerPC:BE:32:QUICC");
+}
+
+#[test]
+fn pcode_powerpc_le_32_quicc() {
+    variant("PowerPC:LE:32:QUICC");
+}
+
+#[test]
+fn pcode_powerpc_be_32_e500() {
+    variant("PowerPC:BE:32:e500");
+}
+
+#[test]
+fn pcode_powerpc_le_32_e500() {
+    variant("PowerPC:LE:32:e500");
+}
+
+#[test]
+fn pcode_powerpc_be_32_e500mc() {
+    variant("PowerPC:BE:32:e500mc");
+}
+
+#[test]
+fn pcode_powerpc_le_32_e500mc() {
+    variant("PowerPC:LE:32:e500mc");
+}
+
+#[test]
+fn pcode_powerpc_be_64_a2_32addr() {
+    variant("PowerPC:BE:64:A2-32addr");
+}
+
+#[test]
+fn pcode_powerpc_le_64_a2_32addr() {
+    variant("PowerPC:LE:64:A2-32addr");
+}
+
+#[test]
+fn pcode_powerpc_be_64_a2alt_32addr() {
+    variant("PowerPC:BE:64:A2ALT-32addr");
+}
+
+#[test]
+fn pcode_powerpc_le_64_a2alt_32addr() {
+    variant("PowerPC:LE:64:A2ALT-32addr");
+}
+
+#[test]
+fn pcode_powerpc_be_64_vle_32addr() {
+    variant("PowerPC:BE:64:VLE-32addr");
+}
+
+#[test]
+fn pcode_powerpc_be_64_vlealt_32addr() {
+    variant("PowerPC:BE:64:VLEALT-32addr");
+}
+
+#[test]
+fn pcode_riscv_le_32_andestar_v5() {
+    variant("RISCV:LE:32:AndeStar_v5");
+}
+
+#[test]
+fn pcode_riscv_le_64_rv64i() {
+    variant("RISCV:LE:64:RV64I");
+}
+
+#[test]
+fn pcode_riscv_le_64_rv64ic() {
+    variant("RISCV:LE:64:RV64IC");
+}
+
+#[test]
+fn pcode_riscv_le_64_rv64g() {
+    variant("RISCV:LE:64:RV64G");
+}
+
+#[test]
+fn pcode_riscv_le_64_rv64gc() {
+    variant("RISCV:LE:64:RV64GC");
+}
+
+#[test]
+fn pcode_riscv_le_32_rv32i() {
+    variant("RISCV:LE:32:RV32I");
+}
+
+#[test]
+fn pcode_riscv_le_32_rv32ic() {
+    variant("RISCV:LE:32:RV32IC");
+}
+
+#[test]
+fn pcode_riscv_le_32_rv32imc() {
+    variant("RISCV:LE:32:RV32IMC");
+}
+
+#[test]
+fn pcode_riscv_le_32_rv32g() {
+    variant("RISCV:LE:32:RV32G");
+}
+
+#[test]
+fn pcode_riscv_le_32_rv32gc() {
+    variant("RISCV:LE:32:RV32GC");
+}
+
+#[test]
+fn pcode_v850_le_32_default() {
+    variant("V850:LE:32:default");
+}
+
+#[test]
+fn pcode_z8401x_le_16_default() {
+    variant("z8401x:LE:16:default");
+}
+
+#[test]
+fn pcode_z182_le_16_default() {
+    variant("z182:LE:16:default");
+}
+
+#[test]
+fn pcode_tricore_le_32_default() {
+    variant("tricore:LE:32:default");
+}
+
+#[test]
+fn pcode_tricore_le_32_tc29x() {
+    variant("tricore:LE:32:tc29x");
+}
+
+#[test]
+fn pcode_tricore_le_32_tc172x() {
+    variant("tricore:LE:32:tc172x");
+}
+
+#[test]
+fn pcode_tricore_le_32_tc176x() {
+    variant("tricore:LE:32:tc176x");
+}
+
+#[test]
+fn pcode_x86_le_32_default() {
+    variant("x86:LE:32:default");
+}
+
+#[test]
+fn pcode_x86_le_32_system_management_mode() {
+    variant("x86:LE:32:System Management Mode");
+}
+
+#[test]
+fn pcode_x86_le_16_real_mode() {
+    variant("x86:LE:16:Real Mode");
+}
+
+#[test]
+fn pcode_x86_le_16_protected_mode() {
+    variant("x86:LE:16:Protected Mode");
+}
+
+#[test]
+fn pcode_x86_le_64_default() {
+    variant("x86:LE:64:default");
+}
+
+#[test]
+fn pcode_x86_le_64_compat32() {
+    variant("x86:LE:64:compat32");
+}
+
+/// Every language variant Ghidra 12.0.3 lists in its `.ldefs`
+/// (`fixtures/pcode/ghidra-languages.txt`, from the release) is embedded
+/// and loads.
+#[test]
+fn pcode_every_ghidra_variant_is_embedded() {
+    let list = std::fs::read_to_string(format!("{DIR}ghidra-languages.txt")).unwrap();
+    let ids: Vec<&str> = list.lines().filter(|l| !l.is_empty()).collect();
+    assert_eq!(ids.len(), 181);
+    for id in ids {
+        assert!(Language::get(id).is_some(), "{id} isn't embedded");
+    }
 }
 
 struct Rng(u64);
@@ -350,7 +1007,7 @@ fn pcode_truncated_and_mutated_corpora_never_panic() {
     for name in names {
         let st = name.trim_end_matches(".gen.bin");
         let l = (0..languages().len())
-            .find(|&i| languages()[i].id.replace(':', "_") == st)
+            .find(|&i| stem(languages()[i].id) == st)
             .and_then(Language::by_index)
             .unwrap_or_else(|| panic!("{name}: no such language"));
         let bytes = std::fs::read(format!("{DIR}{name}")).unwrap();

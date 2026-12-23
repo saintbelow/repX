@@ -31,11 +31,11 @@ impl Rng {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("--list") {
-        // Each language, its specification, and its code space's bytes
-        // per address.
+        // Each language, its specification, its code space's bytes per
+        // address, and Ghidra's description of it.
         for (i, l) in repx_core::sleigh::languages().iter().enumerate() {
             let lang = Language::by_index(i).expect("embedded");
-            println!("{} {} {}", l.id, lang.sla().name, lang.word());
+            println!("{}\t{}\t{}\t{}", l.id, lang.sla().name, lang.word(), l.desc);
         }
         return;
     }

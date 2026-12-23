@@ -58,13 +58,13 @@ LLVM_OBJECTS = {
 
 # Instances per generated stream: one per pattern of the instruction table,
 # at most this many, so the fixtures stay small.
-COUNT = int(os.environ.get("COUNT", "500"))
+COUNT = int(os.environ.get("COUNT", "400"))
 # Variants that share a specification with an earlier one get fewer.
-SHARED_COUNT = int(os.environ.get("SHARED_COUNT", "200"))
+SHARED_COUNT = int(os.environ.get("SHARED_COUNT", "150"))
 
 
 def stem(lang):
-    return lang.replace(":", "_")
+    return re.sub(r"[^A-Za-z0-9._-]", "_", lang)
 
 
 def run(cmd, **kw):
@@ -149,21 +149,48 @@ def save(path, out):
     return n
 
 
+def ghidra_languages():
+    """Every language variant the Ghidra release lists (comments left out),
+    for tests/pcode.rs to check repX embeds them all."""
+    g = os.environ.get("GHIDRA")
+    if not g:
+        return
+    ids = set()
+    procs = os.path.join(g, "Ghidra", "Processors")
+    for d, _, files in os.walk(procs):
+        for f in files:
+            if f.endswith(".ldefs"):
+                t = re.sub(r"<!--.*?-->", "", open(os.path.join(d, f)).read(), flags=re.S)
+                for m in re.finditer(r"<language\b([^>]*)>", t):
+                    i = re.search(r'\bid="([^"]*)"', m.group(1))
+                    if i:
+                        ids.add(i.group(1))
+    with open(os.path.join(OUT, "ghidra-languages.txt"), "w") as f:
+        f.write("".join(i + "\n" for i in sorted(ids)))
+    print(f"{len(ids)} language variants in {os.path.basename(g)}")
+
+
 def main():
     if not os.path.exists(DUMP):
         raise SystemExit("run tools/sleigh_reference.sh first")
     subprocess.run(["cargo", "build", "-q", "-p", "repx-core", "--example",
                     "sleigh_corpus"], cwd=HERE, check=True)
-    table = [line.split() for line in run(
+    table = [line.split("\t") for line in run(
         [os.path.join(EX, "sleigh_corpus"), "--list"], text=True).stdout.splitlines()]
     wanted = set(sys.argv[1:])
     os.makedirs(OUT, exist_ok=True)
+    ghidra_languages()
     seen = set()
-    for lang, spec, ws in table:
+    for lang, spec, ws, _desc in table:
         # Variants of one specification share their patterns.
         count = SHARED_COUNT if spec in seen else COUNT
         seen.add(spec)
         if wanted and lang not in wanted:
+            continue
+        if int(ws) != 1:
+            # Ghidra's C++ SLEIGH checks alignment in words and adds byte
+            # lengths to word addresses: no reference for these yet.
+            print(f"{lang}: skipped, word-addressed")
             continue
         path, out, skip = generated(lang, count, int(ws))
         n = save(path, out)

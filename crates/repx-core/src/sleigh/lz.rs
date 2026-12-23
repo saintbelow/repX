@@ -9,8 +9,8 @@
 #![allow(dead_code)]
 
 const MIN_MATCH: usize = 4;
-const WINDOW: usize = 1 << 20;
-const CHAIN: usize = 48;
+const WINDOW: usize = 1 << 26;
+const CHAIN: usize = 64;
 
 fn put(out: &mut Vec<u8>, mut v: usize) {
     loop {

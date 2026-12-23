@@ -46,9 +46,17 @@ pub enum Failure {
 /// One decoded instruction with its operands' handles resolved.
 pub(crate) struct Inst<'a> {
     pub p: Parse<'a>,
-    /// Each node's operands' handles.
-    hands: Vec<Vec<Fixed>>,
+    /// Ghidra's `ConstructState` handles, by state: one per operand, in the
+    /// order Ghidra's `resolve` allocates them. A subconstructor that
+    /// exports nothing leaves its state holding whatever an earlier
+    /// instruction decoded into the same `ParserContext` left there.
+    pub states: Vec<Fixed>,
+    /// Each node's operands' states.
+    order: Vec<Vec<usize>>,
 }
+
+/// Ghidra's `ParserContext` has 75 construct states.
+pub(crate) const STATES: usize = 75;
 
 /// The addresses `inst_start`, `inst_next` and `inst_next2` stand for, in
 /// address units.
@@ -108,19 +116,44 @@ fn err<T>(m: &str) -> Result<T, Failure> {
 
 impl<'a> Inst<'a> {
     /// `Sleigh::resolveHandles`: every operand's handle, subconstructors
-    /// first, each passing up what its template exports.
-    pub fn new(p: Parse<'a>, a: Addrs) -> Result<Inst<'a>, Failure> {
+    /// first, each passing up what its template exports. `prev` holds the
+    /// states as the `ParserContext` had them before.
+    pub fn new(p: Parse<'a>, a: Addrs, prev: &[Fixed]) -> Result<Inst<'a>, Failure> {
         let n = p.nodes.len();
-        let mut inst = Inst {
-            hands: vec![Vec::new(); n],
-            p,
-        };
-        let mut exported = vec![Fixed::default(); n];
+        // `allocateOperand` order: an operand's state, then its
+        // subconstructor's, depth first.
+        let mut order = vec![Vec::new(); n];
+        let mut slot_of = vec![0usize; n];
+        let mut alloc = 1usize;
+        fn visit(
+            p: &Parse,
+            node: u32,
+            order: &mut [Vec<usize>],
+            slot_of: &mut [usize],
+            alloc: &mut usize,
+            depth: u32,
+        ) {
+            let Some(nd) = p.nodes.get(node as usize) else {
+                return;
+            };
+            for st in &nd.ops {
+                let k = *alloc;
+                *alloc += 1;
+                order[node as usize].push(k);
+                if st.child != NONE && (st.child as usize) < order.len() && depth < 64 {
+                    slot_of[st.child as usize] = k;
+                    visit(p, st.child, order, slot_of, alloc, depth + 1);
+                }
+            }
+        }
+        visit(&p, 0, &mut order, &mut slot_of, &mut alloc, 0);
+        let mut states = prev.to_vec();
+        states.resize(states.len().max(STATES).max(alloc), Fixed::default());
+        let mut inst = Inst { p, states, order };
         let sla = inst.p.sla;
         let cur = sla.default_space;
         for node in (0..n).rev() {
             let ct = &sla.ctors[inst.p.nodes[node].ctor as usize];
-            let mut hands = Vec::with_capacity(ct.ops.len());
             for (i, op) in ct.ops.iter().enumerate() {
                 let st = &inst.p.nodes[node].ops[i];
                 let konst = |v: u64| Fixed {
@@ -150,7 +183,8 @@ impl<'a> Inst<'a> {
                     ..Fixed::default()
                 };
                 let h = match op.def {
-                    OpDef::Sub(_) => exported.get(st.child as usize).copied().unwrap_or_default(),
+                    // Written by the subconstructor, if it exports.
+                    OpDef::Sub(_) => continue,
                     OpDef::Var(v) => var(v)?,
                     OpDef::VarList(l, e) => {
                         let ix = eval(e)? as usize;
@@ -176,16 +210,18 @@ impl<'a> Inst<'a> {
                     OpDef::End => addr(a.next),
                     OpDef::Next2 => addr(a.next2),
                 };
-                hands.push(h);
+                if let Some(&k) = inst.order[node].get(i) {
+                    inst.states[k] = h;
+                }
             }
-            inst.hands[node] = hands;
             if let Some(r) = ct.tpl.as_ref().and_then(|t| t.result.as_ref()) {
                 let w = Walker {
                     inst: &inst,
                     node: node as u32,
                     addrs: a,
                 };
-                exported[node] = w.fix_handle(r)?;
+                let h = w.fix_handle(r)?;
+                inst.states[slot_of[node]] = h;
             }
         }
         Ok(inst)
@@ -209,9 +245,10 @@ impl Walker<'_, '_> {
 
     fn hand(&self, i: u16) -> Result<Fixed, Failure> {
         self.inst
-            .hands
+            .order
             .get(self.node as usize)
-            .and_then(|h| h.get(i as usize))
+            .and_then(|o| o.get(i as usize))
+            .and_then(|&k| self.inst.states.get(k))
             .copied()
             .ok_or_else(|| Failure::Error("handle out of range".into()))
     }
@@ -623,6 +660,7 @@ impl<'s, 'a> Builder<'s, 'a> {
             return err("Could not obtain cached crossbuild instruction");
         }
         let (ctx, bytes) = (cache.entries[e].ctx, cache.entries[e].bytes.clone());
+        let prev = cache.entries[e].states.clone();
         let word = self.sla.space_wordsize(self.sla.default_space);
         let mut p = Parse::new(self.sla, self.trees, &bytes, unit * word, ctx);
         p.run().ok_or(Failure::Bad)?;
@@ -631,7 +669,7 @@ impl<'s, 'a> Builder<'s, 'a> {
             next: p.next_unit(),
             next2: p.next2_unit(),
         };
-        let target = Inst::new(p, a)?;
+        let target = Inst::new(p, a, &prev)?;
         let old = self.uniqueoffset;
         self.uniqueoffset = (unit & self.uniquemask) << 8;
         let tw = Walker {
@@ -727,6 +765,9 @@ pub(crate) struct Entry {
     state: u8,
     ctx: super::Ctx,
     bytes: Vec<u8>,
+    /// The `ParserContext`'s construct states, kept from instruction to
+    /// instruction as Ghidra keeps them.
+    states: Vec<Fixed>,
 }
 
 /// Ghidra's `DisassemblyCache`: a few decoded instructions, found through
@@ -755,6 +796,7 @@ impl Cache {
                     state: 0,
                     ctx: super::Ctx::default(),
                     bytes: Vec::new(),
+                    states: Vec::new(),
                 };
                 n
             ],
@@ -817,9 +859,10 @@ fn commits(inst: &Inst, a: Addrs) -> Vec<super::Commit> {
         let unit = match at {
             CommitAt::Operand(i) => {
                 let Some(h) = inst
-                    .hands
+                    .order
                     .get(node as usize)
-                    .and_then(|h| h.get(i as usize))
+                    .and_then(|o| o.get(i as usize))
+                    .and_then(|&k| inst.states.get(k))
                 else {
                     continue;
                 };
@@ -880,14 +923,14 @@ pub(crate) fn translate(
     let mut p = Parse::new(sla, trees, &own, addr, ctx);
     p.raw = true;
     p.run().ok_or(Failure::Bad)?;
+    let mut prev = Vec::new();
     if let Some(c) = cache.as_deref_mut() {
         let e = c.get(addr / word);
-        c.entries[e] = Entry {
-            unit: addr / word,
-            state: DISASSEMBLY,
-            ctx,
-            bytes: own.clone(),
-        };
+        let x = &mut c.entries[e];
+        x.state = DISASSEMBLY;
+        x.ctx = ctx;
+        x.bytes = own.clone();
+        prev = x.states.clone();
     }
     let text = p.insn().to_string();
     let align = (sla.alignment as u64).max(1);
@@ -900,10 +943,11 @@ pub(crate) fn translate(
         next: p.next_unit(),
         next2: p.next2_unit(),
     };
-    let main = Inst::new(p, a)?;
+    let main = Inst::new(p, a, &prev)?;
     if let Some(c) = cache.as_deref_mut() {
         let e = c.get(addr / word);
         c.entries[e].state = PCODE;
+        c.entries[e].states = main.states.clone();
     }
     for c in commits(&main, a) {
         commit(&c);
@@ -919,12 +963,14 @@ pub(crate) fn translate(
             let rest = bytes.get(fall as usize..).unwrap_or(&[]);
             let mut dctx = ctx_at(at);
             let mut b = window(rest);
+            let mut dprev = Vec::new();
             if let Some(c) = cache.as_deref_mut() {
                 let e = c.get(at / word);
                 if c.entries[e].state >= DISASSEMBLY {
                     dctx = c.entries[e].ctx;
                     b = c.entries[e].bytes.clone();
                 }
+                dprev = c.entries[e].states.clone();
             }
             let mut dp = Parse::new(sla, trees, &b, at, dctx);
             dp.run().ok_or(Failure::Bad)?;
@@ -936,20 +982,21 @@ pub(crate) fn translate(
             };
             // Its handles resolved and its context committed before the
             // next slot is decoded, as `oneInstruction` goes.
-            let d = Inst::new(dp, da)?;
+            let d = Inst::new(dp, da, &dprev)?;
             for c in commits(&d, da) {
                 commit(&c);
             }
+            let after = d.states.clone();
             if let Some(c) = cache.as_deref_mut() {
                 let e = c.get(at / word);
-                c.entries[e] = Entry {
-                    unit: at / word,
-                    state: PCODE,
-                    ctx: dctx,
-                    bytes: b.clone(),
-                };
+                let x = &mut c.entries[e];
+                x.unit = at / word;
+                x.state = PCODE;
+                x.ctx = dctx;
+                x.bytes = b.clone();
+                x.states = after.clone();
             }
-            slot_bytes.push((at, dctx, b));
+            slot_bytes.push((at, dctx, b, after));
             fall += dl;
             count += dl;
             if count >= delay {
@@ -957,7 +1004,7 @@ pub(crate) fn translate(
             }
         }
     }
-    for (at, dctx, b) in &slot_bytes {
+    for (at, dctx, b, after) in &slot_bytes {
         let mut dp = Parse::new(sla, trees, b, *at, *dctx);
         dp.run().ok_or(Failure::Bad)?;
         let da = Addrs {
@@ -965,7 +1012,7 @@ pub(crate) fn translate(
             next: dp.next_unit(),
             next2: dp.next2_unit(),
         };
-        delays.push(Inst::new(dp, da)?);
+        delays.push(Inst::new(dp, da, after)?);
     }
     let next = addr.wrapping_add(fall) / word;
     let ops = match build(&main, &delays, next, trees, cache) {
