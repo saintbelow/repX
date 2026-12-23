@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,182 ready, 72 planned so far, toward 10,000.**
+**1,183 ready, 72 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -24,12 +24,12 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
-| Scripting | 7 | 0 | 800 |
+| Scripting | 8 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,182** | **72** | **10,000** |
+| **All** | **1,183** | **72** | **10,000** |
 
 ## Commands and actions
 
@@ -1224,6 +1224,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Script file: a .js file run from the File menu | ready | IDA Script file |
 | A script's edits can be undone, as the analyst's | ready |  |
 | Python client, with no dependencies | ready | IDAPython; r2pipe |
+| Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named | ready | Ghidra Instruction.getPcode |
 
 ## Import and export
 

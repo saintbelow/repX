@@ -7373,6 +7373,12 @@ export const FEATURES = [
 "m": "Ghidra pcode_dump; Ghidra Display PCode"
 },
 {
+"area": "scripting",
+"name": "Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named",
+"test": "workbench_pcode_is_ghidras",
+"m": "Ghidra Instruction.getPcode"
+},
+{
 "area": "formats",
 "name": "ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4)",
 "test": "pcode_file_machines_name_their_languages",
