@@ -222,6 +222,9 @@ pub(crate) struct Parse<'a> {
     pub nodes: Vec<Node>,
     pending: Vec<(u32, CommitAt, u16, u16, u64, bool)>,
     pub len: u16,
+    /// Print values exactly as Ghidra's C++ `printBody` does: signed, as
+    /// computed, addresses not wrapped to the code space.
+    pub raw: bool,
 }
 
 impl<'a> Parse<'a> {
@@ -244,6 +247,7 @@ impl<'a> Parse<'a> {
             nodes: Vec::new(),
             pending: Vec::new(),
             len: 0,
+            raw: false,
         }
     }
 
@@ -508,7 +512,9 @@ impl<'a> Parse<'a> {
             OpDef::Sub(_) => self.print_node(st.child, out, 0, None, op.code),
             OpDef::Expr(e) => {
                 let v = self.eval(e, node, st.off, false).unwrap_or(0);
-                let kind = if op.code || (exported_ptr && code) {
+                let kind = if self.raw {
+                    Val::Plain
+                } else if op.code || (exported_ptr && code) {
                     Val::Code
                 } else if exported_ptr {
                     Val::Data

@@ -285,3 +285,51 @@ impl Translator {
         )
     }
 }
+
+/// Every instruction of `bytes`, loaded at address `base` (in the code
+/// space's units), with its p-code, in the format of Ghidra's
+/// `pcode_dump`: a header line per instruction (`0x1000 4 add r0,r1,r2`;
+/// `bad`, `unimpl` or `error` when Ghidra can't translate it) and each op
+/// indented below. Bytes past the end read as zeros, as Ghidra's loader
+/// pads them; at most `limit` instructions.
+pub fn pcode_listing(lang: Language, bytes: &[u8], base: u64, limit: usize) -> String {
+    let spaces = lang.spaces();
+    let align = lang.alignment();
+    let word = lang.word();
+    let mut t = Translator::new(lang);
+    let n = bytes.len();
+    let mut padded = Vec::with_capacity(n + 64);
+    padded.extend_from_slice(bytes);
+    padded.resize(n + 64, 0);
+    let mut out = String::new();
+    let mut at = 0u64;
+    let mut count = 0;
+    while (at as usize) < n && count < limit {
+        count += 1;
+        let addr = base.wrapping_mul(word).wrapping_add(at);
+        let unit = addr / word;
+        match t.translate(&padded[at as usize..], addr) {
+            Ok(i) => {
+                out.push_str(&crate::pcode::show(
+                    &crate::pcode::Insn { addr: unit, ..i },
+                    &spaces,
+                ));
+                at += i.len.max(1) as u64;
+            }
+            Err(Failure::Unimpl { len, text }) => {
+                let len = if len > 0 { len as u64 } else { align };
+                out.push_str(&format!("0x{unit:x} {len} unimpl {text}\n"));
+                at += len;
+            }
+            Err(Failure::Bad) => {
+                out.push_str(&format!("0x{unit:x} {align} bad\n"));
+                at += align;
+            }
+            Err(Failure::Error(_)) => {
+                out.push_str(&format!("0x{unit:x} {align} error\n"));
+                at += align;
+            }
+        }
+    }
+    out
+}

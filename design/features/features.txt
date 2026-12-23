@@ -696,3 +696,57 @@ analysis | Names taken from a compared build: a stripped file gets its symbols b
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.
+
+# Phase 6: SLEIGH p-code for every language variant Ghidra has.
+cpus | P-code templates compiled as Ghidra compiles them, temporaries' offsets and all | test:pcode_mips_be32 | Ghidra SLEIGH compiler
+cpus | P-code with delay slots woven in, as Ghidra builds it | test:pcode_sparc32 | Ghidra delay slots
+cpus | P-code across Hexagon packets (crossbuild) | test:pcode_hexagon | Ghidra crossbuild
+cpus | P-code for random bytes in every language never panics | test:pcode_random_bytes_never_panic |
+cpus | P-code random and damaged instruction bytes never panic | test:pcode_truncated_and_mutated_corpora_never_panic |
+cpus | Context flowing between instructions (globalset), as Ghidra's context database keeps it | test:pcode_arm_le_v8t | Ghidra context
+cpus | P-code: 32-bit ARM, little-endian (ARM:LE:32:v8) agrees with Ghidra instruction for instruction | test:pcode_arm_le_v8 | Ghidra SLEIGH
+cpus | P-code: Thumb-2, little-endian (ARM:LE:32:v8T) agrees with Ghidra instruction for instruction | test:pcode_arm_le_v8t | Ghidra SLEIGH
+cpus | P-code: 32-bit ARM, big-endian (ARM:BE:32:v8) agrees with Ghidra instruction for instruction | test:pcode_arm_be_v8 | Ghidra SLEIGH
+cpus | P-code: Thumb-2, big-endian (ARM:BE:32:v8T) agrees with Ghidra instruction for instruction | test:pcode_arm_be_v8t | Ghidra SLEIGH
+cpus | P-code: MIPS32 big-endian (MIPS:BE:32:default) agrees with Ghidra instruction for instruction | test:pcode_mips_be32 | Ghidra SLEIGH
+cpus | P-code: MIPS32 little-endian (MIPS:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_mips_le32 | Ghidra SLEIGH
+cpus | P-code: MIPS64 big-endian (MIPS:BE:64:default) agrees with Ghidra instruction for instruction | test:pcode_mips_be64 | Ghidra SLEIGH
+cpus | P-code: MIPS64 little-endian (MIPS:LE:64:default) agrees with Ghidra instruction for instruction | test:pcode_mips_le64 | Ghidra SLEIGH
+cpus | P-code: RISC-V 32 (RISCV:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_riscv32 | Ghidra SLEIGH
+cpus | P-code: RISC-V 64 (RISCV:LE:64:default) agrees with Ghidra instruction for instruction | test:pcode_riscv64 | Ghidra SLEIGH
+cpus | P-code: PowerPC 32 big-endian (PowerPC:BE:32:default) agrees with Ghidra instruction for instruction | test:pcode_ppc_be32 | Ghidra SLEIGH
+cpus | P-code: PowerPC 32 little-endian (PowerPC:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_ppc_le32 | Ghidra SLEIGH
+cpus | P-code: PowerPC 64 big-endian (PowerPC:BE:64:default) agrees with Ghidra instruction for instruction | test:pcode_ppc_be64 | Ghidra SLEIGH
+cpus | P-code: PowerPC 64 little-endian (PowerPC:LE:64:default) agrees with Ghidra instruction for instruction | test:pcode_ppc_le64 | Ghidra SLEIGH
+cpus | P-code: PowerPC A2 with AltiVec, big-endian (PowerPC:BE:64:A2ALT) agrees with Ghidra instruction for instruction | test:pcode_ppc_be64_a2alt | Ghidra SLEIGH
+cpus | P-code: PowerPC A2 with AltiVec, little-endian (PowerPC:LE:64:A2ALT) agrees with Ghidra instruction for instruction | test:pcode_ppc_le64_a2alt | Ghidra SLEIGH
+cpus | P-code: SPARC V8 (sparc:BE:32:default) agrees with Ghidra instruction for instruction | test:pcode_sparc32 | Ghidra SLEIGH
+cpus | P-code: SPARC V9 (sparc:BE:64:default) agrees with Ghidra instruction for instruction | test:pcode_sparc64 | Ghidra SLEIGH
+cpus | P-code: MSP430 (TI_MSP430:LE:16:default) agrees with Ghidra instruction for instruction | test:pcode_msp430 | Ghidra SLEIGH
+cpus | P-code: MSP430X (TI_MSP430X:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_msp430x | Ghidra SLEIGH
+cpus | P-code: Hexagon, packets and all (Hexagon:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_hexagon | Ghidra SLEIGH
+cpus | P-code: Xtensa little-endian (Xtensa:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_xtensa_le | Ghidra SLEIGH
+cpus | P-code: Xtensa big-endian (Xtensa:BE:32:default) agrees with Ghidra instruction for instruction | test:pcode_xtensa_be | Ghidra SLEIGH
+cpus | P-code: SuperH SH-1 (SuperH:BE:32:SH-1) agrees with Ghidra instruction for instruction | test:pcode_sh1 | Ghidra SLEIGH
+cpus | P-code: SuperH SH-2 (SuperH:BE:32:SH-2) agrees with Ghidra instruction for instruction | test:pcode_sh2 | Ghidra SLEIGH
+cpus | P-code: SuperH SH-2A (SuperH:BE:32:SH-2A) agrees with Ghidra instruction for instruction | test:pcode_sh2a | Ghidra SLEIGH
+cpus | P-code: SuperH SH-4 big-endian (SuperH4:BE:32:default) agrees with Ghidra instruction for instruction | test:pcode_sh4_be | Ghidra SLEIGH
+cpus | P-code: SuperH SH-4 little-endian (SuperH4:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_sh4_le | Ghidra SLEIGH
+cpus | P-code: Motorola 68000 (68040) (68000:BE:32:default) agrees with Ghidra instruction for instruction | test:pcode_68000 | Ghidra SLEIGH
+cpus | P-code: Motorola 68030 (68000:BE:32:MC68030) agrees with Ghidra instruction for instruction | test:pcode_68030 | Ghidra SLEIGH
+cpus | P-code: Motorola 68020 (68000:BE:32:MC68020) agrees with Ghidra instruction for instruction | test:pcode_68020 | Ghidra SLEIGH
+cpus | P-code: ColdFire (68000:BE:32:Coldfire) agrees with Ghidra instruction for instruction | test:pcode_coldfire | Ghidra SLEIGH
+cpus | P-code: CPU32 (68000:BE:32:CPU32) agrees with Ghidra instruction for instruction | test:pcode_cpu32 | Ghidra SLEIGH
+cpus | P-code: Z80 (z80:LE:16:default) agrees with Ghidra instruction for instruction | test:pcode_z80 | Ghidra SLEIGH
+cpus | P-code: Z180 (z180:LE:16:default) agrees with Ghidra instruction for instruction | test:pcode_z180 | Ghidra SLEIGH
+cpus | P-code: 6502 (6502:LE:16:default) agrees with Ghidra instruction for instruction | test:pcode_6502 | Ghidra SLEIGH
+cpus | P-code: 65C02 (65C02:LE:16:default) agrees with Ghidra instruction for instruction | test:pcode_65c02 | Ghidra SLEIGH
+cpus | P-code: 8051 (8051:BE:16:default) agrees with Ghidra instruction for instruction | test:pcode_8051 | Ghidra SLEIGH
+cpus | P-code: 80251 (80251:BE:24:default) agrees with Ghidra instruction for instruction | test:pcode_80251 | Ghidra SLEIGH
+cpus | P-code: 80390 (80390:BE:24:default) agrees with Ghidra instruction for instruction | test:pcode_80390 | Ghidra SLEIGH
+cpus | P-code: eBPF little-endian (eBPF:LE:64:default) agrees with Ghidra instruction for instruction | test:pcode_ebpf_le | Ghidra SLEIGH
+cpus | P-code: eBPF big-endian (eBPF:BE:64:default) agrees with Ghidra instruction for instruction | test:pcode_ebpf_be | Ghidra SLEIGH
+cpus | P-code: classic BPF (BPF:LE:32:default) agrees with Ghidra instruction for instruction | test:pcode_bpf | Ghidra SLEIGH
+cpus | P-code: LoongArch32 (Loongarch:LE:32:ilp32d) agrees with Ghidra instruction for instruction | test:pcode_loongarch32 | Ghidra SLEIGH
+cpus | P-code: LoongArch64 (Loongarch:LE:64:lp64d) agrees with Ghidra instruction for instruction | test:pcode_loongarch64 | Ghidra SLEIGH
+cpus | P-code: AVR8 (avr8:LE:16:default, avr8:LE:16:extended, avr8:LE:24:xmega), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds bytes to word addresses | phase 6 | Ghidra SLEIGH

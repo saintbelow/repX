@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,001 ready, 55 planned so far, toward 10,000.**
+**1,052 ready, 56 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 389 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
-| CPUs and instruction sets | 61 | 5 | 1700 |
+| CPUs and instruction sets | 112 | 6 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,001** | **55** | **10,000** |
+| **All** | **1,052** | **56** | **10,000** |
 
 ## Commands and actions
 
@@ -730,11 +730,63 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | ready | Ghidra BPF |
+| P-code templates compiled as Ghidra compiles them, temporaries' offsets and all | ready | Ghidra SLEIGH compiler |
+| P-code with delay slots woven in, as Ghidra builds it | ready | Ghidra delay slots |
+| P-code across Hexagon packets (crossbuild) | ready | Ghidra crossbuild |
+| P-code for random bytes in every language never panics | ready |  |
+| P-code random and damaged instruction bytes never panic | ready |  |
+| Context flowing between instructions (globalset), as Ghidra's context database keeps it | ready | Ghidra context |
+| P-code: 32-bit ARM, little-endian (ARM:LE:32:v8) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Thumb-2, little-endian (ARM:LE:32:v8T) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: 32-bit ARM, big-endian (ARM:BE:32:v8) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Thumb-2, big-endian (ARM:BE:32:v8T) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: MIPS32 big-endian (MIPS:BE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: MIPS32 little-endian (MIPS:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: MIPS64 big-endian (MIPS:BE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: MIPS64 little-endian (MIPS:LE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 (RISCV:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 (RISCV:LE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: PowerPC 32 big-endian (PowerPC:BE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: PowerPC 32 little-endian (PowerPC:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64 big-endian (PowerPC:BE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64 little-endian (PowerPC:LE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: PowerPC A2 with AltiVec, big-endian (PowerPC:BE:64:A2ALT) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: PowerPC A2 with AltiVec, little-endian (PowerPC:LE:64:A2ALT) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SPARC V8 (sparc:BE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SPARC V9 (sparc:BE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: MSP430 (TI_MSP430:LE:16:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: MSP430X (TI_MSP430X:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Hexagon, packets and all (Hexagon:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Xtensa little-endian (Xtensa:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Xtensa big-endian (Xtensa:BE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-1 (SuperH:BE:32:SH-1) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-2 (SuperH:BE:32:SH-2) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-2A (SuperH:BE:32:SH-2A) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-4 big-endian (SuperH4:BE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-4 little-endian (SuperH4:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Motorola 68000 (68040) (68000:BE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Motorola 68030 (68000:BE:32:MC68030) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Motorola 68020 (68000:BE:32:MC68020) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: ColdFire (68000:BE:32:Coldfire) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: CPU32 (68000:BE:32:CPU32) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Z80 (z80:LE:16:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: Z180 (z180:LE:16:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: 6502 (6502:LE:16:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: 65C02 (65C02:LE:16:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: 8051 (8051:BE:16:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: 80251 (80251:BE:24:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: 80390 (80390:BE:24:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: eBPF little-endian (eBPF:LE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: eBPF big-endian (eBPF:BE:64:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: classic BPF (BPF:LE:32:default) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: LoongArch32 (Loongarch:LE:32:ilp32d) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
+| P-code: LoongArch64 (Loongarch:LE:64:lp64d) agrees with Ghidra instruction for instruction | ready | Ghidra SLEIGH |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
+| P-code: AVR8 (avr8:LE:16:default, avr8:LE:16:extended, avr8:LE:24:xmega), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds bytes to word addresses | phase 6 | Ghidra SLEIGH |
 
 ## Analysis
 

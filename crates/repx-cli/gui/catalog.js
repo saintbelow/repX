@@ -7319,6 +7319,318 @@ export const FEATURES = [
 "m": "BinDiff Import symbols; Ghidra Version Tracking"
 },
 {
+"area": "cpus",
+"name": "P-code templates compiled as Ghidra compiles them, temporaries' offsets and all",
+"test": "pcode_mips_be32",
+"m": "Ghidra SLEIGH compiler"
+},
+{
+"area": "cpus",
+"name": "P-code with delay slots woven in, as Ghidra builds it",
+"test": "pcode_sparc32",
+"m": "Ghidra delay slots"
+},
+{
+"area": "cpus",
+"name": "P-code across Hexagon packets (crossbuild)",
+"test": "pcode_hexagon",
+"m": "Ghidra crossbuild"
+},
+{
+"area": "cpus",
+"name": "P-code for random bytes in every language never panics",
+"test": "pcode_random_bytes_never_panic",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "P-code random and damaged instruction bytes never panic",
+"test": "pcode_truncated_and_mutated_corpora_never_panic",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Context flowing between instructions (globalset), as Ghidra's context database keeps it",
+"test": "pcode_arm_le_v8t",
+"m": "Ghidra context"
+},
+{
+"area": "cpus",
+"name": "P-code: 32-bit ARM, little-endian (ARM:LE:32:v8) agrees with Ghidra instruction for instruction",
+"test": "pcode_arm_le_v8",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Thumb-2, little-endian (ARM:LE:32:v8T) agrees with Ghidra instruction for instruction",
+"test": "pcode_arm_le_v8t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 32-bit ARM, big-endian (ARM:BE:32:v8) agrees with Ghidra instruction for instruction",
+"test": "pcode_arm_be_v8",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Thumb-2, big-endian (ARM:BE:32:v8T) agrees with Ghidra instruction for instruction",
+"test": "pcode_arm_be_v8t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 big-endian (MIPS:BE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_mips_be32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 little-endian (MIPS:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_mips_le32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 big-endian (MIPS:BE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_mips_be64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 little-endian (MIPS:LE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_mips_le64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 (RISCV:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_riscv32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 64 (RISCV:LE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_riscv64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 32 big-endian (PowerPC:BE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_ppc_be32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 32 little-endian (PowerPC:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_ppc_le32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 64 big-endian (PowerPC:BE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_ppc_be64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 64 little-endian (PowerPC:LE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_ppc_le64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC A2 with AltiVec, big-endian (PowerPC:BE:64:A2ALT) agrees with Ghidra instruction for instruction",
+"test": "pcode_ppc_be64_a2alt",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC A2 with AltiVec, little-endian (PowerPC:LE:64:A2ALT) agrees with Ghidra instruction for instruction",
+"test": "pcode_ppc_le64_a2alt",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SPARC V8 (sparc:BE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_sparc32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SPARC V9 (sparc:BE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_sparc64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MSP430 (TI_MSP430:LE:16:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_msp430",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MSP430X (TI_MSP430X:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_msp430x",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Hexagon, packets and all (Hexagon:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_hexagon",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Xtensa little-endian (Xtensa:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_xtensa_le",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Xtensa big-endian (Xtensa:BE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_xtensa_be",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-1 (SuperH:BE:32:SH-1) agrees with Ghidra instruction for instruction",
+"test": "pcode_sh1",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-2 (SuperH:BE:32:SH-2) agrees with Ghidra instruction for instruction",
+"test": "pcode_sh2",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-2A (SuperH:BE:32:SH-2A) agrees with Ghidra instruction for instruction",
+"test": "pcode_sh2a",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-4 big-endian (SuperH4:BE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_sh4_be",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-4 little-endian (SuperH4:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_sh4_le",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 68000 (68040) (68000:BE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_68000",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 68030 (68000:BE:32:MC68030) agrees with Ghidra instruction for instruction",
+"test": "pcode_68030",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 68020 (68000:BE:32:MC68020) agrees with Ghidra instruction for instruction",
+"test": "pcode_68020",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: ColdFire (68000:BE:32:Coldfire) agrees with Ghidra instruction for instruction",
+"test": "pcode_coldfire",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: CPU32 (68000:BE:32:CPU32) agrees with Ghidra instruction for instruction",
+"test": "pcode_cpu32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Z80 (z80:LE:16:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_z80",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Z180 (z180:LE:16:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_z180",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 6502 (6502:LE:16:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_6502",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 65C02 (65C02:LE:16:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_65c02",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 8051 (8051:BE:16:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_8051",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 80251 (80251:BE:24:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_80251",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 80390 (80390:BE:24:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_80390",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: eBPF little-endian (eBPF:LE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_ebpf_le",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: eBPF big-endian (eBPF:BE:64:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_ebpf_be",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: classic BPF (BPF:LE:32:default) agrees with Ghidra instruction for instruction",
+"test": "pcode_bpf",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: LoongArch32 (Loongarch:LE:32:ilp32d) agrees with Ghidra instruction for instruction",
+"test": "pcode_loongarch32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: LoongArch64 (Loongarch:LE:64:lp64d) agrees with Ghidra instruction for instruction",
+"test": "pcode_loongarch64",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AVR8 (avr8:LE:16:default, avr8:LE:16:extended, avr8:LE:24:xmega), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds bytes to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

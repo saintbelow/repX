@@ -878,6 +878,7 @@ pub(crate) fn translate(
         }
     }
     let mut p = Parse::new(sla, trees, &own, addr, ctx);
+    p.raw = true;
     p.run().ok_or(Failure::Bad)?;
     if let Some(c) = cache.as_deref_mut() {
         let e = c.get(addr / word);

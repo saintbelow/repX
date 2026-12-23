@@ -13,6 +13,7 @@
 //     0x1000 5 MOV EAX,0x1
 //       (register,0x0,8) = COPY (const,0x1,8)
 // "bad", "unimpl" and "error" lines stand for bytes Ghidra can't translate.
+// Output is flushed after every instruction.
 #include "libdecomp.hh"
 #include "sleigh_arch.hh"
 #include <cstdlib>
@@ -129,6 +130,10 @@ int main(int argc, char **argv) {
       len = align;
       cout << "0x" << hex << at << ' ' << dec << len << " error\n";
     }
+    // Each instruction out at once: if Ghidra crashes on the next one,
+    // what came before is kept (tools/make_pcode_fixtures.py drops the
+    // bytes that crash it and runs again).
+    cout.flush();
     at += (len + ws - 1) / ws;
   }
   return 0;
