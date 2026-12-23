@@ -949,3 +949,39 @@ pub fn run_sigmake(args: &Args) -> ExitCode {
     );
     ExitCode::SUCCESS
 }
+
+/// `repx constants FILE`: the magic numbers of hashes, checksums, ciphers and
+/// random number generators that code uses, and their tables in data.
+pub fn run_constants(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let (uses, tables) = (repx_core::consts::find(&a), repx_core::consts::tables(&a));
+    if uses.is_empty() && tables.is_empty() {
+        println!("no known constants");
+        return ExitCode::SUCCESS;
+    }
+    for (at, v, what) in uses {
+        let f = a
+            .function_at(at)
+            .map_or_else(String::new, |f| format!("  in {}", f.name));
+        println!("0x{at:x}  0x{v:x}  {}{f}", design::paint_err("info", what));
+    }
+    for (at, what) in tables {
+        let readers: Vec<String> = a
+            .xrefs_to(at)
+            .iter()
+            .filter_map(|x| a.function_at(x.from).map(|f| f.name.clone()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let by = if readers.is_empty() {
+            String::new()
+        } else {
+            format!("  read by {}", readers.join(", "))
+        };
+        println!("0x{at:x}  {}{by}", design::paint_err("info", what));
+    }
+    ExitCode::SUCCESS
+}

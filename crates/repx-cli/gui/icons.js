@@ -464,6 +464,10 @@ export const ICONS = {
 "M4 20h16M6 16h12M8 12h8M10 8h4",
 "M4 16h16v4H4z"
 ],
+"key": [
+"M8 9.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM8 12.8v2.4M11.2 11.3 20 3.5M16.2 7.9l2.6 2.6M18.7 5.6l2 2",
+"M8 9.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"
+],
 "exception": [
 "M12 3 2 20h20zM12 10v4M12 17h.01",
 "M12 3 2 20h20z"
@@ -942,6 +946,10 @@ export const PIXELS = {
 "heap": [
 "M6 5h4v1h-4zM5 7h6v1h-6zM5 8h6v1h-6zM3 10h10v1h-10zM2 13h12v1h-12z",
 "M3 11h10v1h-10zM3 12h10v1h-10z"
+],
+"key": [
+"M12 2h2v1h-2zM11 3h2v1h-2zM10 4h4v1h-4zM9 5h3v1h-3zM13 5h1v1h-1zM3 6h7v1h-7zM11 6h2v1h-2zM2 7h2v1h-2zM6 7h3v1h-3zM12 7h1v1h-1zM2 8h1v1h-1zM5 8h1v1h-1zM7 8h2v1h-2zM2 9h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM2 10h1v1h-1zM5 10h1v1h-1zM7 10h2v1h-2zM2 11h3v1h-3zM6 11h2v1h-2zM3 12h4v1h-4z",
+"M4 7h2v1h-2zM3 8h2v1h-2zM6 8h1v1h-1zM3 9h2v1h-2zM6 9h2v1h-2zM3 10h2v1h-2zM6 10h1v1h-1zM5 11h1v1h-1z"
 ],
 "exception": [
 "M8 1h1v1h-1zM7 2h2v1h-2zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM5 5h2v1h-2zM9 5h2v1h-2zM5 6h1v1h-1zM7 6h2v1h-2zM10 6h1v1h-1zM4 7h2v1h-2zM7 7h2v1h-2zM10 7h2v1h-2zM3 8h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM3 9h1v1h-1zM7 9h2v1h-2zM12 9h1v1h-1zM2 10h2v1h-2zM12 10h2v1h-2zM2 11h1v1h-1zM7 11h2v1h-2zM13 11h1v1h-1zM1 12h2v1h-2zM13 12h2v1h-2zM0 13h16v1h-16z",

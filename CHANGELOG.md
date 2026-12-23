@@ -57,6 +57,17 @@
     linker fills in, and `--sig`, File ▸ Load a signature file and View ▸ Panels
     ▸ Signatures name them in a stripped program linked with it — every one of
     libsig's ten, and nothing in unrelated programs.
+  - Calling conventions of 32-bit x86 functions, from their code: cdecl,
+    stdcall, fastcall and thiscall, by what each function pops and which of
+    ECX and EDX it reads first. Every function of conv_x86.obj agrees with the
+    convention its decorated name says. Details shows it.
+  - Known constants, as IDA's FindCrypt: the magic numbers of hashes,
+    checksums, ciphers and random number generators where code uses them
+    (AArch64's mov/movk pieces put back together), and their tables in data
+    with the code that reads them. `repx constants` and View ▸ Panels ▸
+    Constants.
+  - repX no longer finds a Base64 alphabet in its own release build: the
+    script console's Base64 digits are worked out, not kept as a table.
   - Control flow, checked on one C file built for x86-64, x86 and AArch64 with
     clang and for Windows with clang-cl: switch tables of each compiler and CPU,
     functions that never return found through tail jumps and import stubs, tail

@@ -30,7 +30,9 @@
 pub mod analysis;
 pub mod arch;
 pub mod compress;
+pub mod consts;
 pub mod container;
+pub mod conv;
 pub mod decompile;
 pub mod demangle;
 pub mod diff;

@@ -181,4 +181,50 @@ mod tests {
             .to_string();
         assert_eq!(first, "int packet_ok(struct packet *pkt, int max)");
     }
+
+    #[test]
+    fn functions_say_their_calling_convention() {
+        const OBJ86: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/conv_x86.obj");
+        let mut w = Workbench::open("conv_x86.obj", OBJ86, None).unwrap();
+        let conv = |w: &mut Workbench, n: &str| {
+            let at = call(w, &format!(r#"{{"do":"locate","q":"{n}"}}"#));
+            let a = at.get("addr").and_then(Json::as_str).unwrap().to_string();
+            call(w, &format!(r#"{{"do":"function","addr":"{a}"}}"#))
+                .get("conv")
+                .and_then(Json::as_str)
+                .map(str::to_string)
+        };
+        assert_eq!(
+            conv(&mut w, "s_three@12").as_deref(),
+            Some("__stdcall: 3 on the stack, popped by the function")
+        );
+        assert_eq!(
+            conv(&mut w, "@f_four@16").as_deref(),
+            Some("__fastcall: ecx and edx in registers, 2 on the stack")
+        );
+        assert_eq!(conv(&mut w, "c_add").as_deref(), Some("__cdecl"));
+    }
+
+    #[test]
+    fn constants_say_what_code_computes() {
+        const MIND: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/mind_a64.o");
+        let mut w = Workbench::open("mind_a64.o", MIND, None).unwrap();
+        let r = call(&mut w, r#"{"do":"constants"}"#);
+        let uses = r.get("uses").and_then(Json::as_array).unwrap();
+        assert!(
+            uses.iter().any(|u| u.get("what").and_then(Json::as_str)
+                == Some("FNV-1a 64-bit offset basis")
+                && u.get("name").and_then(Json::as_str) == Some("hash_name")),
+            "{r}"
+        );
+        let tables = r.get("tables").and_then(Json::as_array).unwrap();
+        let crc = tables
+            .iter()
+            .find(|t| t.get("what").and_then(Json::as_str) == Some("CRC-32 table"))
+            .unwrap_or_else(|| panic!("{r}"));
+        assert!(
+            crc.get("readers").unwrap().to_string().contains("checksum"),
+            "{r}"
+        );
+    }
 }

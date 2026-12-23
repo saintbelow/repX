@@ -338,7 +338,11 @@ analysis | Demanglers never panic or run away on hostile names | test:hostile_na
 analysis | Names shown short, in full, or as the file spells them | test:names_show_short_full_or_as_the_file_spells_them | IDA Options ▸ Demangled names
 analysis | A mangled name still finds its function | test:a_mangled_name_finds_its_function | IDA Jump to name
 analysis | Delphi metadata | phase 4 | IDR
-analysis | Calling convention detection | phase 4 |
+analysis | Calling conventions of 32-bit x86 from the code: cdecl, stdcall, fastcall, thiscall | test:conventions_agree_with_their_decorated_names | IDA calling conventions; Ghidra Decompiler Parameter ID
+analysis | Stack arguments counted from what a function pops | test:conventions_agree_with_their_decorated_names |
+analysis | Register arguments: ECX and EDX read before they're written | test:conventions_agree_with_their_decorated_names |
+analysis | A function's convention in the workbench | test:functions_say_their_calling_convention |
+windows | Details: a function's calling convention | gui:conventions | IDA function prototype
 analysis | Stack frame analysis | test:stack_frames_and_the_stack_pointer | IDA stack view
 analysis | Functions that never return found from what they call, through tail jumps too | test:never_returning_functions_and_their_callers | IDA no-return analysis
 analysis | Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64 | test:jump_tables_of_every_compiler_and_cpu | IDA switch analysis
@@ -347,7 +351,13 @@ analysis | Switch tables on AArch64: offsets from an anchor | test:jump_tables_o
 analysis | Tail calls are calls, not jumps into another function | test:tail_calls_are_calls_not_jumps | IDA tail calls
 analysis | PLT stubs named after their imports, on x86-64 and AArch64 | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt | IDA thunks
 analysis | Import stubs that never return, as abort's and exit's | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt |
-analysis | Constants and magic numbers | phase 4 |
+analysis | Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | test:hash_and_checksum_constants_are_found_in_code | IDA FindCrypt; Ghidra FindCrypt
+analysis | AArch64 constants built 16 bits at a time (mov, movk) put back together | test:constants_built_in_pieces_and_tables_on_both_cpus |
+analysis | Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | test:constants_built_in_pieces_and_tables_on_both_cpus | IDA FindCrypt
+analysis | Known constants stay quiet in ordinary code | test:ordinary_code_has_none |
+analysis | Constants in the workbench, with the function each is in | test:constants_say_what_code_computes |
+interop | `repx constants`: what each constant belongs to, and where | test:constants_names_hashes_and_their_tables |
+windows | Constants: what code computes, with its tables and their readers | gui:constants | IDA FindCrypt
 analysis | Functions found from tables of pointers in data | test:functions_only_a_table_in_data_reaches | IDA Create functions from pointers
 analysis | Lazy-binding GOT entries aren't taken for tables of functions | test:functions_only_a_table_in_data_reaches |
 analysis | Firmware base address discovery | phase 6 |

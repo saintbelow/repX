@@ -1847,6 +1847,22 @@ scenario("signatures", async (p) => {
   await p.wait("document.getElementById('name').textContent === 'sig_crc32'");
 });
 
+scenario("conventions", async (p) => {
+  await dropFixture(p, "conv_x86.obj", "conv_x86.obj");
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 's_add@8' })")).addr;
+  await p.js(`window.repxGo(${JSON.stringify(at)})`);
+  await p.wait("(document.getElementById('about')?.innerText || '').includes('__stdcall')");
+});
+
+scenario("constants", async (p) => {
+  await dropFixture(p, "mind_a64.o", "mind_a64.o");
+  await p.command("p.consts");
+  await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('FNV-1a 64-bit offset basis')");
+  await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('CRC-32 table')");
+  await p.js("[...document.querySelectorAll('#pane-consts [data-go]')].find((b) => b.textContent === 'checksum').click()");
+  await p.wait("document.getElementById('name').textContent === 'checksum'");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

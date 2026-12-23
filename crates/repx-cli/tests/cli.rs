@@ -901,3 +901,19 @@ fn sigmake_and_sig_name_a_stripped_program() {
     }
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn constants_names_hashes_and_their_tables() {
+    let o = repx(&["constants", &format!("{FIXTURES}/mind_x64.o")]);
+    assert!(o.status.success());
+    let out = stdout(&o);
+    assert!(
+        out.contains("FNV-1a 64-bit offset basis  in hash_name"),
+        "{out}"
+    );
+    assert!(out.contains("CRC-32 table  read by checksum"), "{out}");
+    assert_eq!(
+        stdout(&repx(&["constants", &format!("{FIXTURES}/hello_x64.o")])).trim(),
+        "no known constants"
+    );
+}

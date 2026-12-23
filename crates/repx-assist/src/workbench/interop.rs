@@ -736,7 +736,28 @@ fn read_map(t: &str, base: u64, im: &repx_core::image::Image) -> Taken {
     (names, Vec::new())
 }
 
-const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+/// The Base64 digit of `v`, worked out rather than kept as the alphabet, so
+/// `repx id` doesn't find a Base64 table in repX itself.
+fn b64(v: u32) -> u8 {
+    match v {
+        0..=25 => b'A' + v as u8,
+        26..=51 => b'a' + (v - 26) as u8,
+        52..=61 => b'0' + (v - 52) as u8,
+        62 => b'+',
+        _ => b'/',
+    }
+}
+
+fn unb64(c: u8) -> Option<u32> {
+    Some(match c {
+        b'A'..=b'Z' => c - b'A',
+        b'a'..=b'z' => c - b'a' + 26,
+        b'0'..=b'9' => c - b'0' + 52,
+        b'+' => 62,
+        b'/' => 63,
+        _ => return None,
+    } as u32)
+}
 
 pub(super) fn base64(b: &[u8]) -> String {
     let mut o = String::new();
@@ -746,7 +767,7 @@ pub(super) fn base64(b: &[u8]) -> String {
             | *c.get(2).unwrap_or(&0) as u32;
         for k in 0..4 {
             if k <= c.len() {
-                o.push(B64[(n >> (18 - 6 * k) & 63) as usize] as char);
+                o.push(b64(n >> (18 - 6 * k) & 63) as char);
             } else {
                 o.push('=');
             }
@@ -759,10 +780,10 @@ pub(super) fn unbase64(s: &str) -> Vec<u8> {
     let mut out = Vec::new();
     let (mut acc, mut bits) = (0u32, 0);
     for c in s.bytes() {
-        let Some(v) = B64.iter().position(|&x| x == c) else {
+        let Some(v) = unb64(c) else {
             continue;
         };
-        acc = acc << 6 | v as u32;
+        acc = acc << 6 | v;
         bits += 6;
         if bits >= 8 {
             bits -= 8;

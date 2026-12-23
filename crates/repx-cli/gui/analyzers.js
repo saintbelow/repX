@@ -79,6 +79,26 @@ export class Analyzers {
     box.replaceChildren(this.head("exception", `Exceptions · ${r.rows.length}`), el("div", "actions", input), r.rows.length ? el("ul", "cls-list", ...r.rows.map(card)) : el("p", "dim", none));
   }
 
+  // ---- constants: hashes, checksums, ciphers and random numbers, as
+  // IDA's FindCrypt ----
+  async constants() {
+    const box = this.ui.pane("consts");
+    const r = await this.ui.ask({ do: "constants" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
+    const use = (u) => el("li", "cls-card const-card",
+      el("div", "cls-name", icon("key"), el("b", "", clean(u.what))),
+      el("div", "cls-bases", el("code", "mono", u.value), el("span", "dim", " at "), this.ui.jump(u.addr, u.addr.slice(2)),
+        u.name ? el("span", "", el("span", "dim", " in "), this.ui.jump(u.function, clean(u.name))) : null));
+    const table = (t) => el("li", "cls-card const-card",
+      el("div", "cls-name", icon("hash"), el("b", "", clean(t.what))),
+      el("div", "cls-bases", el("span", "dim", "at "), this.ui.jump(t.addr, t.addr.slice(2)),
+        ...(t.readers.length ? [el("span", "dim", " · read by "), ...t.readers.flatMap((f, i) => [i ? ", " : null, this.ui.jump(f.addr, clean(f.name))])] : [])));
+    const n = r.uses.length + r.tables.length;
+    box.replaceChildren(this.head("key", `Constants · ${n}`),
+      el("p", "dim", "The magic numbers of hashes, checksums, ciphers and random number generators where code uses them, and their tables in data."),
+      n ? el("ul", "cls-list", ...r.tables.map(table), ...r.uses.map(use)) : el("p", "dim", "No known constants."));
+  }
+
   // ---- the script console: JavaScript with a repx object, as IDA's
   // Script command and Ghidra's console ----
 

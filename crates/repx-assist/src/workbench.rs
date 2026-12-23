@@ -262,6 +262,7 @@ impl Workbench {
             "names" => self.names_style(r),
             "classes" => self.classes(r),
             "exceptions" => self.exceptions(r),
+            "constants" => self.constants(),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -693,10 +694,26 @@ impl Workbench {
             .iter()
             .filter_map(|r| Some((self.a.name_of(r.to)?.to_string(), hex(r.to))))
             .collect();
+        // The calling convention, where the code says (32-bit x86).
+        let conv = repx_core::conv::detect(&self.a, f).map_or(Json::Null, |c| {
+            let mut t = c.name.to_string();
+            match (c.regs.is_empty(), c.stack) {
+                (false, Some(n)) => t.push_str(&format!(
+                    ": {} in registers, {n} on the stack",
+                    c.regs.join(" and ")
+                )),
+                (true, Some(n)) => {
+                    t.push_str(&format!(": {n} on the stack, popped by the function"))
+                }
+                _ => {}
+            }
+            Json::str(t)
+        });
         let mut j = obj(vec![
             ("addr", hex(f.addr)),
             ("name", Json::str(f.name.clone())),
             ("named", Json::Bool(f.named)),
+            ("conv", conv),
             ("size", Json::U64(f.size())),
             ("complexity", Json::U64(f.complexity().max(0) as u64)),
             ("refs", num(self.a.xrefs_to(f.addr).len())),
@@ -1060,6 +1077,48 @@ impl Workbench {
         Ok(obj(vec![
             ("total", num(self.a.classes.len())),
             ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"constants"}`: the magic numbers of hashes, checksums,
+    /// ciphers and random number generators where code uses them, and their
+    /// tables in data, as IDA's FindCrypt.
+    fn constants(&self) -> Reply {
+        let uses: Vec<Json> = repx_core::consts::find(&self.a)
+            .into_iter()
+            .map(|(at, v, what)| {
+                let f = self.a.function_at(at).map(|f| f.addr);
+                obj(vec![
+                    ("addr", hex(at)),
+                    ("value", hex(v)),
+                    ("what", Json::str(what)),
+                    ("function", f.map_or(Json::Null, hex)),
+                    ("name", f.map_or(Json::Null, |f| Json::str(self.name(f)))),
+                ])
+            })
+            .collect();
+        let tables: Vec<Json> = repx_core::consts::tables(&self.a)
+            .into_iter()
+            .map(|(at, what)| {
+                let readers: Vec<Json> = self
+                    .a
+                    .xrefs_to(at)
+                    .iter()
+                    .filter_map(|x| self.a.function_at(x.from).map(|f| f.addr))
+                    .collect::<std::collections::BTreeSet<u64>>()
+                    .into_iter()
+                    .map(|f| obj(vec![("addr", hex(f)), ("name", Json::str(self.name(f)))]))
+                    .collect();
+                obj(vec![
+                    ("addr", hex(at)),
+                    ("what", Json::str(what)),
+                    ("readers", Json::Array(readers)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("uses", Json::Array(uses)),
+            ("tables", Json::Array(tables)),
         ]))
     }
 

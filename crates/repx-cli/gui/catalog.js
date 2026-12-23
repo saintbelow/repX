@@ -1407,6 +1407,14 @@ export const COMMANDS = [
 "m": "x64dbg Log"
 },
 {
+"id": "p.consts",
+"name": "Constants",
+"menu": "View/Panels",
+"icon": "key",
+"on": true,
+"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
+},
+{
 "id": "p.exceptions",
 "name": "Exceptions",
 "menu": "View/Panels",
@@ -5308,9 +5316,33 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Calling convention detection",
-"phase": 4,
+"name": "Calling conventions of 32-bit x86 from the code: cdecl, stdcall, fastcall, thiscall",
+"test": "conventions_agree_with_their_decorated_names",
+"m": "IDA calling conventions; Ghidra Decompiler Parameter ID"
+},
+{
+"area": "analysis",
+"name": "Stack arguments counted from what a function pops",
+"test": "conventions_agree_with_their_decorated_names",
 "m": ""
+},
+{
+"area": "analysis",
+"name": "Register arguments: ECX and EDX read before they're written",
+"test": "conventions_agree_with_their_decorated_names",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "A function's convention in the workbench",
+"test": "functions_say_their_calling_convention",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Details: a function's calling convention",
+"test": "gui:conventions",
+"m": "IDA function prototype"
 },
 {
 "area": "analysis",
@@ -5362,9 +5394,45 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Constants and magic numbers",
-"phase": 4,
+"name": "Known constants: hash, checksum, cipher and random-number magic numbers where code uses them",
+"test": "hash_and_checksum_constants_are_found_in_code",
+"m": "IDA FindCrypt; Ghidra FindCrypt"
+},
+{
+"area": "analysis",
+"name": "AArch64 constants built 16 bits at a time (mov, movk) put back together",
+"test": "constants_built_in_pieces_and_tables_on_both_cpus",
 "m": ""
+},
+{
+"area": "analysis",
+"name": "Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them",
+"test": "constants_built_in_pieces_and_tables_on_both_cpus",
+"m": "IDA FindCrypt"
+},
+{
+"area": "analysis",
+"name": "Known constants stay quiet in ordinary code",
+"test": "ordinary_code_has_none",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Constants in the workbench, with the function each is in",
+"test": "constants_say_what_code_computes",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx constants`: what each constant belongs to, and where",
+"test": "constants_names_hashes_and_their_tables",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Constants: what code computes, with its tables and their readers",
+"test": "gui:constants",
+"m": "IDA FindCrypt"
 },
 {
 "area": "analysis",
@@ -8059,6 +8127,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Log",
 "test": "gui:debug.state",
 "m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Constants",
+"test": "gui:constants",
+"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
 },
 {
 "area": "commands",

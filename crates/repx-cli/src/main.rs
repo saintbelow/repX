@@ -111,6 +111,7 @@ fn main() -> ExitCode {
         "demangle" => native_cmd::run_demangle(&args),
         "classes" => with_file(&args, 1, native_cmd::run_classes),
         "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
+        "constants" => with_file(&args, 1, native_cmd::run_constants),
         "pipe" => with_file(&args, 1, pipe::run),
         "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
         "pdb" => with_file(&args, 1, native_cmd::run_pdb),
@@ -1468,6 +1469,8 @@ READ CODE
   cpus [filter]           the CPUs repX decodes, with their --arch names
   classes <file> [filter] C++ classes from RTTI: bases, offsets and vtables
   exceptions <file>       C++ try blocks: the code covered and what each catches
+  constants <file>        constants of hashes, checksums, ciphers and random numbers
+                          in code, and their tables in data
   dwarf <file> [--c]      debug information: units, functions with prototypes and
                           source lines, globals; --c prints its types as C
   pdb <program> <pdb> [--c]   the same from a Windows program's PDB
