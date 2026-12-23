@@ -1122,6 +1122,16 @@ export const COMMANDS = [
 "m": "x64dbg CPU view"
 },
 {
+"id": "overview",
+"name": "Overview board",
+"menu": "View",
+"icon": "map",
+"k": "0",
+"on": true,
+"tb": "view",
+"m": "IDA Overview navigator; Ghidra Program summary"
+},
+{
 "id": "p.lists",
 "name": "Lists",
 "menu": "View/Panels",
@@ -6996,6 +7006,132 @@ export const FEATURES = [
 },
 {
 "area": "ui",
+"name": "Ops theme, the default: graphite surfaces, hairline rules, squared corners, tabular figures",
+"test": "gui:ops.contrast",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Ops palettes: Console, High contrast and Day shift",
+"test": "gui:ops.contrast",
+"m": ""
+},
+{
+"area": "ui",
+"name": "The system's request for more contrast picks the high-contrast palette",
+"test": "gui:ops.contrast",
+"m": "Windows high contrast; macOS Increase contrast"
+},
+{
+"area": "ui",
+"name": "Status band: file, format, architecture, size, SHA-256, analysis state and session clock",
+"test": "gui:ops.status",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Analysis state as it happens: reading, surveying with progress, complete",
+"test": "gui:ops.status",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Telemetry bar: functions, cross-references, coverage, warnings and the debugger's state",
+"test": "gui:ops.telemetry",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Readings count up to a new value",
+"test": "gui:ops.telemetry",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Toolbars show only the groups that apply to the view",
+"test": "gui:ops.toolbars",
+"m": "IDA toolbars per desktop"
+},
+{
+"area": "ui",
+"name": "Every group of tools labelled",
+"test": "gui:ops.toolbars",
+"m": ""
+},
+{
+"area": "ui",
+"name": "A tool that can't be used says why, on hover and to screen readers",
+"test": "gui:ops.toolbars",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Panel headers carry short IDs",
+"test": "gui:ops.board",
+"m": ""
+},
+{
+"area": "ui",
+"name": "A pane with nothing to show says what it will show, how to fill it, and recent places",
+"test": "gui:ops.idle",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Overview board: the whole file on one screen when it opens",
+"test": "gui:ops.board",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Overview: entropy across the file, with section boundaries",
+"test": "gui:ops.board",
+"m": "Ghidra entropy overview"
+},
+{
+"area": "windows",
+"name": "Overview: section map, each section's make-up and how much is in functions",
+"test": "gui:ops.board",
+"m": "IDA navigation band"
+},
+{
+"area": "windows",
+"name": "Overview: imports by capability",
+"test": "gui:ops.board",
+"m": "capa"
+},
+{
+"area": "windows",
+"name": "Overview: findings by severity",
+"test": "gui:ops.board",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Overview: hidden strings and API hashes",
+"test": "gui:ops.board",
+"m": "FLARE FLOSS"
+},
+{
+"area": "windows",
+"name": "Overview: constants, exceptions and signatures matched",
+"test": "gui:ops.board",
+"m": "IDA FindCrypt; IDA FLIRT"
+},
+{
+"area": "windows",
+"name": "Overview: largest functions",
+"test": "gui:ops.board",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Every overview card opens its detail window",
+"test": "gui:ops.board",
+"m": ""
+},
+{
+"area": "ui",
 "name": "Two listings of one file side by side",
 "test": "gui:jumps",
 "m": "IDA new IDA View"
@@ -8427,6 +8563,12 @@ export const FEATURES = [
 "name": "View ▸ Debug",
 "test": "gui:desktops",
 "m": "x64dbg CPU view"
+},
+{
+"area": "commands",
+"name": "View ▸ Overview board",
+"test": "gui:ops.board",
+"m": "IDA Overview navigator; Ghidra Program summary"
 },
 {
 "area": "commands",
