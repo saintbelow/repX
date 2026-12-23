@@ -496,9 +496,13 @@ impl<'a> Parse<'a> {
         };
         // A value this constructor exports as a memory address.
         let exported_ptr = matches!(
-            ct.sem.as_ref().and_then(|s| s.export.as_ref()),
-            Some(Export::Ptr { space, ptr: Ex::Op(j), .. })
-                if *j == i && self.sla.spaces.get(*space as usize).is_some_and(|s| s.kind == SpaceKind::Ram)
+            ct.tpl.as_ref().and_then(|t| t.result.as_ref()),
+            Some(HandleTpl {
+                space: ConstTpl::SpaceId(space),
+                ptrspace: ConstTpl::Handle(..),
+                ptroffset: ConstTpl::Handle(j, Sel::Offset, _),
+                ..
+            }) if *j as u8 == i && self.sla.spaces.get(*space as usize).is_some_and(|s| s.kind == SpaceKind::Ram)
         );
         match op.def {
             OpDef::Sub(_) => self.print_node(st.child, out, 0, None, op.code),
@@ -577,84 +581,82 @@ impl<'a> Parse<'a> {
 
     fn flow(&self) -> (u32, Vec<u64>, u8) {
         let mut f = FlowState::default();
-        if let Some(sem) = self.sla.ctors[self.nodes[0].ctor as usize].sem.as_ref() {
-            self.walk(0, &sem.body, None, &mut f, 0);
+        if let Some(t) = self.sla.ctors[self.nodes[0].ctor as usize].tpl.as_ref() {
+            self.walk(0, &t.ops, &mut f, 0);
         }
         (f.flags, f.targets, f.delay)
     }
 
-    fn walk(&self, node: u32, body: &[Stmt], args: Option<&[Ex]>, f: &mut FlowState, depth: u32) {
+    /// Ghidra's flow summary over the constructors' p-code templates.
+    fn walk(&self, node: u32, ops: &[OpTpl], f: &mut FlowState, depth: u32) {
         if depth > 16 {
             return;
         }
         let n = &self.nodes[node as usize];
-        for st in body {
-            let rec = |f: &mut FlowState, flags: u32| {
-                f.flags &= !(NO_FALLTHRU | CROSSBUILD | LABEL);
-                f.flags |= flags;
-            };
-            match st {
-                Stmt::Build(i) => {
-                    if let Some(s) = n.ops.get(*i as usize).filter(|s| s.child != NONE) {
+        let rec = |f: &mut FlowState, flags: u32| {
+            f.flags &= !(NO_FALLTHRU | CROSSBUILD | LABEL);
+            f.flags |= flags;
+        };
+        for o in ops {
+            match o.code {
+                opc::BUILD => {
+                    let i = o.ins.first().map_or(u64::MAX, |v| v.offset.real());
+                    if let Some(s) = n.ops.get(i as usize).filter(|s| s.child != NONE) {
                         let c = &self.sla.ctors[self.nodes[s.child as usize].ctor as usize];
-                        if let Some(sem) = &c.sem {
-                            self.walk(s.child, &sem.body, None, f, depth + 1);
+                        if let Some(t) = &c.tpl {
+                            self.walk(s.child, &t.ops, f, depth + 1);
                         }
                     }
                 }
-                Stmt::Macro(m, a) => {
-                    if let Some(mm) = self.sla.macros.get(*m as usize) {
-                        self.walk(node, &mm.body, Some(a), f, depth + 1);
-                    }
-                }
-                Stmt::Goto(d) => {
-                    let flags = match d {
-                        Dest::Next => BRANCH_TO_END,
-                        Dest::Start | Dest::Label(_) => NO_FALLTHRU,
+                opc::BRANCH | opc::CBRANCH => {
+                    let Some(d) = o.ins.first() else { continue };
+                    let cond = o.code == opc::CBRANCH;
+                    let flags = match d.offset {
+                        ConstTpl::Next => BRANCH_TO_END,
+                        ConstTpl::Start | ConstTpl::Relative(_) if cond => 0,
+                        ConstTpl::Start | ConstTpl::Relative(_) => NO_FALLTHRU,
+                        _ if cond => JUMPOUT,
                         _ => JUMPOUT | NO_FALLTHRU,
                     };
                     rec(f, flags);
                     if flags & JUMPOUT != 0 {
-                        f.add(self.dest(node, d, args));
+                        f.add(self.dest(node, d));
                     }
                 }
-                Stmt::If(_, d) => {
-                    let flags = match d {
-                        Dest::Next => BRANCH_TO_END,
-                        Dest::Start | Dest::Label(_) => 0,
-                        _ => JUMPOUT,
-                    };
-                    rec(f, flags);
-                    if flags & JUMPOUT != 0 {
-                        f.add(self.dest(node, d, args));
-                    }
-                }
-                Stmt::Call(d) => {
+                opc::CALL => {
                     rec(f, CALL);
-                    f.add(self.dest(node, d, args));
+                    if let Some(d) = o.ins.first() {
+                        f.add(self.dest(node, d));
+                    }
                 }
-                Stmt::GotoInd(_) => rec(f, BRANCH_INDIRECT | NO_FALLTHRU),
-                Stmt::CallInd(_) => rec(f, CALL_INDIRECT),
-                Stmt::Return(_) => rec(f, RETURN | NO_FALLTHRU),
-                Stmt::Label(_) => rec(f, LABEL),
-                Stmt::CrossBuild(..) => rec(f, CROSSBUILD),
-                Stmt::Delay(d) => f.delay = f.delay.max(*d),
+                opc::BRANCHIND => rec(f, BRANCH_INDIRECT | NO_FALLTHRU),
+                opc::CALLIND => rec(f, CALL_INDIRECT),
+                opc::RETURN => rec(f, RETURN | NO_FALLTHRU),
+                opc::LABELBUILD => rec(f, LABEL),
+                opc::CROSSBUILD => rec(f, CROSSBUILD),
+                opc::DELAY_SLOT => {
+                    let d = o.ins.first().map_or(0, |v| v.offset.real()).min(255) as u8;
+                    f.delay = f.delay.max(d);
+                }
                 _ => {}
             }
         }
     }
 
     /// The byte address a branch destination resolves to, if constant.
-    fn dest(&self, node: u32, d: &Dest, args: Option<&[Ex]>) -> Option<u64> {
-        match d {
-            Dest::Const(v) => Some((v & self.amask).wrapping_mul(self.word)),
-            Dest::ConstIn(v, s) => Some(v.wrapping_mul(self.sla.space_wordsize(*s))),
-            Dest::Op(i) => self.handle(node, *i, 0),
-            Dest::Param(p) => match args?.get(*p as usize)? {
-                Ex::Op(i) => self.handle(node, *i, 0),
-                Ex::Int(v, _) => Some(v.wrapping_mul(self.word)),
-                _ => None,
-            },
+    fn dest(&self, node: u32, d: &VnTpl) -> Option<u64> {
+        match (d.space, d.offset) {
+            (ConstTpl::CurSpace, ConstTpl::Real(v)) => {
+                Some((v & self.amask).wrapping_mul(self.word))
+            }
+            (ConstTpl::SpaceId(s), ConstTpl::Real(v)) => {
+                if self.sla.spaces.get(s as usize)?.kind == SpaceKind::Const {
+                    Some(v.wrapping_mul(self.word))
+                } else {
+                    Some(v.wrapping_mul(self.sla.space_wordsize(s)))
+                }
+            }
+            (_, ConstTpl::Handle(i, _, _)) => self.handle(node, i as u8, 0),
             _ => None,
         }
     }
@@ -677,21 +679,37 @@ impl<'a> Parse<'a> {
             OpDef::End => Some(self.addr + self.len as u64),
             OpDef::Sub(_) => {
                 let c = &self.sla.ctors[self.nodes[st.child as usize].ctor as usize];
-                match c.sem.as_ref()?.export.as_ref()? {
-                    Export::Ptr { space, ptr, .. } => {
-                        let s = self.sla.spaces.get(*space as usize)?;
-                        if s.kind != SpaceKind::Ram {
-                            return None;
-                        }
-                        let v = self.constant(st.child, ptr, depth + 1)?;
-                        let m = match s.size {
-                            0 | 8.. => u64::MAX,
-                            n => (1u64 << (8 * n as u32)) - 1,
-                        };
-                        Some((v & m).wrapping_mul(s.wordsize.max(1) as u64))
+                let r = c.tpl.as_ref()?.result.as_ref()?;
+                if !matches!(r.ptrspace, ConstTpl::Real(_)) {
+                    // `export *[space] ptr`
+                    let ConstTpl::SpaceId(sp) = r.space else {
+                        return None;
+                    };
+                    let s = self.sla.spaces.get(sp as usize)?;
+                    if s.kind != SpaceKind::Ram {
+                        return None;
                     }
-                    Export::Value(Ex::Op(j)) => self.handle(st.child, *j, depth + 1),
-                    Export::Value(Ex::Int(v, _)) => Some(v.wrapping_mul(self.word)),
+                    let ptr = VnTpl {
+                        space: r.ptrspace,
+                        offset: r.ptroffset,
+                        size: r.ptrsize,
+                    };
+                    let v = self.constant(st.child, &ptr, depth + 1)?;
+                    let m = match s.size {
+                        0 | 8.. => u64::MAX,
+                        n => (1u64 << (8 * n as u32)) - 1,
+                    };
+                    return Some((v & m).wrapping_mul(s.wordsize.max(1) as u64));
+                }
+                match (r.space, r.ptroffset) {
+                    (_, ConstTpl::Handle(j, Sel::Offset, _)) => {
+                        self.handle(st.child, j as u8, depth + 1)
+                    }
+                    (ConstTpl::SpaceId(sp), ConstTpl::Real(v))
+                        if self.sla.spaces.get(sp as usize)?.kind == SpaceKind::Const =>
+                    {
+                        Some(v.wrapping_mul(self.word))
+                    }
                     _ => None,
                 }
             }
@@ -700,24 +718,35 @@ impl<'a> Parse<'a> {
     }
 
     /// A p-code value that is constant for this instruction.
-    fn constant(&self, node: u32, e: &Ex, depth: u32) -> Option<u64> {
+    fn constant(&self, node: u32, e: &VnTpl, depth: u32) -> Option<u64> {
         let n = &self.nodes[node as usize];
         let ct = &self.sla.ctors[n.ctor as usize];
-        match e {
-            Ex::Int(v, _) => Some(*v),
-            Ex::Start => Some(self.unit()),
-            Ex::Next => Some(self.next_unit()),
-            Ex::Op(i) => {
-                let op = ct.ops.get(*i as usize)?;
-                let st = n.ops.get(*i as usize)?;
+        match e.offset {
+            ConstTpl::Real(v) => {
+                let ConstTpl::SpaceId(sp) = e.space else {
+                    return None;
+                };
+                (self.sla.spaces.get(sp as usize)?.kind == SpaceKind::Const).then_some(v)
+            }
+            ConstTpl::Start => Some(self.unit()),
+            ConstTpl::Next => Some(self.next_unit()),
+            ConstTpl::Handle(i, Sel::Offset, _) => {
+                let op = ct.ops.get(i as usize)?;
+                let st = n.ops.get(i as usize)?;
                 match op.def {
                     OpDef::Expr(x) => Some(self.eval(x, node, st.off, false)? as u64),
                     OpDef::Sub(_) if depth < 16 => {
                         let c = &self.sla.ctors[self.nodes[st.child as usize].ctor as usize];
-                        match c.sem.as_ref()?.export.as_ref()? {
-                            Export::Value(x) => self.constant(st.child, x, depth + 1),
-                            _ => None,
+                        let r = c.tpl.as_ref()?.result.as_ref()?;
+                        if !matches!(r.ptrspace, ConstTpl::Real(_)) {
+                            return None;
                         }
+                        let v = VnTpl {
+                            space: r.space,
+                            offset: r.ptroffset,
+                            size: r.size,
+                        };
+                        self.constant(st.child, &v, depth + 1)
                     }
                     _ => None,
                 }

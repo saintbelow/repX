@@ -487,7 +487,8 @@ impl Compiler {
             first_ws: -1,
             eq: None,
             context: Vec::new(),
-            sem: None,
+            tpl: None,
+            named: Vec::new(),
             file,
             line,
             pat: None,
@@ -556,12 +557,20 @@ impl Compiler {
         if self.eat_ch('[') {
             self.actions(&mut c, &mut context)?;
         }
-        // Semantics.
+        // Semantics, finished as Ghidra's `buildConstructor` does: the main
+        // section, then the named ones in the order of their ids.
         if self.is_id("unimpl") {
             self.pos += 1;
         } else {
             self.want_ch('{')?;
-            c.sem = Some(self.semantics(&mut c)?);
+            let (mut main, mut named) = self.semantics(&mut c)?;
+            self.finalize_section(&c, &mut main, true)?;
+            named.sort_by_key(|n| n.0);
+            for (_, t) in named.iter_mut() {
+                self.finalize_section(&c, t, false)?;
+            }
+            c.tpl = Some(main);
+            c.named = named;
         }
         // Surrounding with blocks: their patterns go in front, outermost
         // innermost-last, as Ghidra prepends them.
@@ -942,17 +951,14 @@ impl Compiler {
         let id = self.macros.len() as u16;
         // Visible to its own body, as in Ghidra.
         self.syms.insert(name.clone(), Sym::Macro(id));
-        self.macros.push(m::Macro {
+        self.macros.push(super::sem::MacroDef {
             name: name.clone(),
-            params: params.clone(),
-            body: Vec::new(),
-            locals: Vec::new(),
+            nparams: params.len(),
+            tpl: m::Tpl::default(),
         });
         self.macro_code.push(vec![false; params.len()]);
-        let (body, locals, code) = self.macro_body(&params)?;
-        let mm = &mut self.macros[id as usize];
-        mm.body = body;
-        mm.locals = locals;
+        let (tpl, code) = self.macro_body(&params)?;
+        self.macros[id as usize].tpl = tpl;
         self.macro_code[id as usize] = code;
         Ok(())
     }

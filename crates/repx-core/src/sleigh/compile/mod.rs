@@ -4,13 +4,16 @@
 //! `slghpatexpress.cc`) for everything that decides how bytes decode: the
 //! preprocessor, display sections, pattern equations and their token
 //! alignment, operand offsets and ordering, constructor ordering by
-//! specialization, and context changes. Semantic sections are parsed into a
-//! p-code syntax tree for control flow now and lifting later.
+//! specialization, and context changes. Semantic sections become p-code
+//! templates exactly as Ghidra's compiler makes them (`pcodecompile.cc`,
+//! the consistency checker and optimizer of `slgh_compile.cc`), down to the
+//! offsets of temporaries, so the p-code built from them is Ghidra's.
 //!
 //! Only the build script uses this module; nothing here runs at startup.
 
 #![allow(dead_code)]
 
+mod check;
 mod finish;
 mod lex;
 mod parse;
@@ -35,6 +38,7 @@ pub fn compile(path: &Path) -> Result<Sla, String> {
     c.lines = src.lines;
     c.toks = toks;
     c.parse()?;
+    c.check_consistency()?;
     c.finish()
 }
 
@@ -132,7 +136,9 @@ pub(crate) struct CtorB {
     pub first_ws: i16,
     pub eq: Option<Eq>,
     pub context: Vec<m::CtxChange>,
-    pub sem: Option<m::Sem>,
+    /// The main p-code section (`None` for `unimpl`) and named sections.
+    pub tpl: Option<m::Tpl>,
+    pub named: Vec<(u16, m::Tpl)>,
     pub file: u16,
     pub line: u32,
     /// Pattern after building; `None` until then.
@@ -178,13 +184,24 @@ pub(crate) struct Compiler {
     pub tables: Vec<TableB>,
     pub ctors: Vec<CtorB>,
     pub userops: Vec<String>,
-    pub macros: Vec<m::Macro>,
+    pub macros: Vec<sem::MacroDef>,
     /// Which parameters of each macro are used as branch destinations.
     pub macro_code: Vec<Vec<bool>>,
     pub sections: Vec<String>,
     pub withs: Vec<With>,
     pub root: Option<u16>,
+    /// Ghidra's unique base: the next temporary's offset.
+    pub unique_base: u64,
+    /// Ghidra's `unique_allocatemask` (1 once crossbuild is seen).
+    pub unique_mask: u32,
+    /// The largest `delayslot`.
+    pub max_delay: u32,
 }
+
+/// Ghidra numbers its spaces `const`, `OTHER`, `unique`, then the
+/// specification's own in the order they are defined; so does repX.
+pub(crate) const CONST_SPACE: u16 = 0;
+pub(crate) const UNIQUE_SPACE: u16 = 2;
 
 impl Compiler {
     fn new(name: String, files: Vec<String>) -> Compiler {
@@ -202,6 +219,12 @@ impl Compiler {
                 m::Space {
                     name: "const".into(),
                     kind: m::SpaceKind::Const,
+                    size: 8,
+                    wordsize: 1,
+                },
+                m::Space {
+                    name: "OTHER".into(),
+                    kind: m::SpaceKind::Other,
                     size: 8,
                     wordsize: 1,
                 },
@@ -228,10 +251,14 @@ impl Compiler {
             sections: Vec::new(),
             withs: Vec::new(),
             root: None,
+            unique_base: 0,
+            unique_mask: 0,
+            max_delay: 0,
         };
         for (n, s) in [
-            ("const", Sym::Space(0)),
-            ("unique", Sym::Space(1)),
+            ("const", Sym::Space(CONST_SPACE)),
+            ("OTHER", Sym::Space(1)),
+            ("unique", Sym::Space(UNIQUE_SPACE)),
             ("epsilon", Sym::Epsilon),
             ("inst_start", Sym::Start),
             ("inst_next", Sym::End),

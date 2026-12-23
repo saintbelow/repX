@@ -129,10 +129,19 @@ impl Compiler {
                     x => x.clone(),
                 })
                 .collect();
-            let sem = c.sem.clone().map(|mut s| {
-                remap_sem(&mut s, map);
-                s
+            let tpl = c.tpl.clone().map(|mut t| {
+                remap_tpl(&mut t, map);
+                t
             });
+            let named = c
+                .named
+                .iter()
+                .map(|(i, t)| {
+                    let mut t = t.clone();
+                    remap_tpl(&mut t, map);
+                    (*i, t)
+                })
+                .collect();
             ctors.push(m::Ctor {
                 table: c.table,
                 min_len: c.min_len as u16,
@@ -141,7 +150,8 @@ impl Compiler {
                 first_ws: c.first_ws,
                 flowthru,
                 context,
-                sem,
+                tpl,
+                named,
                 file: c.file,
                 line: c.line,
             });
@@ -202,9 +212,10 @@ impl Compiler {
             tables,
             ctors,
             userops: self.userops,
-            macros: self.macros,
             sections: self.sections,
             root,
+            unique_mask: self.unique_mask,
+            max_delay: self.max_delay,
             files: self.files,
         })
     }
@@ -756,74 +767,42 @@ fn mark_expr(e: u32, owner: u32, exprs: &[m::Expr], out: &mut [u32]) {
     }
 }
 
-fn remap_sem(s: &mut m::Sem, map: &[u8]) {
-    for st in &mut s.body {
-        remap_stmt(st, map);
+/// `ConstructTpl::changeHandleIndex`: operand indices after reordering.
+fn remap_tpl(t: &mut m::Tpl, map: &[u8]) {
+    let c = |x: &mut m::ConstTpl| {
+        if let m::ConstTpl::Handle(i, _, _) = x {
+            *i = map.get(*i as usize).copied().unwrap_or(*i as u8) as u16;
+        }
+    };
+    let v = |x: &mut m::VnTpl| {
+        c(&mut x.space);
+        c(&mut x.offset);
+        c(&mut x.size);
+    };
+    for o in t.ops.iter_mut() {
+        if o.code == m::opc::BUILD {
+            if let Some(m::ConstTpl::Real(i)) = o.ins.first().map(|x| x.offset) {
+                let n = map.get(i as usize).copied().unwrap_or(i as u8);
+                o.ins[0].offset = m::ConstTpl::Real(n as u64);
+            }
+            continue;
+        }
+        if let Some(x) = o.out.as_mut() {
+            v(x);
+        }
+        o.ins.iter_mut().for_each(v);
     }
-    for (_, b) in &mut s.named {
-        for st in b {
-            remap_stmt(st, map);
+    if let Some(h) = t.result.as_mut() {
+        for x in [
+            &mut h.space,
+            &mut h.size,
+            &mut h.ptrspace,
+            &mut h.ptroffset,
+            &mut h.ptrsize,
+            &mut h.temp_space,
+            &mut h.temp_offset,
+        ] {
+            c(x);
         }
-    }
-    if let Some(e) = &mut s.export {
-        match e {
-            m::Export::Value(x) => remap_ex(x, map),
-            m::Export::Ptr { ptr, .. } => remap_ex(ptr, map),
-        }
-    }
-}
-
-fn remap_stmt(st: &mut m::Stmt, map: &[u8]) {
-    use m::Stmt::*;
-    match st {
-        Assign(lv, e) => {
-            remap_lv(lv, map);
-            remap_ex(e, map);
-        }
-        Store { addr, value, .. } => {
-            remap_ex(addr, map);
-            remap_ex(value, map);
-        }
-        BitAssign(lv, _, _, e) => {
-            remap_lv(lv, map);
-            remap_ex(e, map);
-        }
-        UserOp(_, a) | Macro(_, a) => a.iter_mut().for_each(|x| remap_ex(x, map)),
-        Build(i) => *i = map[*i as usize],
-        CrossBuild(e, _) | GotoInd(e) | CallInd(e) | Return(e) => remap_ex(e, map),
-        Goto(d) | Call(d) => remap_dest(d, map),
-        If(e, d) => {
-            remap_ex(e, map);
-            remap_dest(d, map);
-        }
-        Local(..) | Delay(_) | Label(_) => {}
-    }
-}
-
-fn remap_lv(lv: &mut m::Lv, map: &[u8]) {
-    if let m::Lv::Op(i) = lv {
-        *i = map[*i as usize];
-    }
-}
-
-fn remap_dest(d: &mut m::Dest, map: &[u8]) {
-    if let m::Dest::Op(i) = d {
-        *i = map[*i as usize];
-    }
-}
-
-fn remap_ex(e: &mut m::Ex, map: &[u8]) {
-    use m::Ex::*;
-    match e {
-        Op(i) => *i = map[*i as usize],
-        Load(_, _, x) | Un(_, x) | Sub(x, _) | Trunc(x, _) | Bits(x, _, _) | AddrOf(_, x) => {
-            remap_ex(x, map)
-        }
-        Bin(_, a, b) => {
-            remap_ex(a, map);
-            remap_ex(b, map);
-        }
-        UserOp(_, a) | Cpool(a) => a.iter_mut().for_each(|x| remap_ex(x, map)),
-        _ => {}
     }
 }
