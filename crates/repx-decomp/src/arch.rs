@@ -882,6 +882,83 @@ impl Architecture {
             .cloned()
     }
 
+    /// The join record covering `offset` (`findJoinInternal`).
+    pub fn find_join_internal(&self, offset: u64) -> Option<JoinRecord> {
+        self.joins
+            .borrow()
+            .iter()
+            .find(|r| {
+                r.unified.offset <= offset && offset < r.unified.offset + r.unified.size as u64
+            })
+            .cloned()
+    }
+
+    /// As `Address::renormalize`: a join address for `size` bytes, made
+    /// from the pieces of the record it falls in
+    /// (`AddrSpaceManager::renormalizeJoinAddress`). Others are unchanged.
+    pub fn renormalize(&self, addr: Address, size: i32) -> Address {
+        if addr.space != self.spaces.join {
+            return addr;
+        }
+        let Some(rec) = self.find_join_internal(addr.offset) else {
+            return addr;
+        };
+        if addr.offset == rec.unified.offset && size == rec.unified.size as i32 {
+            return addr;
+        }
+        let equiv = |offset: u64| -> Option<(Address, usize)> {
+            if offset < rec.unified.offset {
+                return None;
+            }
+            let mut small = (offset - rec.unified.offset) as i64;
+            let be = self.spaces.get(rec.pieces[0].space).is_big_endian();
+            if be {
+                for (pos, p) in rec.pieces.iter().enumerate() {
+                    if small < p.size as i64 {
+                        return Some((Address::new(p.space, p.offset + small as u64), pos));
+                    }
+                    small -= p.size as i64;
+                }
+                None
+            } else {
+                for pos in (0..rec.pieces.len()).rev() {
+                    let p = &rec.pieces[pos];
+                    if small < p.size as i64 {
+                        return Some((Address::new(p.space, p.offset + small as u64), pos));
+                    }
+                    small -= p.size as i64;
+                }
+                None
+            }
+        };
+        let Some((addr1, pos1)) = equiv(addr.offset) else {
+            return addr;
+        };
+        let Some((addr2, pos2)) = equiv(addr.offset + (size as u64).wrapping_sub(1)) else {
+            return addr;
+        };
+        if pos1 == pos2 {
+            return addr1;
+        }
+        let trunc1 = (addr1.offset - rec.pieces[pos1].offset) as u32;
+        let trunc2 = rec.pieces[pos2].size - (addr2.offset - rec.pieces[pos2].offset) as u32 - 1;
+        let mut np: Vec<VarnodeData>;
+        if pos2 < pos1 {
+            np = rec.pieces[pos2..=pos1].to_vec();
+            let l = np.len() - 1;
+            np[l].offset = addr1.offset;
+            np[l].size -= trunc1;
+            np[0].size -= trunc2;
+        } else {
+            np = rec.pieces[pos1..=pos2].to_vec();
+            let l = np.len() - 1;
+            np[0].offset = addr1.offset;
+            np[0].size -= trunc1;
+            np[l].size -= trunc2;
+        }
+        self.find_add_join(&np, 0)
+    }
+
     /// As `Address::printRaw` (join addresses through the records).
     pub fn print_raw_addr(&self, s: &mut String, a: &Address) {
         if a.space == self.spaces.join {

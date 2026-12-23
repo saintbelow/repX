@@ -244,6 +244,8 @@ pub struct Console {
     /// The action group decompiling runs ("decompile" normally).
     pub current: String,
     pub flow_overrides: Vec<(Address, Address, u32)>,
+    /// Cut the root action after this member (a development aid).
+    pub stop_after: Option<String>,
 }
 
 /// Why a command failed, as the console reports it.
@@ -271,6 +273,7 @@ impl Console {
             in_error: false,
             current: "decompile".into(),
             flow_overrides: Vec::new(),
+            stop_after: None,
         }
     }
 
@@ -416,6 +419,9 @@ impl Console {
                 let mut root = root_action(&self.current).ok_or_else(|| {
                     CmdError::Exec(format!("unknown action group {}", self.current))
                 })?;
+                if let Some(n) = &self.stop_after {
+                    root.truncate_after(n);
+                }
                 root.reset(fd);
                 let res = root.perform(fd)?;
                 self.out.push_str("Decompilation complete");

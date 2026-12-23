@@ -696,17 +696,19 @@ pub fn calc_mask(size: i32) -> u64 {
 }
 
 pub fn pcode_right(val: u64, sa: i64) -> u64 {
-    if !(0..64).contains(&sa) {
+    // As address.hh: shifts of 64 or more give 0; a negative amount is
+    // what x86-64's shift does with it (modulo 64).
+    if sa >= 64 {
         return 0;
     }
-    val >> sa
+    val.wrapping_shr(sa as u32)
 }
 
 pub fn pcode_left(val: u64, sa: i64) -> u64 {
-    if !(0..64).contains(&sa) {
+    if sa >= 64 {
         return 0;
     }
-    val << sa
+    val.wrapping_shl(sa as u32)
 }
 
 pub fn minimal_mask(val: u64) -> u64 {
@@ -722,7 +724,7 @@ pub fn minimal_mask(val: u64) -> u64 {
 }
 
 pub fn signbit_negative(val: u64, size: i32) -> bool {
-    let mask = 0x80u64 << (8 * (size - 1));
+    let mask = 0x80u64.wrapping_shl((8 * (size - 1)) as u32);
     val & mask != 0
 }
 
@@ -730,37 +732,26 @@ pub fn uintb_negate(v: u64, size: i32) -> u64 {
     !v & calc_mask(size)
 }
 
-/// Sign-extend from `sizein` bytes to `sizeout` bytes, as `sign_extend`.
+/// Sign-extend from `sizein` bytes to `sizeout` bytes, as `sign_extend`
+/// (shift amounts as x86-64 takes them, modulo 64).
 pub fn sign_extend(v: u64, sizein: i32, sizeout: i32) -> u64 {
-    let sizein = sizein.min(8);
-    let sizeout = sizeout.min(8);
-    if sizein <= 0 {
-        return 0;
-    }
-    let sval = ((v << ((8 - sizein) * 8)) as i64) >> ((8 - sizein) * 8);
-    let res = sval as u64;
-    if sizeout >= 8 {
-        res
-    } else {
-        res & calc_mask(sizeout)
-    }
+    let sizein = sizein.min(8) as i64;
+    let sizeout = sizeout.min(8) as i64;
+    let sval = (v as i64).wrapping_shl(((8 - sizein) * 8) as u32);
+    let res = sval.wrapping_shr(((sizeout - sizein) * 8) as u32) as u64;
+    res.wrapping_shr(((8 - sizeout) * 8) as u32)
 }
 
 /// Sign-extend above `bit`, as the `intb sign_extend(intb,int4)` overload.
 pub fn sign_extend_bit(val: i64, bit: i32) -> i64 {
-    let sa = 64 - (bit + 1);
-    if !(0..64).contains(&sa) {
-        return val;
-    }
-    (val << sa) >> sa
+    let sa = (64 - (bit + 1)) as u32;
+    val.wrapping_shl(sa).wrapping_shr(sa)
 }
 
+/// As `zero_extend(intb,int4)`: clear the bits above `bit`.
 pub fn zero_extend_bit(val: i64, bit: i32) -> i64 {
-    let sa = 64 - (bit + 1);
-    if !(0..64).contains(&sa) {
-        return val;
-    }
-    (((val as u64) << sa) >> sa) as i64
+    let sa = (64 - (bit + 1)) as u32;
+    (val as u64).wrapping_shl(sa).wrapping_shr(sa) as i64
 }
 
 pub fn byte_swap(mut val: u64, mut size: i32) -> u64 {

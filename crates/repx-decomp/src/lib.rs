@@ -26,12 +26,14 @@ pub mod fspec;
 pub mod funcdata;
 pub mod heritage;
 pub mod ir;
+pub mod op;
 pub mod opbehavior;
 pub mod ruleaction;
 pub mod transform;
 pub mod translate;
 pub mod typeop;
 pub mod types;
+pub mod varnode;
 
 /// How far the port has got, in a phrase the CLI shows.
 pub const STAGE: &str = "flow, heritage and lane splitting (Ghidra's firstpass group) are ported, matching Ghidra on 64 of its 78 regression tests";

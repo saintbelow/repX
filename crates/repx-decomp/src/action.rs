@@ -141,6 +141,26 @@ impl Action {
         })
     }
 
+    /// Keep only the members up to and including the first one called
+    /// `name` (a development aid: the state part of the way through).
+    pub fn truncate_after(&mut self, name: &str) {
+        if let Kind::Group(l, _) | Kind::Restart(l, _, _, _) = &mut self.kind {
+            if let Some(k) = l.iter().position(|a| a.name == name) {
+                l.truncate(k + 1);
+            }
+        }
+    }
+
+    /// The names of a group's members.
+    pub fn member_names(&self) -> Vec<String> {
+        match &self.kind {
+            Kind::Group(l, _) | Kind::Restart(l, _, _, _) => {
+                l.iter().map(|a| a.name.clone()).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// As `Action::reset` and its overrides.
     pub fn reset(&mut self, fd: &mut Funcdata) {
         self.status = Status::Start;

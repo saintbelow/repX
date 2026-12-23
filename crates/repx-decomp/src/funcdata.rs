@@ -840,51 +840,6 @@ impl Funcdata {
         }
     }
 
-    /// As `Varnode::overlap(const Varnode &)`: where `a` starts within `b`.
-    pub fn vn_overlap(&self, a: VarnodeId, b: VarnodeId) -> i32 {
-        let (va, vb) = (self.vn(a), self.vn(b));
-        if !va.loc.is_invalid() && va.loc.space == vb.loc.space {
-            let sp = self.space(va.loc.space);
-            if sp.kind != SpaceType::Constant {
-                let off = va.loc.offset;
-                if off >= vb.loc.offset {
-                    let diff = off - vb.loc.offset;
-                    if diff < vb.size as u64 {
-                        return if sp.is_big_endian() {
-                            (vb.size as u64 - va.size as u64 - diff) as i32
-                        } else {
-                            diff as i32
-                        };
-                    }
-                }
-            }
-        }
-        -1
-    }
-
-    /// As `Varnode::overlap(const Address &, int4)`: where the varnode sits
-    /// within the range, or -1.
-    pub fn vn_overlap_addr(&self, a: VarnodeId, addr: &Address, size: i32) -> i32 {
-        let va = self.vn(a);
-        if va.loc.space == addr.space {
-            let sp = self.space(addr.space);
-            if sp.kind != SpaceType::Constant {
-                let off = va.loc.offset;
-                if off >= addr.offset {
-                    let diff = off - addr.offset;
-                    if diff < size as u64 {
-                        return if sp.is_big_endian() {
-                            (size as u64 - va.size as u64 - diff) as i32
-                        } else {
-                            diff as i32
-                        };
-                    }
-                }
-            }
-        }
-        -1
-    }
-
     /// As `ScopeLocal::queryProperties` without symbols yet: address-tied
     /// flags from which scope owns the address, and property ranges.
     pub fn query_properties(&self, addr: &Address, size: i32) -> u32 {
