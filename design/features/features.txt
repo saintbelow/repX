@@ -324,11 +324,25 @@ analysis | Landing pads explored as part of their function, named for what they 
 analysis | Catch funclets found as functions and named for what they catch | test:microsoft_try_blocks_and_catch_funclets |
 analysis | Functions found from .eh_frame entries, with or without .eh_frame_hdr | test:unwind_entries_start_functions |
 analysis | No try blocks made up in C files | test:c_files_have_no_try_blocks |
-analysis | Windows SEH scope tables (__try / __except) | phase 4 |
+analysis | Windows __try / __except from x64 scope tables, with filter funclets and constant filters | test:windows_try_except_and_finally | IDA SEH; Ghidra Windows x86 PE Exception Handling
+analysis | Windows __try / __finally: termination handlers found and named | test:windows_try_except_and_finally |
+analysis | __except blocks explored as part of their function | test:windows_try_except_and_finally |
+analysis | Scope records of one __try kept together; nested __try blocks | test:windows_try_except_and_finally |
+analysis | Language handlers known through import thunks (__C_specific_handler) | test:windows_try_except_and_finally |
+interop | `repx exceptions` shows __except filters and __finally handlers | test:exceptions_lists_try_blocks |
+analysis | Exceptions in the workbench, __except and __finally included and filtered by | test:exceptions_show_windows_except_and_finally |
+windows | Exceptions: Windows __try blocks, with their filters and handlers | gui:seh | IDA exception handling
 analysis | Go function names from pclntab | phase 4 | GoReSym
 analysis | Rust v0 names demangled as LLVM does (646 of 646 real names) | test:rust_v0_names_read_as_llvm_reads_them | rustfilt
 analysis | Rust legacy names: escapes decoded, hash kept or dropped | test:rust_legacy_names_decode_their_escapes | rustc-demangle
-analysis | Rust panic locations | phase 4 |
+analysis | Rust panic locations: file, line and column of code that can panic, stripped or not | test:panic_locations_say_where_each_function_is_in_the_source | IDA Rust plugin
+analysis | Panic locations in Mach-O libraries and Windows objects | test:panic_locations_say_where_each_function_is_in_the_source |
+analysis | Panic locations stay quiet in C programs | test:c_programs_have_no_panic_locations |
+analysis | Panic locations in the workbench, by file, filtered by file or function | test:panic_locations_place_rust_code_in_its_source |
+analysis | Listing: the source line of Rust code without debug information | test:panic_locations_place_rust_code_in_its_source |
+interop | `repx panics`: Rust source lines with the functions at each | test:panics_place_a_stripped_rust_library_in_its_source |
+windows | Panic locations: Rust source files and where their code is | gui:panics |
+windows | Details: a function's Rust source line | gui:panics |
 analysis | Swift demangling | phase 4 |
 # Phase 4: demangling, checked name by name against LLVM's demanglers.
 analysis | Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | test:itanium_names_read_as_llvm_reads_them | IDA demangler; c++filt

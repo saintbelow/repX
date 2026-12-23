@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**962 ready, 58 planned so far, toward 10,000.**
+**979 ready, 56 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 385 | 24 | 1800 |
-| Windows, columns and filters | 51 | 6 | 700 |
+| Commands and actions | 386 | 24 | 1800 |
+| Windows, columns and filters | 54 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 74 | 6 | 700 |
+| Analysis | 85 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
-| Import and export | 38 | 1 | 250 |
+| Import and export | 40 | 1 | 250 |
 | Search and diff | 4 | 0 | 250 |
 | Interface | 47 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **962** | **58** | **10,000** |
+| **All** | **979** | **56** | **10,000** |
 
 ## Commands and actions
 
@@ -185,6 +185,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
 | View ▸ Panels ▸ Constants | ready | IDA FindCrypt plugin; Ghidra FindCrypt script |
+| View ▸ Panels ▸ Panic locations | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
 | View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
 | View ▸ Panels ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Panels ▸ Script | ready | IDA Output window; Ghidra Console |
@@ -486,6 +487,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Script console | ready | IDA Output window; Ghidra Console |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
 | Signatures: the libraries applied and what each named | ready | IDA Signatures window |
+| Exceptions: Windows __try blocks, with their filters and handlers | ready | IDA exception handling |
+| Panic locations: Rust source files and where their code is | ready |  |
+| Details: a function's Rust source line | ready |  |
 | Details: a function's calling convention | ready | IDA function prototype |
 | Constants: what code computes, with its tables and their readers | ready | IDA FindCrypt |
 | Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
@@ -778,8 +782,19 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Catch funclets found as functions and named for what they catch | ready |  |
 | Functions found from .eh_frame entries, with or without .eh_frame_hdr | ready |  |
 | No try blocks made up in C files | ready |  |
+| Windows __try / __except from x64 scope tables, with filter funclets and constant filters | ready | IDA SEH; Ghidra Windows x86 PE Exception Handling |
+| Windows __try / __finally: termination handlers found and named | ready |  |
+| __except blocks explored as part of their function | ready |  |
+| Scope records of one __try kept together; nested __try blocks | ready |  |
+| Language handlers known through import thunks (__C_specific_handler) | ready |  |
+| Exceptions in the workbench, __except and __finally included and filtered by | ready |  |
 | Rust v0 names demangled as LLVM does (646 of 646 real names) | ready | rustfilt |
 | Rust legacy names: escapes decoded, hash kept or dropped | ready | rustc-demangle |
+| Rust panic locations: file, line and column of code that can panic, stripped or not | ready | IDA Rust plugin |
+| Panic locations in Mach-O libraries and Windows objects | ready |  |
+| Panic locations stay quiet in C programs | ready |  |
+| Panic locations in the workbench, by file, filtered by file or function | ready |  |
+| Listing: the source line of Rust code without debug information | ready |  |
 | Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | ready | IDA demangler; c++filt |
 | Microsoft C++ names demangled as llvm-undname does (168 of 168) | ready | IDA demangler; undname |
 | Short names, as IDA gives them: no parameters, return type or hash | ready | IDA Options ▸ Demangled names |
@@ -807,9 +822,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
 | Compare with another build: functions paired by name, identical code, then likeness | ready | BinDiff |
 | Names taken from a compared build: a stripped file gets its symbols back | ready | BinDiff Import symbols; Ghidra Version Tracking |
-| Windows SEH scope tables (__try / __except) | phase 4 |  |
 | Go function names from pclntab | phase 4 | GoReSym |
-| Rust panic locations | phase 4 |  |
 | Swift demangling | phase 4 |  |
 | Delphi metadata | phase 4 | IDR |
 | Firmware base address discovery | phase 6 |  |
@@ -1004,6 +1017,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 |---|---|---|
 | Signature files written and read back; damaged ones refused | ready | IDA sigmake |
 | `repx sigmake` from archives or objects, and --sig for every command | ready | IDA FLAIR sigmake |
+| `repx exceptions` shows __except filters and __finally handlers | ready |  |
+| `repx panics`: Rust source lines with the functions at each | ready |  |
 | `repx constants`: what each constant belongs to, and where | ready |  |
 | JSON for every command | ready |  |
 | `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |

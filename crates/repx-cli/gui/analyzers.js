@@ -72,11 +72,37 @@ export class Analyzers {
     const card = (t) => el("li", "cls-card eh-card",
       el("div", "cls-name", icon("exception"), this.ui.jump(t.function, clean(t.name)), el("span", "dim", `${t.ranges.length} range${t.ranges.length === 1 ? "" : "s"}`)),
       el("div", "cls-bases", el("span", "dim", "try "), ...t.ranges.flatMap(([a, b], i) => [i ? ", " : null, this.ui.jump(a, a.slice(2)), el("span", "dim", `–${b.slice(2)}`)])),
-      t.landing !== "0x0" ? el("div", "cls-bases", el("span", "dim", "landing pad "), this.ui.jump(t.landing, t.landing.slice(2))) : null,
-      t.cleanup ? el("div", "cls-bases dim", "cleanup only: destructors run, nothing is caught") : null,
+      t.landing !== "0x0" && !t.seh ? el("div", "cls-bases", el("span", "dim", "landing pad "), this.ui.jump(t.landing, t.landing.slice(2))) : null,
+      t.cleanup && !t.seh ? el("div", "cls-bases dim", "cleanup only: destructors run, nothing is caught") : null,
+      t.seh ? this.seh(t.seh) : null,
       el("ul", "cls-slots", ...t.catches.map((c) => el("li", "", el("span", "dim", "catch "), el("b", "", clean(c.type ?? "...")), c.handler !== "0x0" ? el("span", "", " → ", this.ui.jump(c.handler, c.handler.slice(2))) : null))));
-    const none = r.total ? "Nothing matches." : "No C++ exception data: nothing in this file is inside a try.";
+    const none = r.total ? "Nothing matches." : "No exception data: nothing in this file is inside a try.";
     box.replaceChildren(this.head("exception", `Exceptions · ${r.rows.length}`), el("div", "actions", input), r.rows.length ? el("ul", "cls-list", ...r.rows.map(card)) : el("p", "dim", none));
+  }
+
+  // ---- Rust panic locations: where each function is in the source ----
+  async panics() {
+    const box = this.ui.pane("panics");
+    const r = await this.ui.ask({ do: "panics", filter: this.panicFilter || "" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
+    const input = this.filter("panic-filter", "Filter: a file or a function", this.panicFilter || "", async (v) => { this.panicFilter = v; await this.panics(); });
+    const file = (f) => el("details", "cls-vt panic-file", el("summary", "", icon("file"), " ", el("b", "", clean(f.file)), el("span", "dim", ` · ${f.count}`)),
+      el("ul", "cls-slots", ...f.locations.map((l) => el("li", "", this.ui.jump(l.addr, `${l.line}:${l.col}`),
+        ...l.uses.flatMap((u, i) => [el("span", "dim", i ? ", " : " · "), this.ui.jump(u.at, clean(u.name))])))));
+    const none = r.total ? "Nothing matches." : "No Rust panic locations.";
+    box.replaceChildren(this.head("file", `Panic locations · ${r.total}`),
+      el("p", "dim", "Rust keeps the file, line and column of every place code can panic, so even a stripped program says where each function is in the source."),
+      el("div", "actions", input), r.rows.length ? el("div", "", ...r.rows.map(file)) : el("p", "dim", none));
+    const only = box.querySelector(".panic-file");
+    if (r.rows.length === 1 && only) only.open = true;
+  }
+
+  // A Windows __try: its __except filter and block, or its __finally.
+  seh(s) {
+    if (s.kind === "finally") return el("div", "cls-bases seh", el("b", "", "__finally "), this.ui.jump(s.handler, clean(s.handlerName)));
+    const said = { 1: "1: always handled", 0: "0: passed on", "-1": "-1: retried" };
+    const filter = s.constant != null ? el("span", "dim", said[s.constant] ?? s.constant) : this.ui.jump(s.filter, clean(s.filterName));
+    return el("div", "cls-bases seh", el("b", "", "__except "), "(", filter, ") ", el("span", "dim", "block "), this.ui.jump(s.block, s.block.slice(2)));
   }
 
   // ---- constants: hashes, checksums, ciphers and random numbers, as

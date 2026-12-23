@@ -346,7 +346,8 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `dwarf <file> [--c]` | The file's debug information: compile units, functions with their prototypes, source lines and inlined calls, and globals. `--c` prints its types as C. |
 | `pdb <program> <pdb> [--c]` | A Windows program's PDB: whether it is the one the program names, then its functions, globals and types. Every command takes `--pdb FILE` to read a program with its PDB. |
 | `constants <file>` | Constants of hashes, checksums, ciphers and random number generators where code uses them, with the function each is in, and their tables in data with the functions that read them. |
-| `exceptions <file>` | C++ try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches. |
+| `exceptions <file>` | Try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches; for a Windows `__try`, its `__except` filter and block or its `__finally` handler. |
+| `panics <file>` | Rust panic locations: each source file, line and column where code can panic, with the functions whose code is there, stripped or not. |
 | `sigmake <lib.a\|file.o>... [--name N]` | Signatures of a library's functions, printed to save as a `.sig` file; `--sig FILE` on any command names the library's functions in a stripped program linked with it. |
 | `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |
 | `demangle [NAME...]` | C++ names (GCC, Clang, MSVC) and Rust names in their language. With no names it reads standard input and rewrites mangled words where they stand, as `c++filt` does. `--names short` for the short form. |

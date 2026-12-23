@@ -1675,6 +1675,19 @@ scenario("exceptions", async (p) => {
   await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 1");
 });
 
+scenario("seh", async (p) => {
+  await dropFixture(p, "seh_x64.dll", "seh_x64.dll");
+  await p.command("p.exceptions");
+  // An earlier scenario may have left a filter.
+  await p.js("(() => { const i = document.querySelector('#pane-exceptions .eh-filter'); if (i && i.value) { i.value = ''; i.dispatchEvent(new Event('input')); } })()");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 5");
+  const t = await p.text("#pane-exceptions");
+  assert(t.includes("__except") && t.includes("__finally") && t.includes("1: always handled"), `the __try blocks: ${t}`);
+  // A filter goes to its funclet.
+  await p.js("[...document.querySelectorAll('#pane-exceptions .seh [data-go]')].find((b) => b.textContent === 'guarded_read::__except filter').click()");
+  await p.wait("document.getElementById('name').textContent === 'guarded_read::__except filter'");
+});
+
 scenario("interop", async (p) => {
   await openFile(p, "types_x64.o");
   await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'conn_descriptor' })");
@@ -1861,6 +1874,16 @@ scenario("constants", async (p) => {
   await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('CRC-32 table')");
   await p.js("[...document.querySelectorAll('#pane-consts [data-go]')].find((b) => b.textContent === 'checksum').click()");
   await p.wait("document.getElementById('name').textContent === 'checksum'");
+});
+
+scenario("panics", async (p) => {
+  await dropFixture(p, "libpanics_a64.dylib", "libpanics_a64.dylib");
+  await p.command("p.panics");
+  await p.wait("(document.querySelector('#pane-panics .panic-file summary')?.textContent || '').includes('panics.rs')");
+  // A use goes to the code, whose function's Details say where it is.
+  await p.js("[...document.querySelectorAll('#pane-panics .cls-slots [data-go]')].find((b) => b.textContent === 'ratio').click()");
+  await p.wait("document.getElementById('name').textContent === 'ratio'");
+  await p.wait("(document.getElementById('about')?.innerText || '').includes('panics.rs:15')");
 });
 
 scenario("names", async (p) => {

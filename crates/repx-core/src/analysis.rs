@@ -117,6 +117,8 @@ pub struct Analysis {
     pub classes: Vec<crate::rtti::Class>,
     /// C++ `try` blocks, from the file's exception data.
     pub tries: Vec<crate::eh::Try>,
+    /// Rust panic locations: the source file and line of code that can panic.
+    pub panics: Vec<crate::panics::Location>,
     /// The file's DWARF: functions, types, globals and source lines.
     pub debug: Option<crate::dwarf::Debug>,
 }
@@ -268,6 +270,7 @@ impl Analysis {
             types: crate::types::Typing::new(target),
             classes: Vec::new(),
             tries: Vec::new(),
+            panics: Vec::new(),
             debug: None,
         };
         // Functions only tables of pointers in data reach: callbacks, handlers.
@@ -285,14 +288,16 @@ impl Analysis {
         a.classes = classes;
         // Exception data, with catches named from the classes.
         let tries = crate::eh::find(&a);
-        let handlers: Vec<u64> = tries
+        let mut handlers: Vec<u64> = tries
             .iter()
             .flat_map(|t| t.catches.iter().map(|c| c.handler))
             .filter(|&h| h != 0)
             .collect();
+        handlers.extend(crate::eh::funclets(&tries));
         a.add_functions(&handlers);
         crate::eh::name(&mut a, &tries);
         a.tries = tries;
+        a.panics = crate::panics::locations(&a.image);
         a
     }
 

@@ -49,6 +49,7 @@ pub mod image;
 pub mod ir;
 pub mod json;
 pub mod lift;
+pub mod panics;
 pub mod parse;
 pub mod pdb;
 pub mod read;

@@ -109,3 +109,98 @@ fn c_files_have_no_try_blocks() {
         assert!(analysis(f).tries.is_empty(), "{f}");
     }
 }
+
+/// Windows structured exception handling, against tests/fixtures/seh.c and
+/// what its PDB calls the funclets clang made (`?filt$0@0@f@@`,
+/// `?fin$0@0@f@@`).
+#[test]
+fn windows_try_except_and_finally() {
+    use repx_core::eh::Seh;
+    let fix = |f: &str| {
+        std::fs::read(format!("{}/tests/fixtures/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    };
+    let a = analysis("seh_x64.dll");
+    let pdb = repx_core::pdb::read(&fix("seh_x64.pdb"), &a.image).unwrap();
+    let at = |n: &str| {
+        pdb.functions
+            .iter()
+            .find(|f| f.name == n || f.linkage.as_deref() == Some(n))
+            .unwrap_or_else(|| panic!("{n} not in the PDB"))
+            .addr
+    };
+    let of = |f: &str| {
+        a.tries
+            .iter()
+            .filter(|t| t.function == at(f))
+            .collect::<Vec<_>>()
+    };
+    // guarded_read: __except (only_access(GetLastError())), a filter funclet.
+    let g = of("guarded_read");
+    assert_eq!(g.len(), 1);
+    let Some(Seh::Except {
+        filter,
+        constant: None,
+        block,
+    }) = g[0].seh
+    else {
+        panic!("{g:?}")
+    };
+    assert_eq!(filter, at("?filt$0@0@guarded_read@@"));
+    assert_eq!(a.functions[&filter].name, "guarded_read::__except filter");
+    // The block is in guarded_read, outside the code the __try covers.
+    let func = &a.functions[&at("guarded_read")];
+    assert!(func
+        .blocks
+        .iter()
+        .any(|b| b.start <= block && block < b.end));
+    assert!(g[0].ranges.iter().all(|r| !(r.0 <= block && block < r.1)));
+    assert_eq!(
+        a.image.names.get(&block).map(String::as_str),
+        Some("__except")
+    );
+    // catch_all: __except (1), a constant filter.
+    let c = of("catch_all");
+    assert!(
+        matches!(c[..], [t] if matches!(t.seh, Some(Seh::Except { constant: Some(1), .. }))),
+        "{c:?}"
+    );
+    // always_cleans: __finally.
+    let f = of("always_cleans");
+    assert!(
+        matches!(f[..], [t] if matches!(t.seh, Some(Seh::Finally { .. })) && t.cleanup),
+        "{f:?}"
+    );
+    // nested: a __finally inside an __except, whose two scope records are
+    // one __try; the termination handler calls the outlined ?fin$0.
+    let n = of("nested");
+    assert_eq!(n.len(), 2, "{n:?}");
+    let fin = n
+        .iter()
+        .find_map(|t| match t.seh {
+            Some(Seh::Finally { handler }) => Some(handler),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(a.functions[&fin].name, "nested::__finally");
+    assert!(
+        a.xrefs_to(at("?fin$0@0@nested@@"))
+            .iter()
+            .any(|x| a.function_at(x.from).map(|f| f.addr) == Some(fin)),
+        "the handler calls the __finally body"
+    );
+    let ex = n
+        .iter()
+        .find(|t| matches!(t.seh, Some(Seh::Except { .. })))
+        .unwrap();
+    assert!(
+        matches!(ex.seh, Some(Seh::Except { filter, .. }) if filter == at("?filt$0@0@nested@@"))
+    );
+    assert_eq!(ex.ranges.len(), 2, "two records, one __try");
+    let inner = n.iter().find(|t| t.cleanup).unwrap().ranges[0];
+    assert!(
+        ex.ranges.iter().any(|r| r.0 <= inner.0 && inner.1 <= r.1),
+        "the __finally is inside the __except's __try"
+    );
+    // No C++ in this file: nothing has catches.
+    assert!(a.tries.iter().all(|t| t.catches.is_empty()));
+}

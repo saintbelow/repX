@@ -227,4 +227,57 @@ mod tests {
             "{r}"
         );
     }
+
+    #[test]
+    fn exceptions_show_windows_except_and_finally() {
+        const SEH: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/seh_x64.dll");
+        let mut w = Workbench::open("seh_x64.dll", SEH, None).unwrap();
+        let r = call(&mut w, r#"{"do":"exceptions","filter":"__finally"}"#);
+        assert_eq!(
+            r.get("rows").and_then(Json::as_array).map(<[Json]>::len),
+            Some(2),
+            "{r}"
+        );
+        let r = call(&mut w, r#"{"do":"exceptions","filter":"catch_all"}"#).to_string();
+        assert!(
+            r.contains(r#""kind":"except","filter":null,"filterName":null,"constant":"1""#),
+            "{r}"
+        );
+    }
+
+    #[test]
+    fn panic_locations_place_rust_code_in_its_source() {
+        const DYLIB: &[u8] =
+            include_bytes!("../../../repx-core/tests/fixtures/libpanics_a64.dylib");
+        let mut w = Workbench::open("libpanics_a64.dylib", DYLIB, None).unwrap();
+        let r = call(&mut w, r#"{"do":"panics"}"#);
+        let rows = r.get("rows").and_then(Json::as_array).unwrap();
+        assert_eq!(rows.len(), 1, "{r}");
+        assert_eq!(
+            rows[0].get("file").and_then(Json::as_str),
+            Some("panics.rs")
+        );
+        assert!(
+            rows[0].to_string().contains(r#""line":15"#)
+                && rows[0].to_string().contains(r#""name":"ratio""#),
+            "{r}"
+        );
+        let at = call(&mut w, r#"{"do":"locate","q":"ratio"}"#);
+        let a = at.get("addr").and_then(Json::as_str).unwrap().to_string();
+        let f = call(&mut w, &format!(r#"{{"do":"function","addr":"{a}"}}"#));
+        assert_eq!(f.get("source").and_then(Json::as_str), Some("panics.rs:15"));
+        // The listing marks the instruction that passes the location.
+        assert!(
+            f.get("blocks")
+                .unwrap()
+                .to_string()
+                .contains(r#""src":"panics.rs:15""#),
+            "{f}"
+        );
+        let r = call(&mut w, r#"{"do":"panics","filter":"window"}"#);
+        assert!(
+            r.to_string().contains(r#""line":35"#) && !r.to_string().contains(r#""line":15"#),
+            "{r}"
+        );
+    }
 }

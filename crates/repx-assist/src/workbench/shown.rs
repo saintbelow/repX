@@ -72,7 +72,22 @@ impl Workbench {
     /// The statements debug information places in `f`, as "file:line".
     fn source_lines(&self, f: &Function) -> BTreeMap<u64, String> {
         let Some(d) = &self.a.debug else {
-            return BTreeMap::new();
+            // Without debug information, Rust's panic locations still say
+            // where the code that can panic is.
+            return repx_core::panics::uses(&self.a, &self.a.panics)
+                .into_iter()
+                .filter(|u| u.1 == f.addr)
+                .map(|(at, _, l)| {
+                    (
+                        at,
+                        format!(
+                            "{}:{}",
+                            l.file.rsplit(['/', '\\']).next().unwrap_or(&l.file),
+                            l.line
+                        ),
+                    )
+                })
+                .collect();
         };
         let (lo, hi) = (
             f.addr,

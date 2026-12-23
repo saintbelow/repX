@@ -759,7 +759,7 @@ pub fn run_exceptions(bytes: &[u8], args: &Args) -> ExitCode {
         Err(c) => return c,
     };
     if a.tries.is_empty() {
-        println!("no C++ exception data: nothing in the file is inside a try");
+        println!("no exception data: nothing in the file is inside a try");
         return ExitCode::SUCCESS;
     }
     for t in &a.tries {
@@ -789,6 +789,30 @@ pub fn run_exceptions(bytes: &[u8], args: &Args) -> ExitCode {
             } else {
                 println!("  catch ({ty})");
             }
+        }
+        match &t.seh {
+            Some(repx_core::eh::Seh::Except {
+                filter,
+                constant,
+                block,
+            }) => {
+                let f = match constant {
+                    Some(1) => "1: always handled".to_string(),
+                    Some(0) => "0: passed on".to_string(),
+                    Some(n) => format!("{n}: retried"),
+                    None => a
+                        .name_of(*filter)
+                        .map_or_else(|| format!("0x{filter:x}"), str::to_string),
+                };
+                println!("  __except ({f}) at 0x{block:x}");
+            }
+            Some(repx_core::eh::Seh::Finally { handler }) => {
+                let h = a
+                    .name_of(*handler)
+                    .map_or_else(|| format!("0x{handler:x}"), str::to_string);
+                println!("  __finally {h}");
+            }
+            None => {}
         }
     }
     ExitCode::SUCCESS
@@ -982,6 +1006,43 @@ pub fn run_constants(bytes: &[u8], args: &Args) -> ExitCode {
             format!("  read by {}", readers.join(", "))
         };
         println!("0x{at:x}  {}{by}", design::paint_err("info", what));
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx panics FILE`: Rust panic locations, by source file, with the
+/// functions whose code uses each.
+pub fn run_panics(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    if a.panics.is_empty() {
+        println!("no Rust panic locations");
+        return ExitCode::SUCCESS;
+    }
+    let uses = repx_core::panics::uses(&a, &a.panics);
+    let mut locs: Vec<&repx_core::panics::Location> = a.panics.iter().collect();
+    locs.sort_by(|x, y| (&x.file, x.line, x.col).cmp(&(&y.file, y.line, y.col)));
+    for l in locs {
+        let mut by: Vec<String> = uses
+            .iter()
+            .filter(|u| u.2.addr == l.addr)
+            .map(|u| {
+                a.name_of(u.1)
+                    .map_or_else(|| format!("0x{:x}", u.1), str::to_string)
+            })
+            .collect();
+        by.dedup();
+        let by = if by.is_empty() {
+            String::new()
+        } else {
+            format!("  {}", by.join(", "))
+        };
+        println!(
+            "{}{by}",
+            design::paint_err("info", &format!("{}:{}:{}", l.file, l.line, l.col))
+        );
     }
     ExitCode::SUCCESS
 }

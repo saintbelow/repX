@@ -763,6 +763,7 @@ function about() {
     fact("calls", "Calls", `${calls} function${calls === 1 ? "" : "s"}`));
   if (fn.noreturn) box.append(fact("stop", "Never returns", ""));
   if (fn.conv) box.append(fact("calls", "Convention", fn.conv.split(":")[0]));
+  if (fn.source) box.append(fact("file", "Source", fn.source));
   const acts = el("div", "actions");
   acts.append(button("Rename", () => promptRename(fn.addr), "rename"), button("Comment", () => promptComment(sel || fn.addr), "comment"), button("References", () => quiet(references(fn.addr)), "xref"));
   box.append(acts);
@@ -834,7 +835,7 @@ const analyzers = new Analyzers({
   go: (a) => quiet(go(a)), edit: (r) => work.edit(r), prompt: (q, v, then) => prompt(q, v, then),
   kept: () => kept.ui, keep: (patch) => ui(patch),
 });
-PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["consts", "Constants", "key", () => analyzers.constants()], ["script", "Script", "terminal", () => analyzers.script()]);
+PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["consts", "Constants", "key", () => analyzers.constants()], ["panics", "Panic locations", "file", () => analyzers.panics()], ["script", "Script", "terminal", () => analyzers.script()]);
 // Phase 5: the tools.
 const tools = new Tools({
   ask: (r, q) => ask(r, q), edit: (r, said) => work.edit(r, said), pane: (n) => $("pane-" + n), show: (n) => pane(n), jump: (a, t) => jump(a, t),
@@ -867,13 +868,13 @@ const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "det
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
-PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["consts", "Constants", "key", "pane-consts"], ["script", "Script", "terminal", "pane-script"]);
+PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["consts", "Constants", "key", "pane-consts"], ["panics", "Panic locations", "file", "pane-panics"], ["script", "Script", "terminal", "pane-script"]);
 PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksums", "hash", "pane-checksums"], ["entropy", "Entropy", "graph", "pane-entropy"],
   ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"],
   ["sigs", "Signatures", "library", "pane-sigs"]);
 // Beside Details, so pseudo-C and the listing stay in view.
 HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = "details";
-HOMES.classes = HOMES.exceptions = HOMES.consts = "details";
+HOMES.classes = HOMES.exceptions = HOMES.consts = HOMES.panics = "details";
 HOMES.script = "pseudo";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),

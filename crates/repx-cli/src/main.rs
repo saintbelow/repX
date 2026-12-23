@@ -112,6 +112,7 @@ fn main() -> ExitCode {
         "classes" => with_file(&args, 1, native_cmd::run_classes),
         "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
         "constants" => with_file(&args, 1, native_cmd::run_constants),
+        "panics" => with_file(&args, 1, native_cmd::run_panics),
         "pipe" => with_file(&args, 1, pipe::run),
         "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
         "pdb" => with_file(&args, 1, native_cmd::run_pdb),
@@ -1468,9 +1469,12 @@ READ CODE
   diff <old> <new>        functions that changed between two builds
   cpus [filter]           the CPUs repX decodes, with their --arch names
   classes <file> [filter] C++ classes from RTTI: bases, offsets and vtables
-  exceptions <file>       C++ try blocks: the code covered and what each catches
+  exceptions <file>       try blocks: the code covered and what each catches, or
+                          a Windows __try's __except filter or __finally
   constants <file>        constants of hashes, checksums, ciphers and random numbers
                           in code, and their tables in data
+  panics <file>           Rust panic locations: the source file and line of each
+                          function that can panic, stripped or not
   dwarf <file> [--c]      debug information: units, functions with prototypes and
                           source lines, globals; --c prints its types as C
   pdb <program> <pdb> [--c]   the same from a Windows program's PDB

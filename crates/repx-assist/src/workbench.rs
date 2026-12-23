@@ -263,6 +263,7 @@ impl Workbench {
             "classes" => self.classes(r),
             "exceptions" => self.exceptions(r),
             "constants" => self.constants(),
+            "panics" => self.panics(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -714,6 +715,7 @@ impl Workbench {
             ("name", Json::str(f.name.clone())),
             ("named", Json::Bool(f.named)),
             ("conv", conv),
+            ("source", self.panic_source(f.addr)),
             ("size", Json::U64(f.size())),
             ("complexity", Json::U64(f.complexity().max(0) as u64)),
             ("refs", num(self.a.xrefs_to(f.addr).len())),
@@ -1080,6 +1082,74 @@ impl Workbench {
         ]))
     }
 
+    /// Where a function is in the source, by the panic locations its code
+    /// uses: "file.rs:12" (its first), or null.
+    fn panic_source(&self, f: u64) -> Json {
+        repx_core::panics::uses(&self.a, &self.a.panics)
+            .into_iter()
+            .filter(|u| u.1 == f)
+            .map(|u| u.2)
+            .min_by_key(|l| (l.file.clone(), l.line))
+            .map_or(Json::Null, |l| Json::str(format!("{}:{}", l.file, l.line)))
+    }
+
+    /// `{"do":"panics","filter":…}`: Rust panic locations by source file,
+    /// with the functions whose code uses each.
+    fn panics(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let uses = repx_core::panics::uses(&self.a, &self.a.panics);
+        let mut files: std::collections::BTreeMap<&str, Vec<Json>> =
+            std::collections::BTreeMap::new();
+        for l in &self.a.panics {
+            let by: Vec<&(u64, u64, &repx_core::panics::Location)> =
+                uses.iter().filter(|u| u.2.addr == l.addr).collect();
+            let names: Vec<String> = by.iter().map(|u| self.name(u.1)).collect();
+            if !q.is_empty()
+                && !l.file.to_lowercase().contains(&q)
+                && !names.iter().any(|n| n.to_lowercase().contains(&q))
+            {
+                continue;
+            }
+            let used: Vec<Json> = by
+                .iter()
+                .zip(&names)
+                .map(|(u, n)| {
+                    obj(vec![
+                        ("at", hex(u.0)),
+                        ("function", hex(u.1)),
+                        ("name", Json::str(n.clone())),
+                    ])
+                })
+                .collect();
+            files.entry(&l.file).or_default().push(obj(vec![
+                ("addr", hex(l.addr)),
+                ("line", Json::U64(l.line as u64)),
+                ("col", Json::U64(l.col as u64)),
+                ("uses", Json::Array(used)),
+            ]));
+        }
+        let rows: Vec<Json> = files
+            .into_iter()
+            .map(|(f, mut ls)| {
+                ls.sort_by_key(|l| {
+                    (
+                        l.get("line").and_then(Json::as_u64),
+                        l.get("col").and_then(Json::as_u64),
+                    )
+                });
+                obj(vec![
+                    ("file", Json::str(f)),
+                    ("count", num(ls.len())),
+                    ("locations", Json::Array(ls)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.panics.len())),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
     /// `{"do":"constants"}`: the magic numbers of hashes, checksums,
     /// ciphers and random number generators where code uses them, and their
     /// tables in data, as IDA's FindCrypt.
@@ -1131,8 +1201,14 @@ impl Workbench {
             .tries
             .iter()
             .filter(|t| {
+                let kind = match t.seh {
+                    Some(repx_core::eh::Seh::Except { .. }) => "__except",
+                    Some(repx_core::eh::Seh::Finally { .. }) => "__finally",
+                    None => "",
+                };
                 q.is_empty()
                     || self.name(t.function).to_lowercase().contains(&q)
+                    || (!kind.is_empty() && kind.contains(&q))
                     || t.catches
                         .iter()
                         .any(|c| c.ty.as_deref().unwrap_or("...").to_lowercase().contains(&q))
@@ -1154,6 +1230,42 @@ impl Workbench {
                         ])
                     })
                     .collect();
+                let seh = match &t.seh {
+                    Some(repx_core::eh::Seh::Except {
+                        filter,
+                        constant,
+                        block,
+                    }) => obj(vec![
+                        ("kind", Json::str("except")),
+                        (
+                            "filter",
+                            if constant.is_some() {
+                                Json::Null
+                            } else {
+                                hex(*filter)
+                            },
+                        ),
+                        (
+                            "filterName",
+                            if constant.is_some() {
+                                Json::Null
+                            } else {
+                                Json::str(self.name(*filter))
+                            },
+                        ),
+                        (
+                            "constant",
+                            constant.map_or(Json::Null, |c| Json::str(c.to_string())),
+                        ),
+                        ("block", hex(*block)),
+                    ]),
+                    Some(repx_core::eh::Seh::Finally { handler }) => obj(vec![
+                        ("kind", Json::str("finally")),
+                        ("handler", hex(*handler)),
+                        ("handlerName", Json::str(self.name(*handler))),
+                    ]),
+                    None => Json::Null,
+                };
                 obj(vec![
                     ("function", hex(t.function)),
                     ("name", Json::str(self.name(t.function))),
@@ -1161,6 +1273,7 @@ impl Workbench {
                     ("landing", hex(t.landing)),
                     ("cleanup", Json::Bool(t.cleanup)),
                     ("catches", Json::Array(catches)),
+                    ("seh", seh),
                 ])
             })
             .collect();

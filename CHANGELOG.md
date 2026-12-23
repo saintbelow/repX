@@ -66,6 +66,18 @@
     (AArch64's mov/movk pieces put back together), and their tables in data
     with the code that reads them. `repx constants` and View ▸ Panels ▸
     Constants.
+  - Windows structured exception handling (x64): each `__try`'s code, its
+    `__except` filter (a funclet, or a constant such as 1) and block, or its
+    `__finally` handler, from the scope tables `__C_specific_handler` reads.
+    Filters and handlers are found and named (`f::__except filter`,
+    `f::__finally`), and `__except` blocks explored as part of their
+    function; checked against what seh_x64.pdb calls clang's funclets.
+    Shown by `repx exceptions` and the Exceptions window.
+  - Rust panic locations: the file, line and column Rust keeps for every
+    place code can panic, so even a stripped Rust program says where each
+    function is in the source. `repx panics`, View ▸ Panels ▸ Panic
+    locations, a Source line in Details, and source lines in the listing
+    when there is no debug information.
   - repX no longer finds a Base64 alphabet in its own release build: the
     script console's Base64 digits are worked out, not kept as a table.
   - Control flow, checked on one C file built for x86-64, x86 and AArch64 with

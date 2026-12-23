@@ -1415,6 +1415,14 @@ export const COMMANDS = [
 "m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
 },
 {
+"id": "p.panics",
+"name": "Panic locations",
+"menu": "View/Panels",
+"icon": "file",
+"on": true,
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
 "id": "p.exceptions",
 "name": "Exceptions",
 "menu": "View/Panels",
@@ -5238,9 +5246,51 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Windows SEH scope tables (__try / __except)",
-"phase": 4,
+"name": "Windows __try / __except from x64 scope tables, with filter funclets and constant filters",
+"test": "windows_try_except_and_finally",
+"m": "IDA SEH; Ghidra Windows x86 PE Exception Handling"
+},
+{
+"area": "analysis",
+"name": "Windows __try / __finally: termination handlers found and named",
+"test": "windows_try_except_and_finally",
 "m": ""
+},
+{
+"area": "analysis",
+"name": "__except blocks explored as part of their function",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Scope records of one __try kept together; nested __try blocks",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Language handlers known through import thunks (__C_specific_handler)",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx exceptions` shows __except filters and __finally handlers",
+"test": "exceptions_lists_try_blocks",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Exceptions in the workbench, __except and __finally included and filtered by",
+"test": "exceptions_show_windows_except_and_finally",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Exceptions: Windows __try blocks, with their filters and handlers",
+"test": "gui:seh",
+"m": "IDA exception handling"
 },
 {
 "area": "analysis",
@@ -5262,8 +5312,50 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Rust panic locations",
-"phase": 4,
+"name": "Rust panic locations: file, line and column of code that can panic, stripped or not",
+"test": "panic_locations_say_where_each_function_is_in_the_source",
+"m": "IDA Rust plugin"
+},
+{
+"area": "analysis",
+"name": "Panic locations in Mach-O libraries and Windows objects",
+"test": "panic_locations_say_where_each_function_is_in_the_source",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Panic locations stay quiet in C programs",
+"test": "c_programs_have_no_panic_locations",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Panic locations in the workbench, by file, filtered by file or function",
+"test": "panic_locations_place_rust_code_in_its_source",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Listing: the source line of Rust code without debug information",
+"test": "panic_locations_place_rust_code_in_its_source",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx panics`: Rust source lines with the functions at each",
+"test": "panics_place_a_stripped_rust_library_in_its_source",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Panic locations: Rust source files and where their code is",
+"test": "gui:panics",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Details: a function's Rust source line",
+"test": "gui:panics",
 "m": ""
 },
 {
@@ -8133,6 +8225,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Constants",
 "test": "gui:constants",
 "m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Panic locations",
+"test": "gui:panics",
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
 },
 {
 "area": "commands",

@@ -757,7 +757,16 @@ fn exceptions_lists_try_blocks() {
         "{t}"
     );
     let o = repx(&["exceptions", &format!("{FIXTURES}/hello_x64.o")]);
-    assert!(stdout(&o).contains("no C++ exception data"));
+    assert!(stdout(&o).contains("no exception data"));
+    let t = stdout(&repx(&["exceptions", &format!("{FIXTURES}/seh_x64.dll")]));
+    for want in [
+        "__except (guarded_read::__except filter) at 0x",
+        "__except (1: always handled) at 0x",
+        "__finally always_cleans::__finally",
+        "__finally nested::__finally",
+    ] {
+        assert!(t.contains(want), "{want} in {t}");
+    }
 }
 
 #[test]
@@ -915,5 +924,24 @@ fn constants_names_hashes_and_their_tables() {
     assert_eq!(
         stdout(&repx(&["constants", &format!("{FIXTURES}/hello_x64.o")])).trim(),
         "no known constants"
+    );
+}
+
+#[test]
+fn panics_place_a_stripped_rust_library_in_its_source() {
+    let out = stdout(&repx(&[
+        "panics",
+        &format!("{FIXTURES}/libpanics_a64.dylib"),
+    ]));
+    for want in [
+        "panics.rs:10:5  pick",
+        "panics.rs:15:5  ratio",
+        "panics.rs:35:",
+    ] {
+        assert!(out.contains(want), "{want} in {out}");
+    }
+    assert_eq!(
+        stdout(&repx(&["panics", &format!("{FIXTURES}/hello_x64.o")])).trim(),
+        "no Rust panic locations"
     );
 }

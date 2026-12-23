@@ -8,6 +8,9 @@
 //! Microsoft x64 (MSVC, clang-cl): `.pdata` entries point at unwind info,
 //! whose handler data is a FuncInfo (magic 0x1993052x) with try blocks,
 //! catch handlers and the instruction ranges of each state.
+//! Windows structured exception handling (`__try`, x64): where the handler
+//! is `__C_specific_handler`, its data is a scope table, each record a code
+//! range with an `__except` filter and block, or a `__finally` handler.
 
 use crate::analysis::Analysis;
 use crate::format::Format;
@@ -29,6 +32,23 @@ pub struct Try {
     pub catches: Vec<Catch>,
     /// Only destructors run: nothing is caught.
     pub cleanup: bool,
+    /// Windows structured exception handling: `__except` or `__finally`.
+    pub seh: Option<Seh>,
+}
+
+/// What a Windows `__try` does when an exception passes through it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Seh {
+    /// `__except (filter) { … }`: the filter funclet, or the value a
+    /// constant filter gives (1 runs the block, 0 passes the exception on,
+    /// -1 retries the instruction); and where the block is.
+    Except {
+        filter: u64,
+        constant: Option<i32>,
+        block: u64,
+    },
+    /// `__finally { … }`: the termination handler, run on the way out.
+    Finally { handler: u64 },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -41,10 +61,16 @@ pub struct Catch {
     pub handler: u64,
 }
 
-/// Every function's landing pads, for exploring them as part of it.
+/// Every function's landing pads, and on Windows its `__except` blocks,
+/// for exploring them as part of it.
 pub fn landing_pads(im: &Image) -> BTreeMap<u64, Vec<u64>> {
     let mut m: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
-    for t in itanium(im) {
+    let tries = if im.program.format == Format::Pe {
+        microsoft(im)
+    } else {
+        itanium(im)
+    };
+    for t in tries {
         if t.landing != 0 {
             m.entry(t.function).or_default().push(t.landing);
         }
@@ -255,6 +281,7 @@ fn lsda_tries(im: &Image, func: u64, at: u64) -> Option<Vec<Try>> {
                 landing,
                 catches,
                 cleanup: cleanup && action == 0,
+                seh: None,
             });
         }
     }
@@ -312,6 +339,16 @@ fn microsoft(im: &Image) -> Vec<Try> {
         }
         let codes = ((info >> 16) & 0xff) as u64;
         let after = unwind + 4 + 2 * (codes + (codes & 1));
+        // __try: the handler is __C_specific_handler, and its data a scope
+        // table rather than a FuncInfo's RVA.
+        if let Some(h) = rva(after) {
+            if handler_name(im, h).is_some_and(|n| {
+                n.contains("C_specific_handler") || n.contains("GSHandlerCheck_SEH")
+            }) {
+                out.extend(scopes(im, begin, after + 4));
+                continue;
+            }
+        }
         // The handler, then its data: a FuncInfo's RVA for C++.
         let Some(fi) = rva(after + 4) else { continue };
         let Some(magic) = u32v(fi) else { continue };
@@ -364,17 +401,143 @@ fn microsoft(im: &Image) -> Vec<Try> {
                 landing: 0,
                 catches,
                 cleanup: false,
+                seh: None,
             });
         }
     }
     out
 }
 
+/// The name of a language handler: an import, called directly or through
+/// a `jmp [slot]` thunk.
+fn handler_name(im: &Image, va: u64) -> Option<&str> {
+    if let Some(n) = im.imports.get(&va).or_else(|| im.names.get(&va)) {
+        return Some(n);
+    }
+    let b = im.bytes(va);
+    if b.len() >= 6 && b[0] == 0xff && b[1] == 0x25 {
+        let disp = i32::from_le_bytes([b[2], b[3], b[4], b[5]]) as i64;
+        let slot = (va as i64 + 6 + disp) as u64;
+        return im.imports.get(&slot).map(String::as_str);
+    }
+    None
+}
+
+/// A function's `__try` scopes: records of [begin, end), handler and
+/// target; consecutive records of one `__try` become one, with its ranges.
+fn scopes(im: &Image, function: u64, table: u64) -> Vec<Try> {
+    let base = im.program.image_base.unwrap_or(0);
+    let u32v = |va: u64| u32_at(im.bytes(va), 0, crate::arch::Endianness::Little);
+    let Some(count) = u32v(table) else {
+        return Vec::new();
+    };
+    let mut out: Vec<Try> = Vec::new();
+    for k in 0..count.min(1024) as u64 {
+        let r = table + 4 + 16 * k;
+        let (Some(b), Some(e), Some(h), Some(t)) =
+            (u32v(r), u32v(r + 4), u32v(r + 8), u32v(r + 12))
+        else {
+            break;
+        };
+        if b >= e {
+            break;
+        }
+        let seh = if t == 0 {
+            Seh::Finally {
+                handler: base + h as u64,
+            }
+        } else if h <= 1 || h == u32::MAX {
+            Seh::Except {
+                filter: 0,
+                constant: Some(h as i32),
+                block: base + t as u64,
+            }
+        } else {
+            Seh::Except {
+                filter: base + h as u64,
+                constant: None,
+                block: base + t as u64,
+            }
+        };
+        let range = (base + b as u64, base + e as u64);
+        if let Some(x) = out.iter_mut().find(|x| x.seh.as_ref() == Some(&seh)) {
+            x.ranges.push(range);
+            continue;
+        }
+        let finally = matches!(seh, Seh::Finally { .. });
+        out.push(Try {
+            function,
+            ranges: vec![range],
+            landing: match seh {
+                Seh::Except { block, .. } => block,
+                Seh::Finally { .. } => 0,
+            },
+            catches: Vec::new(),
+            cleanup: finally,
+            seh: Some(seh),
+        });
+    }
+    out
+}
+
+/// The funclets SEH data names: filters and termination handlers.
+pub fn funclets(tries: &[Try]) -> Vec<u64> {
+    tries
+        .iter()
+        .filter_map(|t| match t.seh {
+            Some(Seh::Except {
+                filter,
+                constant: None,
+                ..
+            }) => Some(filter),
+            Some(Seh::Finally { handler }) => Some(handler),
+            _ => None,
+        })
+        .filter(|&a| a != 0)
+        .collect()
+}
+
 /// Name what exception data explains, where nothing names it yet: Itanium
 /// landing pads as labels ("catch (zoo::Error)", "cleanup"), Microsoft
 /// catch funclets as functions of the function they belong to.
 pub fn name(a: &mut Analysis, tries: &[Try]) {
-    for t in tries {
+    for t in tries.iter().filter(|t| t.seh.is_some()) {
+        let owner = a
+            .functions
+            .get(&t.function)
+            .map(|f| f.name.clone())
+            .unwrap_or_else(|| format!("sub_{:x}", t.function));
+        let (at, what) = match t.seh {
+            Some(Seh::Except {
+                filter,
+                constant: None,
+                block,
+            }) => {
+                a.image
+                    .names
+                    .entry(block)
+                    .or_insert_with(|| "__except".into());
+                (filter, "__except filter")
+            }
+            Some(Seh::Except { block, .. }) => {
+                a.image
+                    .names
+                    .entry(block)
+                    .or_insert_with(|| "__except".into());
+                continue;
+            }
+            Some(Seh::Finally { handler }) => (handler, "__finally"),
+            None => continue,
+        };
+        if let Some(f) = a.functions.get_mut(&at) {
+            if !f.named {
+                f.name = format!("{owner}::{what}");
+                f.named = true;
+                a.image.names.insert(at, f.name.clone());
+            }
+        }
+    }
+    for t in tries.iter().filter(|t| t.seh.is_none()) {
         let what = if t.catches.is_empty() {
             "cleanup".to_string()
         } else {
