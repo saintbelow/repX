@@ -9,17 +9,6 @@ use repx_core::analysis::{Analysis, Hints};
 use repx_core::image::Image;
 use std::collections::BTreeSet;
 
-const ALL: [&str; 8] = [
-    "fstart_x64",
-    "fstart_x86",
-    "fstart_a64",
-    "fstart_thumb",
-    "fstart_mips",
-    "fstart_ppc",
-    "fstart_x86.exe",
-    "fstart_x64.exe",
-];
-
 fn read(name: &str) -> Vec<u8> {
     std::fs::read(format!(
         "{}/tests/fixtures/fstart/{name}",

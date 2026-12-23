@@ -27,8 +27,10 @@ pub mod noreturn;
 pub mod opinion;
 pub mod patterns;
 pub mod pspec;
+pub mod report;
 
-#[allow(dead_code)]
+// The SLEIGH tables' LZ coder, which build.rs also compresses the bundle with.
+#[allow(clippy::duplicate_mod)]
 #[path = "../sleigh/lz.rs"]
 mod lz;
 
@@ -56,8 +58,7 @@ fn split(b: &[u8]) -> Vec<(String, String)> {
         *at += n;
         Some(s)
     };
-    loop {
-        let Some(n) = take(4, &mut at) else { break };
+    while let Some(n) = take(4, &mut at) {
         let n = u32::from_le_bytes([n[0], n[1], n[2], n[3]]) as usize;
         let Some(path) = take(n, &mut at) else { break };
         let path = String::from_utf8_lossy(path).into_owned();

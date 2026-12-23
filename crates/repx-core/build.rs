@@ -318,6 +318,7 @@ fn main() {
     }
     gen.push_str("];\n");
     std::fs::write(out_dir.join("sleigh_langs.rs"), gen).unwrap();
-    // Ghidra's language description files, for repx_core::spec.
-    build_spec::bundle(&root.join(".."), &out_dir, enabled);
+    // Ghidra's language description files, for repx_core::spec (in every
+    // build: the decompiler's conventions come from them).
+    build_spec::bundle(&root.join(".."), &out_dir);
 }

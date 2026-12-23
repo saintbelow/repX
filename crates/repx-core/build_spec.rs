@@ -42,17 +42,15 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
     }
 }
 
-/// Write `ghidra_spec.bin` into `out_dir`; empty when `enabled` is false.
-pub fn bundle(ghidra: &Path, out_dir: &Path, enabled: bool) {
+/// Write `ghidra_spec.bin` into `out_dir`.
+pub fn bundle(ghidra: &Path, out_dir: &Path) {
     println!("cargo:rerun-if-changed=build_spec.rs");
     println!(
         "cargo:rerun-if-changed={}",
         ghidra.join("Features").display()
     );
     let mut files = Vec::new();
-    if enabled {
-        walk(ghidra, ghidra, &mut files);
-    }
+    walk(ghidra, ghidra, &mut files);
     files.sort();
     let mut raw = Vec::new();
     for rel in &files {

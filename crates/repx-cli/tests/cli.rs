@@ -1012,3 +1012,49 @@ fn funcs_uses_function_start_patterns_unless_told_not_to() {
     assert_eq!(count(&stdout(&repx(&["funcs", f]))), truth.lines().count());
     assert_eq!(count(&stdout(&repx(&["funcs", f, "--no-patterns"]))), 1);
 }
+
+#[test]
+fn languages_lists_and_shows_ghidras_language_specs() {
+    let fix = concat!(env!("CARGO_MANIFEST_DIR"), "/../repx-core/tests/fixtures");
+    // As Ghidra's own C++ reads the vendored .ldefs, .pspec and .cspec
+    // (tools/make_spec_fixtures.sh).
+    let ghidra = std::fs::read_to_string(format!("{fix}/spec/ghidra_specs.txt")).unwrap();
+    let ids: Vec<&str> = ghidra
+        .lines()
+        .filter_map(|l| l.strip_prefix("language "))
+        .collect();
+    let list = stdout(&repx(&["languages"]));
+    for id in &ids {
+        assert!(list.lines().any(|l| l.trim_start().starts_with(id)), "{id}");
+    }
+    assert!(
+        list.contains(&format!("{} language variants", ids.len())),
+        "{list}"
+    );
+    let one = stdout(&repx(&["languages", "x86:LE:64:default", "gcc"]));
+    let block: Vec<&str> = ghidra
+        .lines()
+        .skip_while(|l| *l != "spec x86:LE:64:default gcc")
+        .skip(1)
+        .take_while(|l| l.starts_with(' '))
+        .collect();
+    for want in block
+        .iter()
+        .filter(|l| l.starts_with(" stackpointer") || l.starts_with(" default"))
+    {
+        assert!(one.lines().any(|l| l == *want), "{want}\n{one}");
+    }
+    // The language Ghidra's loader picks for a file.
+    let loaded = std::fs::read_to_string(format!("{fix}/spec/ghidra_languages.txt")).unwrap();
+    let want = loaded
+        .lines()
+        .find_map(|l| l.strip_prefix("zoo_x64.dll\t"))
+        .unwrap()
+        .replace('\t', " ");
+    let got = stdout(&repx(&[
+        "languages",
+        "--file",
+        &format!("{fix}/zoo_x64.dll"),
+    ]));
+    assert_eq!(got.trim(), want);
+}

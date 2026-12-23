@@ -15,6 +15,7 @@ mod pipe;
 mod project_cmd;
 mod serve;
 mod settings;
+mod spec_cmd;
 mod structure_cmd;
 mod tui;
 mod types_cmd;
@@ -108,6 +109,7 @@ fn main() -> ExitCode {
         "data" => with_file(&args, 1, types_cmd::run_data),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "cpus" => native_cmd::run_cpus(&args),
+        "languages" => spec_cmd::run(&args),
         "demangle" => native_cmd::run_demangle(&args),
         "classes" => with_file(&args, 1, native_cmd::run_classes),
         "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
@@ -1492,6 +1494,11 @@ READ CODE
      --sig FILE                          name functions with a signature file
   pipe <file>             every workbench request as JSON lines on stdin and stdout
                           (or JSON-RPC 2.0), for scripts; clients/python/repx.py
+  languages [FILTER]      Ghidra's language variants and their compilers;
+                          `languages ID [COMPILER]` shows one's specification,
+                          `languages --file FILE` the one Ghidra would load it as
+     --no-patterns                       find functions without Ghidra's
+                                         function-start patterns
   demangle [NAME...]      C++ (GCC, Clang, MSVC) and Rust names in their language;
                           reads lines when given none, as c++filt does
      --names short|full|off              how commands show mangled names

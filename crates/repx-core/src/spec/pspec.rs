@@ -242,6 +242,9 @@ pub fn parse(text: &str) -> Result<Pspec, String> {
     Ok(p)
 }
 
+/// `(name, value)` pairs.
+pub type Values = Vec<(String, u64)>;
+
 /// The value of each context variable and tracked register at `offset` of
 /// `space`, as Ghidra's context database holds them after reading the
 /// sets in order: later sets override earlier ones. Tracked sets replace
@@ -251,7 +254,7 @@ pub fn context_at(
     tracked: &[ContextSet],
     space: &str,
     offset: u64,
-) -> (Vec<(String, u64)>, Vec<(String, u64)>) {
+) -> (Values, Values) {
     let mut ctx: Vec<(String, u64)> = Vec::new();
     for s in context.iter().filter(|s| s.range.contains(space, offset)) {
         for (n, v, _) in &s.values {
@@ -263,8 +266,8 @@ pub fn context_at(
     }
     let tr = tracked
         .iter()
-        .filter(|s| s.range.contains(space, offset))
-        .last()
+        .rev()
+        .find(|s| s.range.contains(space, offset))
         .map(|s| s.values.iter().map(|(n, v, _)| (n.clone(), *v)).collect())
         .unwrap_or_default();
     (ctx, tr)

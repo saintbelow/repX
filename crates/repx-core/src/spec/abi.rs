@@ -117,10 +117,11 @@ pub struct Abi {
     pub saved: Vec<u8>,
 }
 
+type Known = Vec<(Arch, Format, Option<&'static Abi>)>;
+
 /// The default convention of a CPU and format, from Ghidra's `.cspec`.
 pub fn of(arch: Arch, format: Format) -> Option<&'static Abi> {
-    static CACHE: OnceLock<std::sync::Mutex<Vec<(Arch, Format, Option<&'static Abi>)>>> =
-        OnceLock::new();
+    static CACHE: OnceLock<std::sync::Mutex<Known>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let mut c = cache.lock().ok()?;
     if let Some(x) = c.iter().find(|x| x.0 == arch && x.1 == format) {

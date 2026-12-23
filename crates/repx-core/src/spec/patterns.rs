@@ -334,9 +334,9 @@ pub fn read(text: &str) -> Result<Vec<Pattern>, String> {
 }
 
 fn pairs(e: &Element, out: &mut Vec<Pattern>) -> Result<(), String> {
-    let num = |k: &str| super::ldefs::int(e.attr(k).unwrap_or("0")).ok_or(format!("{k}"));
-    let total = num("totalbits")? as i64;
-    let postbits = num("postbits")? as i64;
+    let num = |k: &str| super::ldefs::int(e.attr(k).unwrap_or("0")).ok_or(k.to_string());
+    let total = num("totalbits")?;
+    let postbits = num("postbits")?;
     let pre: Vec<Ditted> = e
         .child("prepatterns")
         .ok_or("<patternpairs> has no <prepatterns>")?

@@ -166,7 +166,7 @@ fn hostile(text: &str, read: impl Fn(&str)) {
     let mut m = b.to_vec();
     for k in (0..m.len()).step_by(step) {
         let keep = m[k];
-        for v in [b'<', b'>', b'"', b'0', b'/', b'&', b'x'] {
+        for v in *b"<>\"0/&x" {
             m[k] = v;
             if let Ok(t) = std::str::from_utf8(&m) {
                 read(t);
