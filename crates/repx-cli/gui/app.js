@@ -18,6 +18,7 @@ import { Prefs } from "./prefs.js";
 import { ProjectHome } from "./project.js";
 import { Views } from "./views.js";
 import { Structure } from "./structure.js"; // formats
+import { Analyzers } from "./analyzers.js"; // phase 4
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -823,6 +824,9 @@ const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Ca
 // formats: the File structure panel (structure.js).
 const structure = new Structure((r, q) => ask(r, q));
 PANES.push(["structure", "File structure", "segments", () => structure.show($("pane-structure"))]);
+// Phase 4: what the analyzers found.
+const analyzers = new Analyzers({ ask: (r, q) => ask(r, q), pane: (n) => $("pane-" + n), jump: (a, t) => jump(a, t) });
+PANES.push(["classes", "Classes", "struct", () => analyzers.classes()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -845,6 +849,8 @@ const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "det
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
+PANELS.push(["classes", "Classes", "struct", "pane-classes"]);
+HOMES.classes = "details";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
@@ -1563,12 +1569,23 @@ const prefs = new Prefs({
   setClick: (kind, v) => ui(kind === "code" ? { clickCode: v } : { clickData: v }),
   counts: () => [readyCount(), plannedCount(), Object.values(TARGETS).reduce((a, b) => a + b, 0)],
   icons: () => ({ set: currentIcons(), follow: !!kept.ui?.iconsFollow }),
+  names: () => kept.ui?.names || "short",
+  setNames: (v) => quiet(setNames(v)),
   setIcons: (id, follow) => chooseIcons(id, follow),
   version: () => version,
   settings: () => kept,
   replaceSettings: async (j) => { kept = j; clearTimeout(keeping); await Promise.resolve(api.keep(kept)).catch(() => {}); },
   catalog: () => C.catalog.act(),
 });
+/** How mangled names show, kept, and shown at once in the open file. */
+async function setNames(style) {
+  ui({ names: style });
+  if (!info) return;
+  await ask({ do: "names", style });
+  await fill();
+  if (fn) await load(fn.addr, sel || fn.addr);
+  toast(style === "off" ? "Names as the file spells them" : `${style === "full" ? "Full" : "Short"} names`, { icon: "function", kind: "good", ms: 1600 });
+}
 // Icon sets: one chosen, or the one that suits each theme.
 const THEME_ICONS = { modern: "outline", crt: "pixel", analog: "duotone" };
 function chooseIcons(id, follow) {
@@ -2017,6 +2034,8 @@ async function show(i) {
   projectHeader(work.project);
   sectionsMenu.length = 0;
   sectionsMenu.push(...i.regions.map((r) => ({ name: `${r.name}  ${r.addr}`, icon: r.code ? "code" : "data", act: () => quiet(go(r.addr)) })));
+  // Names as the analyst chose to read them.
+  if (kept.ui?.names && kept.ui.names !== "short") await ask({ do: "names", style: kept.ui.names }).catch(() => {});
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
   $("filter").value = "";

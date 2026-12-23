@@ -109,6 +109,11 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
     }
     let hash = repx_core::triage(bytes).content_hash;
     let mut a = design::spin_while("analyzing", || Analysis::run(image));
+    if let Some(n) = &args.names {
+        let style = repx_core::demangle::Style::parse(n)
+            .ok_or_else(|| fail(format!("--names takes short, full or off, not {n:?}")))?;
+        repx_core::demangle::show(&mut a, style);
+    }
     repx_assist::project::Project::open(hash).apply(&mut a);
     if let Some(path) = &args.types {
         let text = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
@@ -560,6 +565,168 @@ pub fn run_diff(args: &Args) -> ExitCode {
     }
     for m in added.iter().take(limit) {
         println!("  {} {}", design::paint("ok", "+"), name(b, m.new));
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx demangle [NAME...]`: each name in its language. With no names,
+/// every line of standard input, mangled words in it read in place.
+pub fn run_demangle(args: &Args) -> ExitCode {
+    let style = match args.names.as_deref().map(repx_core::demangle::Style::parse) {
+        None => repx_core::demangle::Style::Full,
+        Some(Some(s)) => s,
+        Some(None) => {
+            eprintln!("--names takes short, full or off");
+            return ExitCode::from(2);
+        }
+    };
+    let read = |w: &str| -> String {
+        let got = match style {
+            repx_core::demangle::Style::Full => repx_core::demangle::demangle(w),
+            repx_core::demangle::Style::Short => repx_core::demangle::short(w),
+            repx_core::demangle::Style::Off => None,
+        };
+        got.unwrap_or_else(|| w.to_string())
+    };
+    let names: Vec<&str> = args.positional.iter().skip(1).map(String::as_str).collect();
+    if !names.is_empty() {
+        for n in names {
+            println!("{}", read(n));
+        }
+        return ExitCode::SUCCESS;
+    }
+    // A filter: words made of name characters are read where they stand.
+    use std::io::BufRead;
+    let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$' | '.' | '?' | '@');
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let mut out = String::new();
+        let mut cur = String::new();
+        for c in line.chars() {
+            if word(c) {
+                cur.push(c);
+            } else {
+                out.push_str(&read(&cur));
+                cur.clear();
+                out.push(c);
+            }
+        }
+        out.push_str(&read(&cur));
+        println!("{out}");
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx classes FILE [filter]`: classes from RTTI, as a tree.
+pub fn run_classes(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let q = args.at(2).map(str::to_lowercase);
+    let shown: Vec<&repx_core::rtti::Class> = a
+        .classes
+        .iter()
+        .filter(|c| {
+            q.as_ref()
+                .map_or(true, |q| c.name.to_lowercase().contains(q))
+        })
+        .collect();
+    if args.json {
+        let rows: Vec<Json> = shown
+            .iter()
+            .map(|c| {
+                Json::Object(vec![
+                    ("name".into(), Json::str(c.name.clone())),
+                    ("kind".into(), Json::str(c.kind)),
+                    ("typeinfo".into(), Json::str(format!("0x{:x}", c.typeinfo))),
+                    (
+                        "bases".into(),
+                        Json::Array(
+                            c.bases
+                                .iter()
+                                .map(|b| {
+                                    Json::str(format!(
+                                        "{}{}@{}",
+                                        if b.virtual_ { "virtual " } else { "" },
+                                        b.name,
+                                        b.offset
+                                    ))
+                                })
+                                .collect(),
+                        ),
+                    ),
+                    (
+                        "vtables".into(),
+                        Json::Array(
+                            c.vtables
+                                .iter()
+                                .map(|v| {
+                                    Json::str(format!(
+                                        "0x{:x}+{}:{}",
+                                        v.addr,
+                                        v.offset,
+                                        v.functions.len()
+                                    ))
+                                })
+                                .collect(),
+                        ),
+                    ),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(rows));
+        return ExitCode::SUCCESS;
+    }
+    if shown.is_empty() {
+        println!("no C++ classes: the file has no RTTI (built without it, or not C++)");
+        return ExitCode::SUCCESS;
+    }
+    for c in shown {
+        let bases: Vec<String> = c
+            .bases
+            .iter()
+            .map(|b| {
+                format!(
+                    "{}{}{} at {}",
+                    if b.public { "" } else { "private " },
+                    if b.virtual_ { "virtual " } else { "" },
+                    b.name,
+                    b.offset
+                )
+            })
+            .collect();
+        println!(
+            "{}{}",
+            design::paint_err("info", &c.name),
+            if bases.is_empty() {
+                String::new()
+            } else {
+                format!(" : {}", bases.join(", "))
+            }
+        );
+        for v in &c.vtables {
+            let what = match &v.within {
+                Some(w) => format!("construction vtable in {w}"),
+                None if v.offset == 0 => "vtable".into(),
+                None => format!("vtable at {}", v.offset),
+            };
+            println!(
+                "  {what} 0x{:x}, {} slot{}",
+                v.addr,
+                v.functions.len(),
+                if v.functions.len() == 1 { "" } else { "s" }
+            );
+            for (k, &f) in v.functions.iter().enumerate() {
+                let n = if f == 0 {
+                    "pure virtual".to_string()
+                } else {
+                    a.name_of(f)
+                        .map_or_else(|| format!("0x{f:x}"), str::to_string)
+                };
+                println!("    [{k}] 0x{f:x} {n}");
+            }
+        }
     }
     ExitCode::SUCCESS
 }

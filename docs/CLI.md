@@ -342,6 +342,8 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `search <file> bytes\|text\|value\|insn QUERY` | Finds a byte pattern (`'48 8b ?? 05'`, `4?` leaves half a byte open), ASCII or UTF-16 text, a number where code uses it or data holds it, or instruction text. `--len N` for more. |
 | `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
 | `cpus [filter]` | Every CPU repX decodes, with its `--arch` name and the decoder behind it. `--json` too. |
+| `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |
+| `demangle [NAME...]` | C++ names (GCC, Clang, MSVC) and Rust names in their language. With no names it reads standard input and rewrites mangled words where they stand, as `c++filt` does. `--names short` for the short form. |
 
 `F` is a name or an address inside the function. Without `--func`, repX uses the
 entry point.
@@ -352,8 +354,29 @@ entry point.
 | `--base ADDRESS` | Where raw code is loaded. |
 | `--slice N` | Choose from a universal Mach-O. |
 | `--len N` | List more lines. |
+| `--names short\|full\|off` | How mangled names show: `A::f` (the default), `int A::f(char) const`, or as the file spells them. |
 
 WebAssembly modules work with `disasm` and `callgraph`.
+
+### Names and classes
+
+Names are demangled everywhere they show: functions, imports, the listing and
+pseudo-C. The Itanium reader (GCC, Clang) agrees with LLVM's `llvm-cxxfilt` on
+5,748 of 5,755 real names from libc++, LLVM and Clang, and gives no answer for
+the other 7 rather than a different one; the Microsoft reader agrees with
+`llvm-undname` on every name of its corpus, and Rust's v0 reader with LLVM's
+Rust demangler. Settings ▸ Code and size ▸ Names chooses the form in the GUI.
+
+Classes come from run-time type information. In an Itanium file (Linux,
+macOS, Android) repX reads each `typeinfo`, its bases and offsets (virtual
+bases too), and the vtables that point at it, primary and secondary; in a
+Windows DLL or program it reads each Complete Object Locator, Type Descriptor
+and Class Hierarchy Descriptor. A stripped file gets names from them: `vtable
+for zoo::Duck`, `typeinfo for zoo::Duck`, and `zoo::Duck::vfunc4` for the
+fourth slot's function, which becomes a function even if nothing calls it
+directly. View ▸ Panels ▸ Classes lists them. In ELF libraries and programs,
+relative relocations are applied as a loader would, so pointers in data read
+as they will in memory.
 
 ### CPUs
 

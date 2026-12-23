@@ -1627,6 +1627,65 @@ scenario("relocations", async (p) => {
 });
 
 // ---- formats: the File structure panel ----
+// ---- phase 4: the analyzers ----
+/** Drop a fixture into the project, as a person drags a file in. */
+async function dropFixture(p, rel, name) {
+  const b64 = readFileSync(join(FIX, rel)).toString("base64");
+  await p.js(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], ${JSON.stringify(name)})); dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return true; })()`);
+  await p.wait(`document.getElementById('file').textContent.includes(${JSON.stringify(name)})`);
+}
+
+scenario("classes", async (p) => {
+  // A stripped Linux library: its classes come only from RTTI.
+  await dropFixture(p, "libzoo_x86_64.so", "libzoo_x86_64.so");
+  await p.command("p.classes");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length === 11");
+  const names = await p.js("[...document.querySelectorAll('#pane-classes .cls-name b')].map((b) => b.textContent)");
+  assert(names.includes("zoo::Duck") && names.includes("zoo::Lichen"), `classes: ${names}`);
+  const duck = await p.js("[...document.querySelectorAll('#pane-classes .cls-card')].find((c) => c.querySelector('b').textContent === 'zoo::Duck').innerText");
+  assert(duck.includes("zoo::Bird") && duck.includes("zoo::Swimmer") && duck.includes("at 16"), `Duck's bases: ${duck}`);
+  // A base's name shows that class.
+  await p.js("[...document.querySelectorAll('#pane-classes .cls-card')].find((c) => c.querySelector('b').textContent === 'zoo::Duck').querySelector('.cls-base').click()");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length >= 1 && [...document.querySelectorAll('#pane-classes .cls-name b')].every((b) => b.textContent.includes('Bird') || document.querySelector('#pane-classes .cls-filter').value === 'zoo::Bird')");
+  // A slot goes to its function, named after its class.
+  await p.js("(() => { const i = document.querySelector('#pane-classes .cls-filter'); i.value = 'Dog'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length === 1");
+  await p.js("document.querySelector('#pane-classes .cls-vt').open = true");
+  await p.js("[...document.querySelectorAll('#pane-classes .cls-slots [data-go]')][2].click()");
+  await p.wait("document.getElementById('name').textContent === 'zoo::Dog::vfunc2'");
+  // Files without RTTI say why the list is empty.
+  await openFile(p, "hello_x64.o");
+  await p.command("p.classes");
+  await p.wait("(document.querySelector('#pane-classes')?.innerText || '').includes('no RTTI')");
+});
+
+scenario("names", async (p) => {
+  // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
+  await dropFixture(p, "cxx_x64.o", "cxx_x64.o");
+  await p.command("funcs");
+  // Only safe_find, whatever the list's order: "find" is in every style.
+  const only = () => p.js("(() => { const f = document.getElementById('filter'); f.value = 'find'; f.dispatchEvent(new Event('input')); })()");
+  await only();
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('zoo::safe_find'))");
+  const pick = async (v) => {
+    await openSettings(p);
+    await p.click("dialog.prefs .pv-tab", "Code and size");
+    await p.js(`document.querySelector('dialog.prefs .pv-seg[aria-label="Mangled names"] [data-value=${v}]').click()`);
+    await closeDialogs(p);
+    await only();
+  };
+  await pick("full");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('zoo::safe_find(int)'))");
+  await pick("off");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('_ZN3zoo9safe_findEi'))");
+  await sleep(600);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.names === "off", "the choice is kept");
+  await pick("short");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.trim().includes('zoo::safe_find') && !r.textContent.includes('(int)'))");
+  await p.js("(() => { const f = document.getElementById('filter'); f.value = ''; f.dispatchEvent(new Event('input')); })()");
+});
+
 scenario("structure", async (p) => {
   // Drop a signed, resource-rich Windows DLL into the project.
   const b64 = readFileSync(join(FIX, "formats", "pe_full_x64.dll")).toString("base64");

@@ -1,0 +1,168 @@
+??0Fancy@net@@QAE@$$QAU01@@Z	public: __thiscall net::Fancy::Fancy(struct net::Fancy &&)
+??0Fancy@net@@QAE@ABU01@@Z	public: __thiscall net::Fancy::Fancy(struct net::Fancy const &)
+??0Fancy@net@@QAE@XZ	public: __thiscall net::Fancy::Fancy(void)
+??0Fancy@net@@QEAA@$$QEAU01@@Z	public: __cdecl net::Fancy::Fancy(struct net::Fancy &&)
+??0Fancy@net@@QEAA@AEBU01@@Z	public: __cdecl net::Fancy::Fancy(struct net::Fancy const &)
+??0Fancy@net@@QEAA@XZ	public: __cdecl net::Fancy::Fancy(void)
+??0Shape@er@deep@@QAE@HN@Z	public: __thiscall deep::er::Shape::Shape(int, double)
+??0Shape@er@deep@@QEAA@HN@Z	public: __cdecl deep::er::Shape::Shape(int, double)
+??1Base@net@@UAE@XZ	public: virtual __thiscall net::Base::~Base(void)
+??1Base@net@@UEAA@XZ	public: virtual __cdecl net::Base::~Base(void)
+??1Fancy@net@@QAE@XZ	public: __thiscall net::Fancy::~Fancy(void)
+??1Fancy@net@@QEAA@XZ	public: __cdecl net::Fancy::~Fancy(void)
+??1Other@net@@UAE@XZ	public: virtual __thiscall net::Other::~Other(void)
+??1Other@net@@UEAA@XZ	public: virtual __cdecl net::Other::~Other(void)
+??1Shape@er@deep@@UAE@XZ	public: virtual __thiscall deep::er::Shape::~Shape(void)
+??1Shape@er@deep@@UEAA@XZ	public: virtual __cdecl deep::er::Shape::~Shape(void)
+??1VBase@net@@UAE@XZ	public: virtual __thiscall net::VBase::~VBase(void)
+??1VBase@net@@UEAA@XZ	public: virtual __cdecl net::VBase::~VBase(void)
+??2@YAPAXIPAX@Z	void * __cdecl operator new(unsigned int, void *)
+??2@YAPEAX_KPEAX@Z	void * __cdecl operator new(unsigned __int64, void *)
+??2Fancy@net@@SAPAXI@Z	public: static void * __cdecl net::Fancy::operator new(unsigned int)
+??2Fancy@net@@SAPEAX_K@Z	public: static void * __cdecl net::Fancy::operator new(unsigned __int64)
+??3@YAXPAXI@Z	void __cdecl operator delete(void *, unsigned int)
+??3@YAXPEAX_K@Z	void __cdecl operator delete(void *, unsigned __int64)
+??3Fancy@net@@SAXPAX@Z	public: static void __cdecl net::Fancy::operator delete(void *)
+??3Fancy@net@@SAXPEAX@Z	public: static void __cdecl net::Fancy::operator delete(void *)
+??4Fancy@net@@QAEAAU01@$$QAU01@@Z	public: struct net::Fancy & __thiscall net::Fancy::operator=(struct net::Fancy &&)
+??4Fancy@net@@QAEAAU01@ABU01@@Z	public: struct net::Fancy & __thiscall net::Fancy::operator=(struct net::Fancy const &)
+??4Fancy@net@@QEAAAEAU01@$$QEAU01@@Z	public: struct net::Fancy & __cdecl net::Fancy::operator=(struct net::Fancy &&)
+??4Fancy@net@@QEAAAEAU01@AEBU01@@Z	public: struct net::Fancy & __cdecl net::Fancy::operator=(struct net::Fancy const &)
+??4Shape@er@deep@@QAEAAV012@ABV012@@Z	public: class deep::er::Shape & __thiscall deep::er::Shape::operator=(class deep::er::Shape const &)
+??4Shape@er@deep@@QEAAAEAV012@AEBV012@@Z	public: class deep::er::Shape & __cdecl deep::er::Shape::operator=(class deep::er::Shape const &)
+??5Fancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator>>(int) const
+??5Fancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator>>(int) const
+??6Fancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator<<(int) const
+??6Fancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator<<(int) const
+??7Fancy@net@@QBE_NXZ	public: bool __thiscall net::Fancy::operator!(void) const
+??7Fancy@net@@QEBA_NXZ	public: bool __cdecl net::Fancy::operator!(void) const
+??9Fancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator!=(int) const
+??9Fancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator!=(int) const
+??AShape@er@deep@@QBEHH@Z	public: int __thiscall deep::er::Shape::operator[](int) const
+??AShape@er@deep@@QEBAHH@Z	public: int __cdecl deep::er::Shape::operator[](int) const
+??BFancy@net@@QBEJXZ	public: long __thiscall net::Fancy::operator long(void) const
+??BFancy@net@@QBEPBDXZ	public: char const * __thiscall net::Fancy::operator char const *(void) const
+??BFancy@net@@QEBAJXZ	public: long __cdecl net::Fancy::operator long(void) const
+??BFancy@net@@QEBAPEBDXZ	public: char const * __cdecl net::Fancy::operator char const *(void) const
+??BShape@er@deep@@QBE_NXZ	public: bool __thiscall deep::er::Shape::operator bool(void) const
+??BShape@er@deep@@QEBA_NXZ	public: bool __cdecl deep::er::Shape::operator bool(void) const
+??CFancy@net@@QAEPAU01@XZ	public: struct net::Fancy * __thiscall net::Fancy::operator->(void)
+??CFancy@net@@QEAAPEAU01@XZ	public: struct net::Fancy * __cdecl net::Fancy::operator->(void)
+??EFancy@net@@QAE?AU01@H@Z	public: struct net::Fancy __thiscall net::Fancy::operator++(int)
+??EFancy@net@@QAEAAU01@XZ	public: struct net::Fancy & __thiscall net::Fancy::operator++(void)
+??EFancy@net@@QEAA?AU01@H@Z	public: struct net::Fancy __cdecl net::Fancy::operator++(int)
+??EFancy@net@@QEAAAEAU01@XZ	public: struct net::Fancy & __cdecl net::Fancy::operator++(void)
+??GFancy@net@@QBE?AU01@XZ	public: struct net::Fancy __thiscall net::Fancy::operator-(void) const
+??GFancy@net@@QEBA?AU01@XZ	public: struct net::Fancy __cdecl net::Fancy::operator-(void) const
+??JFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator->*(int) const
+??JFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator->*(int) const
+??LFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator%(int) const
+??LFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator%(int) const
+??MFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator<(int) const
+??MFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator<(int) const
+??MShape@er@deep@@QBE_NABV012@@Z	public: bool __thiscall deep::er::Shape::operator<(class deep::er::Shape const &) const
+??MShape@er@deep@@QEBA_NAEBV012@@Z	public: bool __cdecl deep::er::Shape::operator<(class deep::er::Shape const &) const
+??PFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator>=(int) const
+??PFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator>=(int) const
+??QFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator,(int) const
+??QFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator,(int) const
+??RFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator()(int) const
+??RFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator()(int) const
+??SFancy@net@@QBE?AU01@XZ	public: struct net::Fancy __thiscall net::Fancy::operator~(void) const
+??SFancy@net@@QEBA?AU01@XZ	public: struct net::Fancy __cdecl net::Fancy::operator~(void) const
+??TFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator^(int) const
+??TFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator^(int) const
+??VFancy@net@@QBEHH@Z	public: int __thiscall net::Fancy::operator&&(int) const
+??VFancy@net@@QEBAHH@Z	public: int __cdecl net::Fancy::operator&&(int) const
+??_7Fancy@net@@6B@	const net::Fancy::`vftable'
+??_7Shape@er@deep@@6B@	const deep::er::Shape::`vftable'
+??_7type_info@@6B@	const type_info::`vftable'
+??_C@_00CNPNBAHC@?$AA@	""
+??_EShape@er@deep@@UAEPAXI@Z	public: virtual void * __thiscall deep::er::Shape::`vector deleting dtor'(unsigned int)
+??_EShape@er@deep@@UEAAPEAXI@Z	public: virtual void * __cdecl deep::er::Shape::`vector deleting dtor'(unsigned int)
+??_GShape@er@deep@@UAEPAXI@Z	public: virtual void * __thiscall deep::er::Shape::`scalar deleting dtor'(unsigned int)
+??_GShape@er@deep@@UEAAPEAXI@Z	public: virtual void * __cdecl deep::er::Shape::`scalar deleting dtor'(unsigned int)
+??_R0?AUFancy@net@@@8	struct net::Fancy `RTTI Type Descriptor'
+??_R0?AVShape@er@deep@@@8	class deep::er::Shape `RTTI Type Descriptor'
+??_R1A@?0A@EA@Fancy@net@@8	net::Fancy::`RTTI Base Class Descriptor at (0, -1, 0, 64)'
+??_R1A@?0A@EA@Shape@er@deep@@8	deep::er::Shape::`RTTI Base Class Descriptor at (0, -1, 0, 64)'
+??_R2Fancy@net@@8	net::Fancy::`RTTI Base Class Array'
+??_R2Shape@er@deep@@8	deep::er::Shape::`RTTI Base Class Array'
+??_R3Fancy@net@@8	net::Fancy::`RTTI Class Hierarchy Descriptor'
+??_R3Shape@er@deep@@8	deep::er::Shape::`RTTI Class Hierarchy Descriptor'
+??_R4Fancy@net@@6B@	const net::Fancy::`RTTI Complete Object Locator'
+??_R4Shape@er@deep@@6B@	const deep::er::Shape::`RTTI Complete Object Locator'
+??_UFancy@net@@SAPAXI@Z	public: static void * __cdecl net::Fancy::operator new[](unsigned int)
+??_UFancy@net@@SAPEAX_K@Z	public: static void * __cdecl net::Fancy::operator new[](unsigned __int64)
+??_VFancy@net@@SAXPAX@Z	public: static void __cdecl net::Fancy::operator delete[](void *)
+??_VFancy@net@@SAXPEAX@Z	public: static void __cdecl net::Fancy::operator delete[](void *)
+?apply@net@@YAXP6AXHPBD@ZPQPacket@1@HP8Base@1@BEHXZ@Z	void __cdecl net::apply(void (__cdecl *)(int, char const *), int net::Packet::*, int (__thiscall net::Base::*)(void) const)
+?apply@net@@YAXP6AXHPEBD@ZPEQPacket@1@HP8Base@1@EBAHXZ@Z	void __cdecl net::apply(void (__cdecl *)(int, char const *), int net::Packet::*, int (__cdecl net::Base::*)(void) const)
+?area@Shape@er@deep@@UBENXZ	public: virtual double __thiscall deep::er::Shape::area(void) const
+?area@Shape@er@deep@@UEBANXZ	public: virtual double __cdecl deep::er::Shape::area(void) const
+?arrays@er@deep@@YAHPAY02HAAY07DPBQBH@Z	int __cdecl deep::er::arrays(int (*)[3], char (&)[8], int const *const *)
+?arrays@er@deep@@YAHPEAY02HAEAY07DPEBQEBH@Z	int __cdecl deep::er::arrays(int (*)[3], char (&)[8], int const *const *)
+?c_call@net@@YAHH@Z	int __cdecl net::c_call(int)
+?calls@?1??hidden@?A0xDEEE2838@net@@YAHH@Z@4HA	int `int __cdecl net::`anonymous namespace'::hidden(int)'::`2'::calls
+?count@Shape@er@deep@@1HA	protected: static int deep::er::Shape::count
+?counter@Fancy@net@@2HA	public: static int net::Fancy::counter
+?create@Shape@er@deep@@SAPAV123@PBD@Z	public: static class deep::er::Shape * __cdecl deep::er::Shape::create(char const *)
+?create@Shape@er@deep@@SAPEAV123@PEBD@Z	public: static class deep::er::Shape * __cdecl deep::er::Shape::create(char const *)
+?cv@er@deep@@YAPDHACH@Z	int const volatile * __cdecl deep::er::cv(int volatile &)
+?cv@er@deep@@YAPEDHAECH@Z	int const volatile * __cdecl deep::er::cv(int volatile &)
+?fast_call@net@@YAHH_J@Z	int __cdecl net::fast_call(int, __int64)
+?fast_call@net@@YIHH_J@Z	int __fastcall net::fast_call(int, __int64)
+?field@er@deep@@YAPEQShape@12@NXZ	double deep::er::Shape::* __cdecl deep::er::field(void)
+?field@er@deep@@YAPQShape@12@NXZ	double deep::er::Shape::* __cdecl deep::er::field(void)
+?getter@er@deep@@YAP8Shape@12@BEHXZXZ	int (__thiscall deep::er::Shape::* __cdecl deep::er::getter(void))(void) const
+?getter@er@deep@@YAP8Shape@12@EBAHXZXZ	int (__cdecl deep::er::Shape::* __cdecl deep::er::getter(void))(void) const
+?grow@Shape@er@deep@@IAEXM@Z	protected: void __thiscall deep::er::Shape::grow(float)
+?grow@Shape@er@deep@@IEAAXM@Z	protected: void __cdecl deep::er::Shape::grow(float)
+?handle@net@@YAHPAUPacket@1@ABU21@$$QAU21@W4Kind@1@TWord@1@W4Plain@1@@Z	int __cdecl net::handle(struct net::Packet *, struct net::Packet const &, struct net::Packet &&, enum net::Kind, union net::Word, enum net::Plain)
+?handle@net@@YAHPEAUPacket@1@AEBU21@$$QEAU21@W4Kind@1@TWord@1@W4Plain@1@@Z	int __cdecl net::handle(struct net::Packet *, struct net::Packet const &, struct net::Packet &&, enum net::Kind, union net::Word, enum net::Plain)
+?hide@Derived@net@@AAEXXZ	private: void __thiscall net::Derived::hide(void)
+?hide@Derived@net@@AEAAXXZ	private: void __cdecl net::Derived::hide(void)
+?hook@Fancy@net@@UCEXXZ	public: virtual void __thiscall net::Fancy::hook(void) volatile
+?hook@Fancy@net@@UECAXXZ	public: virtual void __cdecl net::Fancy::hook(void) volatile
+?hooks@net@@3PAP6AHH@ZA	int (__cdecl **net::hooks)(int)
+?l@Diamond@net@@UAEXXZ	public: virtual void __thiscall net::Diamond::l(void)
+?l@Diamond@net@@UEAAXXZ	public: virtual void __cdecl net::Diamond::l(void)
+?l@VLeft@net@@UAEXXZ	public: virtual void __thiscall net::VLeft::l(void)
+?l@VLeft@net@@UEAAXXZ	public: virtual void __cdecl net::VLeft::l(void)
+?made@Base@net@@1HA	protected: static int net::Base::made
+?make_pair@er@deep@@YA?AU?$Pair@HPAU?$List@D@er@deep@@@12@U?$Pair@HD@12@AAU?$List@U?$Pair@FJ@er@deep@@@12@@Z	struct deep::er::Pair<int, struct deep::er::List<char> *> __cdecl deep::er::make_pair(struct deep::er::Pair<int, char>, struct deep::er::List<struct deep::er::Pair<short, long>> &)
+?make_pair@er@deep@@YA?AU?$Pair@HPEAU?$List@D@er@deep@@@12@U?$Pair@HD@12@AEAU?$List@U?$Pair@FJ@er@deep@@@12@@Z	struct deep::er::Pair<int, struct deep::er::List<char> *> __cdecl deep::er::make_pair(struct deep::er::Pair<int, char>, struct deep::er::List<struct deep::er::Pair<short, long>> &)
+?numbers@net@@YAHCEFGIJK_J_KMNO_N_W_S_U$$T@Z	int __cdecl net::numbers(signed char, unsigned char, short, unsigned short, unsigned int, long, unsigned long, __int64, unsigned __int64, float, double, long double, bool, wchar_t, char16_t, char32_t, std::nullptr_t)
+?pick@er@deep@@YAP6AXH@ZH@Z	void (__cdecl * __cdecl deep::er::pick(int))(int)
+?ping@Multi@net@@UAGXXZ	public: virtual void __stdcall net::Multi::ping(void)
+?ping@Multi@net@@UEAAXXZ	public: virtual void __cdecl net::Multi::ping(void)
+?ping@Other@net@@UAGXXZ	public: virtual void __stdcall net::Other::ping(void)
+?ping@Other@net@@UEAAXXZ	public: virtual void __cdecl net::Other::ping(void)
+?pool@?1???2Fancy@net@@SAPAXI@Z@4PADA	char *`public: static void * __cdecl net::Fancy::operator new(unsigned int)'::`2'::pool
+?pool@?1???2Fancy@net@@SAPEAX_K@Z@4PADA	char *`public: static void * __cdecl net::Fancy::operator new(unsigned __int64)'::`2'::pool
+?pool@?1???_UFancy@net@@SAPAXI@Z@4PADA	char *`public: static void * __cdecl net::Fancy::operator new[](unsigned int)'::`2'::pool
+?pool@?1???_UFancy@net@@SAPEAX_K@Z@4PADA	char *`public: static void * __cdecl net::Fancy::operator new[](unsigned __int64)'::`2'::pool
+?r@Diamond@net@@UAEXXZ	public: virtual void __thiscall net::Diamond::r(void)
+?r@Diamond@net@@UEAAXXZ	public: virtual void __cdecl net::Diamond::r(void)
+?r@VRight@net@@UAEXXZ	public: virtual void __thiscall net::VRight::r(void)
+?r@VRight@net@@UEAAXXZ	public: virtual void __cdecl net::VRight::r(void)
+?ratio@Fancy@net@@2NB	public: static double const net::Fancy::ratio
+?reset@Derived@net@@UAEXXZ	public: virtual void __thiscall net::Derived::reset(void)
+?reset@Derived@net@@UEAAXXZ	public: virtual void __cdecl net::Derived::reset(void)
+?shade@er@deep@@YA?AW4Color@12@W4312@W4Wide@12@TBits@12@@Z	enum deep::er::Color __cdecl deep::er::shade(enum deep::er::Color, enum deep::er::Wide, union deep::er::Bits)
+?size@Derived@net@@UBEHXZ	public: virtual int __thiscall net::Derived::size(void) const
+?size@Derived@net@@UEBAHXZ	public: virtual int __cdecl net::Derived::size(void) const
+?size@Multi@net@@UBEHXZ	public: virtual int __thiscall net::Multi::size(void) const
+?size@Multi@net@@UEBAHXZ	public: virtual int __cdecl net::Multi::size(void) const
+?std_call@net@@YAHHF@Z	int __cdecl net::std_call(int, short)
+?std_call@net@@YGHHF@Z	int __stdcall net::std_call(int, short)
+?table@net@@YAHAAY173HPAY0BA@DPDH@Z	int __cdecl net::table(int (&)[8][4], char (*)[16], int const volatile *)
+?table@net@@YAHAEAY173HPEAY0BA@DPEDH@Z	int __cdecl net::table(int (&)[8][4], char (*)[16], int const volatile *)
+?table_of@net@@3PAPAUPacket@1@A	struct net::Packet **net::table_of
+?table_of@net@@3PAPEAUPacket@1@A	struct net::Packet **net::table_of
+?take@er@deep@@YAXU?$Tuple@$$V@12@U?$Tuple@H@12@U?$Tuple@HDN@12@@Z	void __cdecl deep::er::take(struct deep::er::Tuple<>, struct deep::er::Tuple<int>, struct deep::er::Tuple<int, char, double>)
+?use@er@deep@@YAHXZ	int __cdecl deep::er::use(void)
+?use_all@net@@YAHXZ	int __cdecl net::use_all(void)
+?variadic@er@deep@@YAXHZZ	void __cdecl deep::er::variadic(int, ...)
+?vec_call@net@@YQHMN@Z	int __vectorcall net::vec_call(float, double)
+?wide@er@deep@@YA_J_KC_W@Z	__int64 __cdecl deep::er::wide(unsigned __int64, signed char, wchar_t)

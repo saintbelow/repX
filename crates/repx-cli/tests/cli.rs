@@ -690,3 +690,59 @@ fn x64dbg_commands_at_the_debug_prompt() {
     assert!(s.contains("if $hits == 2 hits 2"), "{s}");
     assert!(s.contains("bpcond/bplog/bpcmd"), "the help lists them: {s}");
 }
+
+#[test]
+fn demangle_reads_names_and_filters_lines() {
+    let o = repx(&[
+        "demangle",
+        "_ZN3zoo9safe_findEi",
+        "?f@A@@QEAAXH@Z",
+        "_RNvNtCs1234_7mycrate5inner3run",
+        "plain",
+    ]);
+    assert!(o.status.success());
+    assert_eq!(
+        stdout(&o),
+        "zoo::safe_find(int)\npublic: void __cdecl A::f(int)\nmycrate::inner::run\nplain\n"
+    );
+    let o = repx(&["demangle", "--names", "short", "_ZNK3zoo3Dog4legsEv"]);
+    assert_eq!(stdout(&o), "zoo::Dog::legs\n");
+    // As a filter, mangled words are read where they stand.
+    let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_repx"));
+    let mut child = c
+        .args(["demangle"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    use std::io::Write;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"call __ZN3zoo4find(i)? no: call _ZN3zoo4findEi now\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "call __ZN3zoo4find(i)? no: call zoo::find(int) now\n"
+    );
+}
+
+#[test]
+fn classes_lists_rtti_classes() {
+    let lib = format!("{FIXTURES}/libzoo_x86_64.so");
+    let o = repx(&["classes", &lib, "duck"]);
+    assert!(o.status.success());
+    let t = stdout(&o);
+    assert!(
+        t.contains("zoo::Duck : zoo::Bird at 0, zoo::Swimmer at 16"),
+        "{t}"
+    );
+    assert!(
+        t.contains("vtable at 16") && t.contains("zoo::Duck::vfunc4"),
+        "{t}"
+    );
+    let o = repx(&["classes", &format!("{FIXTURES}/hello_x64.o")]);
+    assert!(stdout(&o).contains("no C++ classes"));
+}

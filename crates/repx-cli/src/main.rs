@@ -107,6 +107,8 @@ fn main() -> ExitCode {
         "data" => with_file(&args, 1, types_cmd::run_data),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "cpus" => native_cmd::run_cpus(&args),
+        "demangle" => native_cmd::run_demangle(&args),
+        "classes" => with_file(&args, 1, native_cmd::run_classes),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
                 run_callgraph(b, a)
@@ -197,6 +199,8 @@ struct Args {
     emulate: Option<String>,
     connect: Option<String>,
     attach: Option<String>,
+    /// How mangled names show: short, full or off.
+    names: Option<String>,
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
@@ -296,6 +300,7 @@ impl Args {
                 }
                 "--connect" => a.connect = value("--connect"),
                 "--attach" => a.attach = value("--attach"),
+                "--names" => a.names = value("--names"),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1449,6 +1454,10 @@ READ CODE
   search <file> bytes|text|value|insn QUERY   bytes take ?? for any byte
   diff <old> <new>        functions that changed between two builds
   cpus [filter]           the CPUs repX decodes, with their --arch names
+  classes <file> [filter] C++ classes from RTTI: bases, offsets and vtables
+  demangle [NAME...]      C++ (GCC, Clang, MSVC) and Rust names in their language;
+                          reads lines when given none, as c++filt does
+     --names short|full|off              how commands show mangled names
      --types HEADER                      read with these C declarations too
 
 TYPES        kept with the file's names and comments

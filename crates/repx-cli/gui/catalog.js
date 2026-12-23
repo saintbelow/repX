@@ -1321,6 +1321,14 @@ export const COMMANDS = [
 "m": "x64dbg Log"
 },
 {
+"id": "p.classes",
+"name": "Classes",
+"menu": "View/Panels",
+"icon": "struct",
+"on": true,
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
 "id": "p.relocs",
 "name": "Relocations",
 "menu": "View/Panels",
@@ -4925,15 +4933,57 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "MSVC RTTI and vtables",
-"phase": 4,
+"name": "Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit",
+"test": "microsoft_classes_from_rtti",
 "m": "IDA ClassInformer"
 },
 {
 "area": "analysis",
-"name": "Itanium RTTI and vtables",
-"phase": 4,
+"name": "Microsoft RTTI names vftables, type descriptors and virtual functions",
+"test": "microsoft_rtti_names_vftables_and_their_functions",
+"m": "IDA ClassInformer"
+},
+{
+"area": "analysis",
+"name": "Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64",
+"test": "itanium_class_hierarchy_from_rtti",
+"m": "Ghidra RTTI analyzer"
+},
+{
+"area": "analysis",
+"name": "Itanium vtables, primary and secondary, as llvm-cxxdump reads them",
+"test": "itanium_vtables_agree_with_llvm_cxxdump",
 "m": ""
+},
+{
+"area": "analysis",
+"name": "Construction vtables told apart from a class's own",
+"test": "itanium_vtables_agree_with_llvm_cxxdump",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "A stripped library's typeinfo, vtables and virtual functions named from RTTI",
+"test": "stripped_library_gets_names_from_rtti",
+"m": "IDA ClassInformer"
+},
+{
+"area": "analysis",
+"name": "Virtual functions found as functions, though nothing calls them",
+"test": "stripped_library_gets_names_from_rtti",
+"m": "IDA vtable analysis"
+},
+{
+"area": "analysis",
+"name": "No classes made up where a file has no RTTI",
+"test": "files_without_rtti_have_no_classes",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Relative relocations applied in ELF libraries and programs (RELA, REL, RELR)",
+"test": "relative_relocations_are_applied_in_libraries",
+"m": "IDA ELF loader"
 },
 {
 "area": "analysis",
@@ -4949,7 +4999,19 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Rust panic locations and demangling",
+"name": "Rust v0 names demangled as LLVM does (646 of 646 real names)",
+"test": "rust_v0_names_read_as_llvm_reads_them",
+"m": "rustfilt"
+},
+{
+"area": "analysis",
+"name": "Rust legacy names: escapes decoded, hash kept or dropped",
+"test": "rust_legacy_names_decode_their_escapes",
+"m": "rustc-demangle"
+},
+{
+"area": "analysis",
+"name": "Rust panic locations",
 "phase": 4,
 "m": ""
 },
@@ -4961,9 +5023,39 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "C++ demangling (Itanium and MSVC)",
-"phase": 4,
-"m": "IDA demangler"
+"name": "Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ)",
+"test": "itanium_names_read_as_llvm_reads_them",
+"m": "IDA demangler; c++filt"
+},
+{
+"area": "analysis",
+"name": "Microsoft C++ names demangled as llvm-undname does (168 of 168)",
+"test": "microsoft_names_read_as_llvm_undname_reads_them",
+"m": "IDA demangler; undname"
+},
+{
+"area": "analysis",
+"name": "Short names, as IDA gives them: no parameters, return type or hash",
+"test": "short_names_drop_what_is_around_the_name",
+"m": "IDA Options ▸ Demangled names"
+},
+{
+"area": "analysis",
+"name": "Demanglers never panic or run away on hostile names",
+"test": "hostile_names_never_panic",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Names shown short, in full, or as the file spells them",
+"test": "names_show_short_full_or_as_the_file_spells_them",
+"m": "IDA Options ▸ Demangled names"
+},
+{
+"area": "analysis",
+"name": "A mangled name still finds its function",
+"test": "a_mangled_name_finds_its_function",
+"m": "IDA Jump to name"
 },
 {
 "area": "analysis",
@@ -5891,6 +5983,18 @@ export const FEATURES = [
 },
 {
 "area": "interop",
+"name": "`repx demangle`: names, or a filter over text, as c++filt",
+"test": "demangle_reads_names_and_filters_lines",
+"m": "c++filt; llvm-undname"
+},
+{
+"area": "interop",
+"name": "`repx classes`: classes from RTTI on the command line",
+"test": "classes_lists_rtti_classes",
+"m": ""
+},
+{
+"area": "interop",
 "name": "Call graphs as JSON, DOT and GraphML",
 "test": "callgraph_in_every_format",
 "m": ""
@@ -6238,6 +6342,12 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "ui",
+"name": "The names setting: short, full, or as in the file",
+"test": "gui:names",
+"m": "IDA Options ▸ Demangled names"
+},
+{
 "area": "repx",
 "name": "Fork a live process into the emulator, rejoin untouched",
 "test": "emulation_steps_both_ways_and_stops_where_told",
@@ -6404,6 +6514,12 @@ export const FEATURES = [
 "name": "Right-click menu in the bytes",
 "test": "gui:data",
 "m": ""
+},
+{
+"area": "windows",
+"name": "Classes: every class from RTTI, its bases and its vtables' slots",
+"test": "gui:classes",
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
 },
 {
 "area": "commands",
@@ -7454,6 +7570,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Log",
 "test": "gui:debug.state",
 "m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Classes",
+"test": "gui:classes",
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
 },
 {
 "area": "commands",

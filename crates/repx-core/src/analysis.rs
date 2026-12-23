@@ -113,6 +113,8 @@ pub struct Analysis {
     pub xrefs: HashMap<u64, Vec<Xref>>,
     /// Types the analyst declared and applied.
     pub types: crate::types::Typing,
+    /// C++ classes the file's RTTI describes.
+    pub classes: Vec<crate::rtti::Class>,
 }
 
 /// Library functions that never return.
@@ -254,12 +256,20 @@ impl Analysis {
             }
         }
         let target = crate::types::Target::of(image.arch(), image.program.format);
-        Analysis {
+        let mut a = Analysis {
             image,
             functions,
             xrefs,
             types: crate::types::Typing::new(target),
-        }
+            classes: Vec::new(),
+        };
+        // C++ and Rust names read as their language writes them.
+        crate::demangle::show(&mut a, crate::demangle::Style::Short);
+        // Classes from RTTI, which names vtables and virtual functions.
+        let classes = crate::rtti::find(&a);
+        crate::rtti::name(&mut a, &classes);
+        a.classes = classes;
+        a
     }
 
     /// Explore one function again, as Ghidra's Analyze Function does, with
@@ -296,6 +306,52 @@ impl Analysis {
         changed
     }
 
+    /// Make functions at `starts` that aren't functions yet, as tables of
+    /// code pointers (vtables, callbacks) show them, and the code they call.
+    pub fn add_functions(&mut self, starts: &[u64]) -> usize {
+        let mut known: BTreeSet<u64> = self.functions.keys().copied().collect();
+        let noreturn: HashSet<u64> = self
+            .functions
+            .values()
+            .filter(|f| f.noreturn)
+            .map(|f| f.addr)
+            .collect();
+        let returns = BTreeSet::new();
+        let mut todo: Vec<u64> = starts
+            .iter()
+            .copied()
+            .filter(|a| !known.contains(a) && self.image.is_code(*a))
+            .collect();
+        let mut added = 0;
+        while let Some(addr) = todo.pop() {
+            if !known.insert(addr) || added > 100_000 {
+                continue;
+            }
+            let ends = Ends {
+                found: &noreturn,
+                returns: &returns,
+            };
+            let f = explore(&self.image, addr, &known, ends).function;
+            for r in &f.refs {
+                if r.kind == RefKind::Call && self.image.is_code(r.to) && !known.contains(&r.to) {
+                    todo.push(r.to);
+                }
+            }
+            self.functions.insert(addr, f);
+            added += 1;
+        }
+        if added > 0 {
+            let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
+            for f in self.functions.values() {
+                for r in &f.refs {
+                    xrefs.entry(r.to).or_default().push(*r);
+                }
+            }
+            self.xrefs = xrefs;
+        }
+        added
+    }
+
     /// The function whose blocks include `va`.
     pub fn function_at(&self, va: u64) -> Option<&Function> {
         // Blocks may be out of line, so check a few preceding functions.
@@ -311,6 +367,12 @@ impl Analysis {
     pub fn find(&self, q: &str) -> Option<&Function> {
         if let Some(f) = self.functions.values().find(|f| f.name == q) {
             return Some(f);
+        }
+        // As the file spells it: a mangled name.
+        if let Some((&a, _)) = self.image.mangled.iter().find(|(_, m)| *m == q) {
+            if let Some(f) = self.functions.get(&a) {
+                return Some(f);
+            }
         }
         let hex = q
             .strip_prefix("0x")

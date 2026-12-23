@@ -23,6 +23,8 @@ mod shown;
 mod views;
 // formats: the File structure panel's request.
 mod structure;
+// Phase 4: the analyzers.
+mod analyzers;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -240,6 +242,8 @@ impl Workbench {
             "debug" => self.debug(r),
             "structure" => self.structure(r),
             "relocations" => self.relocations(r),
+            "names" => self.names_style(r),
+            "classes" => self.classes(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -520,6 +524,10 @@ impl Workbench {
                             ("named", Json::Bool(f.named)),
                             ("thunk", Json::Bool(f.thunk.is_some())),
                         ];
+                        // As the file spells it, when it shows demangled.
+                        if let Some(m) = self.a.image.mangled.get(&f.addr) {
+                            v.push(("mangled", Json::str(m.clone())));
+                        }
                         if let Some(c) = self.project.fcolors.get(&f.addr) {
                             v.push(("color", Json::str(c.clone())));
                         }
@@ -735,6 +743,16 @@ impl Workbench {
             .values()
             .find(|f| f.name == q)
             .map(|f| f.addr)
+            // A name as the file spells it, while it shows demangled.
+            .or_else(|| {
+                self.a
+                    .image
+                    .mangled
+                    .iter()
+                    .chain(self.a.image.mangled_imports.iter())
+                    .find(|(_, m)| m.as_str() == q)
+                    .map(|(a, _)| *a)
+            })
             .or_else(|| {
                 self.a
                     .image
@@ -932,6 +950,97 @@ impl Workbench {
         Ok(obj(vec![
             ("addr", hex(at)),
             ("name", Json::str(self.name(at))),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"names","style":"short|full|off"}`: how C++ and Rust names
+    /// show everywhere, as IDA's demangled-names option. Renames stay.
+    fn names_style(&mut self, r: &Json) -> Reply {
+        let style = repx_core::demangle::Style::parse(text(r, "style"))
+            .ok_or("style is short, full or off")?;
+        repx_core::demangle::show(&mut self.a, style);
+        self.project.apply(&mut self.a);
+        Ok(obj(vec![
+            ("style", Json::str(style.id())),
+            (
+                "mangled",
+                num(self.a.image.mangled.len() + self.a.image.mangled_imports.len()),
+            ),
+        ]))
+    }
+
+    /// `{"do":"classes","filter":…}`: C++ classes from RTTI, with their
+    /// bases and vtables, as IDA's ClassInformer lists them.
+    fn classes(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let rows: Vec<Json> = self
+            .a
+            .classes
+            .iter()
+            .filter(|c| {
+                q.is_empty()
+                    || c.name.to_lowercase().contains(&q)
+                    || c.bases.iter().any(|b| b.name.to_lowercase().contains(&q))
+            })
+            .map(|c| {
+                let bases = c
+                    .bases
+                    .iter()
+                    .map(|b| {
+                        obj(vec![
+                            ("name", Json::str(b.name.clone())),
+                            ("typeinfo", hex(b.typeinfo)),
+                            ("offset", Json::str(b.offset.to_string())),
+                            ("virtual", Json::Bool(b.virtual_)),
+                            ("public", Json::Bool(b.public)),
+                        ])
+                    })
+                    .collect();
+                let vtables = c
+                    .vtables
+                    .iter()
+                    .map(|v| {
+                        let funcs = v
+                            .functions
+                            .iter()
+                            .map(|&f| {
+                                obj(vec![
+                                    ("addr", hex(f)),
+                                    (
+                                        "name",
+                                        Json::str(if f == 0 {
+                                            "pure virtual".into()
+                                        } else {
+                                            self.name(f)
+                                        }),
+                                    ),
+                                ])
+                            })
+                            .collect();
+                        let mut o = vec![
+                            ("addr", hex(v.addr)),
+                            ("start", hex(v.start)),
+                            ("offset", Json::str(v.offset.to_string())),
+                            ("functions", Json::Array(funcs)),
+                        ];
+                        if let Some(w) = &v.within {
+                            o.push(("within", Json::str(w.clone())));
+                        }
+                        obj(o)
+                    })
+                    .collect();
+                obj(vec![
+                    ("name", Json::str(c.name.clone())),
+                    ("kind", Json::str(c.kind)),
+                    ("typeinfo", hex(c.typeinfo)),
+                    ("bases", Json::Array(bases)),
+                    ("vtables", Json::Array(vtables)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.classes.len())),
             ("rows", Json::Array(rows)),
         ]))
     }

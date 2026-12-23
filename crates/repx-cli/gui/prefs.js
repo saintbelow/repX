@@ -276,6 +276,9 @@ export class Prefs {
       card("Code", "Ctrl = and Ctrl - change the size as you work; Ctrl 0 goes back to 12 px.",
         row("read", "Code size", "Listings, pseudo-C, bytes and lists.", el("div", "pv-range", size, shown)),
         row("string", "Code font", "From the fonts this computer has.", font)),
+      card("Names", "C++ (GCC, Clang and MSVC) and Rust names, everywhere they show.",
+        row("function", "Mangled names", "Short: A::f. Full: int A::f(char) const. As in the file: _ZNK1A1fEc.",
+          segmented("Mangled names", [["short", "Short"], ["full", "Full"], ["off", "As in the file"]], this.ui.names?.() || "short", (v) => this.ui.setNames?.(v)))),
       card("Preview", null, el("div", "pv-sample pv-inline", sample())));
   }
 

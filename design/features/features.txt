@@ -300,13 +300,29 @@ analysis | File graph: links across files | test:real_objects_resolve_across_fil
 analysis | File graph: two-level namespace bindings | test:two_level_bindings_beat_name_matches |
 analysis | Function diff between builds | test:a_build_matches_itself_function_for_function | BinDiff; Ghidra Version Tracking
 analysis | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID
-analysis | MSVC RTTI and vtables | phase 4 | IDA ClassInformer
-analysis | Itanium RTTI and vtables | phase 4 |
+# Phase 4: classes from RTTI, in stripped files too.
+analysis | Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit | test:microsoft_classes_from_rtti | IDA ClassInformer
+analysis | Microsoft RTTI names vftables, type descriptors and virtual functions | test:microsoft_rtti_names_vftables_and_their_functions | IDA ClassInformer
+analysis | Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64 | test:itanium_class_hierarchy_from_rtti | Ghidra RTTI analyzer
+analysis | Itanium vtables, primary and secondary, as llvm-cxxdump reads them | test:itanium_vtables_agree_with_llvm_cxxdump |
+analysis | Construction vtables told apart from a class's own | test:itanium_vtables_agree_with_llvm_cxxdump |
+analysis | A stripped library's typeinfo, vtables and virtual functions named from RTTI | test:stripped_library_gets_names_from_rtti | IDA ClassInformer
+analysis | Virtual functions found as functions, though nothing calls them | test:stripped_library_gets_names_from_rtti | IDA vtable analysis
+analysis | No classes made up where a file has no RTTI | test:files_without_rtti_have_no_classes |
+formats | Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | test:relative_relocations_are_applied_in_libraries | IDA ELF loader
 analysis | C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |
 analysis | Go function names from pclntab | phase 4 | GoReSym
-analysis | Rust panic locations and demangling | phase 4 |
+analysis | Rust v0 names demangled as LLVM does (646 of 646 real names) | test:rust_v0_names_read_as_llvm_reads_them | rustfilt
+analysis | Rust legacy names: escapes decoded, hash kept or dropped | test:rust_legacy_names_decode_their_escapes | rustc-demangle
+analysis | Rust panic locations | phase 4 |
 analysis | Swift demangling | phase 4 |
-analysis | C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler
+# Phase 4: demangling, checked name by name against LLVM's demanglers.
+analysis | Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | test:itanium_names_read_as_llvm_reads_them | IDA demangler; c++filt
+analysis | Microsoft C++ names demangled as llvm-undname does (168 of 168) | test:microsoft_names_read_as_llvm_undname_reads_them | IDA demangler; undname
+analysis | Short names, as IDA gives them: no parameters, return type or hash | test:short_names_drop_what_is_around_the_name | IDA Options ▸ Demangled names
+analysis | Demanglers never panic or run away on hostile names | test:hostile_names_never_panic |
+analysis | Names shown short, in full, or as the file spells them | test:names_show_short_full_or_as_the_file_spells_them | IDA Options ▸ Demangled names
+analysis | A mangled name still finds its function | test:a_mangled_name_finds_its_function | IDA Jump to name
 analysis | Delphi metadata | phase 4 | IDR
 analysis | Calling convention detection | phase 4 |
 analysis | Stack frame analysis | test:stack_frames_and_the_stack_pointer | IDA stack view
@@ -476,6 +492,8 @@ search | Search all files of a project | phase 5 |
 
 # ---- interop ----
 interop | JSON for every command | test:info_json_is_one_object_with_program |
+interop | `repx demangle`: names, or a filter over text, as c++filt | test:demangle_reads_names_and_filters_lines | c++filt; llvm-undname
+interop | `repx classes`: classes from RTTI on the command line | test:classes_lists_rtti_classes |
 interop | Call graphs as JSON, DOT and GraphML | test:callgraph_in_every_format |
 interop | File graphs exported well formed | test:exports_are_well_formed_and_escaped |
 interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
@@ -538,6 +556,7 @@ ui | Icon set: Tiles, each icon on a tile of its colour | gui:icons
 ui | Icon set: Pixel, redrawn on a 16-pixel grid | gui:icons
 ui | Icon set: Hairline, fine strokes and nothing filled | gui:icons
 ui | Icons follow the theme: Outline, Pixel or Duotone | gui:icons
+ui | The names setting: short, full, or as in the file | gui:names | IDA Options ▸ Demangled names
 
 # ---- repX's own ----
 repx | Fork a live process into the emulator, rejoin untouched | test:emulation_steps_both_ways_and_stops_where_told |
@@ -570,6 +589,7 @@ windows | Defined data, with type and value | gui:data | Ghidra Defined Data
 windows | Structures | gui:structures | IDA Structures
 windows | Enums | gui:structures | IDA Enums
 windows | Right-click menu in the bytes | gui:data |
+windows | Classes: every class from RTTI, its bases and its vtables' slots | gui:classes | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.

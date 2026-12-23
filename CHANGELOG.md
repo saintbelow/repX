@@ -4,6 +4,21 @@
 
 ### Added
 
+- Phase 4 begins: names demangled everywhere, and classes from RTTI.
+  - Demanglers for Itanium C++ (GCC, Clang), Microsoft C++ and Rust (v0 and
+    legacy), written for repX and checked name by name against LLVM's: 5,748 of
+    5,755 real Itanium names agree with `llvm-cxxfilt` and none differ; every
+    Microsoft name agrees with `llvm-undname`, every Rust v0 name with LLVM.
+  - Names show short (as IDA's short names), in full, or as the file spells them
+    (Settings ▸ Code and size, `--names`); `repx demangle` reads names or filters
+    text as `c++filt` does; Go to accepts a mangled name.
+  - Classes from Itanium and Microsoft RTTI, in stripped files too: bases,
+    offsets, virtual bases, vtables (construction vtables told apart), and names
+    for typeinfo, vtables and virtual functions, which become functions even when
+    nothing calls them. `repx classes` and View ▸ Panels ▸ Classes.
+  - ELF libraries and programs have their relative relocations (RELA, REL, RELR)
+    applied, so pointers in data read as they will in memory.
+
 - Settings, rebuilt: pages of cards under Look, Work and repX, a search that finds
   any setting on any page, settings saved to a file and read back, a reset that
   asks twice, feature progress for each area, and an About page with the author
