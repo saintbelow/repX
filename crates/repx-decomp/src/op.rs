@@ -405,7 +405,7 @@ impl Funcdata {
         let mut hash: u32 = ((self.size(o.out()) as u32) << 8) | (o.opcode as u32);
         for i in 0..o.num_input() {
             let vn = o.input(i);
-            hash = (hash << 8) | (hash >> 24);
+            hash = hash.rotate_left(8);
             if self.is_const(vn) {
                 hash ^= self.off(vn) as u32;
             } else {
@@ -490,8 +490,8 @@ impl Funcdata {
         }
         let mut recount = 1;
         let o = self.op(op);
-        for i in first_slot + 1..o.num_input() {
-            if o.inrefs[i] == Some(vn) {
+        for (i, r) in o.inrefs.iter().enumerate().skip(first_slot + 1) {
+            if *r == Some(vn) {
                 recount += 1;
                 if recount == count {
                     return i as i32;

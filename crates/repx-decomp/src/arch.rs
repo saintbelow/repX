@@ -337,7 +337,7 @@ impl Architecture {
             options: RefCell::new(Options::default()),
             userops,
             big_endian,
-            types: RefCell::new(crate::types::TypeFactory::new(default_size, 1)),
+            types: RefCell::new(crate::types::TypeFactory::empty(Default::default())),
             pointer_size: default_size,
             alignment,
             joins: RefCell::new(Vec::new()),
@@ -349,8 +349,36 @@ impl Architecture {
         }
         arch.parse_processor_config(&spec.pspec)?;
         arch.parse_compiler_config(&spec.cspec)?;
+        arch.build_types();
         arch.fill_in_readonly_from_loader();
         Ok(arch)
+    }
+
+    /// `TypeFactory::setupSizes` and `buildCoreTypes`, once the compiler
+    /// spec has given the data organization.
+    fn build_types(&mut self) {
+        let sp = self
+            .spaces
+            .stack
+            .and_then(|s| self.spaces.get(s).spacebase.first().map(|p| p.size as i32));
+        let dd = self.spaces.get(self.spaces.default_data);
+        let model = self
+            .models
+            .get(self.default_model)
+            .map(|m| (self.default_model, m.name.clone()));
+        let cfg = crate::types::TypeConfig {
+            stack_pointer_size: sp,
+            data_addr_size: dd.addr_size as i32,
+            data_wordsize: dd.word_size,
+            data_big_endian: dd.is_big_endian(),
+            default_model: model,
+            default_size: self.default_size,
+            max_basetype_size: 10,
+        };
+        let t = self.types.get_mut();
+        t.config = cfg;
+        t.setup_sizes();
+        t.build_core_types();
     }
 
     /// As `AddrSpaceManager::assignShortcut`, in space order.
