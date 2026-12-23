@@ -45,12 +45,7 @@ fn main() {
         if !any {
             continue;
         }
-        let n = l
-            .sla()
-            .ctors
-            .iter()
-            .filter(|c| c.tpl.is_some() || c.tpl.is_none())
-            .count();
+        let n = l.sla().ctors.len();
         all += n;
         hit += seen.len();
         println!(
