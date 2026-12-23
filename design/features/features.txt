@@ -707,6 +707,7 @@ cpus | P-code for random bytes in every language never panics | test:pcode_rando
 cpus | P-code random and damaged instruction bytes never panic | test:pcode_truncated_and_mutated_corpora_never_panic |
 cpus | Every language variant of Ghidra 12.0.3 embedded: 181, and 7 more from 12.2 | test:pcode_every_ghidra_variant_is_embedded | Ghidra .ldefs
 commands | repx pcode: each instruction's p-code as Ghidra's SLEIGH builds it, from an address or for a function, as text or JSON | test:pcode_prints_ghidras_pcode | Ghidra pcode_dump; Ghidra Display PCode
+ui | Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | gui:listing.pcode | Ghidra Listing ▸ Display PCode
 scripting | Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named | test:workbench_pcode_is_ghidras | Ghidra Instruction.getPcode
 formats | ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4) | test:pcode_file_machines_name_their_languages | Ghidra opinions
 cpus | P-code: Generic ARM/Thumb v8 little endian (ARM:LE:32:v8) agrees with Ghidra | test:pcode_arm_le_32_v8 | Ghidra SLEIGH

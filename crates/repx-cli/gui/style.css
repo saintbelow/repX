@@ -329,6 +329,7 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 .lit-word { background: color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 3px; }
 #listing .extra, #listing2 .extra { color: var(--note); }
 #listing .extra.hidden, #listing2 .extra.hidden { color: var(--second); font-style: italic; }
+#listing .extra.pcode, #listing2 .extra.pcode { color: var(--dim); }
 #listing .sp, #listing2 .sp, #listing .ob, #listing2 .ob { font-variant-numeric: tabular-nums; }
 .note.rep { font-style: italic; } .dim.auto { font-style: italic; }
 #pseudo .fold { display: inline-block; width: 0; margin-left: -2px; color: var(--second); }

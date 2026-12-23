@@ -12,11 +12,11 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,183 ready, 72 planned so far, toward 10,000.**
+**1,185 ready, 72 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 390 | 23 | 1800 |
+| Commands and actions | 391 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 146 | 1 | 1200 |
 | CPUs and instruction sets | 240 | 22 | 1700 |
@@ -27,9 +27,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 8 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
-| Interface | 48 | 0 | 300 |
+| Interface | 49 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,183** | **72** | **10,000** |
+| **All** | **1,185** | **72** | **10,000** |
 
 ## Commands and actions
 
@@ -405,6 +405,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Listing ▸ AT&T syntax | ready | x64dbg Options ▸ Appearance ▸ AT&T |
 | View ▸ Listing ▸ Uppercase mnemonics | ready | x64dbg Options ▸ Uppercase |
 | View ▸ Listing ▸ Highlight what is picked | ready | IDA highlight on click; x64dbg Highlight mode |
+| View ▸ Listing ▸ P-code | ready | Ghidra Listing ▸ Display PCode |
 | View ▸ Listing ▸ Synchronised views | ready | IDA Synchronize with |
 | View ▸ Bytes ▸ 8 bytes a row | ready | IDA Hex view ▸ Columns |
 | View ▸ Bytes ▸ 16 bytes a row | ready | IDA Hex view ▸ Columns |
@@ -1337,6 +1338,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Icons follow the theme: Outline, Pixel or Duotone | ready |  |
 | The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
 | Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
+| Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | ready | Ghidra Listing ▸ Display PCode |
 
 ## repX's own
 

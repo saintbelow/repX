@@ -1479,6 +1479,19 @@ scenario("jumps", async (p) => {
   await p.wait("document.getElementById('name').textContent === 'helper'");
 });
 
+// Phase 6: View ▸ Listing ▸ P-code shows each instruction's p-code under it,
+// as the workbench's "pcode" request gives it (Ghidra's SLEIGH).
+scenario("listing.pcode", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("optPcode");
+  await p.wait("document.querySelectorAll('#listing .extra.pcode').length > 0");
+  const shown = await p.js("[...document.querySelectorAll('#listing .extra.pcode')].map((e) => e.textContent.trim())");
+  const want = await p.js(`(async () => { const at = (await window.repxAsk({ do: "locate", q: "main" })).addr; const r = await window.repxAsk({ do: "pcode", addr: at, count: 1 }); return r.insns[0].named; })()`);
+  assert(want.length > 0 && want.every((t, k) => shown[k] === t), `p-code shown ${JSON.stringify(shown.slice(0, want.length))}, workbench ${JSON.stringify(want)}`);
+  await p.command("optPcode");
+  await p.wait("document.querySelectorAll('#listing .extra.pcode').length === 0");
+});
+
 scenario("listing.options", async (p) => {
   await openFileAt(p, "hello_x64.o", "main");
   const toggles = [["optBytes", ".ob"], ["optPrefix", ".a"], ["optSp", ".sp"], ["optAuto", ".auto"]];

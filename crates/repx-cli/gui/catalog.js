@@ -3289,6 +3289,14 @@ export const COMMANDS = [
 "m": "IDA highlight on click; x64dbg Highlight mode"
 },
 {
+"id": "optPcode",
+"name": "P-code",
+"menu": "View/Listing",
+"icon": "code",
+"on": true,
+"m": "Ghidra Listing ▸ Display PCode"
+},
+{
 "id": "syncViews",
 "name": "Synchronised views",
 "menu": "View/Listing",
@@ -7373,6 +7381,12 @@ export const FEATURES = [
 "m": "Ghidra pcode_dump; Ghidra Display PCode"
 },
 {
+"area": "ui",
+"name": "Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code)",
+"test": "gui:listing.pcode",
+"m": "Ghidra Listing ▸ Display PCode"
+},
+{
 "area": "scripting",
 "name": "Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named",
 "test": "workbench_pcode_is_ghidras",
@@ -10863,6 +10877,12 @@ export const FEATURES = [
 "name": "View ▸ Listing ▸ Highlight what is picked",
 "test": "gui:listing.options",
 "m": "IDA highlight on click; x64dbg Highlight mode"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ P-code",
+"test": "gui:listing.pcode",
+"m": "Ghidra Listing ▸ Display PCode"
 },
 {
 "area": "commands",
