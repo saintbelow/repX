@@ -7367,6 +7367,12 @@ export const FEATURES = [
 "m": "Ghidra .ldefs"
 },
 {
+"area": "formats",
+"name": "ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4)",
+"test": "pcode_file_machines_name_their_languages",
+"m": "Ghidra opinions"
+},
+{
 "area": "cpus",
 "name": "P-code: Generic ARM/Thumb v8 little endian (ARM:LE:32:v8) agrees with Ghidra",
 "test": "pcode_arm_le_32_v8",

@@ -953,6 +953,64 @@ fn pcode_every_ghidra_variant_is_embedded() {
     }
 }
 
+/// ELF and PE machine numbers name the language that translates them.
+#[test]
+fn pcode_file_machines_name_their_languages() {
+    use repx_core::format::detect;
+    let elf = |machine: u16, big: bool, bits64: bool| {
+        let mut b = vec![0u8; 64];
+        b[..4].copy_from_slice(b"\x7fELF");
+        b[4] = if bits64 { 2 } else { 1 };
+        b[5] = if big { 2 } else { 1 };
+        b[6] = 1;
+        let m = if big {
+            machine.to_be_bytes()
+        } else {
+            machine.to_le_bytes()
+        };
+        b[0x12..0x14].copy_from_slice(&m);
+        detect(&b).arch
+    };
+    let id = |a: repx_core::Arch| Language::for_pcode(a).map(|l| l.def.id);
+    for (machine, big, want) in [
+        (0x0fu16, true, "pa-risc:BE:32:default"),
+        (0x2c, false, "tricore:LE:32:default"),
+        (0x57, false, "V850:LE:32:default"),
+        (0xa7, false, "NDS32:LE:32:default"),
+        (0xa7, true, "NDS32:BE:32:default"),
+        (0xb1, false, "CR16C:LE:16:default"),
+        (0xb9, true, "avr32:BE:32:default"),
+        (0x75, false, "M16C/60:LE:16:default"),
+        (0x47, true, "HC08:BE:16:default"),
+        (0x3e, false, "x86:LE:64:default"),
+        (0x03, false, "x86:LE:32:default"),
+        (0xb7, false, "AARCH64:LE:64:v8A"),
+    ] {
+        assert_eq!(
+            id(elf(machine, big, false)),
+            Some(want),
+            "e_machine {machine:#x}"
+        );
+    }
+    let pe = |machine: u16| {
+        let mut b = vec![0u8; 0x200];
+        b[..2].copy_from_slice(b"MZ");
+        b[0x3c] = 0x80;
+        b[0x80..0x84].copy_from_slice(b"PE\0\0");
+        b[0x84..0x86].copy_from_slice(&machine.to_le_bytes());
+        detect(&b).arch
+    };
+    for (machine, want) in [
+        (0x5064u16, "RISCV:LE:64:default"),
+        (0x6264, "Loongarch:LE:64:lp64d"),
+        (0x01f0, "PowerPC:LE:32:default"),
+        (0x01a6, "SuperH4:LE:32:default"),
+        (0x8664, "x86:LE:64:default"),
+    ] {
+        assert_eq!(id(pe(machine)), Some(want), "PE machine {machine:#x}");
+    }
+}
+
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {

@@ -160,6 +160,15 @@ impl Language {
         Language::get(arch.sleigh_id()?)
     }
 
+    /// The language whose p-code describes `arch`: the one that decodes
+    /// it, or Ghidra's for the CPUs repX decodes by hand (x86, AArch64).
+    pub fn for_pcode(arch: crate::Arch) -> Option<Language> {
+        if let crate::Arch::Sleigh(i) = arch {
+            return Language::by_index(i as usize);
+        }
+        Language::get(arch.pcode_id()?)
+    }
+
     /// The compiled tables.
     pub fn sla(&self) -> &'static model::Sla {
         &self.l.sla
