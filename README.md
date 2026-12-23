@@ -14,7 +14,7 @@ The workspace docks, toolbars and keys work the way IDA, Ghidra and x64dbg do.
 [![CI](https://github.com/saintbelow/repX/actions/workflows/ci.yml/badge.svg)](https://github.com/saintbelow/repX/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7d9dff)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-3ddc97)](Cargo.toml)
-[![Features](https://img.shields.io/badge/features-1%2C000%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
+[![Features](https://img.shields.io/badge/features-1%2C001%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
 [![CPUs](https://img.shields.io/badge/CPUs-51-3ddc97)](#what-it-reads)
 [![Platforms](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)](#install)
 
@@ -234,7 +234,7 @@ flowchart LR
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
 
 [FEATURES.md](docs/FEATURES.md) lists every feature, each proven by a test, with what it
-matches in IDA, Ghidra and x64dbg: 1,000 ready now, toward 10,000.
+matches in IDA, Ghidra and x64dbg: 1,001 ready now, toward 10,000.
 
 <details>
 <summary><b>Debugger speed</b>: repX against LLDB on the same program</summary>
@@ -272,7 +272,7 @@ and x64dbg were not measured.
 | Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
 | File structures | llvm-readelf, llvm-dwarfdump, Apple's dyld_info and codesign | relocations, unwind rows, fixups and code hashes agree |
 | Hostile files | every truncation and thousands of mutations of each format's fixture | no parser panics or hangs |
-| The graphical workspace | headless Chrome, driving every command through its menus and keys | 80 scenarios; no error in the page's console |
+| The graphical workspace | headless Chrome, driving every command through its menus and keys | 81 scenarios; no error in the page's console |
 | The desktop app | its window: AppKit and WebKit on macOS, Chrome in app mode on Linux | the workspace starts in it |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |

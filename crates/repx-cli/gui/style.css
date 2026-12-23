@@ -2,7 +2,7 @@
 :root { --side: 280px; --info: 340px; --listing: 56%; --dock: 232px; --row: 20px; --gap: 8px; font: 13px/1.45 var(--ui); color: var(--text); background: var(--bg); }
 [data-theme="crt"] { --gap: 5px; } [data-theme="analog"] { --gap: 8px; }
 html, body { height: 100%; margin: 0; }
-body { display: grid; grid-template-rows: auto 52px auto minmax(0, 1fr) 28px; overflow: hidden; background: var(--bg); }
+body { display: grid; grid-template-rows: auto 52px auto minmax(0, 1fr) 28px; grid-template-columns: minmax(0, 1fr); overflow: hidden; background: var(--bg); }
 [data-theme="modern"] body { background: radial-gradient(60vw 46vh at 88% -6%, color-mix(in srgb, var(--accent) 24%, transparent), transparent), radial-gradient(52vw 60vh at -4% 104%, color-mix(in srgb, var(--second) 15%, transparent), transparent), radial-gradient(40vw 40vh at 46% 112%, color-mix(in srgb, var(--kw) 11%, transparent), transparent), var(--bg); }
 h1, h2 { margin: 0; } button, input { font: inherit; color: inherit; }
 
@@ -223,10 +223,10 @@ pre.value { white-space: pre-wrap; word-break: break-word; }
 
 /* ---- Docked panels ----
    The desk is a location bar over a dock: rows and columns of tab groups. */
-main#desk { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+main#desk { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; }
 #where-bar { display: flex; flex-direction: column; min-width: 0; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 #where-bar #heading { border-bottom: 0; min-height: 34px; padding: 6px 13px; } #where-bar #run { border-top: 1px solid var(--line); border-bottom: 0; }
-.dock-host { position: relative; flex: 1; min-height: 0; display: flex; } .dock-host > :is(.dock-group, .dock-split) { flex: 1; }
+.dock-host { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; } .dock-host > :is(.dock-group, .dock-split) { flex: 1; }
 .dock-split { display: flex; flex: 1; min-width: 0; min-height: 0; } .dock-split.dock-row { flex-direction: row; } .dock-split.dock-col { flex-direction: column; }
 .dock-group { display: flex; flex-direction: column; min-width: 60px; min-height: 48px; overflow: hidden; background: var(--panel); border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius); }
 [data-theme="modern"] .dock-group { border-radius: 12px; background: color-mix(in srgb, var(--panel) 92%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, white 6%, transparent), 0 10px 28px rgb(0 0 0 / .14); }
@@ -376,3 +376,10 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 .snap-row { display: flex; align-items: center; gap: 8px; } .snap-row b { flex: 1; } .snap-row .ic { width: 14px; height: 14px; color: var(--dim); }
 .cmp-row { display: flex; align-items: baseline; gap: 6px; font-size: 12px; } .cmp-sim { min-width: 6.5em; font: 600 11px var(--mono); } .cmp-sim.same { color: var(--second); } .cmp-sim.near { color: var(--jump); } .cmp-sim.none { color: var(--dim); }
 .ps-q { flex: 1; } .ps-file { margin: 8px 0; } .ps-file ul { list-style: none; margin: 4px 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--mono); }
+
+/* Long values (hex, encoded text, names) wrap inside their pane rather
+   than widening it. */
+.calc-out td, .cls-card code, .cls-card b, .cls-name, .cls-bases { overflow-wrap: anywhere; min-width: 0; }
+.calc-out td:last-child { width: 1%; white-space: nowrap; overflow-wrap: normal; } .calc-out th { white-space: nowrap; vertical-align: top; }
+.cv-input { min-height: 64px; resize: vertical; }
+.cv-step .cv-op { flex: 1 1 auto; min-width: 0; } .cv-step .cv-arg { flex: 1 1 90px; min-width: 0; }

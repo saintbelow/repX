@@ -87,7 +87,7 @@ export class Analyzers {
     const r = await this.ui.ask({ do: "hidden" }, true).catch(() => null);
     if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
     const str = (x) => el("li", "cls-card hid-card",
-      el("div", "cls-name", icon("string"), el("code", "mono hid-text", JSON.stringify(x.text)), x.wide ? el("span", "dim", "UTF-16") : null),
+      el("div", "cls-name", icon("string"), el("code", "mono hid-text", `“${clean(x.text)}”`), x.wide ? el("span", "dim", "UTF-16") : null),
       el("div", "cls-bases", el("span", "dim", "built at "), this.ui.jump(x.addr, x.addr.slice(2)), el("span", "dim", " in "), this.ui.jump(x.function, clean(x.name))));
     const hash = (h) => el("li", "cls-card hid-card",
       el("div", "cls-name", icon("function"), el("b", "", clean(h.api)), el("span", "dim", ` · ${h.algorithm}`)),

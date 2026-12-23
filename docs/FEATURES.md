@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,000 ready, 55 planned so far, toward 10,000.**
+**1,001 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -27,9 +27,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 7 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
-| Interface | 47 | 0 | 300 |
+| Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,000** | **55** | **10,000** |
+| **All** | **1,001** | **55** | **10,000** |
 
 ## Commands and actions
 
@@ -1090,6 +1090,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
 | Feature | Status | Like |
 |---|---|---|
+| The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane | ready |  |
 | Workspace in the browser, guarded by a token | ready |  |
 | Terminal workspace | ready |  |
 | Terminal: following and going back | ready |  |

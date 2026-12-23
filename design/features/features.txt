@@ -375,6 +375,7 @@ analysis | API hashes AArch64 builds in pieces | test:api_hashes_name_the_functi
 analysis | Stack strings and API hashes stay quiet in ordinary programs | test:ordinary_programs_hide_nothing |
 analysis | Hidden strings and APIs in the workbench | test:hidden_strings_and_hashed_apis |
 interop | `repx stackstrings` and `repx apihashes` | test:stackstrings_and_apihashes_show_what_code_hides | FLOSS
+ui | The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane | gui:layout.fits |
 search | Text hidden by a one-byte XOR, ADD or rotation, found and decoded | test:xor_search_finds_text_hidden_by_a_one_byte_key | XORSearch
 search | Hidden text in the workbench, with file offsets and addresses | test:xor_search_finds_hidden_text_in_the_file | XORSearch
 interop | `repx xorsearch`: text hidden by a one-byte key | test:xorsearch_finds_text_hidden_by_a_key | XORSearch

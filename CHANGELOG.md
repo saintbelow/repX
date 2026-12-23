@@ -95,6 +95,10 @@
     by step (XOR with a key of any length, add, subtract, rotate, NOT,
     reverse, byte swaps) and written as text, hex, UTF-16, Base64, a C
     array and Python bytes.
+  - The workspace stays inside the window whatever a pane holds: long hex,
+    encoded text and names wrap or scroll within their pane instead of
+    pushing the right-hand column off screen. The converter shows its byte
+    count only for bytes from the file, and found text is quoted as it is.
   - repX no longer finds a Base64 alphabet in its own release build: the
     script console's Base64 digits are worked out, not kept as a table.
   - Control flow, checked on one C file built for x86-64, x86 and AArch64 with

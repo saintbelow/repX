@@ -1896,6 +1896,21 @@ scenario("hidden", async (p) => {
   await p.wait("document.getElementById('name').textContent === 'stack_command'");
 });
 
+scenario("layout.fits", async (p) => {
+  // Whatever a pane holds, the workspace stays inside the window: long
+  // hex, wide tables and long names wrap or scroll within their pane.
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  const fits = "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.dock-host').getBoundingClientRect().right <= innerWidth + 1";
+  for (const cmd of ["p.hidden", "converter", "xorSearch", "p.consts", "calculator"]) {
+    await p.command(cmd);
+    await sleep(200);
+    assert(await p.js(fits), `${cmd} widened the workspace`);
+  }
+  await p.js(`(() => { const i = document.querySelector('#pane-convert .cv-input'); i.value = '41 '.repeat(400); i.dispatchEvent(new Event('input')); })()`);
+  await p.wait("(document.querySelector('#pane-convert .cv-hex')?.textContent || '').length > 600");
+  assert(await p.js(fits), "a long conversion widened the workspace");
+});
+
 scenario("converter", async (p) => {
   await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
   await p.command("converter");

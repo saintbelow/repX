@@ -5561,6 +5561,12 @@ export const FEATURES = [
 "m": "FLOSS"
 },
 {
+"area": "ui",
+"name": "The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane",
+"test": "gui:layout.fits",
+"m": ""
+},
+{
 "area": "search",
 "name": "Text hidden by a one-byte XOR, ADD or rotation, found and decoded",
 "test": "xor_search_finds_text_hidden_by_a_one_byte_key",

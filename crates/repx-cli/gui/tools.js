@@ -208,7 +208,6 @@ export class Tools {
     for (const [v, t] of [["hex", "Hex"], ["text", "Text"], ["escaped", "Text with \\ escapes"], ["base64", "Base64"], ["file", "The file, from an address"]]) from.append(new Option(t, v));
     const input = el("textarea", "rx-field cv-input mono");
     input.setAttribute("aria-label", "Input");
-    input.placeholder = "48 65 6c 6c 6f, or an address with “The file”";
     const len = field("cv-len mono", "Bytes", "32");
     const steps = el("div", "cv-steps");
     const addStep = (op = "xor", arg = "") => {
@@ -238,7 +237,10 @@ export class Tools {
         el("tr", "", el("th", "dim", label), el("td", "cv-" + k, clean(r[k])), el("td", "", btn("Copy", "copy", () => navigator.clipboard?.writeText(r[k]), "pv-link")))));
     };
     for (const e of [input, len]) e.addEventListener("input", () => { clearTimeout(this.ct); this.ct = setTimeout(run, 150); });
-    from.addEventListener("change", run);
+    // How many bytes only matters when they come from the file.
+    const fromFile = () => { len.hidden = from.value !== "file"; input.placeholder = from.value === "file" ? "An address or a name: enc_url, 0x401000" : "48 65 6c 6c 6f"; };
+    from.addEventListener("change", () => { fromFile(); run(); });
+    fromFile();
     box.replaceChildren(this.head("hash", "Converter"), el("p", "dim", "Bytes read one way, changed step by step (an XOR key, a rotation…), and written every way."),
       el("div", "actions", from, len), input, steps, el("div", "actions", btn("Add a step", "plus", () => { addStep(); run(); })), out);
     this.cvRun = run;
@@ -257,7 +259,7 @@ export class Tools {
       const r = await this.ui.ask({ do: "xor-search", text: q.value }, true).catch((e) => ({ error: e.message }));
       if (r.error) return out.replaceChildren(el("li", "dim", r.error));
       out.replaceChildren(...(r.length ? r.map((h) => el("li", "cls-card xs-hit",
-        el("div", "cls-name", icon("key"), el("b", "", h.encoding), el("code", "mono xs-found", JSON.stringify(h.text))),
+        el("div", "cls-name", icon("key"), el("b", "", h.encoding), el("code", "mono xs-found", `“${clean(h.text)}”`)),
         el("div", "cls-bases", el("span", "dim", `file offset ${h.offset}`), h.addr ? el("span", "", el("span", "dim", " · "), this.ui.jump(h.addr, h.addr.slice(2))) : null))) : [el("li", "dim", "Not found under any one-byte XOR, ADD or rotation.")]));
     };
     q.addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
