@@ -10,7 +10,7 @@ export const COMMANDS = [
 },
 {
 "id": "preferences",
-"name": "Preferences…",
+"name": "Settings…",
 "menu": "repX",
 "sep": true,
 "icon": "options",
@@ -33,6 +33,19 @@ export const COMMANDS = [
 "menu": "repX",
 "icon": "theme",
 "sub": "themes"
+},
+{
+"id": "iconSet",
+"name": "Icon set",
+"menu": "repX",
+"icon": "guide",
+"sub": "icons"
+},
+{
+"id": "iconSettings",
+"name": "Icons…",
+"menu": "repX",
+"icon": "guide"
 },
 {
 "id": "keymap",
@@ -205,6 +218,55 @@ export const COMMANDS = [
 "m": "IDA File ▸ Produce file ▸ Dump database to IDC"
 },
 {
+"id": "exportIdc",
+"name": "IDA script (.idc)",
+"menu": "File/Export",
+"icon": "export",
+"m": "IDA File ▸ Produce file ▸ Dump database to IDC"
+},
+{
+"id": "exportGhidra",
+"name": "Ghidra script (.py)",
+"menu": "File/Export",
+"icon": "export",
+"m": "Ghidra Script Manager"
+},
+{
+"id": "exportX64dbg",
+"name": "x64dbg database (.dd64)",
+"menu": "File/Export",
+"icon": "export",
+"m": "x64dbg File ▸ Export database"
+},
+{
+"id": "exportR2",
+"name": "radare2 script (.r2)",
+"menu": "File/Export",
+"icon": "export",
+"m": "radare2 ."
+},
+{
+"id": "exportCsv",
+"name": "Functions as a table (.csv)",
+"menu": "File/Export",
+"icon": "export"
+},
+{
+"id": "exportHtml",
+"name": "Report (.html)",
+"menu": "File/Export",
+"icon": "export",
+"m": "IDA File ▸ Produce file ▸ Create HTML file"
+},
+{
+"id": "exportSarif",
+"name": "Findings for code scanning (.sarif)",
+"menu": "File/Export",
+"sep": true,
+"icon": "export",
+"m": "SARIF 2.1.0"
+},
+{
 "id": "exportCallDot",
 "name": "Call graph (.dot)",
 "menu": "File/Export",
@@ -224,6 +286,43 @@ export const COMMANDS = [
 "menu": "File/Export",
 "icon": "graph.out",
 "m": "IDA File ▸ Produce file ▸ Create flow chart GDL"
+},
+{
+"id": "scriptCommand",
+"name": "Script command…",
+"menu": "File",
+"icon": "terminal",
+"ida": "Shift F2",
+"m": "IDA File ▸ Script command (Shift F2); Ghidra Python console"
+},
+{
+"id": "scriptFile",
+"name": "Script file…",
+"menu": "File",
+"icon": "terminal",
+"ida": "Alt F7",
+"m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
+},
+{
+"id": "loadSigs",
+"name": "Load a signature file…",
+"menu": "File",
+"icon": "library",
+"m": "IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID"
+},
+{
+"id": "loadPdb",
+"name": "Load a PDB file…",
+"menu": "File",
+"icon": "open",
+"m": "IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File"
+},
+{
+"id": "importScript",
+"name": "Take names and comments from IDA, x64dbg or radare2…",
+"menu": "File",
+"icon": "open",
+"m": "IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database"
 },
 {
 "id": "importNames",
@@ -1308,6 +1407,62 @@ export const COMMANDS = [
 "m": "x64dbg Log"
 },
 {
+"id": "p.consts",
+"name": "Constants",
+"menu": "View/Panels",
+"icon": "key",
+"on": true,
+"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
+},
+{
+"id": "p.panics",
+"name": "Panic locations",
+"menu": "View/Panels",
+"icon": "file",
+"on": true,
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"id": "p.hidden",
+"name": "Hidden strings and APIs",
+"menu": "View/Panels",
+"icon": "eye",
+"on": true,
+"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
+},
+{
+"id": "p.exceptions",
+"name": "Exceptions",
+"menu": "View/Panels",
+"icon": "exception",
+"on": true,
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"id": "p.sigs",
+"name": "Signatures",
+"menu": "View/Panels",
+"icon": "library",
+"on": true,
+"m": "IDA View ▸ Signatures (Shift F5)"
+},
+{
+"id": "p.script",
+"name": "Script",
+"menu": "View/Panels",
+"icon": "terminal",
+"on": true,
+"m": "IDA Output window; Ghidra Console"
+},
+{
+"id": "p.classes",
+"name": "Classes",
+"menu": "View/Panels",
+"icon": "struct",
+"on": true,
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
 "id": "p.relocs",
 "name": "Relocations",
 "menu": "View/Panels",
@@ -2141,6 +2296,81 @@ export const COMMANDS = [
 "name": "Keyboard shortcuts",
 "menu": "Help",
 "icon": "keyboard"
+},
+{
+"id": "calculator",
+"name": "Calculator…",
+"menu": "Tools",
+"icon": "hash",
+"k": "Ctrl Shift /",
+"ida": "?",
+"m": "IDA View ▸ Calculator (?); x64dbg Calculator"
+},
+{
+"id": "checksums",
+"name": "Checksums of a range…",
+"menu": "Tools",
+"icon": "hash",
+"m": "Ghidra Checksum Generator"
+},
+{
+"id": "entropyGraph",
+"name": "Entropy graph",
+"menu": "Tools",
+"icon": "graph",
+"m": "Ghidra Entropy"
+},
+{
+"id": "compareFile",
+"name": "Compare with another file…",
+"menu": "Tools",
+"sep": true,
+"icon": "compare",
+"m": "Ghidra Version Tracking; BinDiff"
+},
+{
+"id": "takeMatchedNames",
+"name": "Take names from the compared file",
+"menu": "Tools",
+"icon": "rename",
+"m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"
+},
+{
+"id": "converter",
+"name": "Converter…",
+"menu": "Tools",
+"icon": "hash",
+"m": "x64dbg Calculator; CyberChef"
+},
+{
+"id": "xorSearch",
+"name": "Text hidden by a key…",
+"menu": "Search",
+"icon": "key",
+"m": "XORSearch; FLOSS"
+},
+{
+"id": "searchProject",
+"name": "Search every file of the project…",
+"menu": "Search",
+"icon": "search",
+"m": "Ghidra Search all programs"
+},
+{
+"id": "takeSnapshot",
+"name": "Take a snapshot…",
+"menu": "File",
+"icon": "clock",
+"k": "Ctrl Shift W",
+"ida": "Ctrl Shift W",
+"m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
+},
+{
+"id": "snapshotManager",
+"name": "Snapshots",
+"menu": "View/Panels",
+"icon": "clock",
+"m": "IDA View ▸ Database snapshot manager"
 },
 {
 "id": "aboutHelp",
@@ -3467,8 +3697,8 @@ export const FEATURES = [
 {
 "area": "windows",
 "name": "Script console",
-"phase": 5,
-"m": "IDA Output window"
+"test": "gui:script",
+"m": "IDA Output window; Ghidra Console"
 },
 {
 "area": "formats",
@@ -4906,27 +5136,183 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Library function signatures",
-"phase": 4,
+"name": "Library signatures: a static library's functions named in a stripped program",
+"test": "signatures_name_a_statically_linked_library_in_a_stripped_program",
 "m": "IDA FLIRT; Ghidra Function ID"
 },
 {
 "area": "analysis",
-"name": "MSVC RTTI and vtables",
-"phase": 4,
+"name": "Signatures leave the bytes a linker fills open, so calls still match",
+"test": "signatures_name_a_statically_linked_library_in_a_stripped_program",
+"m": "IDA FLIRT"
+},
+{
+"area": "analysis",
+"name": "Signatures name nothing in unrelated programs",
+"test": "signatures_leave_other_code_alone",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Applying signatures is one edit to undo",
+"test": "signature_files_name_a_stripped_program",
+"m": ""
+},
+{
+"area": "interop",
+"name": "Signature files written and read back; damaged ones refused",
+"test": "signature_files_round_trip_and_refuse_damage",
+"m": "IDA sigmake"
+},
+{
+"area": "interop",
+"name": "`repx sigmake` from archives or objects, and --sig for every command",
+"test": "sigmake_and_sig_name_a_stripped_program",
+"m": "IDA FLAIR sigmake"
+},
+{
+"area": "windows",
+"name": "Signatures: the libraries applied and what each named",
+"test": "gui:signatures",
+"m": "IDA Signatures window"
+},
+{
+"area": "analysis",
+"name": "Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit",
+"test": "microsoft_classes_from_rtti",
 "m": "IDA ClassInformer"
 },
 {
 "area": "analysis",
-"name": "Itanium RTTI and vtables",
-"phase": 4,
+"name": "Microsoft RTTI names vftables, type descriptors and virtual functions",
+"test": "microsoft_rtti_names_vftables_and_their_functions",
+"m": "IDA ClassInformer"
+},
+{
+"area": "analysis",
+"name": "Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64",
+"test": "itanium_class_hierarchy_from_rtti",
+"m": "Ghidra RTTI analyzer"
+},
+{
+"area": "analysis",
+"name": "Itanium vtables, primary and secondary, as llvm-cxxdump reads them",
+"test": "itanium_vtables_agree_with_llvm_cxxdump",
 "m": ""
 },
 {
 "area": "analysis",
-"name": "C++ exception handling (SEH, C++ EH, DWARF CFI)",
-"phase": 4,
+"name": "Construction vtables told apart from a class's own",
+"test": "itanium_vtables_agree_with_llvm_cxxdump",
 "m": ""
+},
+{
+"area": "analysis",
+"name": "A stripped library's typeinfo, vtables and virtual functions named from RTTI",
+"test": "stripped_library_gets_names_from_rtti",
+"m": "IDA ClassInformer"
+},
+{
+"area": "analysis",
+"name": "Virtual functions found as functions, though nothing calls them",
+"test": "stripped_library_gets_names_from_rtti",
+"m": "IDA vtable analysis"
+},
+{
+"area": "analysis",
+"name": "No classes made up where a file has no RTTI",
+"test": "files_without_rtti_have_no_classes",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Relative relocations applied in ELF libraries and programs (RELA, REL, RELR)",
+"test": "relative_relocations_are_applied_in_libraries",
+"m": "IDA ELF loader"
+},
+{
+"area": "analysis",
+"name": "Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64)",
+"test": "itanium_try_blocks_and_their_catches",
+"m": "IDA exception handling; Ghidra GCC exception analyzer"
+},
+{
+"area": "analysis",
+"name": "Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets",
+"test": "microsoft_try_blocks_and_catch_funclets",
+"m": "IDA exception handling"
+},
+{
+"area": "analysis",
+"name": "Landing pads explored as part of their function, named for what they catch",
+"test": "itanium_try_blocks_and_their_catches",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Catch funclets found as functions and named for what they catch",
+"test": "microsoft_try_blocks_and_catch_funclets",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Functions found from .eh_frame entries, with or without .eh_frame_hdr",
+"test": "unwind_entries_start_functions",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "No try blocks made up in C files",
+"test": "c_files_have_no_try_blocks",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Windows __try / __except from x64 scope tables, with filter funclets and constant filters",
+"test": "windows_try_except_and_finally",
+"m": "IDA SEH; Ghidra Windows x86 PE Exception Handling"
+},
+{
+"area": "analysis",
+"name": "Windows __try / __finally: termination handlers found and named",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "__except blocks explored as part of their function",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Scope records of one __try kept together; nested __try blocks",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Language handlers known through import thunks (__C_specific_handler)",
+"test": "windows_try_except_and_finally",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx exceptions` shows __except filters and __finally handlers",
+"test": "exceptions_lists_try_blocks",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Exceptions in the workbench, __except and __finally included and filtered by",
+"test": "exceptions_show_windows_except_and_finally",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Exceptions: Windows __try blocks, with their filters and handlers",
+"test": "gui:seh",
+"m": "IDA exception handling"
 },
 {
 "area": "analysis",
@@ -4936,8 +5322,62 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Rust panic locations and demangling",
-"phase": 4,
+"name": "Rust v0 names demangled as LLVM does (646 of 646 real names)",
+"test": "rust_v0_names_read_as_llvm_reads_them",
+"m": "rustfilt"
+},
+{
+"area": "analysis",
+"name": "Rust legacy names: escapes decoded, hash kept or dropped",
+"test": "rust_legacy_names_decode_their_escapes",
+"m": "rustc-demangle"
+},
+{
+"area": "analysis",
+"name": "Rust panic locations: file, line and column of code that can panic, stripped or not",
+"test": "panic_locations_say_where_each_function_is_in_the_source",
+"m": "IDA Rust plugin"
+},
+{
+"area": "analysis",
+"name": "Panic locations in Mach-O libraries and Windows objects",
+"test": "panic_locations_say_where_each_function_is_in_the_source",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Panic locations stay quiet in C programs",
+"test": "c_programs_have_no_panic_locations",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Panic locations in the workbench, by file, filtered by file or function",
+"test": "panic_locations_place_rust_code_in_its_source",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Listing: the source line of Rust code without debug information",
+"test": "panic_locations_place_rust_code_in_its_source",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx panics`: Rust source lines with the functions at each",
+"test": "panics_place_a_stripped_rust_library_in_its_source",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Panic locations: Rust source files and where their code is",
+"test": "gui:panics",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Details: a function's Rust source line",
+"test": "gui:panics",
 "m": ""
 },
 {
@@ -4948,9 +5388,39 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "C++ demangling (Itanium and MSVC)",
-"phase": 4,
-"m": "IDA demangler"
+"name": "Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ)",
+"test": "itanium_names_read_as_llvm_reads_them",
+"m": "IDA demangler; c++filt"
+},
+{
+"area": "analysis",
+"name": "Microsoft C++ names demangled as llvm-undname does (168 of 168)",
+"test": "microsoft_names_read_as_llvm_undname_reads_them",
+"m": "IDA demangler; undname"
+},
+{
+"area": "analysis",
+"name": "Short names, as IDA gives them: no parameters, return type or hash",
+"test": "short_names_drop_what_is_around_the_name",
+"m": "IDA Options ▸ Demangled names"
+},
+{
+"area": "analysis",
+"name": "Demanglers never panic or run away on hostile names",
+"test": "hostile_names_never_panic",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Names shown short, in full, or as the file spells them",
+"test": "names_show_short_full_or_as_the_file_spells_them",
+"m": "IDA Options ▸ Demangled names"
+},
+{
+"area": "analysis",
+"name": "A mangled name still finds its function",
+"test": "a_mangled_name_finds_its_function",
+"m": "IDA Jump to name"
 },
 {
 "area": "analysis",
@@ -4960,9 +5430,33 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Calling convention detection",
-"phase": 4,
+"name": "Calling conventions of 32-bit x86 from the code: cdecl, stdcall, fastcall, thiscall",
+"test": "conventions_agree_with_their_decorated_names",
+"m": "IDA calling conventions; Ghidra Decompiler Parameter ID"
+},
+{
+"area": "analysis",
+"name": "Stack arguments counted from what a function pops",
+"test": "conventions_agree_with_their_decorated_names",
 "m": ""
+},
+{
+"area": "analysis",
+"name": "Register arguments: ECX and EDX read before they're written",
+"test": "conventions_agree_with_their_decorated_names",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "A function's convention in the workbench",
+"test": "functions_say_their_calling_convention",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Details: a function's calling convention",
+"test": "gui:conventions",
+"m": "IDA function prototype"
 },
 {
 "area": "analysis",
@@ -4972,38 +5466,212 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "No-return functions from callees",
-"phase": 4,
+"name": "Functions that never return found from what they call, through tail jumps too",
+"test": "never_returning_functions_and_their_callers",
+"m": "IDA no-return analysis"
+},
+{
+"area": "analysis",
+"name": "Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64",
+"test": "jump_tables_of_every_compiler_and_cpu",
+"m": "IDA switch analysis"
+},
+{
+"area": "analysis",
+"name": "Switch tables in MSVC code, 64- and 32-bit",
+"test": "jump_tables_of_every_compiler_and_cpu",
+"m": "IDA switch analysis"
+},
+{
+"area": "analysis",
+"name": "Switch tables on AArch64: offsets from an anchor",
+"test": "jump_tables_of_every_compiler_and_cpu",
+"m": "Ghidra switch analysis"
+},
+{
+"area": "analysis",
+"name": "Tail calls are calls, not jumps into another function",
+"test": "tail_calls_are_calls_not_jumps",
+"m": "IDA tail calls"
+},
+{
+"area": "analysis",
+"name": "PLT stubs named after their imports, on x86-64 and AArch64",
+"test": "stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt",
+"m": "IDA thunks"
+},
+{
+"area": "analysis",
+"name": "Import stubs that never return, as abort's and exit's",
+"test": "stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt",
 "m": ""
 },
 {
 "area": "analysis",
-"name": "Switch tables of every compiler",
-"phase": 4,
+"name": "Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": "FLARE FLOSS"
+},
+{
+"area": "analysis",
+"name": "Stack strings written a byte, a word or a whole register at a time",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": "FLARE FLOSS"
+},
+{
+"area": "analysis",
+"name": "Stack strings in UTF-16",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": "FLARE FLOSS"
+},
+{
+"area": "analysis",
+"name": "Stack strings written through a register pointing into the stack",
+"test": "stack_strings_are_read_back_on_every_cpu",
 "m": ""
 },
 {
 "area": "analysis",
-"name": "Tail calls",
-"phase": 4,
+"name": "API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32)",
+"test": "api_hashes_name_the_functions_they_stand_for",
+"m": "FLARE shellcode_hashes"
+},
+{
+"area": "analysis",
+"name": "API hashes AArch64 builds in pieces",
+"test": "api_hashes_name_the_functions_they_stand_for",
 "m": ""
 },
 {
 "area": "analysis",
-"name": "Thunks and trampolines",
-"phase": 4,
+"name": "Stack strings and API hashes stay quiet in ordinary programs",
+"test": "ordinary_programs_hide_nothing",
 "m": ""
 },
 {
 "area": "analysis",
-"name": "Constants and magic numbers",
-"phase": 4,
+"name": "Hidden strings and APIs in the workbench",
+"test": "hidden_strings_and_hashed_apis",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx stackstrings` and `repx apihashes`",
+"test": "stackstrings_and_apihashes_show_what_code_hides",
+"m": "FLOSS"
+},
+{
+"area": "ui",
+"name": "The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane",
+"test": "gui:layout.fits",
+"m": ""
+},
+{
+"area": "search",
+"name": "Text hidden by a one-byte XOR, ADD or rotation, found and decoded",
+"test": "xor_search_finds_text_hidden_by_a_one_byte_key",
+"m": "XORSearch"
+},
+{
+"area": "search",
+"name": "Hidden text in the workbench, with file offsets and addresses",
+"test": "xor_search_finds_hidden_text_in_the_file",
+"m": "XORSearch"
+},
+{
+"area": "interop",
+"name": "`repx xorsearch`: text hidden by a one-byte key",
+"test": "xorsearch_finds_text_hidden_by_a_key",
+"m": "XORSearch"
+},
+{
+"area": "analysis",
+"name": "Converter: bytes from hex (spaces, commas, 0x and \\x allowed), text, C escapes or Base64",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "x64dbg Calculator; CyberChef"
+},
+{
+"area": "analysis",
+"name": "Converter: bytes straight from the file at an address",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "CyberChef"
+},
+{
+"area": "analysis",
+"name": "Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "CyberChef"
+},
+{
+"area": "analysis",
+"name": "Converter output as text, hex, UTF-16, Base64, a C array and Python bytes",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "x64dbg Calculator"
+},
+{
+"area": "analysis",
+"name": "Converter: mistakes in the input or a step are said, not guessed at",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Hidden strings and APIs: stack strings and functions found by hash",
+"test": "gui:hidden",
 "m": ""
 },
 {
 "area": "analysis",
-"name": "Pointer tables in data",
-"phase": 4,
+"name": "Known constants: hash, checksum, cipher and random-number magic numbers where code uses them",
+"test": "hash_and_checksum_constants_are_found_in_code",
+"m": "IDA FindCrypt; Ghidra FindCrypt"
+},
+{
+"area": "analysis",
+"name": "AArch64 constants built 16 bits at a time (mov, movk) put back together",
+"test": "constants_built_in_pieces_and_tables_on_both_cpus",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them",
+"test": "constants_built_in_pieces_and_tables_on_both_cpus",
+"m": "IDA FindCrypt"
+},
+{
+"area": "analysis",
+"name": "Known constants stay quiet in ordinary code",
+"test": "ordinary_code_has_none",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Constants in the workbench, with the function each is in",
+"test": "constants_say_what_code_computes",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx constants`: what each constant belongs to, and where",
+"test": "constants_names_hashes_and_their_tables",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Constants: what code computes, with its tables and their readers",
+"test": "gui:constants",
+"m": "IDA FindCrypt"
+},
+{
+"area": "analysis",
+"name": "Functions found from tables of pointers in data",
+"test": "functions_only_a_table_in_data_reaches",
+"m": "IDA Create functions from pointers"
+},
+{
+"area": "analysis",
+"name": "Lazy-binding GOT entries aren't taken for tables of functions",
+"test": "functions_only_a_table_in_data_reaches",
 "m": ""
 },
 {
@@ -5866,14 +6534,32 @@ export const FEATURES = [
 },
 {
 "area": "search",
-"name": "Search all files of a project",
-"phase": 5,
-"m": ""
+"name": "Search every file of a project: text, bytes or a number",
+"test": "gui:projsearch",
+"m": "Ghidra Search all programs"
 },
 {
 "area": "interop",
 "name": "JSON for every command",
 "test": "info_json_is_one_object_with_program",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx demangle`: names, or a filter over text, as c++filt",
+"test": "demangle_reads_names_and_filters_lines",
+"m": "c++filt; llvm-undname"
+},
+{
+"area": "interop",
+"name": "`repx classes`: classes from RTTI on the command line",
+"test": "classes_lists_rtti_classes",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx exceptions`: try blocks and catches on the command line",
+"test": "exceptions_lists_try_blocks",
 "m": ""
 },
 {
@@ -5908,51 +6594,231 @@ export const FEATURES = [
 },
 {
 "area": "interop",
-"name": "Import PDB symbols",
-"phase": 5,
-"m": "IDA Load PDB"
+"name": "PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols",
+"test": "functions_agree_with_the_dwarf_of_the_same_source",
+"m": "IDA Load PDB; Ghidra PDB analyzer"
 },
 {
 "area": "interop",
-"name": "Import DWARF",
-"phase": 5,
+"name": "PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs",
+"test": "globals_typedefs_and_types_agree_with_dwarf",
+"m": ""
+},
+{
+"area": "interop",
+"name": "PDB types laid out as MSVC does",
+"test": "globals_typedefs_and_types_agree_with_dwarf",
+"m": ""
+},
+{
+"area": "interop",
+"name": "PDB globals named and typed",
+"test": "globals_typedefs_and_types_agree_with_dwarf",
+"m": ""
+},
+{
+"area": "interop",
+"name": "A PDB checked against the program's GUID and age",
+"test": "a_pdb_matches_its_program_only",
+"m": "IDA PDB plugin"
+},
+{
+"area": "interop",
+"name": "Damaged PDBs read safely",
+"test": "damaged_pdbs_never_panic",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx pdb`, and --pdb for every command",
+"test": "pdb_reads_a_programs_database",
+"m": ""
+},
+{
+"area": "decompiler",
+"name": "Prototypes from a PDB: parameter names and types in pseudo-C",
+"test": "a_pdb_gives_names_prototypes_and_types",
+"m": "IDA PDB plugin"
+},
+{
+"area": "interop",
+"name": "DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64",
+"test": "functions_have_their_prototypes_and_lines",
+"m": "IDA DWARF plugin; Ghidra DWARF analyzer"
+},
+{
+"area": "interop",
+"name": "DWARF line tables, row for row as llvm-dwarfdump reads them",
+"test": "line_tables_agree_with_llvm_dwarfdump",
+"m": "llvm-dwarfdump"
+},
+{
+"area": "interop",
+"name": "DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers",
+"test": "globals_and_types_as_c",
+"m": ""
+},
+{
+"area": "interop",
+"name": "DWARF types laid out as the compiler did",
+"test": "globals_and_types_as_c",
+"m": ""
+},
+{
+"area": "interop",
+"name": "DWARF globals named, placed and typed",
+"test": "globals_and_types_as_c",
+"m": ""
+},
+{
+"area": "interop",
+"name": "DWARF locals, static locals and inlined calls with their source line",
+"test": "inlined_calls_and_locals",
 "m": "IDA DWARF plugin"
 },
 {
 "area": "interop",
-"name": "Import IDA and Ghidra name exports",
+"name": "Damaged DWARF read safely",
+"test": "damaged_debug_information_never_panics",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx dwarf`: units, functions with prototypes and source, types as C",
+"test": "dwarf_lists_units_functions_and_types",
+"m": "llvm-dwarfdump"
+},
+{
+"area": "decompiler",
+"name": "Prototypes from DWARF: parameter names and types, members through them",
+"test": "debug_information_names_types_and_places_the_code",
+"m": "IDA DWARF plugin"
+},
+{
+"area": "decompiler",
+"name": "The analyst's prototype wins over the debug information's",
+"test": "debug_information_names_types_and_places_the_code",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Source lines in the listing, from DWARF, inlined code's too",
+"test": "gui:debuginfo",
+"m": "IDA source view; Ghidra Source Files"
+},
+{
+"area": "interop",
+"name": "Import IDA scripts (IDC): names and comments, as one edit to undo",
+"test": "idc_and_ghidra_scripts_carry_names_and_comments",
+"m": "IDA File ▸ Script file"
+},
+{
+"area": "interop",
+"name": "Import x64dbg databases: labels and comments at module offsets",
+"test": "x64dbg_database_counts_from_the_module_base",
+"m": "x64dbg File ▸ Import database"
+},
+{
+"area": "interop",
+"name": "Import radare2 scripts: flags and comments",
+"test": "radare2_script_and_symbol_maps_read_back",
+"m": "radare2"
+},
+{
+"area": "interop",
+"name": "Import symbol maps: GNU ld's, and lists of addresses and names",
+"test": "radare2_script_and_symbol_maps_read_back",
+"m": "IDA Load file ▸ Map file"
+},
+{
+"area": "interop",
+"name": "Import Ghidra name exports",
 "phase": 5,
+"m": ""
+},
+{
+"area": "interop",
+"name": "Export an IDA script (IDC): functions, names and comments",
+"test": "idc_and_ghidra_scripts_carry_names_and_comments",
+"m": "IDA Dump database to IDC"
+},
+{
+"area": "interop",
+"name": "Export a Ghidra script: functions, labels and comments",
+"test": "idc_and_ghidra_scripts_carry_names_and_comments",
+"m": "Ghidra Script Manager"
+},
+{
+"area": "interop",
+"name": "Export an x64dbg database: labels, comments, bookmarks and functions",
+"test": "x64dbg_database_counts_from_the_module_base",
+"m": "x64dbg"
+},
+{
+"area": "interop",
+"name": "Export a radare2 script: flags, functions and comments",
+"test": "radare2_script_and_symbol_maps_read_back",
+"m": "radare2"
+},
+{
+"area": "interop",
+"name": "Export functions as a table (CSV)",
+"test": "csv_html_and_sarif_are_well_formed",
 "m": ""
 },
 {
 "area": "interop",
 "name": "HTML report",
-"phase": 5,
-"m": ""
+"test": "csv_html_and_sarif_are_well_formed",
+"m": "IDA Create HTML file"
 },
 {
 "area": "interop",
-"name": "SARIF findings",
-"phase": 5,
+"name": "SARIF findings, for code scanning",
+"test": "csv_html_and_sarif_are_well_formed",
 "m": ""
 },
 {
 "area": "scripting",
-"name": "`repx pipe`: every workbench request as JSON-RPC",
-"phase": 5,
+"name": "`repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0",
+"test": "pipe_answers_requests_and_json_rpc",
 "m": "IDAPython; Ghidra scripting; r2pipe"
 },
 {
 "area": "scripting",
-"name": "Script console in the workspace",
-"phase": 5,
-"m": "IDA Output window"
+"name": "Edits a script makes are kept with the file",
+"test": "python_client_works",
+"m": ""
 },
 {
 "area": "scripting",
-"name": "Python client",
-"phase": 5,
+"name": "Script console in the workspace: JavaScript with a repx object",
+"test": "gui:script",
+"m": "IDA Script command; Ghidra Console"
+},
+{
+"area": "scripting",
+"name": "Scripts run sandboxed, away from the workspace and its token",
+"test": "gui:script",
 "m": ""
+},
+{
+"area": "scripting",
+"name": "Script file: a .js file run from the File menu",
+"test": "gui:script",
+"m": "IDA Script file"
+},
+{
+"area": "scripting",
+"name": "A script's edits can be undone, as the analyst's",
+"test": "gui:script",
+"m": ""
+},
+{
+"area": "scripting",
+"name": "Python client, with no dependencies",
+"test": "python_client_works",
+"m": "IDAPython; r2pipe"
 },
 {
 "area": "ui",
@@ -6153,6 +7019,84 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "ui",
+"name": "Settings: pages of cards under Look, Work and repX",
+"test": "gui:settings.pages",
+"m": "IDA Options; Ghidra Tool Options; x64dbg Preferences"
+},
+{
+"area": "ui",
+"name": "Search every setting by name",
+"test": "gui:settings.search",
+"m": "Ghidra Tool Options filter"
+},
+{
+"area": "ui",
+"name": "Settings saved to a file and read back",
+"test": "gui:settings.file",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Reset every setting, after a second click",
+"test": "gui:settings.file",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Feature progress by area, in Settings",
+"test": "gui:settings.pages",
+"m": ""
+},
+{
+"area": "ui",
+"name": "About: the version, the licence, the author and Ghidra's credit",
+"test": "gui:settings.pages",
+"m": "IDA Help ▸ About"
+},
+{
+"area": "ui",
+"name": "Icon set: Solid, filled shapes with the inner strokes cut out",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Duotone, a strong tinted shape under lighter strokes",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Tiles, each icon on a tile of its colour",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Pixel, redrawn on a 16-pixel grid",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Hairline, fine strokes and nothing filled",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icons follow the theme: Outline, Pixel or Duotone",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "The names setting: short, full, or as in the file",
+"test": "gui:names",
+"m": "IDA Options ▸ Demangled names"
+},
+{
 "area": "repx",
 "name": "Fork a live process into the emulator, rejoin untouched",
 "test": "emulation_steps_both_ways_and_stops_where_told",
@@ -6321,6 +7265,60 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "windows",
+"name": "Classes: every class from RTTI, its bases and its vtables' slots",
+"test": "gui:classes",
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"area": "windows",
+"name": "Exceptions: try blocks, landing pads, and what each catch catches",
+"test": "gui:exceptions",
+"m": "IDA exception handling"
+},
+{
+"area": "windows",
+"name": "Calculator: names and numbers, read at every width, as floats, bytes and text",
+"test": "calculator_reads_numbers_names_and_operators",
+"m": "IDA Calculator; x64dbg Calculator"
+},
+{
+"area": "windows",
+"name": "Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums",
+"test": "checksums_of_a_range",
+"m": "Ghidra Checksum Generator"
+},
+{
+"area": "windows",
+"name": "Entropy graph along the file, over its sections",
+"test": "entropy_along_the_file",
+"m": "Ghidra Entropy"
+},
+{
+"area": "windows",
+"name": "Compare: this file's functions beside another's, how alike",
+"test": "gui:compare",
+"m": "BinDiff; Ghidra Version Tracking"
+},
+{
+"area": "ui",
+"name": "Snapshots of the work, restored as an edit to undo",
+"test": "snapshots_keep_and_bring_back_the_work",
+"m": "IDA database snapshots"
+},
+{
+"area": "analysis",
+"name": "Compare with another build: functions paired by name, identical code, then likeness",
+"test": "comparing_takes_names_from_a_build_with_symbols",
+"m": "BinDiff"
+},
+{
+"area": "analysis",
+"name": "Names taken from a compared build: a stripped file gets its symbols back",
+"test": "comparing_takes_names_from_a_build_with_symbols",
+"m": "BinDiff Import symbols; Ghidra Version Tracking"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
@@ -6382,99 +7380,15 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "File ▸ Script file",
-"phase": 5,
-"m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
-},
-{
-"area": "commands",
-"name": "File ▸ Script command",
-"phase": 5,
-"m": "IDA File ▸ Script command (Shift F2)"
-},
-{
-"area": "commands",
-"name": "File ▸ Load PDB file",
-"phase": 5,
-"m": "IDA File ▸ Load file ▸ PDB file"
-},
-{
-"area": "commands",
-"name": "File ▸ Load a symbol map",
-"phase": 5,
-"m": "IDA File ▸ Load file ▸ Map file"
-},
-{
-"area": "commands",
-"name": "File ▸ Load a signature file",
-"phase": 5,
-"m": "IDA File ▸ Load file ▸ FLIRT signature file"
-},
-{
-"area": "commands",
 "name": "File ▸ Load a type library",
 "phase": 5,
 "m": "IDA File ▸ Load file ▸ Parse C header (Ctrl F9)"
 },
 {
 "area": "commands",
-"name": "File ▸ Produce an HTML report",
-"phase": 5,
-"m": "IDA File ▸ Produce file ▸ Create HTML file"
-},
-{
-"area": "commands",
 "name": "File ▸ Produce an executable",
 "phase": 5,
 "m": "IDA File ▸ Produce file ▸ Create EXE file"
-},
-{
-"area": "commands",
-"name": "File ▸ Take a database snapshot",
-"phase": 5,
-"m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
-},
-{
-"area": "commands",
-"name": "File ▸ Snapshot manager",
-"phase": 5,
-"m": "IDA View ▸ Database snapshot manager"
-},
-{
-"area": "commands",
-"name": "File ▸ Compare with another file",
-"phase": 5,
-"m": "Ghidra Version Tracking; BinDiff"
-},
-{
-"area": "commands",
-"name": "File ▸ Apply names from a matched file",
-"phase": 5,
-"m": "Ghidra Version Tracking ▸ Apply markup"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Calculator",
-"phase": 5,
-"m": "IDA View ▸ Calculator (?); Ghidra Hash Calculator"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Checksums of a range",
-"phase": 5,
-"m": "Ghidra Checksum Generator"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Entropy graph",
-"phase": 5,
-"m": "Ghidra Entropy"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Hex converter",
-"phase": 5,
-"m": "x64dbg Calculator"
 },
 {
 "area": "commands",
@@ -6532,12 +7446,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "View ▸ Signatures window",
-"phase": 5,
-"m": "IDA View ▸ Signatures (Shift F5)"
-},
-{
-"area": "commands",
 "name": "View ▸ Selectors window",
 "phase": 5,
 "m": "IDA View ▸ Selectors"
@@ -6551,12 +7459,12 @@ export const FEATURES = [
 {
 "area": "commands",
 "name": "repX ▸ About repX",
-"test": "gui:commands",
+"test": "gui:settings.pages",
 "m": ""
 },
 {
 "area": "commands",
-"name": "repX ▸ Preferences…",
+"name": "repX ▸ Settings…",
 "test": "gui:preferences",
 "m": "IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences"
 },
@@ -6570,6 +7478,18 @@ export const FEATURES = [
 "area": "commands",
 "name": "repX ▸ Theme",
 "test": "gui:preferences",
+"m": ""
+},
+{
+"area": "commands",
+"name": "repX ▸ Icon set",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "commands",
+"name": "repX ▸ Icons…",
+"test": "gui:icons",
 "m": ""
 },
 {
@@ -6700,6 +7620,48 @@ export const FEATURES = [
 },
 {
 "area": "commands",
+"name": "File ▸ Export ▸ IDA script (.idc)",
+"test": "gui:interop",
+"m": "IDA File ▸ Produce file ▸ Dump database to IDC"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Ghidra script (.py)",
+"test": "gui:interop",
+"m": "Ghidra Script Manager"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ x64dbg database (.dd64)",
+"test": "gui:interop",
+"m": "x64dbg File ▸ Export database"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ radare2 script (.r2)",
+"test": "gui:interop",
+"m": "radare2 ."
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Functions as a table (.csv)",
+"test": "gui:interop",
+"m": ""
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Report (.html)",
+"test": "gui:interop",
+"m": "IDA File ▸ Produce file ▸ Create HTML file"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Findings for code scanning (.sarif)",
+"test": "gui:interop",
+"m": "SARIF 2.1.0"
+},
+{
+"area": "commands",
 "name": "File ▸ Export ▸ Call graph (.dot)",
 "test": "gui:export",
 "m": "IDA File ▸ Produce file ▸ Create GDL file"
@@ -6715,6 +7677,36 @@ export const FEATURES = [
 "name": "File ▸ Export ▸ This function's flow graph (.dot)",
 "test": "gui:export",
 "m": "IDA File ▸ Produce file ▸ Create flow chart GDL"
+},
+{
+"area": "commands",
+"name": "File ▸ Script command…",
+"test": "gui:script",
+"m": "IDA File ▸ Script command (Shift F2); Ghidra Python console"
+},
+{
+"area": "commands",
+"name": "File ▸ Script file…",
+"test": "gui:script",
+"m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
+},
+{
+"area": "commands",
+"name": "File ▸ Load a signature file…",
+"test": "gui:signatures",
+"m": "IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID"
+},
+{
+"area": "commands",
+"name": "File ▸ Load a PDB file…",
+"test": "gui:pdb",
+"m": "IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File"
+},
+{
+"area": "commands",
+"name": "File ▸ Take names and comments from IDA, x64dbg or radare2…",
+"test": "gui:interop",
+"m": "IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database"
 },
 {
 "area": "commands",
@@ -7360,6 +8352,48 @@ export const FEATURES = [
 },
 {
 "area": "commands",
+"name": "View ▸ Panels ▸ Constants",
+"test": "gui:constants",
+"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Panic locations",
+"test": "gui:panics",
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Hidden strings and APIs",
+"test": "gui:hidden",
+"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Exceptions",
+"test": "gui:exceptions",
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Signatures",
+"test": "gui:signatures",
+"m": "IDA View ▸ Signatures (Shift F5)"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Script",
+"test": "gui:script",
+"m": "IDA Output window; Ghidra Console"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Classes",
+"test": "gui:classes",
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"area": "commands",
 "name": "View ▸ Panels ▸ Relocations",
 "test": "gui:relocations",
 "m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
@@ -7969,6 +9003,66 @@ export const FEATURES = [
 "name": "Help ▸ Keyboard shortcuts",
 "test": "gui:commands",
 "m": ""
+},
+{
+"area": "commands",
+"name": "Tools ▸ Calculator…",
+"test": "gui:tools",
+"m": "IDA View ▸ Calculator (?); x64dbg Calculator"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Checksums of a range…",
+"test": "gui:tools",
+"m": "Ghidra Checksum Generator"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Entropy graph",
+"test": "gui:tools",
+"m": "Ghidra Entropy"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Compare with another file…",
+"test": "gui:compare",
+"m": "Ghidra Version Tracking; BinDiff"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Take names from the compared file",
+"test": "gui:compare",
+"m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Converter…",
+"test": "gui:converter",
+"m": "x64dbg Calculator; CyberChef"
+},
+{
+"area": "commands",
+"name": "Search ▸ Text hidden by a key…",
+"test": "gui:xorsearch",
+"m": "XORSearch; FLOSS"
+},
+{
+"area": "commands",
+"name": "Search ▸ Search every file of the project…",
+"test": "gui:projsearch",
+"m": "Ghidra Search all programs"
+},
+{
+"area": "commands",
+"name": "File ▸ Take a snapshot…",
+"test": "gui:tools",
+"m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Snapshots",
+"test": "gui:tools",
+"m": "IDA View ▸ Database snapshot manager"
 },
 {
 "area": "commands",

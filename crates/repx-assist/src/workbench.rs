@@ -23,6 +23,12 @@ mod shown;
 mod views;
 // formats: the File structure panel's request.
 mod structure;
+// Phase 4: the analyzers.
+mod analyzers;
+// Phase 5: other tools' files, written and read.
+mod interop;
+// Phase 5: the calculator, checksums, entropy, snapshots and comparing.
+mod tools;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +58,8 @@ pub struct Workbench {
     edited: bool,
     /// Function starts the file itself records.
     seeds: Vec<u64>,
+    /// Signature files applied this session: library, and what each named.
+    sigs_applied: Vec<(String, Vec<(u64, String)>)>,
 }
 
 type Reply = Result<Json, String>;
@@ -161,6 +169,7 @@ impl Workbench {
             past: Vec::new(),
             future: Vec::new(),
             edited: false,
+            sigs_applied: Vec::new(),
         })
     }
 
@@ -233,6 +242,18 @@ impl Workbench {
             "findings" => Ok(self.findings()),
             "export" => self.export_text(r),
             "import-names" => self.import_names(r),
+            "import-script" => self.import_script(r),
+            "load-pdb" => self.load_pdb(r),
+            "calc" => self.calc(r),
+            "checksum" => self.checksum(r),
+            "entropy-map" => self.entropy_map(r),
+            "snapshot" => self.snapshot(r),
+            "diff" => self.compare(r),
+            "diff-apply" => self.compare_apply(r),
+            "apply-sigs" => self.apply_sigs(r),
+            "convert" => self.convert(r),
+            "xor-search" => self.xor_search(r),
+            "signatures" => Ok(self.signatures_applied()),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),
@@ -240,6 +261,12 @@ impl Workbench {
             "debug" => self.debug(r),
             "structure" => self.structure(r),
             "relocations" => self.relocations(r),
+            "names" => self.names_style(r),
+            "classes" => self.classes(r),
+            "exceptions" => self.exceptions(r),
+            "constants" => self.constants(),
+            "panics" => self.panics(r),
+            "hidden" => self.hidden(),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -520,6 +547,10 @@ impl Workbench {
                             ("named", Json::Bool(f.named)),
                             ("thunk", Json::Bool(f.thunk.is_some())),
                         ];
+                        // As the file spells it, when it shows demangled.
+                        if let Some(m) = self.a.image.mangled.get(&f.addr) {
+                            v.push(("mangled", Json::str(m.clone())));
+                        }
                         if let Some(c) = self.project.fcolors.get(&f.addr) {
                             v.push(("color", Json::str(c.clone())));
                         }
@@ -667,10 +698,27 @@ impl Workbench {
             .iter()
             .filter_map(|r| Some((self.a.name_of(r.to)?.to_string(), hex(r.to))))
             .collect();
+        // The calling convention, where the code says (32-bit x86).
+        let conv = repx_core::conv::detect(&self.a, f).map_or(Json::Null, |c| {
+            let mut t = c.name.to_string();
+            match (c.regs.is_empty(), c.stack) {
+                (false, Some(n)) => t.push_str(&format!(
+                    ": {} in registers, {n} on the stack",
+                    c.regs.join(" and ")
+                )),
+                (true, Some(n)) => {
+                    t.push_str(&format!(": {n} on the stack, popped by the function"))
+                }
+                _ => {}
+            }
+            Json::str(t)
+        });
         let mut j = obj(vec![
             ("addr", hex(f.addr)),
             ("name", Json::str(f.name.clone())),
             ("named", Json::Bool(f.named)),
+            ("conv", conv),
+            ("source", self.panic_source(f.addr)),
             ("size", Json::U64(f.size())),
             ("complexity", Json::U64(f.complexity().max(0) as u64)),
             ("refs", num(self.a.xrefs_to(f.addr).len())),
@@ -735,6 +783,16 @@ impl Workbench {
             .values()
             .find(|f| f.name == q)
             .map(|f| f.addr)
+            // A name as the file spells it, while it shows demangled.
+            .or_else(|| {
+                self.a
+                    .image
+                    .mangled
+                    .iter()
+                    .chain(self.a.image.mangled_imports.iter())
+                    .find(|(_, m)| m.as_str() == q)
+                    .map(|(a, _)| *a)
+            })
             .or_else(|| {
                 self.a
                     .image
@@ -932,6 +990,333 @@ impl Workbench {
         Ok(obj(vec![
             ("addr", hex(at)),
             ("name", Json::str(self.name(at))),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"names","style":"short|full|off"}`: how C++ and Rust names
+    /// show everywhere, as IDA's demangled-names option. Renames stay.
+    fn names_style(&mut self, r: &Json) -> Reply {
+        let style = repx_core::demangle::Style::parse(text(r, "style"))
+            .ok_or("style is short, full or off")?;
+        repx_core::demangle::show(&mut self.a, style);
+        self.project.apply(&mut self.a);
+        Ok(obj(vec![
+            ("style", Json::str(style.id())),
+            (
+                "mangled",
+                num(self.a.image.mangled.len() + self.a.image.mangled_imports.len()),
+            ),
+        ]))
+    }
+
+    /// `{"do":"classes","filter":…}`: C++ classes from RTTI, with their
+    /// bases and vtables, as IDA's ClassInformer lists them.
+    fn classes(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let rows: Vec<Json> = self
+            .a
+            .classes
+            .iter()
+            .filter(|c| {
+                q.is_empty()
+                    || c.name.to_lowercase().contains(&q)
+                    || c.bases.iter().any(|b| b.name.to_lowercase().contains(&q))
+            })
+            .map(|c| {
+                let bases = c
+                    .bases
+                    .iter()
+                    .map(|b| {
+                        obj(vec![
+                            ("name", Json::str(b.name.clone())),
+                            ("typeinfo", hex(b.typeinfo)),
+                            ("offset", Json::str(b.offset.to_string())),
+                            ("virtual", Json::Bool(b.virtual_)),
+                            ("public", Json::Bool(b.public)),
+                        ])
+                    })
+                    .collect();
+                let vtables = c
+                    .vtables
+                    .iter()
+                    .map(|v| {
+                        let funcs = v
+                            .functions
+                            .iter()
+                            .map(|&f| {
+                                obj(vec![
+                                    ("addr", hex(f)),
+                                    (
+                                        "name",
+                                        Json::str(if f == 0 {
+                                            "pure virtual".into()
+                                        } else {
+                                            self.name(f)
+                                        }),
+                                    ),
+                                ])
+                            })
+                            .collect();
+                        let mut o = vec![
+                            ("addr", hex(v.addr)),
+                            ("start", hex(v.start)),
+                            ("offset", Json::str(v.offset.to_string())),
+                            ("functions", Json::Array(funcs)),
+                        ];
+                        if let Some(w) = &v.within {
+                            o.push(("within", Json::str(w.clone())));
+                        }
+                        obj(o)
+                    })
+                    .collect();
+                obj(vec![
+                    ("name", Json::str(c.name.clone())),
+                    ("kind", Json::str(c.kind)),
+                    ("typeinfo", hex(c.typeinfo)),
+                    ("bases", Json::Array(bases)),
+                    ("vtables", Json::Array(vtables)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.classes.len())),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// Where a function is in the source, by the panic locations its code
+    /// uses: "file.rs:12" (its first), or null.
+    fn panic_source(&self, f: u64) -> Json {
+        repx_core::panics::uses(&self.a, &self.a.panics)
+            .into_iter()
+            .filter(|u| u.1 == f)
+            .map(|u| u.2)
+            .min_by_key(|l| (l.file.clone(), l.line))
+            .map_or(Json::Null, |l| Json::str(format!("{}:{}", l.file, l.line)))
+    }
+
+    /// `{"do":"panics","filter":…}`: Rust panic locations by source file,
+    /// with the functions whose code uses each.
+    fn panics(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let uses = repx_core::panics::uses(&self.a, &self.a.panics);
+        let mut files: std::collections::BTreeMap<&str, Vec<Json>> =
+            std::collections::BTreeMap::new();
+        for l in &self.a.panics {
+            let by: Vec<&(u64, u64, &repx_core::panics::Location)> =
+                uses.iter().filter(|u| u.2.addr == l.addr).collect();
+            let names: Vec<String> = by.iter().map(|u| self.name(u.1)).collect();
+            if !q.is_empty()
+                && !l.file.to_lowercase().contains(&q)
+                && !names.iter().any(|n| n.to_lowercase().contains(&q))
+            {
+                continue;
+            }
+            let used: Vec<Json> = by
+                .iter()
+                .zip(&names)
+                .map(|(u, n)| {
+                    obj(vec![
+                        ("at", hex(u.0)),
+                        ("function", hex(u.1)),
+                        ("name", Json::str(n.clone())),
+                    ])
+                })
+                .collect();
+            files.entry(&l.file).or_default().push(obj(vec![
+                ("addr", hex(l.addr)),
+                ("line", Json::U64(l.line as u64)),
+                ("col", Json::U64(l.col as u64)),
+                ("uses", Json::Array(used)),
+            ]));
+        }
+        let rows: Vec<Json> = files
+            .into_iter()
+            .map(|(f, mut ls)| {
+                ls.sort_by_key(|l| {
+                    (
+                        l.get("line").and_then(Json::as_u64),
+                        l.get("col").and_then(Json::as_u64),
+                    )
+                });
+                obj(vec![
+                    ("file", Json::str(f)),
+                    ("count", num(ls.len())),
+                    ("locations", Json::Array(ls)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.panics.len())),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"hidden"}`: what code hides: strings it builds on the stack,
+    /// and functions it finds by a hash of their name.
+    fn hidden(&self) -> Reply {
+        let strings: Vec<Json> = repx_core::obfus::stack_strings(&self.a)
+            .into_iter()
+            .map(|x| {
+                obj(vec![
+                    ("addr", hex(x.addr)),
+                    ("function", hex(x.function)),
+                    ("name", Json::str(self.name(x.function))),
+                    ("text", Json::str(x.text)),
+                    ("wide", Json::Bool(x.wide)),
+                ])
+            })
+            .collect();
+        let hashes: Vec<Json> = repx_core::obfus::api_hashes(&self.a)
+            .into_iter()
+            .map(|h| {
+                let f = self.a.function_at(h.addr).map(|f| f.addr);
+                obj(vec![
+                    ("addr", hex(h.addr)),
+                    ("value", Json::str(format!("0x{:08x}", h.value))),
+                    ("algorithm", Json::str(h.algorithm)),
+                    ("api", Json::str(h.api)),
+                    ("function", f.map_or(Json::Null, hex)),
+                    ("name", f.map_or(Json::Null, |f| Json::str(self.name(f)))),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("strings", Json::Array(strings)),
+            ("hashes", Json::Array(hashes)),
+        ]))
+    }
+
+    /// `{"do":"constants"}`: the magic numbers of hashes, checksums,
+    /// ciphers and random number generators where code uses them, and their
+    /// tables in data, as IDA's FindCrypt.
+    fn constants(&self) -> Reply {
+        let uses: Vec<Json> = repx_core::consts::find(&self.a)
+            .into_iter()
+            .map(|(at, v, what)| {
+                let f = self.a.function_at(at).map(|f| f.addr);
+                obj(vec![
+                    ("addr", hex(at)),
+                    ("value", hex(v)),
+                    ("what", Json::str(what)),
+                    ("function", f.map_or(Json::Null, hex)),
+                    ("name", f.map_or(Json::Null, |f| Json::str(self.name(f)))),
+                ])
+            })
+            .collect();
+        let tables: Vec<Json> = repx_core::consts::tables(&self.a)
+            .into_iter()
+            .map(|(at, what)| {
+                let readers: Vec<Json> = self
+                    .a
+                    .xrefs_to(at)
+                    .iter()
+                    .filter_map(|x| self.a.function_at(x.from).map(|f| f.addr))
+                    .collect::<std::collections::BTreeSet<u64>>()
+                    .into_iter()
+                    .map(|f| obj(vec![("addr", hex(f)), ("name", Json::str(self.name(f)))]))
+                    .collect();
+                obj(vec![
+                    ("addr", hex(at)),
+                    ("what", Json::str(what)),
+                    ("readers", Json::Array(readers)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("uses", Json::Array(uses)),
+            ("tables", Json::Array(tables)),
+        ]))
+    }
+
+    /// `{"do":"exceptions","filter":…}`: C++ try blocks, with the code they
+    /// cover, their landing pad or catch funclets, and what each catches.
+    fn exceptions(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let rows: Vec<Json> = self
+            .a
+            .tries
+            .iter()
+            .filter(|t| {
+                let kind = match t.seh {
+                    Some(repx_core::eh::Seh::Except { .. }) => "__except",
+                    Some(repx_core::eh::Seh::Finally { .. }) => "__finally",
+                    None => "",
+                };
+                q.is_empty()
+                    || self.name(t.function).to_lowercase().contains(&q)
+                    || (!kind.is_empty() && kind.contains(&q))
+                    || t.catches
+                        .iter()
+                        .any(|c| c.ty.as_deref().unwrap_or("...").to_lowercase().contains(&q))
+            })
+            .map(|t| {
+                let ranges = t
+                    .ranges
+                    .iter()
+                    .map(|&(a, b)| Json::Array(vec![hex(a), hex(b)]))
+                    .collect();
+                let catches = t
+                    .catches
+                    .iter()
+                    .map(|c| {
+                        obj(vec![
+                            ("type", c.ty.clone().map_or(Json::Null, Json::str)),
+                            ("typeinfo", hex(c.typeinfo)),
+                            ("handler", hex(c.handler)),
+                        ])
+                    })
+                    .collect();
+                let seh = match &t.seh {
+                    Some(repx_core::eh::Seh::Except {
+                        filter,
+                        constant,
+                        block,
+                    }) => obj(vec![
+                        ("kind", Json::str("except")),
+                        (
+                            "filter",
+                            if constant.is_some() {
+                                Json::Null
+                            } else {
+                                hex(*filter)
+                            },
+                        ),
+                        (
+                            "filterName",
+                            if constant.is_some() {
+                                Json::Null
+                            } else {
+                                Json::str(self.name(*filter))
+                            },
+                        ),
+                        (
+                            "constant",
+                            constant.map_or(Json::Null, |c| Json::str(c.to_string())),
+                        ),
+                        ("block", hex(*block)),
+                    ]),
+                    Some(repx_core::eh::Seh::Finally { handler }) => obj(vec![
+                        ("kind", Json::str("finally")),
+                        ("handler", hex(*handler)),
+                        ("handlerName", Json::str(self.name(*handler))),
+                    ]),
+                    None => Json::Null,
+                };
+                obj(vec![
+                    ("function", hex(t.function)),
+                    ("name", Json::str(self.name(t.function))),
+                    ("ranges", Json::Array(ranges)),
+                    ("landing", hex(t.landing)),
+                    ("cleanup", Json::Bool(t.cleanup)),
+                    ("catches", Json::Array(catches)),
+                    ("seh", seh),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.tries.len())),
             ("rows", Json::Array(rows)),
         ]))
     }

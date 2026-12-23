@@ -4,6 +4,126 @@
 
 ### Added
 
+- Phase 6 begins: Ghidra's engine, in Rust.
+  - `repx_core::pcode`: the p-code model repX's ports share, with Ghidra's
+    opcode numbers and names, printed exactly as Ghidra's own SLEIGH prints it.
+  - `tools/ghidra_oracle.sh` builds reference tools from the C++ in a Ghidra
+    release, without changing it: Ghidra's test runner (all 597 of its datatest
+    checks pass), its console decompiler, and `pcode_dump`, which prints each
+    instruction's p-code as Ghidra translates it.
+  - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
+    files and tests; it reads all 359 such files in Ghidra 12.0.3.
+- Phase 5 begins: scripting, and other tools' files.
+  - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
+    standard input and output, with edits kept with the file.
+    `clients/python/repx.py` is a client with no dependencies.
+  - File ▸ Script command and Script file, and View ▸ Panels ▸ Script: JavaScript
+    with a `repx` object, run in a sandboxed frame of its own origin that can
+    reach the workspace only by asking it; scripts' edits undo as the analyst's.
+  - Exports for IDA (IDC), Ghidra (a Python script), x64dbg (a database),
+    radare2, CSV, an HTML report and SARIF; and File ▸ Take names and comments
+    from IDA, x64dbg or radare2, and from symbol maps.
+  - DWARF 4 and 5, read from linked ELF files on x86-64 and AArch64: functions
+    with their prototypes, locals and inlined calls, types as C laid out as the
+    compiler did, globals, and the line table, row for row as llvm-dwarfdump
+    reads it. Pseudo-C takes the prototypes (the analyst's own still win), the
+    listing shows each statement's source line, and `repx dwarf` prints it all.
+  - PDB files (MSF 7.0), read into the same shape: functions with prototypes and
+    parameter names, types laid out as MSVC does, typedefs and globals, checked
+    against the program's GUID and age. File ▸ Load a PDB file, `repx pdb`, and
+    `--pdb` for every command; the prototypes agree with DWARF's for the same
+    source.
+  - A Tools menu: a calculator that reads names and numbers at every width, as
+    floats, bytes and text; checksums of a range (CRC-32, Adler-32, MD5, SHA-1,
+    SHA-256, sums); the entropy graph over the file's sections; and Compare with
+    another file, which pairs functions by name, identical code and likeness and
+    can take the other build's names, so a stripped file gets its symbols back.
+  - Snapshots of the work (File ▸ Take a snapshot, View ▸ Panels ▸ Snapshots),
+    restored as an edit to undo; and Search ▸ Search every file of the project.
+
+- Phase 4 begins: names demangled everywhere, and classes from RTTI.
+  - Demanglers for Itanium C++ (GCC, Clang), Microsoft C++ and Rust (v0 and
+    legacy), written for repX and checked name by name against LLVM's: 5,748 of
+    5,755 real Itanium names agree with `llvm-cxxfilt` and none differ; every
+    Microsoft name agrees with `llvm-undname`, every Rust v0 name with LLVM.
+  - Names show short (as IDA's short names), in full, or as the file spells them
+    (Settings ▸ Code and size, `--names`); `repx demangle` reads names or filters
+    text as `c++filt` does; Go to accepts a mangled name.
+  - Classes from Itanium and Microsoft RTTI, in stripped files too: bases,
+    offsets, virtual bases, vtables (construction vtables told apart), and names
+    for typeinfo, vtables and virtual functions, which become functions even when
+    nothing calls them. `repx classes` and View ▸ Panels ▸ Classes.
+  - ELF libraries and programs have their relative relocations (RELA, REL, RELR)
+    applied, so pointers in data read as they will in memory.
+  - C++ exception data: try blocks from Itanium LSDAs and Microsoft x64 FuncInfo,
+    with the code each covers, its landing pad or catch funclets, and what each
+    catch catches, named from RTTI. Landing pads are explored as part of their
+    function and named for what they catch; catch funclets become functions.
+    `repx exceptions` and View ▸ Panels ▸ Exceptions.
+  - Functions are found from `.eh_frame` entries even without `.eh_frame_hdr`.
+  - Library signatures, as IDA's FLIRT and Ghidra's Function ID: `repx sigmake
+    lib.a > lib.sig` signs a library's functions, leaving open the bytes a
+    linker fills in, and `--sig`, File ▸ Load a signature file and View ▸ Panels
+    ▸ Signatures name them in a stripped program linked with it — every one of
+    libsig's ten, and nothing in unrelated programs.
+  - Calling conventions of 32-bit x86 functions, from their code: cdecl,
+    stdcall, fastcall and thiscall, by what each function pops and which of
+    ECX and EDX it reads first. Every function of conv_x86.obj agrees with the
+    convention its decorated name says. Details shows it.
+  - Known constants, as IDA's FindCrypt: the magic numbers of hashes,
+    checksums, ciphers and random number generators where code uses them
+    (AArch64's mov/movk pieces put back together), and their tables in data
+    with the code that reads them. `repx constants` and View ▸ Panels ▸
+    Constants.
+  - Windows structured exception handling (x64): each `__try`'s code, its
+    `__except` filter (a funclet, or a constant such as 1) and block, or its
+    `__finally` handler, from the scope tables `__C_specific_handler` reads.
+    Filters and handlers are found and named (`f::__except filter`,
+    `f::__finally`), and `__except` blocks explored as part of their
+    function; checked against what seh_x64.pdb calls clang's funclets.
+    Shown by `repx exceptions` and the Exceptions window.
+  - Rust panic locations: the file, line and column Rust keeps for every
+    place code can panic, so even a stripped Rust program says where each
+    function is in the source. `repx panics`, View ▸ Panels ▸ Panic
+    locations, a Source line in Details, and source lines in the listing
+    when there is no debug information.
+  - What malware hides, as FLARE's FLOSS and shellcode_hashes find it:
+    stack strings (text written into a stack buffer a byte, a word or a
+    whole register at a time, in ASCII or UTF-16, also through a register
+    pointing into the stack) on x86-64, x86 and AArch64; and API hashing,
+    constants that hash a Windows function's name by ror13, ror13 with NUL,
+    djb2, sdbm, FNV-1a or CRC-32, checked against an independent Python
+    implementation. `repx stackstrings`, `repx apihashes`, and View ▸
+    Panels ▸ Hidden strings and APIs.
+  - Text hidden by a one-byte key, as Didier Stevens' XORSearch finds it:
+    a string looked for under every XOR, ADD and rotation, each hit decoded
+    as far as it stays readable. `repx xorsearch` and Search ▸ Text hidden
+    by a key.
+  - A converter, as x64dbg's calculator and CyberChef (Tools ▸ Converter):
+    bytes from hex, text, C escapes, Base64 or the file itself, changed step
+    by step (XOR with a key of any length, add, subtract, rotate, NOT,
+    reverse, byte swaps) and written as text, hex, UTF-16, Base64, a C
+    array and Python bytes.
+  - The workspace stays inside the window whatever a pane holds: long hex,
+    encoded text and names wrap or scroll within their pane instead of
+    pushing the right-hand column off screen. The converter shows its byte
+    count only for bytes from the file, and found text is quoted as it is.
+  - repX no longer finds a Base64 alphabet in its own release build: the
+    script console's Base64 digits are worked out, not kept as a table.
+  - Control flow, checked on one C file built for x86-64, x86 and AArch64 with
+    clang and for Windows with clang-cl: switch tables of each compiler and CPU,
+    functions that never return found through tail jumps and import stubs, tail
+    calls, PLT stubs named after their imports on AArch64 too, and functions that
+    only a table of pointers in data reaches (GOT entries excluded).
+
+- Settings, rebuilt: pages of cards under Look, Work and repX, a search that finds
+  any setting on any page, settings saved to a file and read back, a reset that
+  asks twice, feature progress for each area, and an About page with the author
+  chip, the licence and Ghidra's credit.
+- Six icon sets: Outline, Solid, Duotone, Tiles, Pixel and Hairline, chosen in
+  Settings ▸ Icons or repX ▸ Icon set, or following the theme. Pixel is every icon
+  redrawn on a 16-pixel grid by tools/pixel_icons.mjs.
+
 - A new README: an animated banner for light and dark, a video of the workspace
   and the debugger at work, and pictures of every part of it. tools/tour.mjs makes
   all of them from repX itself, on tools/beacon.c, so they can be made again.

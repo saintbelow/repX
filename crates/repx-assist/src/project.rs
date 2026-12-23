@@ -72,6 +72,8 @@ pub struct Project {
     pub tags: BTreeMap<u64, BTreeSet<String>>,
     /// Free text about the whole file.
     pub notepad: String,
+    /// Snapshots the analyst took, by name: the project then, as JSON.
+    pub snapshots: BTreeMap<String, String>,
     /// Pseudo-C line address -> a number as written there -> how to show it.
     pub pnums: BTreeMap<u64, BTreeMap<String, String>>,
     /// Function -> definitions of a variable the analyst split off, by the
@@ -273,6 +275,13 @@ impl Project {
                 .and_then(Json::as_str)
                 .unwrap_or("")
                 .to_string(),
+            snapshots: match j.get("snapshots") {
+                Some(Json::Object(m)) => m
+                    .iter()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                    .collect(),
+                _ => BTreeMap::new(),
+            },
             pnums: nested(j.get("pnums"), |v| {
                 let Json::Object(r) = v else { return None };
                 let m: BTreeMap<String, String> = r
@@ -418,6 +427,15 @@ impl Project {
                 ),
             ),
             ("notepad".into(), Json::str(self.notepad.clone())),
+            (
+                "snapshots".into(),
+                Json::Object(
+                    self.snapshots
+                        .iter()
+                        .map(|(k, v)| (k.clone(), Json::str(v.clone())))
+                        .collect(),
+                ),
+            ),
             (
                 "pnums".into(),
                 Json::Object(
@@ -595,6 +613,22 @@ impl Project {
         user.declare(&self.types);
         called.retain(|n| user.function(n).is_none());
         t.library = repx_core::types::library::apply(&mut t.lib, &ids, &called);
+        // The file's own debug information comes next: its types, the
+        // prototypes of its functions and the types of its globals. What the
+        // analyst declares or gives still comes after, and wins.
+        if let Some(d) = &a.debug {
+            t.lib.declare(&d.declarations());
+            for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
+                if let Ok(p) = prototype(&t.lib, &d.prototype(f)) {
+                    t.signatures.insert(f.addr, p);
+                }
+            }
+            for g in &d.globals {
+                if let (Some(at), Ok(ty)) = (g.addr, t.lib.parse_type(&d.c_type(g.ty, ""))) {
+                    t.data.insert(at, ty);
+                }
+            }
+        }
         t.lib.declare(&self.types);
         for (addr, text) in &self.signatures {
             if let Ok(p) = prototype(&t.lib, text) {

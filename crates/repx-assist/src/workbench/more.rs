@@ -842,9 +842,10 @@ impl Workbench {
             ),
             w @ ("calls-dot" | "calls-graphml" | "cfg-dot") => self.export_graph(w, r)?,
             "dif" => (format!("{stem}.dif"), self.dif()),
+            w @ ("idc" | "ghidra" | "x64dbg" | "r2" | "csv" | "html" | "sarif") => self.export_interop(w)?,
             w => {
                 return Err(format!(
-                    "can't export {w:?}: c, asm, map, names, calls-dot, calls-graphml or cfg-dot"
+                    "can't export {w:?}: c, asm, map, names, calls-dot, calls-graphml, cfg-dot, dif, idc, ghidra, x64dbg, r2, csv, html or sarif"
                 ))
             }
         };

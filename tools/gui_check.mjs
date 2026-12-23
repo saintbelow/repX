@@ -160,6 +160,9 @@ scenario("commands", async (p) => {
     await p.js(`window.repxCommand(${JSON.stringify(id)})`).catch(() => {});
     await sleep(120);
     await closeDialogs(p);
+    // A command may focus a field (the calculator's) or leave a file picker
+    // open: put both back, so later scenarios' keys reach the workspace.
+    await p.js("document.activeElement?.blur(); document.querySelectorAll('input[type=file][hidden]').forEach((i) => i.remove())");
     ran++;
   }
   assert(ran > 40, `ran ${ran} commands`);
@@ -179,6 +182,140 @@ scenario("preferences", async (p) => {
   assert(await p.js("!!document.querySelector('.pv-sample .pv-code')"), "the preview shows code");
   await p.js(`document.documentElement.dataset.palette = ${JSON.stringify(before)}`);
   await closeDialogs(p);
+});
+
+// ---- settings and icon sets ----
+/** Open Settings once the last one has gone, so only one is on the page. */
+const openSettings = async (p, command = "preferences") => {
+  await p.wait("!document.querySelector('dialog.prefs')");
+  await p.command(command);
+  await p.wait("document.querySelector('dialog.prefs[open]')");
+};
+scenario("icons", async (p) => {
+  await openSettings(p, "iconSettings");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 6");
+  const look = { solid: "path.solid[mask]", tiles: "rect.tile", pixel: "path.on", duotone: "path.t", hairline: "path", outline: "path" };
+  for (const set of ["solid", "duotone", "tiles", "pixel", "hairline", "outline"]) {
+    await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').click()`);
+    await sleep(120);
+    const [n, all] = await p.js(`[[...document.querySelectorAll('#toolbar svg.ic[data-ic]')].filter((s) => s.classList.contains('set-${set}')).length, document.querySelectorAll('#toolbar svg.ic[data-ic]').length]`);
+    assert(n > 20 && n === all, `every toolbar icon is drawn in ${set}: ${n} of ${all}`);
+    assert(await p.js(`!!document.querySelector('#toolbar svg.set-${set} ${look[set]}')`), `${set} icons are drawn as ${set}`);
+    assert(await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').getAttribute('aria-pressed') === 'true'`), `${set} shows as chosen`);
+  }
+  assert(await p.js("document.querySelector('#toolbar svg.set-outline').getAttribute('viewBox') === '0 0 24 24'"), "outline icons are on the 24 grid");
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=pixel]').click()");
+  assert(await p.js("document.querySelector('#toolbar svg.ic').getAttribute('viewBox') === '0 0 16 16'"), "pixel icons are on the 16 grid");
+  // Each set card previews its own set, whatever the page uses.
+  assert(await p.js("document.querySelectorAll('dialog.prefs .pv-set[data-set=solid] svg.set-solid').length === 8"), "the Solid card previews Solid icons");
+  // Following the theme: Pixel in CRT, Outline in Modern.
+  await p.js("document.querySelector('dialog.prefs input[aria-label=\"Follow the theme\"]').click()");
+  const was = await p.js("document.documentElement.dataset.palette");
+  await p.js("window.repxTheme('crt/phosphor')");
+  await p.wait("!!document.querySelector('#toolbar svg.set-pixel')");
+  await p.js("window.repxTheme('modern/graphite')");
+  await p.wait("!!document.querySelector('#toolbar svg.set-outline')");
+  // The choice is kept.
+  await closeDialogs(p);
+  await p.js("window.repxTheme(" + JSON.stringify(was) + ")");
+  await openSettings(p, "iconSettings");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 6");
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=duotone]').click()");
+  await sleep(500);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.icons === "duotone" && kept.ui?.iconsFollow === false, `the icon set is kept: ${JSON.stringify(kept.ui?.icons)}`);
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=outline]').click()");
+  await closeDialogs(p);
+});
+
+scenario("settings.pages", async (p) => {
+  await openSettings(p);
+  const pages = await p.js("[...document.querySelectorAll('dialog.prefs .pv-tab')].map((b) => b.textContent)");
+  assert(pages.join() === "Appearance,Icons,Code and size,Keyboard,Toolbars and layout,Workspace,Sound,Features,About", `pages: ${pages}`);
+  // Every page is cards of rows, under its own title.
+  for (const page of pages) {
+    await p.click("dialog.prefs .pv-tab", page);
+    assert(await p.js(`document.querySelector('dialog.prefs .pv-title h3').textContent === ${JSON.stringify(page)}`), `${page} has its title`);
+    assert(await p.js("document.querySelectorAll('dialog.prefs .pv-body .pv-card').length > 0"), `${page} is made of cards`);
+  }
+  // Features: the counts and a bar for every area.
+  await p.click("dialog.prefs .pv-tab", "Features");
+  const [shown, ready] = await p.js("[document.querySelector('.pv-stat b').textContent, window.repxCounts?.()[0]]");
+  assert(shown === ready.toLocaleString(), `Features shows ${shown} ready, the catalog has ${ready}`);
+  assert(await p.js("document.querySelectorAll('.pv-area .pv-bar').length === 13"), "a bar for each of the 13 areas");
+  // The author chip opens About, which credits the author and Ghidra.
+  await p.js("document.querySelector('dialog.prefs .pv-side .pv-author').click()");
+  await p.wait("document.querySelector('dialog.prefs .pv-title h3').textContent === 'About'");
+  const about = await p.text("dialog.prefs .pv-body");
+  for (const words of ["Rishi Saha", "@saintbelow", "github.com/saintbelow", "MIT", "Ghidra 12.2", "Apache License 2.0"]) assert(about.includes(words) || (await p.text("dialog.prefs .pv-side")).includes(words), `About says ${words}`);
+  assert(await p.js("document.querySelector('.pv-author.big').href === 'https://github.com/saintbelow'"), "the big chip links to the author's profile");
+  await closeDialogs(p);
+  // Help ▸ About repX and repX ▸ About repX open the same page.
+  await openSettings(p, "aboutHelp");
+  await p.wait("document.querySelector('dialog.prefs[open] .pv-title h3')?.textContent === 'About'");
+  await closeDialogs(p);
+});
+
+scenario("settings.search", async (p) => {
+  await openSettings(p);
+  const find = (q) => p.js(`(() => { const s = document.querySelector('dialog.prefs .pv-search'); s.value = ${JSON.stringify(q)}; s.dispatchEvent(new Event('input')); return [...document.querySelectorAll('dialog.prefs .pv-found-head b')].map((b) => b.textContent); })()`);
+  assert((await find("font")).includes("Code and size"), "font is found in Code and size");
+  assert((await find("quitting")).join() === "Workspace", "quitting is found only in Workspace");
+  assert((await find("pixel")).includes("Icons"), "pixel is found in Icons");
+  assert(await p.js("[...document.querySelectorAll('dialog.prefs .pv-tab.dim-tab')].length >= 5"), "pages without a match are dimmed");
+  // A found setting works where it is shown.
+  await find("scanlines");
+  assert(await p.js("!!document.querySelector('dialog.prefs .pv-found input[aria-label=\"Scanlines and glow\"]')"), "the found switch is there to use");
+  assert((await find("zzzz nothing")).length === 0, "no match shows nothing");
+  assert((await p.text("dialog.prefs .pv-title")).includes("Nothing matches"), "and says so");
+  await p.js("(() => { const s = document.querySelector('dialog.prefs .pv-search'); s.value = ''; s.dispatchEvent(new Event('input')); })()");
+  assert(await p.js("!document.querySelector('dialog.prefs .pv-tab.dim-tab')"), "clearing the search shows the page again");
+  await closeDialogs(p);
+});
+
+scenario("settings.file", async (p) => {
+  await openSettings(p);
+  await p.click("dialog.prefs .pv-tab", "Workspace");
+  // Save: the download is the settings repX keeps.
+  const saved = await p.js(`new Promise((done) => {
+    const was = URL.createObjectURL;
+    URL.createObjectURL = (b) => { URL.createObjectURL = was; b.text().then(done); return "blob:x"; };
+    [...document.querySelectorAll('dialog.prefs .pv-row')].find((r) => r.textContent.includes('Save settings')).querySelector('button').click();
+  })`);
+  const j = JSON.parse(saved);
+  assert(j.ui && "keymap" in j.ui || j.theme !== undefined || j.effects !== undefined, `the file holds the settings: ${saved.slice(0, 80)}`);
+  // Read: a file's settings replace those kept.
+  await p.js(`(() => {
+    const f = document.querySelector('dialog.prefs input[type=file]');
+    const dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify({ effects: false, ui: { keymap: "ghidra", icons: "tiles" } })], "mine.json", { type: "application/json" }));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes('mine.json')");
+  let kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.keymap === "ghidra" && kept.ui?.icons === "tiles" && kept.effects === false, `read settings are kept: ${JSON.stringify(kept)}`);
+  // A file that isn't settings is refused.
+  await p.js(`(() => {
+    const f = document.querySelector('dialog.prefs input[type=file]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["[1,2]"], "list.json"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes(\"Couldn't read list.json\")");
+  // Reset asks with a second click.
+  const reset = "[...document.querySelectorAll('dialog.prefs .pv-row')].find((r) => r.textContent.includes('Reset every setting')).querySelector('button')";
+  await p.js(`${reset}.click()`);
+  assert((await p.js(`${reset}.textContent`)).includes("Click again"), "the first click only asks");
+  kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.keymap === "ghidra", "nothing is reset yet");
+  await p.js(`${reset}.click()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes('back to how repX starts')");
+  kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(!kept.ui && kept.effects === true, `every setting is reset: ${JSON.stringify(kept)}`);
+  await closeDialogs(p);
+  await p.js("window.repxKeymap('repx')");
 });
 
 scenario("keymaps", async (p) => {
@@ -1493,6 +1630,341 @@ scenario("relocations", async (p) => {
 });
 
 // ---- formats: the File structure panel ----
+// ---- phase 4: the analyzers ----
+/** Drop a fixture into the project, as a person drags a file in. */
+async function dropFixture(p, rel, name) {
+  const b64 = readFileSync(join(FIX, rel)).toString("base64");
+  await p.js(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], ${JSON.stringify(name)})); dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return true; })()`);
+  await p.wait(`document.getElementById('file').textContent.includes(${JSON.stringify(name)})`);
+}
+
+scenario("classes", async (p) => {
+  // A stripped Linux library: its classes come only from RTTI.
+  await dropFixture(p, "libzoo_x86_64.so", "libzoo_x86_64.so");
+  await p.command("p.classes");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length === 11");
+  const names = await p.js("[...document.querySelectorAll('#pane-classes .cls-name b')].map((b) => b.textContent)");
+  assert(names.includes("zoo::Duck") && names.includes("zoo::Lichen"), `classes: ${names}`);
+  const duck = await p.js("[...document.querySelectorAll('#pane-classes .cls-card')].find((c) => c.querySelector('b').textContent === 'zoo::Duck').innerText");
+  assert(duck.includes("zoo::Bird") && duck.includes("zoo::Swimmer") && duck.includes("at 16"), `Duck's bases: ${duck}`);
+  // A base's name shows that class.
+  await p.js("[...document.querySelectorAll('#pane-classes .cls-card')].find((c) => c.querySelector('b').textContent === 'zoo::Duck').querySelector('.cls-base').click()");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length >= 1 && [...document.querySelectorAll('#pane-classes .cls-name b')].every((b) => b.textContent.includes('Bird') || document.querySelector('#pane-classes .cls-filter').value === 'zoo::Bird')");
+  // A slot goes to its function, named after its class.
+  await p.js("(() => { const i = document.querySelector('#pane-classes .cls-filter'); i.value = 'Dog'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length === 1");
+  await p.js("document.querySelector('#pane-classes .cls-vt').open = true");
+  await p.js("[...document.querySelectorAll('#pane-classes .cls-slots [data-go]')][2].click()");
+  await p.wait("document.getElementById('name').textContent === 'zoo::Dog::vfunc2'");
+  // Files without RTTI say why the list is empty.
+  await openFile(p, "hello_x64.o");
+  await p.command("p.classes");
+  await p.wait("(document.querySelector('#pane-classes')?.innerText || '').includes('no RTTI')");
+});
+
+scenario("exceptions", async (p) => {
+  await dropFixture(p, "zoo_x64.dll", "zoo_x64.dll");
+  await p.command("p.exceptions");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 2");
+  const t = await p.text("#pane-exceptions");
+  assert(t.includes("zoo::safe_find") && t.includes("zoo::NotFound") && t.includes("..."), `the try blocks: ${t}`);
+  // A catch goes to its funclet, named for what it catches.
+  await p.js("[...document.querySelectorAll('#pane-exceptions .eh-card')][0].querySelectorAll('.cls-slots [data-go]')[1].click()");
+  await p.wait("document.getElementById('name').textContent === 'zoo::safe_find::catch (zoo::Error)'");
+  await p.js("(() => { const i = document.querySelector('#pane-exceptions .eh-filter'); i.value = 'notfound'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 1");
+});
+
+scenario("seh", async (p) => {
+  await dropFixture(p, "seh_x64.dll", "seh_x64.dll");
+  await p.command("p.exceptions");
+  // An earlier scenario may have left a filter.
+  await p.js("(() => { const i = document.querySelector('#pane-exceptions .eh-filter'); if (i && i.value) { i.value = ''; i.dispatchEvent(new Event('input')); } })()");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 5");
+  const t = await p.text("#pane-exceptions");
+  assert(t.includes("__except") && t.includes("__finally") && t.includes("1: always handled"), `the __try blocks: ${t}`);
+  // A filter goes to its funclet.
+  await p.js("[...document.querySelectorAll('#pane-exceptions .seh [data-go]')].find((b) => b.textContent === 'guarded_read::__except filter').click()");
+  await p.wait("document.getElementById('name').textContent === 'guarded_read::__except filter'");
+});
+
+scenario("interop", async (p) => {
+  await openFile(p, "types_x64.o");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'conn_descriptor' })");
+  // Each export is what a download would hold.
+  const saved = (cmd) => p.js(`new Promise((done) => {
+    const was = URL.createObjectURL;
+    URL.createObjectURL = (b) => { URL.createObjectURL = was; b.text().then(done); return "blob:x"; };
+    window.repxCommand(${JSON.stringify(cmd)});
+  })`);
+  assert((await saved("exportIdc")).includes('set_name(0x400000, "conn_descriptor"'), "the IDC script names it");
+  assert((await saved("exportGhidra")).includes('createLabel(at(0x400000), "conn_descriptor"'), "the Ghidra script names it");
+  assert(JSON.parse(await saved("exportX64dbg")).labels.some((l) => l.text === "conn_descriptor"), "the x64dbg database names it");
+  assert((await saved("exportR2")).includes("f conn_descriptor @ 0x400000"), "the radare2 script names it");
+  assert((await saved("exportCsv")).startsWith("address,name,"), "the table has its header");
+  assert((await saved("exportHtml")).includes("conn_descriptor"), "the report lists it");
+  assert(JSON.parse(await saved("exportSarif")).version === "2.1.0", "SARIF 2.1.0");
+  // An IDC script read back: its names and comments are taken.
+  await p.command("importScript");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept^=".idc"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['#include <idc.idc>\\nstatic main() {\\n  set_name(0x400010, "sent_total", SN_NOWARN);\\n  set_cmt(0x400010, "adds up", 0);\\n}\\n'], "names.idc"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_total'))");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: '' })");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400010', name: '' })");
+});
+
+scenario("script", async (p) => {
+  await openFile(p, "types_x64.o");
+  await p.command("scriptCommand");
+  await p.wait("!!document.querySelector('#pane-script .sc-code')");
+  const run = async (code) => {
+    // Clicked later, outside DevTools' evaluation, as a person's click is.
+    await p.js(`(() => { const c = document.querySelector('#pane-script .sc-code'); c.value = ${JSON.stringify(code)}; setTimeout(() => document.querySelector('#pane-script .actions .primary').click(), 0); })()`);
+  };
+  await run("const fs = await repx.functions(); print('found', fs.length); return fs.find((f) => f.name === 'conn_fd').addr;");
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('found 6')");
+  assert((await p.text("#pane-script .sc-out")).includes("0x400000"), "what a script returns is printed");
+  // Scripts edit as the analyst does, and can be undone.
+  await run("await repx.rename('0x400010', 'sent_sum'); print(await repx.locate('sent_sum'));");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_sum'))");
+  await p.command("editUndo");
+  await p.wait("![...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_sum'))");
+  // Errors are shown, not thrown.
+  await run("throw new Error('boom')");
+  await p.wait("(document.querySelector('#pane-script .sc-error')?.textContent || '').includes('boom')");
+  // A script file runs too.
+  await p.command("scriptFile");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept=".js,.txt"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["print('from a file', (await repx.info()).format)"], "hello.js"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('from a file ELF')");
+  // The sandbox can't reach the workspace itself: only by asking.
+  await run("try { print(parent.document.title) } catch (e) { print('walled off') }");
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('walled off')");
+  await run("await repx.secretToken()");
+  await p.wait("(document.querySelector('#pane-script .sc-error:last-child')?.textContent || '').includes(\"isn't something scripts can do\")");
+});
+
+scenario("debuginfo", async (p) => {
+  // A library built with -g: DWARF names the parameters and places the code.
+  await dropFixture(p, "libdebug_x64.so", "libdebug_x64.so");
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'packet_ok' })")).addr;
+  await p.js(`window.repxGo(${JSON.stringify(at)})`);
+  await p.wait("document.getElementById('name').textContent === 'packet_ok'");
+  await p.wait("(document.getElementById('pseudo')?.innerText || '').includes('struct packet *p, int limit')");
+  await p.wait("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug.c:39'))");
+  assert(await p.js("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug_util.h:'))"), "inlined code shows the header's lines");
+});
+
+scenario("pdb", async (p) => {
+  await dropFixture(p, "debug_x64.dll", "debug_x64.dll");
+  await p.command("loadPdb");
+  const b64 = readFileSync(join(FIX, "debug_x64.pdb")).toString("base64");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept=".pdb"]');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "debug_x64.pdb"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.js("window.repxGo('0x180001000')");
+  await p.wait("(document.getElementById('pseudo')?.innerText || '').includes('packet_ok(struct packet *p, int limit)')");
+  // A file that isn't Windows can't take one.
+  await openFile(p, "hello_x64.o");
+  assert(await p.js("window.repxCommandList().loadPdb === true"), "Load a PDB file is off for an ELF file");
+});
+
+scenario("tools", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  // The calculator reads names and numbers, every way.
+  await p.command("calculator");
+  await p.wait("!!document.querySelector('#pane-calc .calc-expr')");
+  await p.js("(() => { const e = document.querySelector('#pane-calc .calc-expr'); e.value = 'count_busy + 0x4'; e.dispatchEvent(new Event('input')); })()");
+  await p.wait("(document.querySelector('#pane-calc .calc-hex')?.textContent || '') === '0x400044'");
+  await p.js("(() => { const e = document.querySelector('#pane-calc .calc-expr'); e.value = '0x44434241'; e.dispatchEvent(new Event('input')); })()");
+  await p.wait("(document.querySelector('#pane-calc .calc-text')?.textContent || '') === 'ABCD'");
+  // Checksums of the function in view.
+  await p.command("checksums");
+  await p.wait("(document.querySelector('#pane-checksums .ck-sum8')?.textContent || '') === '55'");
+  // The entropy graph draws, with the file's sections named under it.
+  await p.command("entropyGraph");
+  await p.wait("!!document.querySelector('#pane-entropy .ent-graph') && (document.querySelector('#pane-entropy .ent-legend')?.textContent || '').includes('.text')");
+  // Snapshots: taken, listed, restored.
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'snap_before' })");
+  await p.command("snapshotManager");
+  await p.wait("!!document.querySelector('#pane-snapshots .snap-name')");
+  await p.js("(() => { document.querySelector('#pane-snapshots .snap-name').value = 'first'; document.querySelector('#pane-snapshots .actions .primary').click(); })()");
+  await p.wait("[...document.querySelectorAll('#pane-snapshots .snap-row b')].some((b) => b.textContent === 'first')");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'snap_after' })");
+  await p.js("[...document.querySelectorAll('#pane-snapshots .snap-row')].find((r) => r.textContent.includes('first')).querySelector('button').click()");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('snap_before'))");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: '' })");
+});
+
+scenario("compare", async (p) => {
+  // A stripped library against the object it was built from.
+  await dropFixture(p, "libflow_x64.so", "libflow_x64.so");
+  await p.command("compareFile");
+  const b64 = readFileSync(join(FIX, "flow_x64.o")).toString("base64");
+  await p.js(`(() => {
+    const f = document.querySelector('input.tool-picker');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "flow_x64.o"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelectorAll('#pane-compare .cmp-row').length > 10");
+  assert((await p.text("#pane-compare")).includes("sub_1830") && (await p.text("#pane-compare")).includes("work"), "sub_1830 pairs with work");
+  await p.js("document.querySelector('#pane-compare .actions .primary').click()");
+  // The list draws only the rows in view: ask for the names themselves.
+  await p.wait("window.repxAsk({ do: 'list', what: 'functions' }).then((r) => ['work', 'die', 'fail', 'on_flush'].every((n) => r.rows.some((x) => x.name === n)))");
+  assert(await p.js("window.repxCommandList().takeMatchedNames === false"), "taking names again is on, with a file compared");
+});
+
+scenario("projsearch", async (p) => {
+  // The check project's three files, searched at once.
+  await p.command("searchProject");
+  await p.wait("!!document.querySelector('#pane-projsearch .ps-q')");
+  await p.js("(() => { document.querySelector('#pane-projsearch .ps-q').value = 'elf probe'; document.querySelector('#pane-projsearch .actions .primary').click(); })()");
+  await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('hello_x64.o')");
+  await p.js("(() => { document.querySelector('#pane-projsearch .ps-q').value = 'c3'; document.querySelector('#pane-projsearch .ps-kind').value = 'bytes'; document.querySelector('#pane-projsearch .actions .primary').click(); })()");
+  await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('types_x64.o')");
+});
+
+scenario("signatures", async (p) => {
+  await dropFixture(p, "sigprog_x64.so", "sigprog_x64.so");
+  // repx sigmake libsig.a, as a file to load.
+  const sigs = execFileSync(REPX, ["sigmake", join(FIX, "libsig.a")], { stdio: ["ignore", "pipe", "ignore"] }).toString();
+  await p.command("loadSigs");
+  await p.js(`(() => {
+    const f = document.querySelector('input.tool-picker');
+    const dt = new DataTransfer();
+    dt.items.add(new File([${JSON.stringify(sigs)}], "libsig.sig"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("(document.querySelector('#pane-sigs .sig-lib summary')?.textContent || '').includes('libsig · 10 named')");
+  await p.js("document.querySelector('#pane-sigs .sig-lib').open = true");
+  await p.js("[...document.querySelectorAll('#pane-sigs .cls-slots [data-go]')].find((b) => b.textContent === 'sig_crc32').click()");
+  await p.wait("document.getElementById('name').textContent === 'sig_crc32'");
+});
+
+scenario("conventions", async (p) => {
+  await dropFixture(p, "conv_x86.obj", "conv_x86.obj");
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 's_add@8' })")).addr;
+  await p.js(`window.repxGo(${JSON.stringify(at)})`);
+  await p.wait("(document.getElementById('about')?.innerText || '').includes('__stdcall')");
+});
+
+scenario("constants", async (p) => {
+  await dropFixture(p, "mind_a64.o", "mind_a64.o");
+  await p.command("p.consts");
+  await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('FNV-1a 64-bit offset basis')");
+  await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('CRC-32 table')");
+  await p.js("[...document.querySelectorAll('#pane-consts [data-go]')].find((b) => b.textContent === 'checksum').click()");
+  await p.wait("document.getElementById('name').textContent === 'checksum'");
+});
+
+scenario("panics", async (p) => {
+  await dropFixture(p, "libpanics_a64.dylib", "libpanics_a64.dylib");
+  await p.command("p.panics");
+  await p.wait("(document.querySelector('#pane-panics .panic-file summary')?.textContent || '').includes('panics.rs')");
+  // A use goes to the code, whose function's Details say where it is.
+  await p.js("[...document.querySelectorAll('#pane-panics .cls-slots [data-go]')].find((b) => b.textContent === 'ratio').click()");
+  await p.wait("document.getElementById('name').textContent === 'ratio'");
+  await p.wait("(document.getElementById('about')?.innerText || '').includes('panics.rs:15')");
+});
+
+scenario("hidden", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("p.hidden");
+  await p.wait("(document.querySelector('#pane-hidden')?.innerText || '').includes('cmd.exe /c whoami')");
+  const t = await p.text("#pane-hidden");
+  assert(t.includes("kernel32.dll") && t.includes("LoadLibraryA") && t.includes("ror13"), `what's hidden: ${t}`);
+  await p.js("[...document.querySelectorAll('#pane-hidden [data-go]')].find((b) => b.textContent === 'stack_command').click()");
+  await p.wait("document.getElementById('name').textContent === 'stack_command'");
+});
+
+scenario("layout.fits", async (p) => {
+  // Whatever a pane holds, the workspace stays inside the window: long
+  // hex, wide tables and long names wrap or scroll within their pane.
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  const fits = "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.dock-host').getBoundingClientRect().right <= innerWidth + 1";
+  for (const cmd of ["p.hidden", "converter", "xorSearch", "p.consts", "calculator"]) {
+    await p.command(cmd);
+    await sleep(200);
+    assert(await p.js(fits), `${cmd} widened the workspace`);
+  }
+  await p.js(`(() => { const i = document.querySelector('#pane-convert .cv-input'); i.value = '41 '.repeat(400); i.dispatchEvent(new Event('input')); })()`);
+  await p.wait("(document.querySelector('#pane-convert .cv-hex')?.textContent || '').length > 600");
+  assert(await p.js(fits), "a long conversion widened the workspace");
+});
+
+scenario("converter", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("converter");
+  await p.wait("!!document.querySelector('#pane-convert .cv-input')");
+  // enc_url, read from the file and XORed with 0x5a.
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'enc_url' })")).addr;
+  await p.js(`(() => {
+    const box = document.getElementById('pane-convert');
+    const from = box.querySelector('.cv-from'); from.value = 'file'; from.dispatchEvent(new Event('change'));
+    const len = box.querySelector('.cv-len'); len.value = '26';
+    const i = box.querySelector('.cv-input'); i.value = ${JSON.stringify(at)}; i.dispatchEvent(new Event('input'));
+    [...box.querySelectorAll('button')].find((b) => b.textContent.includes('Add a step')).click();
+    const k = box.querySelector('.cv-arg'); k.value = '5a'; k.dispatchEvent(new Event('input'));
+  })()`);
+  await p.wait("(document.querySelector('#pane-convert .cv-text')?.textContent || '') === 'http://c2.example/gate.php'");
+});
+
+scenario("xorsearch", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("xorSearch");
+  await p.wait("!!document.querySelector('#pane-xorsearch .xs-text')");
+  await p.js("(() => { const q = document.querySelector('#pane-xorsearch .xs-text'); q.value = 'powershell'; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); })()");
+  await p.wait("(document.querySelector('#pane-xorsearch .xs-out')?.innerText || '').includes('ROL 3')");
+  const t = await p.text("#pane-xorsearch .xs-out");
+  assert(t.includes("powershell -nop -w hidden"), `decoded: ${t}`);
+});
+
+scenario("names", async (p) => {
+  // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
+  await dropFixture(p, "cxx_x64.o", "cxx_x64.o");
+  await p.command("funcs");
+  // Only safe_find, whatever the list's order: "find" is in every style.
+  const only = () => p.js("(() => { const f = document.getElementById('filter'); f.value = 'find'; f.dispatchEvent(new Event('input')); })()");
+  await only();
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('zoo::safe_find'))");
+  const pick = async (v) => {
+    await openSettings(p);
+    await p.click("dialog.prefs .pv-tab", "Code and size");
+    await p.js(`document.querySelector('dialog.prefs .pv-seg[aria-label="Mangled names"] [data-value=${v}]').click()`);
+    await closeDialogs(p);
+    await only();
+  };
+  await pick("full");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('zoo::safe_find(int)'))");
+  await pick("off");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('_ZN3zoo9safe_findEi'))");
+  await sleep(600);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.names === "off", "the choice is kept");
+  await pick("short");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.trim().includes('zoo::safe_find') && !r.textContent.includes('(int)'))");
+  await p.js("(() => { const f = document.getElementById('filter'); f.value = ''; f.dispatchEvent(new Event('input')); })()");
+});
+
 scenario("structure", async (p) => {
   // Drop a signed, resource-rich Windows DLL into the project.
   const b64 = readFileSync(join(FIX, "formats", "pe_full_x64.dll")).toString("base64");

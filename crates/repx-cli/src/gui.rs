@@ -27,7 +27,7 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 25] = assets![
+const ASSETS: [(&str, &str, &str); 29] = assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
@@ -50,12 +50,18 @@ const ASSETS: [(&str, &str, &str); 25] = assets![
     "themes.css": CSS,
     "catalog.js": JS,
     "prefs.js": JS,
+    "prefs.css": CSS,
     "project.js": JS,
     // Phase 1's windows.
     "views.js": JS,
     // formats: the File structure panel.
     "structure.js": JS,
     "structure.css": CSS,
+    // Phase 4: the analyzers' windows.
+    "analyzers.js": JS,
+    // Phase 5: the script console's sandbox, and the tools.
+    "script.html": "text/html; charset=utf-8",
+    "tools.js": JS,
 ];
 
 /// Largest file the page can send.
@@ -278,7 +284,13 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
         req.path.as_str()
     };
     if let Some((_, kind, body)) = ASSETS.iter().find(|a| a.0 == path && req.method == "GET") {
-        return respond(&mut s, "200 OK", kind, body.as_bytes());
+        // Only the script sandbox may be framed, and only by repX's page.
+        let frames = if path == "/script.html" {
+            "SAMEORIGIN"
+        } else {
+            "DENY"
+        };
+        return crate::serve::respond_framed(&mut s, "200 OK", kind, body.as_bytes(), frames);
     }
     if !req.path.starts_with("/api/") {
         return respond(&mut s, "404 Not Found", "text/plain", b"not found");
@@ -452,6 +464,66 @@ fn summary(w: &Workspace, files: bool) -> Json {
     Json::Object(v)
 }
 
+/// Search every file of a project: `kind` is text (any case), bytes (a
+/// pattern, ?? for any byte) or value (a number as code or data holds it).
+fn search_all(ws: &Workspace, kind: &str, q: &str) -> Result<Json, String> {
+    if q.is_empty() {
+        return Err("give something to look for".into());
+    }
+    let pattern = if kind == "bytes" {
+        Some(repx_core::search::Pattern::parse(q)?)
+    } else {
+        None
+    };
+    let value = if kind == "value" {
+        let t = q.trim();
+        Some(
+            match t.strip_prefix("0x") {
+                Some(h) => u64::from_str_radix(h, 16),
+                None => t.parse(),
+            }
+            .map_err(|_| format!("{t} isn't a number"))?,
+        )
+    } else {
+        None
+    };
+    let mut files = Vec::new();
+    let mut total = 0;
+    for m in &ws.files {
+        let Ok(bytes) = ws.read(m.hash) else { continue };
+        let Some(im) = repx_core::image::Image::load(&bytes) else {
+            continue;
+        };
+        let hits: Vec<u64> = match (&pattern, value) {
+            (Some(p), _) => repx_core::search::bytes(&im, p, 200),
+            (_, Some(v)) => repx_core::search::value(&im, v, 200)
+                .into_iter()
+                .map(|h| h.0)
+                .collect(),
+            _ => repx_core::search::text(&im, q, true, 200)
+                .into_iter()
+                .map(|h| h.0)
+                .collect(),
+        };
+        if hits.is_empty() {
+            continue;
+        }
+        total += hits.len();
+        files.push(Json::Object(vec![
+            ("title".into(), Json::str(m.title.clone())),
+            ("hash".into(), Json::str(format!("0x{:016x}", m.hash))),
+            (
+                "hits".into(),
+                Json::Array(hits.iter().map(|a| Json::str(format!("0x{a:x}"))).collect()),
+            ),
+        ]));
+    }
+    Ok(Json::Object(vec![
+        ("total".into(), Json::U64(total as u64)),
+        ("files".into(), Json::Array(files)),
+    ]))
+}
+
 /// `{"act":"new|open|switch|remove|rename|close", …}`.
 fn project_request(
     r: &Json,
@@ -481,6 +553,11 @@ fn project_request(
         ])
     };
     match text("act").as_str() {
+        // Every file of the project, searched at once.
+        "search" => {
+            let ws = project.as_ref().ok_or("no project is open")?;
+            return search_all(ws, &text("kind"), &text("q"));
+        }
         "new" => {
             let ws = Workspace::create(&text("name"))?;
             *bench = None;

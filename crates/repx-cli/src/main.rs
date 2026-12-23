@@ -11,6 +11,7 @@ mod design;
 mod gui;
 mod native_cmd;
 mod palettes;
+mod pipe;
 mod project_cmd;
 mod serve;
 mod settings;
@@ -107,6 +108,18 @@ fn main() -> ExitCode {
         "data" => with_file(&args, 1, types_cmd::run_data),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "cpus" => native_cmd::run_cpus(&args),
+        "demangle" => native_cmd::run_demangle(&args),
+        "classes" => with_file(&args, 1, native_cmd::run_classes),
+        "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
+        "constants" => with_file(&args, 1, native_cmd::run_constants),
+        "panics" => with_file(&args, 1, native_cmd::run_panics),
+        "stackstrings" => with_file(&args, 1, native_cmd::run_stackstrings),
+        "apihashes" => with_file(&args, 1, native_cmd::run_apihashes),
+        "xorsearch" => with_file(&args, 1, native_cmd::run_xorsearch),
+        "pipe" => with_file(&args, 1, pipe::run),
+        "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
+        "pdb" => with_file(&args, 1, native_cmd::run_pdb),
+        "sigmake" => native_cmd::run_sigmake(&args),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
                 run_callgraph(b, a)
@@ -197,6 +210,12 @@ struct Args {
     emulate: Option<String>,
     connect: Option<String>,
     attach: Option<String>,
+    /// How mangled names show: short, full or off.
+    names: Option<String>,
+    /// A program database to read with a Windows program.
+    pdb: Option<String>,
+    /// Library signature files to name functions with.
+    sig: Vec<String>,
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
@@ -296,6 +315,9 @@ impl Args {
                 }
                 "--connect" => a.connect = value("--connect"),
                 "--attach" => a.attach = value("--attach"),
+                "--names" => a.names = value("--names"),
+                "--pdb" => a.pdb = value("--pdb"),
+                "--sig" => a.sig.extend(value("--sig")),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1449,6 +1471,29 @@ READ CODE
   search <file> bytes|text|value|insn QUERY   bytes take ?? for any byte
   diff <old> <new>        functions that changed between two builds
   cpus [filter]           the CPUs repX decodes, with their --arch names
+  classes <file> [filter] C++ classes from RTTI: bases, offsets and vtables
+  exceptions <file>       try blocks: the code covered and what each catches, or
+                          a Windows __try's __except filter or __finally
+  constants <file>        constants of hashes, checksums, ciphers and random numbers
+                          in code, and their tables in data
+  panics <file>           Rust panic locations: the source file and line of each
+                          function that can panic, stripped or not
+  stackstrings <file>     strings code builds on its stack a piece at a time
+  apihashes <file>        constants that hash a Windows function's name (ror13,
+                          djb2, sdbm, FNV-1a, CRC-32): functions found by hash
+  xorsearch <file> <text> text hidden by a one-byte XOR, ADD or rotation
+  dwarf <file> [--c]      debug information: units, functions with prototypes and
+                          source lines, globals; --c prints its types as C
+  pdb <program> <pdb> [--c]   the same from a Windows program's PDB
+     --pdb FILE                          read a Windows program with its PDB
+  sigmake <lib.a|file.o>... [--name N]   signatures of a library's functions, to
+                          name them in programs linked with it (> lib.sig)
+     --sig FILE                          name functions with a signature file
+  pipe <file>             every workbench request as JSON lines on stdin and stdout
+                          (or JSON-RPC 2.0), for scripts; clients/python/repx.py
+  demangle [NAME...]      C++ (GCC, Clang, MSVC) and Rust names in their language;
+                          reads lines when given none, as c++filt does
+     --names short|full|off              how commands show mangled names
      --types HEADER                      read with these C declarations too
 
 TYPES        kept with the file's names and comments

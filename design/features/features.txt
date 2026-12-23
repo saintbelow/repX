@@ -46,7 +46,7 @@ windows | SEH chain | phase 2 | x64dbg SEH
 windows | Watch | phase 2 | x64dbg Watch
 windows | Trace | phase 2 | x64dbg Trace
 windows | Breakpoints table | phase 2 | x64dbg Breakpoints
-windows | Script console | phase 5 | IDA Output window
+windows | Script console | gui:script | IDA Output window; Ghidra Console
 
 # ---- formats: ready ----
 formats | ELF headers, entry point and segments | test:parses_header_and_entry | IDA ELF loader; Ghidra ELF loader
@@ -299,23 +299,101 @@ analysis | Identify WebAssembly producers | test:wasm_producers_and_abi |
 analysis | File graph: links across files | test:real_objects_resolve_across_files |
 analysis | File graph: two-level namespace bindings | test:two_level_bindings_beat_name_matches |
 analysis | Function diff between builds | test:a_build_matches_itself_function_for_function | BinDiff; Ghidra Version Tracking
-analysis | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID
-analysis | MSVC RTTI and vtables | phase 4 | IDA ClassInformer
-analysis | Itanium RTTI and vtables | phase 4 |
-analysis | C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |
+# Phase 4: library signatures, checked on a stripped program linked with the library.
+analysis | Library signatures: a static library's functions named in a stripped program | test:signatures_name_a_statically_linked_library_in_a_stripped_program | IDA FLIRT; Ghidra Function ID
+analysis | Signatures leave the bytes a linker fills open, so calls still match | test:signatures_name_a_statically_linked_library_in_a_stripped_program | IDA FLIRT
+analysis | Signatures name nothing in unrelated programs | test:signatures_leave_other_code_alone |
+analysis | Applying signatures is one edit to undo | test:signature_files_name_a_stripped_program |
+interop | Signature files written and read back; damaged ones refused | test:signature_files_round_trip_and_refuse_damage | IDA sigmake
+interop | `repx sigmake` from archives or objects, and --sig for every command | test:sigmake_and_sig_name_a_stripped_program | IDA FLAIR sigmake
+windows | Signatures: the libraries applied and what each named | gui:signatures | IDA Signatures window
+# Phase 4: classes from RTTI, in stripped files too.
+analysis | Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit | test:microsoft_classes_from_rtti | IDA ClassInformer
+analysis | Microsoft RTTI names vftables, type descriptors and virtual functions | test:microsoft_rtti_names_vftables_and_their_functions | IDA ClassInformer
+analysis | Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64 | test:itanium_class_hierarchy_from_rtti | Ghidra RTTI analyzer
+analysis | Itanium vtables, primary and secondary, as llvm-cxxdump reads them | test:itanium_vtables_agree_with_llvm_cxxdump |
+analysis | Construction vtables told apart from a class's own | test:itanium_vtables_agree_with_llvm_cxxdump |
+analysis | A stripped library's typeinfo, vtables and virtual functions named from RTTI | test:stripped_library_gets_names_from_rtti | IDA ClassInformer
+analysis | Virtual functions found as functions, though nothing calls them | test:stripped_library_gets_names_from_rtti | IDA vtable analysis
+analysis | No classes made up where a file has no RTTI | test:files_without_rtti_have_no_classes |
+formats | Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | test:relative_relocations_are_applied_in_libraries | IDA ELF loader
+# Phase 4: exception data.
+analysis | Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64) | test:itanium_try_blocks_and_their_catches | IDA exception handling; Ghidra GCC exception analyzer
+analysis | Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets | test:microsoft_try_blocks_and_catch_funclets | IDA exception handling
+analysis | Landing pads explored as part of their function, named for what they catch | test:itanium_try_blocks_and_their_catches |
+analysis | Catch funclets found as functions and named for what they catch | test:microsoft_try_blocks_and_catch_funclets |
+analysis | Functions found from .eh_frame entries, with or without .eh_frame_hdr | test:unwind_entries_start_functions |
+analysis | No try blocks made up in C files | test:c_files_have_no_try_blocks |
+analysis | Windows __try / __except from x64 scope tables, with filter funclets and constant filters | test:windows_try_except_and_finally | IDA SEH; Ghidra Windows x86 PE Exception Handling
+analysis | Windows __try / __finally: termination handlers found and named | test:windows_try_except_and_finally |
+analysis | __except blocks explored as part of their function | test:windows_try_except_and_finally |
+analysis | Scope records of one __try kept together; nested __try blocks | test:windows_try_except_and_finally |
+analysis | Language handlers known through import thunks (__C_specific_handler) | test:windows_try_except_and_finally |
+interop | `repx exceptions` shows __except filters and __finally handlers | test:exceptions_lists_try_blocks |
+analysis | Exceptions in the workbench, __except and __finally included and filtered by | test:exceptions_show_windows_except_and_finally |
+windows | Exceptions: Windows __try blocks, with their filters and handlers | gui:seh | IDA exception handling
 analysis | Go function names from pclntab | phase 4 | GoReSym
-analysis | Rust panic locations and demangling | phase 4 |
+analysis | Rust v0 names demangled as LLVM does (646 of 646 real names) | test:rust_v0_names_read_as_llvm_reads_them | rustfilt
+analysis | Rust legacy names: escapes decoded, hash kept or dropped | test:rust_legacy_names_decode_their_escapes | rustc-demangle
+analysis | Rust panic locations: file, line and column of code that can panic, stripped or not | test:panic_locations_say_where_each_function_is_in_the_source | IDA Rust plugin
+analysis | Panic locations in Mach-O libraries and Windows objects | test:panic_locations_say_where_each_function_is_in_the_source |
+analysis | Panic locations stay quiet in C programs | test:c_programs_have_no_panic_locations |
+analysis | Panic locations in the workbench, by file, filtered by file or function | test:panic_locations_place_rust_code_in_its_source |
+analysis | Listing: the source line of Rust code without debug information | test:panic_locations_place_rust_code_in_its_source |
+interop | `repx panics`: Rust source lines with the functions at each | test:panics_place_a_stripped_rust_library_in_its_source |
+windows | Panic locations: Rust source files and where their code is | gui:panics |
+windows | Details: a function's Rust source line | gui:panics |
 analysis | Swift demangling | phase 4 |
-analysis | C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler
+# Phase 4: demangling, checked name by name against LLVM's demanglers.
+analysis | Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | test:itanium_names_read_as_llvm_reads_them | IDA demangler; c++filt
+analysis | Microsoft C++ names demangled as llvm-undname does (168 of 168) | test:microsoft_names_read_as_llvm_undname_reads_them | IDA demangler; undname
+analysis | Short names, as IDA gives them: no parameters, return type or hash | test:short_names_drop_what_is_around_the_name | IDA Options ▸ Demangled names
+analysis | Demanglers never panic or run away on hostile names | test:hostile_names_never_panic |
+analysis | Names shown short, in full, or as the file spells them | test:names_show_short_full_or_as_the_file_spells_them | IDA Options ▸ Demangled names
+analysis | A mangled name still finds its function | test:a_mangled_name_finds_its_function | IDA Jump to name
 analysis | Delphi metadata | phase 4 | IDR
-analysis | Calling convention detection | phase 4 |
+analysis | Calling conventions of 32-bit x86 from the code: cdecl, stdcall, fastcall, thiscall | test:conventions_agree_with_their_decorated_names | IDA calling conventions; Ghidra Decompiler Parameter ID
+analysis | Stack arguments counted from what a function pops | test:conventions_agree_with_their_decorated_names |
+analysis | Register arguments: ECX and EDX read before they're written | test:conventions_agree_with_their_decorated_names |
+analysis | A function's convention in the workbench | test:functions_say_their_calling_convention |
+windows | Details: a function's calling convention | gui:conventions | IDA function prototype
 analysis | Stack frame analysis | test:stack_frames_and_the_stack_pointer | IDA stack view
-analysis | No-return functions from callees | phase 4 |
-analysis | Switch tables of every compiler | phase 4 |
-analysis | Tail calls | phase 4 |
-analysis | Thunks and trampolines | phase 4 |
-analysis | Constants and magic numbers | phase 4 |
-analysis | Pointer tables in data | phase 4 |
+analysis | Functions that never return found from what they call, through tail jumps too | test:never_returning_functions_and_their_callers | IDA no-return analysis
+analysis | Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64 | test:jump_tables_of_every_compiler_and_cpu | IDA switch analysis
+analysis | Switch tables in MSVC code, 64- and 32-bit | test:jump_tables_of_every_compiler_and_cpu | IDA switch analysis
+analysis | Switch tables on AArch64: offsets from an anchor | test:jump_tables_of_every_compiler_and_cpu | Ghidra switch analysis
+analysis | Tail calls are calls, not jumps into another function | test:tail_calls_are_calls_not_jumps | IDA tail calls
+analysis | PLT stubs named after their imports, on x86-64 and AArch64 | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt | IDA thunks
+analysis | Import stubs that never return, as abort's and exit's | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt |
+# Phase 4: what malware hides, checked on obfus.c built for three CPUs and as a Windows DLL.
+analysis | Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64 | test:stack_strings_are_read_back_on_every_cpu | FLARE FLOSS
+analysis | Stack strings written a byte, a word or a whole register at a time | test:stack_strings_are_read_back_on_every_cpu | FLARE FLOSS
+analysis | Stack strings in UTF-16 | test:stack_strings_are_read_back_on_every_cpu | FLARE FLOSS
+analysis | Stack strings written through a register pointing into the stack | test:stack_strings_are_read_back_on_every_cpu |
+analysis | API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32) | test:api_hashes_name_the_functions_they_stand_for | FLARE shellcode_hashes
+analysis | API hashes AArch64 builds in pieces | test:api_hashes_name_the_functions_they_stand_for |
+analysis | Stack strings and API hashes stay quiet in ordinary programs | test:ordinary_programs_hide_nothing |
+analysis | Hidden strings and APIs in the workbench | test:hidden_strings_and_hashed_apis |
+interop | `repx stackstrings` and `repx apihashes` | test:stackstrings_and_apihashes_show_what_code_hides | FLOSS
+ui | The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane | gui:layout.fits |
+search | Text hidden by a one-byte XOR, ADD or rotation, found and decoded | test:xor_search_finds_text_hidden_by_a_one_byte_key | XORSearch
+search | Hidden text in the workbench, with file offsets and addresses | test:xor_search_finds_hidden_text_in_the_file | XORSearch
+interop | `repx xorsearch`: text hidden by a one-byte key | test:xorsearch_finds_text_hidden_by_a_key | XORSearch
+analysis | Converter: bytes from hex (spaces, commas, 0x and \x allowed), text, C escapes or Base64 | test:the_converter_reads_changes_and_writes_bytes | x64dbg Calculator; CyberChef
+analysis | Converter: bytes straight from the file at an address | test:the_converter_reads_changes_and_writes_bytes | CyberChef
+analysis | Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps | test:the_converter_reads_changes_and_writes_bytes | CyberChef
+analysis | Converter output as text, hex, UTF-16, Base64, a C array and Python bytes | test:the_converter_reads_changes_and_writes_bytes | x64dbg Calculator
+analysis | Converter: mistakes in the input or a step are said, not guessed at | test:the_converter_reads_changes_and_writes_bytes |
+windows | Hidden strings and APIs: stack strings and functions found by hash | gui:hidden |
+analysis | Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | test:hash_and_checksum_constants_are_found_in_code | IDA FindCrypt; Ghidra FindCrypt
+analysis | AArch64 constants built 16 bits at a time (mov, movk) put back together | test:constants_built_in_pieces_and_tables_on_both_cpus |
+analysis | Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | test:constants_built_in_pieces_and_tables_on_both_cpus | IDA FindCrypt
+analysis | Known constants stay quiet in ordinary code | test:ordinary_code_has_none |
+analysis | Constants in the workbench, with the function each is in | test:constants_say_what_code_computes |
+interop | `repx constants`: what each constant belongs to, and where | test:constants_names_hashes_and_their_tables |
+windows | Constants: what code computes, with its tables and their readers | gui:constants | IDA FindCrypt
+analysis | Functions found from tables of pointers in data | test:functions_only_a_table_in_data_reaches | IDA Create functions from pointers
+analysis | Lazy-binding GOT entries aren't taken for tables of functions | test:functions_only_a_table_in_data_reaches |
 analysis | Firmware base address discovery | phase 6 |
 
 # ---- decompiler ----
@@ -472,25 +550,60 @@ debugger | Windows: steps worked out here match the CPU | ci:live-debugging-wind
 search | Byte patterns with wildcards | test:patterns | IDA binary search; x64dbg find pattern
 search | Text in ASCII and UTF-16, and numbers in data | test:text_values_and_regions | IDA text search
 search | Bytes, text, numbers and instruction text by request | test:search_finds_bytes_text_values_and_instructions |
-search | Search all files of a project | phase 5 |
+search | Search every file of a project: text, bytes or a number | gui:projsearch | Ghidra Search all programs
 
 # ---- interop ----
 interop | JSON for every command | test:info_json_is_one_object_with_program |
+interop | `repx demangle`: names, or a filter over text, as c++filt | test:demangle_reads_names_and_filters_lines | c++filt; llvm-undname
+interop | `repx classes`: classes from RTTI on the command line | test:classes_lists_rtti_classes |
+interop | `repx exceptions`: try blocks and catches on the command line | test:exceptions_lists_try_blocks |
 interop | Call graphs as JSON, DOT and GraphML | test:callgraph_in_every_format |
 interop | File graphs exported well formed | test:exports_are_well_formed_and_escaped |
 interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
 interop | Damaged project files stay inside their folder | test:a_damaged_project_file_cannot_escape_its_folder |
 interop | Names, comments and types between copies | test:calls_lists_findings_export_and_functions |
-interop | Import PDB symbols | phase 5 | IDA Load PDB
-interop | Import DWARF | phase 5 | IDA DWARF plugin
-interop | Import IDA and Ghidra name exports | phase 5 |
-interop | HTML report | phase 5 |
-interop | SARIF findings | phase 5 |
+# Phase 5: PDB, checked against the DWARF of the same source and llvm-pdbutil.
+interop | PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols | test:functions_agree_with_the_dwarf_of_the_same_source | IDA Load PDB; Ghidra PDB analyzer
+interop | PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs | test:globals_typedefs_and_types_agree_with_dwarf |
+interop | PDB types laid out as MSVC does | test:globals_typedefs_and_types_agree_with_dwarf |
+interop | PDB globals named and typed | test:globals_typedefs_and_types_agree_with_dwarf |
+interop | A PDB checked against the program's GUID and age | test:a_pdb_matches_its_program_only | IDA PDB plugin
+interop | Damaged PDBs read safely | test:damaged_pdbs_never_panic |
+interop | `repx pdb`, and --pdb for every command | test:pdb_reads_a_programs_database |
+decompiler | Prototypes from a PDB: parameter names and types in pseudo-C | test:a_pdb_gives_names_prototypes_and_types | IDA PDB plugin
+# Phase 5: DWARF, checked against llvm-dwarfdump and the source.
+interop | DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | test:functions_have_their_prototypes_and_lines | IDA DWARF plugin; Ghidra DWARF analyzer
+interop | DWARF line tables, row for row as llvm-dwarfdump reads them | test:line_tables_agree_with_llvm_dwarfdump | llvm-dwarfdump
+interop | DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers | test:globals_and_types_as_c |
+interop | DWARF types laid out as the compiler did | test:globals_and_types_as_c |
+interop | DWARF globals named, placed and typed | test:globals_and_types_as_c |
+interop | DWARF locals, static locals and inlined calls with their source line | test:inlined_calls_and_locals | IDA DWARF plugin
+interop | Damaged DWARF read safely | test:damaged_debug_information_never_panics |
+interop | `repx dwarf`: units, functions with prototypes and source, types as C | test:dwarf_lists_units_functions_and_types | llvm-dwarfdump
+decompiler | Prototypes from DWARF: parameter names and types, members through them | test:debug_information_names_types_and_places_the_code | IDA DWARF plugin
+decompiler | The analyst's prototype wins over the debug information's | test:debug_information_names_types_and_places_the_code |
+windows | Source lines in the listing, from DWARF, inlined code's too | gui:debuginfo | IDA source view; Ghidra Source Files
+interop | Import IDA scripts (IDC): names and comments, as one edit to undo | test:idc_and_ghidra_scripts_carry_names_and_comments | IDA File ▸ Script file
+interop | Import x64dbg databases: labels and comments at module offsets | test:x64dbg_database_counts_from_the_module_base | x64dbg File ▸ Import database
+interop | Import radare2 scripts: flags and comments | test:radare2_script_and_symbol_maps_read_back | radare2
+interop | Import symbol maps: GNU ld's, and lists of addresses and names | test:radare2_script_and_symbol_maps_read_back | IDA Load file ▸ Map file
+interop | Import Ghidra name exports | phase 5 |
+interop | Export an IDA script (IDC): functions, names and comments | test:idc_and_ghidra_scripts_carry_names_and_comments | IDA Dump database to IDC
+interop | Export a Ghidra script: functions, labels and comments | test:idc_and_ghidra_scripts_carry_names_and_comments | Ghidra Script Manager
+interop | Export an x64dbg database: labels, comments, bookmarks and functions | test:x64dbg_database_counts_from_the_module_base | x64dbg
+interop | Export a radare2 script: flags, functions and comments | test:radare2_script_and_symbol_maps_read_back | radare2
+interop | Export functions as a table (CSV) | test:csv_html_and_sarif_are_well_formed |
+interop | HTML report | test:csv_html_and_sarif_are_well_formed | IDA Create HTML file
+interop | SARIF findings, for code scanning | test:csv_html_and_sarif_are_well_formed |
 
 # ---- scripting ----
-scripting | `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe
-scripting | Script console in the workspace | phase 5 | IDA Output window
-scripting | Python client | phase 5 |
+scripting | `repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0 | test:pipe_answers_requests_and_json_rpc | IDAPython; Ghidra scripting; r2pipe
+scripting | Edits a script makes are kept with the file | test:python_client_works |
+scripting | Script console in the workspace: JavaScript with a repx object | gui:script | IDA Script command; Ghidra Console
+scripting | Scripts run sandboxed, away from the workspace and its token | gui:script |
+scripting | Script file: a .js file run from the File menu | gui:script | IDA Script file
+scripting | A script's edits can be undone, as the analyst's | gui:script |
+scripting | Python client, with no dependencies | test:python_client_works | IDAPython; r2pipe
 
 # ---- ui ----
 ui | Workspace in the browser, guarded by a token | test:gui_needs_its_token_and_its_own_origin |
@@ -526,6 +639,19 @@ ui | Two listings of one file side by side | gui:jumps | IDA new IDA View
 ui | Synchronised views across panels | gui:listing.options | IDA Synchronize with
 ui | Font choice | gui:layouts
 ui | Screen-reader labels for every tool | gui:a11y
+ui | Settings: pages of cards under Look, Work and repX | gui:settings.pages | IDA Options; Ghidra Tool Options; x64dbg Preferences
+ui | Search every setting by name | gui:settings.search | Ghidra Tool Options filter
+ui | Settings saved to a file and read back | gui:settings.file
+ui | Reset every setting, after a second click | gui:settings.file
+ui | Feature progress by area, in Settings | gui:settings.pages
+ui | About: the version, the licence, the author and Ghidra's credit | gui:settings.pages | IDA Help ▸ About
+ui | Icon set: Solid, filled shapes with the inner strokes cut out | gui:icons
+ui | Icon set: Duotone, a strong tinted shape under lighter strokes | gui:icons
+ui | Icon set: Tiles, each icon on a tile of its colour | gui:icons
+ui | Icon set: Pixel, redrawn on a 16-pixel grid | gui:icons
+ui | Icon set: Hairline, fine strokes and nothing filled | gui:icons
+ui | Icons follow the theme: Outline, Pixel or Duotone | gui:icons
+ui | The names setting: short, full, or as in the file | gui:names | IDA Options ▸ Demangled names
 
 # ---- repX's own ----
 repx | Fork a live process into the emulator, rejoin untouched | test:emulation_steps_both_ways_and_stops_where_told |
@@ -558,6 +684,15 @@ windows | Defined data, with type and value | gui:data | Ghidra Defined Data
 windows | Structures | gui:structures | IDA Structures
 windows | Enums | gui:structures | IDA Enums
 windows | Right-click menu in the bytes | gui:data |
+windows | Classes: every class from RTTI, its bases and its vtables' slots | gui:classes | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes
+windows | Exceptions: try blocks, landing pads, and what each catch catches | gui:exceptions | IDA exception handling
+windows | Calculator: names and numbers, read at every width, as floats, bytes and text | test:calculator_reads_numbers_names_and_operators | IDA Calculator; x64dbg Calculator
+windows | Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums | test:checksums_of_a_range | Ghidra Checksum Generator
+windows | Entropy graph along the file, over its sections | test:entropy_along_the_file | Ghidra Entropy
+windows | Compare: this file's functions beside another's, how alike | gui:compare | BinDiff; Ghidra Version Tracking
+ui | Snapshots of the work, restored as an edit to undo | test:snapshots_keep_and_bring_back_the_work | IDA database snapshots
+analysis | Compare with another build: functions paired by name, identical code, then likeness | test:comparing_takes_names_from_a_build_with_symbols | BinDiff
+analysis | Names taken from a compared build: a stripped file gets its symbols back | test:comparing_takes_names_from_a_build_with_symbols | BinDiff Import symbols; Ghidra Version Tracking
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.

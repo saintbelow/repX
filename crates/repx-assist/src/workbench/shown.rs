@@ -18,6 +18,8 @@ pub(super) struct Shown {
     regs: Vec<(String, String)>,
     att: bool,
     auto: bool,
+    /// Source statements in this function: address -> "file:line".
+    lines: BTreeMap<u64, String>,
 }
 
 /// `text` with each whole word `from` replaced by `to`.
@@ -63,7 +65,48 @@ impl Workbench {
                 .unwrap_or_default(),
             att: text(r, "syntax") == "att",
             auto: matches!(r.get("auto"), Some(Json::Bool(true))),
+            lines: self.source_lines(f),
         }
+    }
+
+    /// The statements debug information places in `f`, as "file:line".
+    fn source_lines(&self, f: &Function) -> BTreeMap<u64, String> {
+        let Some(d) = &self.a.debug else {
+            // Without debug information, Rust's panic locations still say
+            // where the code that can panic is.
+            return repx_core::panics::uses(&self.a, &self.a.panics)
+                .into_iter()
+                .filter(|u| u.1 == f.addr)
+                .map(|(at, _, l)| {
+                    (
+                        at,
+                        format!(
+                            "{}:{}",
+                            l.file.rsplit(['/', '\\']).next().unwrap_or(&l.file),
+                            l.line
+                        ),
+                    )
+                })
+                .collect();
+        };
+        let (lo, hi) = (
+            f.addr,
+            f.blocks.iter().map(|b| b.end).max().unwrap_or(f.addr),
+        );
+        let start = d.lines.partition_point(|l| l.addr < lo);
+        let mut out = BTreeMap::new();
+        for l in d.lines[start..]
+            .iter()
+            .take_while(|l| l.addr < hi)
+            .filter(|l| l.stmt && l.line > 0)
+        {
+            let file = d
+                .files
+                .get(l.file as usize)
+                .map_or("", |f| f.rsplit(['/', '\\']).next().unwrap_or(f));
+            out.entry(l.addr).or_insert(format!("{file}:{}", l.line));
+        }
+        out
     }
 
     pub(super) fn insn(&self, f: &Function, i: &Insn, cx: &Shown) -> Json {
@@ -134,6 +177,10 @@ impl Workbench {
         }
         if let Some(c) = self.project.comments.get(&i.addr) {
             v.push(("n", Json::str(c.clone())));
+        }
+        // Where a source statement starts, from the debug information.
+        if let Some(src) = cx.lines.get(&i.addr) {
+            v.push(("src", Json::str(src.clone())));
         }
         if let Some(s) = cx.sp.get(&i.addr) {
             v.push(("sp", Json::I64(*s)));

@@ -12,33 +12,35 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**820 ready, 92 planned so far, toward 10,000.**
+**1,001 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 358 | 38 | 1800 |
-| Windows, columns and filters | 40 | 7 | 700 |
-| Formats and structures | 144 | 1 | 1200 |
+| Commands and actions | 389 | 23 | 1800 |
+| Windows, columns and filters | 55 | 6 | 700 |
+| Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 28 | 17 | 700 |
-| Decompiler | 8 | 8 | 500 |
+| Analysis | 98 | 4 | 700 |
+| Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
-| Scripting | 0 | 3 | 800 |
-| Import and export | 6 | 5 | 250 |
-| Search and diff | 3 | 1 | 250 |
-| Interface | 33 | 0 | 300 |
+| Scripting | 7 | 0 | 800 |
+| Import and export | 42 | 1 | 250 |
+| Search and diff | 6 | 0 | 250 |
+| Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **820** | **92** | **10,000** |
+| **All** | **1,001** | **55** | **10,000** |
 
 ## Commands and actions
 
 | Feature | Status | Like |
 |---|---|---|
 | repX ▸ About repX | ready |  |
-| repX ▸ Preferences… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
+| repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
 | repX ▸ Theme | ready |  |
+| repX ▸ Icon set | ready |  |
+| repX ▸ Icons… | ready |  |
 | repX ▸ Keyboard map | ready | IDA, Ghidra and x64dbg keys |
 | repX ▸ Sound | ready |  |
 | repX ▸ Typing clicks | ready |  |
@@ -60,9 +62,21 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Export ▸ Listing (.asm) | ready | IDA File ▸ Produce file ▸ Create ASM file; Ghidra File ▸ Export Program (ASCII) |
 | File ▸ Export ▸ Address map (.map) | ready | IDA File ▸ Produce file ▸ Create MAP file |
 | File ▸ Export ▸ Names, comments and types (.json) | ready | IDA File ▸ Produce file ▸ Dump database to IDC |
+| File ▸ Export ▸ IDA script (.idc) | ready | IDA File ▸ Produce file ▸ Dump database to IDC |
+| File ▸ Export ▸ Ghidra script (.py) | ready | Ghidra Script Manager |
+| File ▸ Export ▸ x64dbg database (.dd64) | ready | x64dbg File ▸ Export database |
+| File ▸ Export ▸ radare2 script (.r2) | ready | radare2 . |
+| File ▸ Export ▸ Functions as a table (.csv) | ready |  |
+| File ▸ Export ▸ Report (.html) | ready | IDA File ▸ Produce file ▸ Create HTML file |
+| File ▸ Export ▸ Findings for code scanning (.sarif) | ready | SARIF 2.1.0 |
 | File ▸ Export ▸ Call graph (.dot) | ready | IDA File ▸ Produce file ▸ Create GDL file |
 | File ▸ Export ▸ Call graph (.graphml) | ready |  |
 | File ▸ Export ▸ This function's flow graph (.dot) | ready | IDA File ▸ Produce file ▸ Create flow chart GDL |
+| File ▸ Script command… | ready | IDA File ▸ Script command (Shift F2); Ghidra Python console |
+| File ▸ Script file… | ready | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
+| File ▸ Load a signature file… | ready | IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID |
+| File ▸ Load a PDB file… | ready | IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File |
+| File ▸ Take names and comments from IDA, x64dbg or radare2… | ready | IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database |
 | File ▸ Take names and types from a file… | ready | IDA File ▸ Script file (IDC) |
 | File ▸ Copy file hash | ready |  |
 | Edit ▸ Undo | ready | IDA Edit ▸ Undo; Ghidra Edit ▸ Undo |
@@ -170,6 +184,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Locals | ready | IDA Debugger ▸ Locals |
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
+| View ▸ Panels ▸ Constants | ready | IDA FindCrypt plugin; Ghidra FindCrypt script |
+| View ▸ Panels ▸ Panic locations | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
+| View ▸ Panels ▸ Hidden strings and APIs | ready | FLARE FLOSS stack strings; FLARE shellcode_hashes |
+| View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| View ▸ Panels ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
+| View ▸ Panels ▸ Script | ready | IDA Output window; Ghidra Console |
+| View ▸ Panels ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
 | View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
 | View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
 | View ▸ Lists ▸ Functions | ready | IDA Functions window |
@@ -272,6 +293,16 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Help ▸ Command palette… | ready | IDA Quick command palette (Ctrl Shift P) |
 | Help ▸ What repX can do | ready | IDA Help ▸ Contents; Ghidra Help ▸ Contents |
 | Help ▸ Keyboard shortcuts | ready |  |
+| Tools ▸ Calculator… | ready | IDA View ▸ Calculator (?); x64dbg Calculator |
+| Tools ▸ Checksums of a range… | ready | Ghidra Checksum Generator |
+| Tools ▸ Entropy graph | ready | Ghidra Entropy |
+| Tools ▸ Compare with another file… | ready | Ghidra Version Tracking; BinDiff |
+| Tools ▸ Take names from the compared file | ready | Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols |
+| Tools ▸ Converter… | ready | x64dbg Calculator; CyberChef |
+| Search ▸ Text hidden by a key… | ready | XORSearch; FLOSS |
+| Search ▸ Search every file of the project… | ready | Ghidra Search all programs |
+| File ▸ Take a snapshot… | ready | IDA File ▸ Take database snapshot (Ctrl Shift W) |
+| View ▸ Panels ▸ Snapshots | ready | IDA View ▸ Database snapshot manager |
 | Help ▸ About repX | ready |  |
 | Edit ▸ Comments ▸ Repeatable comment… | ready | IDA Edit ▸ Comments ▸ Enter repeatable comment (;) |
 | Edit ▸ Comments ▸ Comment before… | ready | IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment |
@@ -413,23 +444,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit/Patch ▸ Assemble an instruction | phase 2 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
 | View ▸ Graph: group nodes | phase 4 | IDA Graph ▸ Group nodes |
 | Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
-| File ▸ Script file | phase 5 | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
-| File ▸ Script command | phase 5 | IDA File ▸ Script command (Shift F2) |
-| File ▸ Load PDB file | phase 5 | IDA File ▸ Load file ▸ PDB file |
-| File ▸ Load a symbol map | phase 5 | IDA File ▸ Load file ▸ Map file |
-| File ▸ Load a signature file | phase 5 | IDA File ▸ Load file ▸ FLIRT signature file |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
-| File ▸ Produce an HTML report | phase 5 | IDA File ▸ Produce file ▸ Create HTML file |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
-| File ▸ Take a database snapshot | phase 5 | IDA File ▸ Take database snapshot (Ctrl Shift W) |
-| File ▸ Snapshot manager | phase 5 | IDA View ▸ Database snapshot manager |
-| File ▸ Compare with another file | phase 5 | Ghidra Version Tracking; BinDiff |
-| File ▸ Apply names from a matched file | phase 5 | Ghidra Version Tracking ▸ Apply markup |
-| Tools ▸ Calculator | phase 5 | IDA View ▸ Calculator (?); Ghidra Hash Calculator |
-| Tools ▸ Checksums of a range | phase 5 | Ghidra Checksum Generator |
-| Tools ▸ Entropy graph | phase 5 | Ghidra Entropy |
-| Tools ▸ Hex converter | phase 5 | x64dbg Calculator |
-| View ▸ Signatures window | phase 5 | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
 
 ## Windows, columns and filters
@@ -470,19 +486,33 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Relocations at the program's addresses: object files by section, PE by image base | ready |  |
 | Columns chosen per list | ready |  |
 | Sort any list by any column | ready |  |
+| Script console | ready | IDA Output window; Ghidra Console |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
+| Signatures: the libraries applied and what each named | ready | IDA Signatures window |
+| Exceptions: Windows __try blocks, with their filters and handlers | ready | IDA exception handling |
+| Panic locations: Rust source files and where their code is | ready |  |
+| Details: a function's Rust source line | ready |  |
+| Details: a function's calling convention | ready | IDA function prototype |
+| Hidden strings and APIs: stack strings and functions found by hash | ready |  |
+| Constants: what code computes, with its tables and their readers | ready | IDA FindCrypt |
+| Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
 | Enums | ready | IDA Enums |
 | Right-click menu in the bytes | ready |  |
+| Classes: every class from RTTI, its bases and its vtables' slots | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Exceptions: try blocks, landing pads, and what each catch catches | ready | IDA exception handling |
+| Calculator: names and numbers, read at every width, as floats, bytes and text | ready | IDA Calculator; x64dbg Calculator |
+| Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums | ready | Ghidra Checksum Generator |
+| Entropy graph along the file, over its sections | ready | Ghidra Entropy |
+| Compare: this file's functions beside another's, how alike | ready | BinDiff; Ghidra Version Tracking |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
 | Watch | phase 2 | x64dbg Watch |
 | Trace | phase 2 | x64dbg Trace |
 | Breakpoints table | phase 2 | x64dbg Breakpoints |
-| Script console | phase 5 | IDA Output window |
 
 ## Formats and structures
 
@@ -632,6 +662,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | XXH64 | ready |  |
 | Decompressors hostile input read safely | ready |  |
 | Zstandard and 7z hostile input read safely | ready |  |
+| Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | ready | IDA ELF loader |
 | Raw firmware with a chosen base | phase 2 |  |
 
 ## CPUs and instruction sets
@@ -736,23 +767,80 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File graph: links across files | ready |  |
 | File graph: two-level namespace bindings | ready |  |
 | Function diff between builds | ready | BinDiff; Ghidra Version Tracking |
+| Library signatures: a static library's functions named in a stripped program | ready | IDA FLIRT; Ghidra Function ID |
+| Signatures leave the bytes a linker fills open, so calls still match | ready | IDA FLIRT |
+| Signatures name nothing in unrelated programs | ready |  |
+| Applying signatures is one edit to undo | ready |  |
+| Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit | ready | IDA ClassInformer |
+| Microsoft RTTI names vftables, type descriptors and virtual functions | ready | IDA ClassInformer |
+| Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64 | ready | Ghidra RTTI analyzer |
+| Itanium vtables, primary and secondary, as llvm-cxxdump reads them | ready |  |
+| Construction vtables told apart from a class's own | ready |  |
+| A stripped library's typeinfo, vtables and virtual functions named from RTTI | ready | IDA ClassInformer |
+| Virtual functions found as functions, though nothing calls them | ready | IDA vtable analysis |
+| No classes made up where a file has no RTTI | ready |  |
+| Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64) | ready | IDA exception handling; Ghidra GCC exception analyzer |
+| Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets | ready | IDA exception handling |
+| Landing pads explored as part of their function, named for what they catch | ready |  |
+| Catch funclets found as functions and named for what they catch | ready |  |
+| Functions found from .eh_frame entries, with or without .eh_frame_hdr | ready |  |
+| No try blocks made up in C files | ready |  |
+| Windows __try / __except from x64 scope tables, with filter funclets and constant filters | ready | IDA SEH; Ghidra Windows x86 PE Exception Handling |
+| Windows __try / __finally: termination handlers found and named | ready |  |
+| __except blocks explored as part of their function | ready |  |
+| Scope records of one __try kept together; nested __try blocks | ready |  |
+| Language handlers known through import thunks (__C_specific_handler) | ready |  |
+| Exceptions in the workbench, __except and __finally included and filtered by | ready |  |
+| Rust v0 names demangled as LLVM does (646 of 646 real names) | ready | rustfilt |
+| Rust legacy names: escapes decoded, hash kept or dropped | ready | rustc-demangle |
+| Rust panic locations: file, line and column of code that can panic, stripped or not | ready | IDA Rust plugin |
+| Panic locations in Mach-O libraries and Windows objects | ready |  |
+| Panic locations stay quiet in C programs | ready |  |
+| Panic locations in the workbench, by file, filtered by file or function | ready |  |
+| Listing: the source line of Rust code without debug information | ready |  |
+| Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | ready | IDA demangler; c++filt |
+| Microsoft C++ names demangled as llvm-undname does (168 of 168) | ready | IDA demangler; undname |
+| Short names, as IDA gives them: no parameters, return type or hash | ready | IDA Options ▸ Demangled names |
+| Demanglers never panic or run away on hostile names | ready |  |
+| Names shown short, in full, or as the file spells them | ready | IDA Options ▸ Demangled names |
+| A mangled name still finds its function | ready | IDA Jump to name |
+| Calling conventions of 32-bit x86 from the code: cdecl, stdcall, fastcall, thiscall | ready | IDA calling conventions; Ghidra Decompiler Parameter ID |
+| Stack arguments counted from what a function pops | ready |  |
+| Register arguments: ECX and EDX read before they're written | ready |  |
+| A function's convention in the workbench | ready |  |
 | Stack frame analysis | ready | IDA stack view |
-| Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
-| MSVC RTTI and vtables | phase 4 | IDA ClassInformer |
-| Itanium RTTI and vtables | phase 4 |  |
-| C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |  |
+| Functions that never return found from what they call, through tail jumps too | ready | IDA no-return analysis |
+| Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64 | ready | IDA switch analysis |
+| Switch tables in MSVC code, 64- and 32-bit | ready | IDA switch analysis |
+| Switch tables on AArch64: offsets from an anchor | ready | Ghidra switch analysis |
+| Tail calls are calls, not jumps into another function | ready | IDA tail calls |
+| PLT stubs named after their imports, on x86-64 and AArch64 | ready | IDA thunks |
+| Import stubs that never return, as abort's and exit's | ready |  |
+| Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64 | ready | FLARE FLOSS |
+| Stack strings written a byte, a word or a whole register at a time | ready | FLARE FLOSS |
+| Stack strings in UTF-16 | ready | FLARE FLOSS |
+| Stack strings written through a register pointing into the stack | ready |  |
+| API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32) | ready | FLARE shellcode_hashes |
+| API hashes AArch64 builds in pieces | ready |  |
+| Stack strings and API hashes stay quiet in ordinary programs | ready |  |
+| Hidden strings and APIs in the workbench | ready |  |
+| Converter: bytes from hex (spaces, commas, 0x and \x allowed), text, C escapes or Base64 | ready | x64dbg Calculator; CyberChef |
+| Converter: bytes straight from the file at an address | ready | CyberChef |
+| Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps | ready | CyberChef |
+| Converter output as text, hex, UTF-16, Base64, a C array and Python bytes | ready | x64dbg Calculator |
+| Converter: mistakes in the input or a step are said, not guessed at | ready |  |
+| Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | ready | IDA FindCrypt; Ghidra FindCrypt |
+| AArch64 constants built 16 bits at a time (mov, movk) put back together | ready |  |
+| Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | ready | IDA FindCrypt |
+| Known constants stay quiet in ordinary code | ready |  |
+| Constants in the workbench, with the function each is in | ready |  |
+| Functions found from tables of pointers in data | ready | IDA Create functions from pointers |
+| Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
+| Compare with another build: functions paired by name, identical code, then likeness | ready | BinDiff |
+| Names taken from a compared build: a stripped file gets its symbols back | ready | BinDiff Import symbols; Ghidra Version Tracking |
 | Go function names from pclntab | phase 4 | GoReSym |
-| Rust panic locations and demangling | phase 4 |  |
 | Swift demangling | phase 4 |  |
-| C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler |
 | Delphi metadata | phase 4 | IDR |
-| Calling convention detection | phase 4 |  |
-| No-return functions from callees | phase 4 |  |
-| Switch tables of every compiler | phase 4 |  |
-| Tail calls | phase 4 |  |
-| Thunks and trampolines | phase 4 |  |
-| Constants and magic numbers | phase 4 |  |
-| Pointer tables in data | phase 4 |  |
 | Firmware base address discovery | phase 6 |  |
 
 ## Decompiler
@@ -767,6 +855,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Structures on the stack | ready | IDA stack variables |
 | Floating-point return values | ready |  |
 | Split and merge variables by hand | ready | IDA Split variable |
+| Prototypes from a PDB: parameter names and types in pseudo-C | ready | IDA PDB plugin |
+| Prototypes from DWARF: parameter names and types, members through them | ready | IDA DWARF plugin |
+| The analyst's prototype wins over the debug information's | ready |  |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -928,39 +1019,78 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
 | Feature | Status | Like |
 |---|---|---|
-| `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe |
-| Script console in the workspace | phase 5 | IDA Output window |
-| Python client | phase 5 |  |
+| `repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0 | ready | IDAPython; Ghidra scripting; r2pipe |
+| Edits a script makes are kept with the file | ready |  |
+| Script console in the workspace: JavaScript with a repx object | ready | IDA Script command; Ghidra Console |
+| Scripts run sandboxed, away from the workspace and its token | ready |  |
+| Script file: a .js file run from the File menu | ready | IDA Script file |
+| A script's edits can be undone, as the analyst's | ready |  |
+| Python client, with no dependencies | ready | IDAPython; r2pipe |
 
 ## Import and export
 
 | Feature | Status | Like |
 |---|---|---|
+| Signature files written and read back; damaged ones refused | ready | IDA sigmake |
+| `repx sigmake` from archives or objects, and --sig for every command | ready | IDA FLAIR sigmake |
+| `repx exceptions` shows __except filters and __finally handlers | ready |  |
+| `repx panics`: Rust source lines with the functions at each | ready |  |
+| `repx stackstrings` and `repx apihashes` | ready | FLOSS |
+| `repx xorsearch`: text hidden by a one-byte key | ready | XORSearch |
+| `repx constants`: what each constant belongs to, and where | ready |  |
 | JSON for every command | ready |  |
+| `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |
+| `repx classes`: classes from RTTI on the command line | ready |  |
+| `repx exceptions`: try blocks and catches on the command line | ready |  |
 | Call graphs as JSON, DOT and GraphML | ready |  |
 | File graphs exported well formed | ready |  |
 | Projects as folders | ready | Ghidra projects |
 | Damaged project files stay inside their folder | ready |  |
 | Names, comments and types between copies | ready |  |
-| Import PDB symbols | phase 5 | IDA Load PDB |
-| Import DWARF | phase 5 | IDA DWARF plugin |
-| Import IDA and Ghidra name exports | phase 5 |  |
-| HTML report | phase 5 |  |
-| SARIF findings | phase 5 |  |
+| PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols | ready | IDA Load PDB; Ghidra PDB analyzer |
+| PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs | ready |  |
+| PDB types laid out as MSVC does | ready |  |
+| PDB globals named and typed | ready |  |
+| A PDB checked against the program's GUID and age | ready | IDA PDB plugin |
+| Damaged PDBs read safely | ready |  |
+| `repx pdb`, and --pdb for every command | ready |  |
+| DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | ready | IDA DWARF plugin; Ghidra DWARF analyzer |
+| DWARF line tables, row for row as llvm-dwarfdump reads them | ready | llvm-dwarfdump |
+| DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers | ready |  |
+| DWARF types laid out as the compiler did | ready |  |
+| DWARF globals named, placed and typed | ready |  |
+| DWARF locals, static locals and inlined calls with their source line | ready | IDA DWARF plugin |
+| Damaged DWARF read safely | ready |  |
+| `repx dwarf`: units, functions with prototypes and source, types as C | ready | llvm-dwarfdump |
+| Import IDA scripts (IDC): names and comments, as one edit to undo | ready | IDA File ▸ Script file |
+| Import x64dbg databases: labels and comments at module offsets | ready | x64dbg File ▸ Import database |
+| Import radare2 scripts: flags and comments | ready | radare2 |
+| Import symbol maps: GNU ld's, and lists of addresses and names | ready | IDA Load file ▸ Map file |
+| Export an IDA script (IDC): functions, names and comments | ready | IDA Dump database to IDC |
+| Export a Ghidra script: functions, labels and comments | ready | Ghidra Script Manager |
+| Export an x64dbg database: labels, comments, bookmarks and functions | ready | x64dbg |
+| Export a radare2 script: flags, functions and comments | ready | radare2 |
+| Export functions as a table (CSV) | ready |  |
+| HTML report | ready | IDA Create HTML file |
+| SARIF findings, for code scanning | ready |  |
+| Import Ghidra name exports | phase 5 |  |
 
 ## Search and diff
 
 | Feature | Status | Like |
 |---|---|---|
+| Text hidden by a one-byte XOR, ADD or rotation, found and decoded | ready | XORSearch |
+| Hidden text in the workbench, with file offsets and addresses | ready | XORSearch |
 | Byte patterns with wildcards | ready | IDA binary search; x64dbg find pattern |
 | Text in ASCII and UTF-16, and numbers in data | ready | IDA text search |
 | Bytes, text, numbers and instruction text by request | ready |  |
-| Search all files of a project | phase 5 |  |
+| Search every file of a project: text, bytes or a number | ready | Ghidra Search all programs |
 
 ## Interface
 
 | Feature | Status | Like |
 |---|---|---|
+| The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane | ready |  |
 | Workspace in the browser, guarded by a token | ready |  |
 | Terminal workspace | ready |  |
 | Terminal: following and going back | ready |  |
@@ -994,6 +1124,20 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Synchronised views across panels | ready | IDA Synchronize with |
 | Font choice | ready |  |
 | Screen-reader labels for every tool | ready |  |
+| Settings: pages of cards under Look, Work and repX | ready | IDA Options; Ghidra Tool Options; x64dbg Preferences |
+| Search every setting by name | ready | Ghidra Tool Options filter |
+| Settings saved to a file and read back | ready |  |
+| Reset every setting, after a second click | ready |  |
+| Feature progress by area, in Settings | ready |  |
+| About: the version, the licence, the author and Ghidra's credit | ready | IDA Help ▸ About |
+| Icon set: Solid, filled shapes with the inner strokes cut out | ready |  |
+| Icon set: Duotone, a strong tinted shape under lighter strokes | ready |  |
+| Icon set: Tiles, each icon on a tile of its colour | ready |  |
+| Icon set: Pixel, redrawn on a 16-pixel grid | ready |  |
+| Icon set: Hairline, fine strokes and nothing filled | ready |  |
+| Icons follow the theme: Outline, Pixel or Duotone | ready |  |
+| The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
+| Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
 
 ## repX's own
 

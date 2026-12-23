@@ -14,7 +14,7 @@ The workspace docks, toolbars and keys work the way IDA, Ghidra and x64dbg do.
 [![CI](https://github.com/saintbelow/repX/actions/workflows/ci.yml/badge.svg)](https://github.com/saintbelow/repX/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7d9dff)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-3ddc97)](Cargo.toml)
-[![Features](https://img.shields.io/badge/features-820%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
+[![Features](https://img.shields.io/badge/features-1%2C001%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
 [![CPUs](https://img.shields.io/badge/CPUs-51-3ddc97)](#what-it-reads)
 [![Platforms](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)](#install)
 
@@ -216,6 +216,15 @@ flowchart LR
   hardware and memory watchpoints; library-load and exception breakpoints; tracing with
   coverage colouring; attach and detach; the memory map, five dumps, threads, handles,
   watch and locals; a command line.
+- **Reads what compilers leave behind**: C++, Microsoft and Rust names demangled
+  everywhere; classes, base classes and vtables from RTTI; `try`/`catch` and Windows
+  `__try`/`__except`/`__finally` blocks; DWARF and PDB debug information, with source
+  lines in the listing; Rust panic locations, which place even a stripped Rust program
+  in its source; 32-bit calling conventions; library signatures (`repx sigmake`) that
+  name a static library's functions in a stripped program.
+- **Shows what malware hides**: strings built on the stack a piece at a time, functions
+  found by a hash of their name (ror13, djb2, CRC-32…), text hidden by a one-byte key,
+  and the magic numbers of hashes and ciphers. A converter decodes bytes step by step.
 - **Flags what stands out.** `repx scan` reports network, process and file capabilities,
   packers, high entropy, embedded addresses and odd entry points, each with its evidence.
 - **Compares builds** with `repx diff`: functions are paired by name, by identical code,
@@ -225,7 +234,7 @@ flowchart LR
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
 
 [FEATURES.md](docs/FEATURES.md) lists every feature, each proven by a test, with what it
-matches in IDA, Ghidra and x64dbg: 820 ready now, toward 10,000.
+matches in IDA, Ghidra and x64dbg: 1,001 ready now, toward 10,000.
 
 <details>
 <summary><b>Debugger speed</b>: repX against LLDB on the same program</summary>
@@ -256,10 +265,14 @@ and x64dbg were not measured.
 | 48 SLEIGH CPU variants | LLVM's disassembly for 26, processor manuals for 22 | every length and mnemonic agrees |
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
 | Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
+| C++, Microsoft and Rust names | llvm-cxxfilt and llvm-undname, on symbols of real programs and LLVM's own libraries | 5,748 Itanium names agree (7 left as they are, none wrong); 168 of 168 Microsoft; 646 of 646 Rust |
+| Debug information | llvm-dwarfdump's line tables; a PDB against DWARF for the same source | every line row agrees; the same prototypes, globals and types from both |
+| Library signatures | an unstripped link of the same program | all ten library functions named where they are, nothing named in other programs |
+| Stack strings and API hashes | the source, built for x86-64, x86, AArch64 and as a Windows DLL; hashes from an independent Python | every string and hash found, nothing in ordinary programs |
 | Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
 | File structures | llvm-readelf, llvm-dwarfdump, Apple's dyld_info and codesign | relocations, unwind rows, fixups and code hashes agree |
 | Hostile files | every truncation and thousands of mutations of each format's fixture | no parser panics or hangs |
-| The graphical workspace | headless Chrome, driving every command through its menus and keys | 58 scenarios; no error in the page's console |
+| The graphical workspace | headless Chrome, driving every command through its menus and keys | 81 scenarios; no error in the page's console |
 | The desktop app | its window: AppKit and WebKit on macOS, Chrome in app mode on Linux | the workspace starts in it |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |

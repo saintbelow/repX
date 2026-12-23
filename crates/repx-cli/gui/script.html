@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- The script console's sandbox. The workspace loads this page in an iframe
+     with sandbox="allow-scripts": an origin of its own, so a script can't
+     touch the workspace, its token or its storage. It reaches repX only by
+     asking the workspace, which answers each message. Evaluating text as code
+     is allowed here, and only here: the workspace's own page forbids it. -->
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; base-uri 'none'; form-action 'none'">
+<title>repX script</title></head><body><script>
+"use strict";
+const waiting = new Map();
+let next = 0;
+const up = (m) => parent.postMessage(m, "*");
+// Each call to repX is a message to the workspace and its answer.
+const call = (what, ...args) => new Promise((resolve, reject) => {
+  const n = ++next;
+  waiting.set(n, { resolve, reject });
+  up({ kind: "call", n, what, args });
+});
+const repx = new Proxy({}, { get: (_, what) => (typeof what === "string" ? (...args) => call(what, ...args) : undefined) });
+const text = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 1));
+addEventListener("message", async (e) => {
+  if (e.source !== parent) return;
+  const m = e.data || {};
+  if (m.kind === "answer") {
+    const w = waiting.get(m.n);
+    waiting.delete(m.n);
+    if (w) m.error ? w.reject(new Error(m.error)) : w.resolve(m.value);
+    return;
+  }
+  if (m.kind !== "run") return;
+  const print = (...parts) => up({ kind: "print", id: m.id, line: parts.map(text).join(" ") });
+  try {
+    const AsyncFunction = (async () => {}).constructor;
+    const result = await new AsyncFunction("repx", "print", String(m.code))(repx, print);
+    up({ kind: "done", id: m.id, result: result === undefined ? undefined : text(result) });
+  } catch (err) {
+    up({ kind: "done", id: m.id, error: String(err && err.message || err) });
+  }
+});
+up({ kind: "ready" });
+</script></body></html>

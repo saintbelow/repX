@@ -50,6 +50,16 @@ pub struct Image {
     pub imports: HashMap<u64, String>,
     /// Function starts recorded by the format or its symbols.
     pub seeds: Vec<u64>,
+    /// Names and imports as the file spells them, where `names` and
+    /// `imports` show them demangled (see `demangle::show`).
+    pub mangled: BTreeMap<u64, String>,
+    pub mangled_imports: BTreeMap<u64, String>,
+    /// Each function's exception landing pads (C++ `catch` and cleanup
+    /// code), which only unwinding reaches: explored as part of it.
+    pub landing: BTreeMap<u64, Vec<u64>>,
+    /// In an object file: where the linker would write (address, bytes),
+    /// which a library signature leaves open.
+    pub relocated: Vec<(u64, u8)>,
 }
 
 /// Drop the C-symbol underscore Mach-O adds.
@@ -86,6 +96,10 @@ impl Image {
             names: BTreeMap::new(),
             imports: HashMap::new(),
             seeds: Vec::new(),
+            mangled: BTreeMap::new(),
+            mangled_imports: BTreeMap::new(),
+            landing: BTreeMap::new(),
+            relocated: Vec::new(),
             program,
         };
         let end = im.program.endianness;
@@ -107,12 +121,182 @@ impl Image {
             im.name();
         }
         im.regions.sort_by_key(|r| r.va);
+        if im.program.format == Format::Elf && !object {
+            im.apply_relative();
+        }
+        im.landing = crate::eh::landing_pads(&im);
+        // Unwind entries start functions, where .eh_frame_hdr didn't say.
+        if !object {
+            let starts = crate::eh::fde_starts(&im);
+            im.seeds.extend(starts);
+        }
         im.arm_mode();
         im.seeds
             .retain(|&a| im.regions.iter().any(|r| r.code && r.contains(a)));
         im.seeds.sort_unstable();
         im.seeds.dedup();
         Some(im)
+    }
+
+    /// Write the pointers a loader fills in a library or program that may
+    /// load anywhere: its relative relocations (RELA addends, REL's own
+    /// words, and RELR's packed lists), at load address 0, so vtables,
+    /// typeinfo and pointer tables read as they will in memory.
+    fn apply_relative(&mut self) {
+        let end = self.program.endianness;
+        let b = self.data.clone();
+        let is64 = b.get(4) == Some(&2);
+        let (word, shoff, shentsize, shnum) = if is64 {
+            (
+                8usize,
+                u64_at(&b, 0x28, end).unwrap_or(0) as usize,
+                u16_at(&b, 0x3a, end).unwrap_or(0) as usize,
+                u16_at(&b, 0x3c, end).unwrap_or(0) as usize,
+            )
+        } else {
+            (
+                4usize,
+                u32_at(&b, 0x20, end).unwrap_or(0) as usize,
+                u16_at(&b, 0x2e, end).unwrap_or(0) as usize,
+                u16_at(&b, 0x30, end).unwrap_or(0) as usize,
+            )
+        };
+        let machine = u16_at(&b, 0x12, end).unwrap_or(0);
+        // R_*_RELATIVE for each machine whose loaders use it.
+        let relative: u32 = match machine {
+            62 | 3 => 8,    // x86-64, i386
+            183 => 1027,    // AArch64
+            40 => 23,       // ARM
+            243 | 258 => 3, // RISC-V, LoongArch
+            21 => 22,       // PowerPC64
+            20 => 22,       // PowerPC
+            _ => return,
+        };
+        if shoff == 0 || shentsize == 0 || shnum > 4096 {
+            return;
+        }
+        let mut writes: Vec<(u64, u64)> = Vec::new();
+        let read_word = |data: &[u8], va: u64, im: &Image| -> Option<u64> {
+            let off = im.file_offset(va)?;
+            if word == 8 {
+                u64_at(data, off, end)
+            } else {
+                u32_at(data, off, end).map(u64::from)
+            }
+        };
+        for i in 0..shnum {
+            let h = shoff + i * shentsize;
+            let Some(ty) = u32_at(&b, h + 4, end) else {
+                break;
+            };
+            let (off, size) = if is64 {
+                (
+                    u64_at(&b, h + 24, end).unwrap_or(0) as usize,
+                    u64_at(&b, h + 32, end).unwrap_or(0) as usize,
+                )
+            } else {
+                (
+                    u32_at(&b, h + 16, end).unwrap_or(0) as usize,
+                    u32_at(&b, h + 20, end).unwrap_or(0) as usize,
+                )
+            };
+            let flags = if is64 {
+                u64_at(&b, h + 8, end).unwrap_or(0)
+            } else {
+                u32_at(&b, h + 8, end).unwrap_or(0) as u64
+            };
+            // Only what the loader reads: allocated relocation sections.
+            if flags & 2 == 0 || off.checked_add(size).map_or(true, |e| e > b.len()) {
+                continue;
+            }
+            match ty {
+                4 | 9 => {
+                    let rela = ty == 4;
+                    let entry = word * if rela { 3 } else { 2 };
+                    for k in 0..(size / entry).min(MAX_RELOCATIONS) {
+                        let o = off + k * entry;
+                        let (at, info, addend) = if is64 {
+                            (
+                                u64_at(&b, o, end).unwrap_or(0),
+                                u64_at(&b, o + 8, end).unwrap_or(0),
+                                if rela { u64_at(&b, o + 16, end) } else { None },
+                            )
+                        } else {
+                            (
+                                u32_at(&b, o, end).unwrap_or(0) as u64,
+                                u32_at(&b, o + 4, end).unwrap_or(0) as u64,
+                                if rela {
+                                    u32_at(&b, o + 8, end).map(|v| v as i32 as i64 as u64)
+                                } else {
+                                    None
+                                },
+                            )
+                        };
+                        let kind = if is64 {
+                            (info & 0xffff_ffff) as u32
+                        } else {
+                            (info & 0xff) as u32
+                        };
+                        if kind != relative {
+                            continue;
+                        }
+                        let value = match addend {
+                            Some(a) => a,
+                            None => match read_word(&b, at, self) {
+                                Some(v) => v,
+                                None => continue,
+                            },
+                        };
+                        writes.push((at, value));
+                    }
+                }
+                19 => {
+                    // SHT_RELR: an address, then bitmaps of the words after it.
+                    let mut next = 0u64;
+                    for k in 0..(size / word).min(MAX_RELOCATIONS) {
+                        let e = if word == 8 {
+                            u64_at(&b, off + k * 8, end).unwrap_or(0)
+                        } else {
+                            u32_at(&b, off + k * 4, end).unwrap_or(0) as u64
+                        };
+                        if e & 1 == 0 {
+                            if let Some(v) = read_word(&b, e, self) {
+                                writes.push((e, v));
+                            }
+                            next = e.wrapping_add(word as u64);
+                        } else {
+                            let mut bits = e >> 1;
+                            let mut at = next;
+                            while bits != 0 {
+                                if bits & 1 == 1 {
+                                    if let Some(v) = read_word(&b, at, self) {
+                                        writes.push((at, v));
+                                    }
+                                }
+                                bits >>= 1;
+                                at = at.wrapping_add(word as u64);
+                            }
+                            next = next.wrapping_add((word as u64) * (word as u64 * 8 - 1));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for (at, value) in writes {
+            let Some(off) = self.file_offset(at) else {
+                continue;
+            };
+            let bytes: Vec<u8> = match (word, end) {
+                (8, Endianness::Little) => value.to_le_bytes().to_vec(),
+                (8, _) => value.to_be_bytes().to_vec(),
+                (_, Endianness::Little) => (value as u32).to_le_bytes().to_vec(),
+                (_, _) => (value as u32).to_be_bytes().to_vec(),
+            };
+            if let Some(dst) = self.data.get_mut(off..off + word) {
+                dst.copy_from_slice(&bytes);
+            }
+        }
     }
 
     /// Map headerless code (shellcode, firmware, a memory dump) at `base`.
@@ -142,6 +326,10 @@ impl Image {
             names: BTreeMap::from([(base, "start".into())]),
             imports: HashMap::new(),
             seeds: vec![base],
+            mangled: BTreeMap::new(),
+            mangled_imports: BTreeMap::new(),
+            landing: BTreeMap::new(),
+            relocated: Vec::new(),
             program,
         }
     }
@@ -577,6 +765,8 @@ impl Image {
             }
         }
         patches.iter().for_each(|p| p.apply(&mut self.data));
+        self.relocated
+            .extend(patches.iter().map(|p| (p.place, p.width())));
         for (n, va, f) in named {
             self.name_object_symbol(&n, va, f);
         }
@@ -640,6 +830,8 @@ impl Image {
             });
         }
         patches.iter().for_each(|p| p.apply(&mut self.data));
+        self.relocated
+            .extend(patches.iter().map(|p| (p.place, p.width())));
         if !is64 {
             self.program
                 .notes
@@ -766,6 +958,8 @@ impl Image {
             }
         }
         patches.iter().for_each(|p| p.apply(&mut self.data));
+        self.relocated
+            .extend(patches.iter().map(|p| (p.place, p.width())));
         // Symbols were parsed without their section, so look them up again.
         let places = symtab
             .map(|t| object_symbols(&b, &p, t, &at, is64))
@@ -886,6 +1080,14 @@ fn elf_fix(arch: Arch, ty: u32) -> Option<Fix> {
 }
 
 impl Patch {
+    /// How many bytes the relocation writes.
+    fn width(&self) -> u8 {
+        match self.fix {
+            Fix::Abs64 => 8,
+            _ => 4,
+        }
+    }
+
     fn apply(&self, d: &mut [u8]) {
         let s = self.value.wrapping_add(self.addend as u64);
         let pc = s.wrapping_sub(self.place);

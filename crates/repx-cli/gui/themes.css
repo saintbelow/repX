@@ -98,6 +98,14 @@ kbd { font: 10.5px/1.5 var(--mono); color: var(--dim); border: 1px solid var(--l
 /* ---- Icons ---- */
 .ic { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: var(--stroke); stroke-linecap: var(--cap); stroke-linejoin: var(--join); vertical-align: -.28em; overflow: visible; }
 .ic .t { fill: var(--tone, var(--accent)); fill-opacity: var(--tint); stroke: none; } .primary .ic, [aria-pressed="true"] > .ic { --tone: currentColor; }
+/* Icon sets (Preferences ▸ Appearance ▸ Icons). Outline is the plain rule above. */
+.ic mask * { stroke-linecap: var(--cap); stroke-linejoin: var(--join); }
+.ic .knock { fill: none; stroke: black; stroke-width: calc(var(--stroke) * 1.15); } .ic .edge { fill: none; stroke: white; stroke-width: var(--stroke); }
+.ic .solid { fill: currentColor; stroke: none; } .ic .heavy { stroke-width: calc(var(--stroke) * 1.3); }
+.ic.set-duotone { stroke-width: calc(var(--stroke) * .85); } .ic.set-duotone .t { fill-opacity: calc(var(--tint) + .42); }
+.ic.set-hairline { stroke-width: calc(var(--stroke) * .58); } .ic.set-hairline .t { display: none; }
+.ic .tile { fill: var(--tone, var(--accent)); fill-opacity: calc(var(--tint) + .14); stroke: none; } .ic .tiled { stroke-width: calc(var(--stroke) * 1.3); } .ic .tiled .t { fill-opacity: calc(var(--tint) + .3); }
+.ic.set-pixel { stroke: none; shape-rendering: crispEdges; } .ic.set-pixel .on { fill: currentColor; } .ic.set-pixel .t { fill: var(--tone, var(--accent)); fill-opacity: calc(var(--tint) + .12); }
 /* Each icon moves the way it points. */
 .ic { transition: transform .5s var(--spring); } :is(button, a, label, summary):hover > .ic { transform: scale(1.12); }
 :is(button, a):hover > .ic:is([data-ic="go"], [data-ic="right"], [data-ic="run"], [data-ic="over"], [data-ic="import"]) { transform: translateX(2px) scale(1.06); } :is(button, a):hover > .ic:is([data-ic="back"], [data-ic="rewind"], [data-ic="left"], [data-ic="undo"], [data-ic="xref"]) { transform: translateX(-2px) scale(1.06); }

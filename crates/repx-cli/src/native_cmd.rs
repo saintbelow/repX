@@ -109,6 +109,32 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
     }
     let hash = repx_core::triage(bytes).content_hash;
     let mut a = design::spin_while("analyzing", || Analysis::run(image));
+    if let Some(n) = &args.names {
+        let style = repx_core::demangle::Style::parse(n)
+            .ok_or_else(|| fail(format!("--names takes short, full or off, not {n:?}")))?;
+        repx_core::demangle::show(&mut a, style);
+    }
+    if let Some(path) = &args.pdb {
+        let pdb = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
+        if !repx_core::pdb::matches(bytes, &pdb) {
+            eprintln!(
+                "{} {path} isn't the PDB this program was built with; reading it anyway",
+                design::paint_err("warn", "note:")
+            );
+        }
+        let d = repx_core::pdb::read(&pdb, &a.image).map_err(|e| fail(format!("{path}: {e}")))?;
+        a.use_debug(d);
+    }
+    for path in &args.sig {
+        let t = std::fs::read_to_string(path).map_err(|e| fail(format!("{path}: {e}")))?;
+        let lib = repx_core::sigs::from_text(&t).map_err(|e| fail(format!("{path}: {e}")))?;
+        for (at, name) in repx_core::sigs::apply(&a, &[lib]) {
+            if let Some(f) = a.functions.get_mut(&at) {
+                (f.name, f.named) = (name.clone(), true);
+            }
+            a.image.names.insert(at, name);
+        }
+    }
     repx_assist::project::Project::open(hash).apply(&mut a);
     if let Some(path) = &args.types {
         let text = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
@@ -560,6 +586,540 @@ pub fn run_diff(args: &Args) -> ExitCode {
     }
     for m in added.iter().take(limit) {
         println!("  {} {}", design::paint("ok", "+"), name(b, m.new));
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx demangle [NAME...]`: each name in its language. With no names,
+/// every line of standard input, mangled words in it read in place.
+pub fn run_demangle(args: &Args) -> ExitCode {
+    let style = match args.names.as_deref().map(repx_core::demangle::Style::parse) {
+        None => repx_core::demangle::Style::Full,
+        Some(Some(s)) => s,
+        Some(None) => {
+            eprintln!("--names takes short, full or off");
+            return ExitCode::from(2);
+        }
+    };
+    let read = |w: &str| -> String {
+        let got = match style {
+            repx_core::demangle::Style::Full => repx_core::demangle::demangle(w),
+            repx_core::demangle::Style::Short => repx_core::demangle::short(w),
+            repx_core::demangle::Style::Off => None,
+        };
+        got.unwrap_or_else(|| w.to_string())
+    };
+    let names: Vec<&str> = args.positional.iter().skip(1).map(String::as_str).collect();
+    if !names.is_empty() {
+        for n in names {
+            println!("{}", read(n));
+        }
+        return ExitCode::SUCCESS;
+    }
+    // A filter: words made of name characters are read where they stand.
+    use std::io::BufRead;
+    let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '$' | '.' | '?' | '@');
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let mut out = String::new();
+        let mut cur = String::new();
+        for c in line.chars() {
+            if word(c) {
+                cur.push(c);
+            } else {
+                out.push_str(&read(&cur));
+                cur.clear();
+                out.push(c);
+            }
+        }
+        out.push_str(&read(&cur));
+        println!("{out}");
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx classes FILE [filter]`: classes from RTTI, as a tree.
+pub fn run_classes(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let q = args.at(2).map(str::to_lowercase);
+    let shown: Vec<&repx_core::rtti::Class> = a
+        .classes
+        .iter()
+        .filter(|c| {
+            q.as_ref()
+                .map_or(true, |q| c.name.to_lowercase().contains(q))
+        })
+        .collect();
+    if args.json {
+        let rows: Vec<Json> = shown
+            .iter()
+            .map(|c| {
+                Json::Object(vec![
+                    ("name".into(), Json::str(c.name.clone())),
+                    ("kind".into(), Json::str(c.kind)),
+                    ("typeinfo".into(), Json::str(format!("0x{:x}", c.typeinfo))),
+                    (
+                        "bases".into(),
+                        Json::Array(
+                            c.bases
+                                .iter()
+                                .map(|b| {
+                                    Json::str(format!(
+                                        "{}{}@{}",
+                                        if b.virtual_ { "virtual " } else { "" },
+                                        b.name,
+                                        b.offset
+                                    ))
+                                })
+                                .collect(),
+                        ),
+                    ),
+                    (
+                        "vtables".into(),
+                        Json::Array(
+                            c.vtables
+                                .iter()
+                                .map(|v| {
+                                    Json::str(format!(
+                                        "0x{:x}+{}:{}",
+                                        v.addr,
+                                        v.offset,
+                                        v.functions.len()
+                                    ))
+                                })
+                                .collect(),
+                        ),
+                    ),
+                ])
+            })
+            .collect();
+        println!("{}", Json::Array(rows));
+        return ExitCode::SUCCESS;
+    }
+    if shown.is_empty() {
+        println!("no C++ classes: the file has no RTTI (built without it, or not C++)");
+        return ExitCode::SUCCESS;
+    }
+    for c in shown {
+        let bases: Vec<String> = c
+            .bases
+            .iter()
+            .map(|b| {
+                format!(
+                    "{}{}{} at {}",
+                    if b.public { "" } else { "private " },
+                    if b.virtual_ { "virtual " } else { "" },
+                    b.name,
+                    b.offset
+                )
+            })
+            .collect();
+        println!(
+            "{}{}",
+            design::paint_err("info", &c.name),
+            if bases.is_empty() {
+                String::new()
+            } else {
+                format!(" : {}", bases.join(", "))
+            }
+        );
+        for v in &c.vtables {
+            let what = match &v.within {
+                Some(w) => format!("construction vtable in {w}"),
+                None if v.offset == 0 => "vtable".into(),
+                None => format!("vtable at {}", v.offset),
+            };
+            println!(
+                "  {what} 0x{:x}, {} slot{}",
+                v.addr,
+                v.functions.len(),
+                if v.functions.len() == 1 { "" } else { "s" }
+            );
+            for (k, &f) in v.functions.iter().enumerate() {
+                let n = if f == 0 {
+                    "pure virtual".to_string()
+                } else {
+                    a.name_of(f)
+                        .map_or_else(|| format!("0x{f:x}"), str::to_string)
+                };
+                println!("    [{k}] 0x{f:x} {n}");
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx exceptions FILE`: C++ try blocks and their catches.
+pub fn run_exceptions(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    if a.tries.is_empty() {
+        println!("no exception data: nothing in the file is inside a try");
+        return ExitCode::SUCCESS;
+    }
+    for t in &a.tries {
+        let name = a
+            .name_of(t.function)
+            .map_or_else(|| format!("0x{:x}", t.function), str::to_string);
+        let ranges: Vec<String> = t
+            .ranges
+            .iter()
+            .map(|(s, e)| format!("0x{s:x}-0x{e:x}"))
+            .collect();
+        println!(
+            "{} try {}",
+            design::paint_err("info", &name),
+            ranges.join(", ")
+        );
+        if t.landing != 0 {
+            println!("  landing pad 0x{:x}", t.landing);
+        }
+        if t.cleanup {
+            println!("  cleanup only");
+        }
+        for c in &t.catches {
+            let ty = c.ty.clone().unwrap_or_else(|| "...".into());
+            if c.handler != 0 {
+                println!("  catch ({ty}) at 0x{:x}", c.handler);
+            } else {
+                println!("  catch ({ty})");
+            }
+        }
+        match &t.seh {
+            Some(repx_core::eh::Seh::Except {
+                filter,
+                constant,
+                block,
+            }) => {
+                let f = match constant {
+                    Some(1) => "1: always handled".to_string(),
+                    Some(0) => "0: passed on".to_string(),
+                    Some(n) => format!("{n}: retried"),
+                    None => a
+                        .name_of(*filter)
+                        .map_or_else(|| format!("0x{filter:x}"), str::to_string),
+                };
+                println!("  __except ({f}) at 0x{block:x}");
+            }
+            Some(repx_core::eh::Seh::Finally { handler }) => {
+                let h = a
+                    .name_of(*handler)
+                    .map_or_else(|| format!("0x{handler:x}"), str::to_string);
+                println!("  __finally {h}");
+            }
+            None => {}
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx pdb PROGRAM PDB [--c]`: what a Windows program's PDB says.
+pub fn run_pdb(bytes: &[u8], args: &Args) -> ExitCode {
+    let Some(path) = args.at(2) else {
+        eprintln!("usage: repx pdb <program> <pdb> [--c]");
+        return ExitCode::from(2);
+    };
+    let pdb = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let Some(im) = repx_core::image::Image::load(bytes) else {
+        eprintln!("that program can't be read");
+        return ExitCode::from(2);
+    };
+    match repx_core::pdb::wanted(bytes) {
+        Some((_, age, want)) if repx_core::pdb::matches(bytes, &pdb) => {
+            println!("{path} is the PDB the program names ({want}, age {age})")
+        }
+        Some((_, _, want)) => println!(
+            "{} the program names {want}, and {path} has another GUID",
+            design::paint_err("warn", "note:")
+        ),
+        None => println!(
+            "{} the program names no PDB",
+            design::paint_err("warn", "note:")
+        ),
+    }
+    match repx_core::pdb::read(&pdb, &im) {
+        Ok(d) => show_debug(&d, args),
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// `repx dwarf FILE [--c]`: what the file's DWARF says.
+pub fn run_dwarf(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let Some(d) = &a.debug else {
+        println!("no DWARF debug information: the file was built without -g, or it was stripped");
+        return ExitCode::SUCCESS;
+    };
+    show_debug(d, args)
+}
+
+/// Debug information, as `repx dwarf` and `repx pdb` print it.
+fn show_debug(d: &repx_core::dwarf::Debug, args: &Args) -> ExitCode {
+    if args.c {
+        print!("{}", d.declarations());
+        for g in &d.globals {
+            println!("{};", d.c_type(g.ty, &g.name));
+        }
+        for f in &d.functions {
+            println!("{};", d.prototype(f));
+        }
+        return ExitCode::SUCCESS;
+    }
+    for u in &d.units {
+        println!(
+            "{} DWARF {}, 0x{:x}-0x{:x}, {}",
+            design::paint_err("info", &u.name),
+            u.version,
+            u.low,
+            u.high,
+            u.producer
+        );
+    }
+    println!();
+    for f in &d.functions {
+        println!(
+            "0x{:x}  {}  {}:{}",
+            f.addr,
+            d.prototype(f),
+            f.file.trim_start_matches("./"),
+            f.line
+        );
+        for i in &f.inlined {
+            println!(
+                "          inlined {} from {}:{}",
+                i.name,
+                i.file.trim_start_matches("./"),
+                i.line
+            );
+        }
+    }
+    if !d.globals.is_empty() {
+        println!();
+        for g in &d.globals {
+            println!("0x{:x}  {}", g.addr.unwrap_or(0), d.c_type(g.ty, &g.name));
+        }
+    }
+    println!(
+        "\n{} functions, {} globals, {} types, {} line rows in {} files",
+        d.functions.len(),
+        d.globals.len(),
+        d.types.len(),
+        d.lines.len(),
+        d.files.len()
+    );
+    ExitCode::SUCCESS
+}
+
+/// `repx sigmake LIB.a|FILE.o... [--name N]`: a signature file on stdout.
+pub fn run_sigmake(args: &Args) -> ExitCode {
+    let paths: Vec<&str> = args.positional.iter().skip(1).map(String::as_str).collect();
+    if paths.is_empty() {
+        eprintln!("usage: repx sigmake <lib.a|file.o>... [--name NAME] > lib.sig");
+        return ExitCode::from(2);
+    }
+    let mut objects = Vec::new();
+    for p in &paths {
+        let b = match std::fs::read(p) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("{p}: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        match repx_core::container::members(&b) {
+            Ok(ms) => {
+                for m in &ms {
+                    if let Ok(x) = repx_core::container::extract(&b, m) {
+                        objects.push((m.name.clone(), x));
+                    }
+                }
+            }
+            Err(_) => objects.push((p.to_string(), b)),
+        }
+    }
+    let name = args.name.clone().unwrap_or_else(|| {
+        let stem = paths[0].rsplit(['/', '\\']).next().unwrap_or("library");
+        stem.split('.').next().unwrap_or(stem).to_string()
+    });
+    let lib = repx_core::sigs::make(&name, &objects);
+    if lib.sigs.is_empty() {
+        eprintln!(
+            "no functions to sign: give object files or an archive of them, with their symbols"
+        );
+        return ExitCode::from(1);
+    }
+    print!("{}", repx_core::sigs::to_text(&lib));
+    eprintln!(
+        "{} signatures from {} object files",
+        lib.sigs.len(),
+        objects.len()
+    );
+    ExitCode::SUCCESS
+}
+
+/// `repx constants FILE`: the magic numbers of hashes, checksums, ciphers and
+/// random number generators that code uses, and their tables in data.
+pub fn run_constants(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let (uses, tables) = (repx_core::consts::find(&a), repx_core::consts::tables(&a));
+    if uses.is_empty() && tables.is_empty() {
+        println!("no known constants");
+        return ExitCode::SUCCESS;
+    }
+    for (at, v, what) in uses {
+        let f = a
+            .function_at(at)
+            .map_or_else(String::new, |f| format!("  in {}", f.name));
+        println!("0x{at:x}  0x{v:x}  {}{f}", design::paint_err("info", what));
+    }
+    for (at, what) in tables {
+        let readers: Vec<String> = a
+            .xrefs_to(at)
+            .iter()
+            .filter_map(|x| a.function_at(x.from).map(|f| f.name.clone()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let by = if readers.is_empty() {
+            String::new()
+        } else {
+            format!("  read by {}", readers.join(", "))
+        };
+        println!("0x{at:x}  {}{by}", design::paint_err("info", what));
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx panics FILE`: Rust panic locations, by source file, with the
+/// functions whose code uses each.
+pub fn run_panics(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    if a.panics.is_empty() {
+        println!("no Rust panic locations");
+        return ExitCode::SUCCESS;
+    }
+    let uses = repx_core::panics::uses(&a, &a.panics);
+    let mut locs: Vec<&repx_core::panics::Location> = a.panics.iter().collect();
+    locs.sort_by(|x, y| (&x.file, x.line, x.col).cmp(&(&y.file, y.line, y.col)));
+    for l in locs {
+        let mut by: Vec<String> = uses
+            .iter()
+            .filter(|u| u.2.addr == l.addr)
+            .map(|u| {
+                a.name_of(u.1)
+                    .map_or_else(|| format!("0x{:x}", u.1), str::to_string)
+            })
+            .collect();
+        by.dedup();
+        let by = if by.is_empty() {
+            String::new()
+        } else {
+            format!("  {}", by.join(", "))
+        };
+        println!(
+            "{}{by}",
+            design::paint_err("info", &format!("{}:{}:{}", l.file, l.line, l.col))
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx stackstrings FILE`: strings code builds in its stack a piece at a
+/// time, which `repx strings` can't see.
+pub fn run_stackstrings(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let found = repx_core::obfus::stack_strings(&a);
+    if found.is_empty() {
+        println!("no stack strings");
+    }
+    for s in found {
+        let f = a
+            .name_of(s.function)
+            .map_or_else(|| format!("0x{:x}", s.function), str::to_string);
+        let wide = if s.wide { "  (UTF-16)" } else { "" };
+        println!(
+            "0x{:x}  {}  in {f}{wide}",
+            s.addr,
+            design::paint_err("info", &format!("{:?}", s.text))
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx apihashes FILE`: constants that are a hash of a Windows function's
+/// name, as code that finds functions without importing them uses.
+pub fn run_apihashes(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let found = repx_core::obfus::api_hashes(&a);
+    if found.is_empty() {
+        println!("no API hashes");
+    }
+    for h in found {
+        let f = a
+            .function_at(h.addr)
+            .map_or_else(String::new, |f| format!("  in {}", f.name));
+        println!(
+            "0x{:x}  0x{:08x}  {} ({}){f}",
+            h.addr,
+            h.value,
+            design::paint_err("info", h.api),
+            h.algorithm
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx xorsearch FILE TEXT`: TEXT hidden anywhere in the file by a
+/// one-byte XOR, ADD or rotation, as Didier Stevens' XORSearch finds it.
+pub fn run_xorsearch(bytes: &[u8], args: &Args) -> ExitCode {
+    let Some(needle) = args.at(2) else {
+        eprintln!("usage: repx xorsearch <file> <text>");
+        return ExitCode::from(2);
+    };
+    if needle.len() < 3 {
+        eprintln!("give at least 3 characters to look for");
+        return ExitCode::from(2);
+    }
+    let hits = repx_core::obfus::xor_search(bytes, needle.as_bytes(), 200);
+    if hits.is_empty() {
+        println!("not found under any one-byte XOR, ADD or rotation");
+    }
+    for h in hits {
+        println!(
+            "0x{:x}  {}  {:?}",
+            h.offset,
+            design::paint_err("info", &h.encoding.name()),
+            h.text
+        );
     }
     ExitCode::SUCCESS
 }

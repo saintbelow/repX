@@ -113,6 +113,14 @@ pub struct Analysis {
     pub xrefs: HashMap<u64, Vec<Xref>>,
     /// Types the analyst declared and applied.
     pub types: crate::types::Typing,
+    /// C++ classes the file's RTTI describes.
+    pub classes: Vec<crate::rtti::Class>,
+    /// C++ `try` blocks, from the file's exception data.
+    pub tries: Vec<crate::eh::Try>,
+    /// Rust panic locations: the source file and line of code that can panic.
+    pub panics: Vec<crate::panics::Location>,
+    /// The file's DWARF: functions, types, globals and source lines.
+    pub debug: Option<crate::dwarf::Debug>,
 }
 
 /// Library functions that never return.
@@ -225,9 +233,10 @@ impl Analysis {
                 let redo: Vec<u64> = functions
                     .values()
                     .filter(|f| {
-                        f.refs
-                            .iter()
-                            .any(|r| r.kind == RefKind::Call && hit.contains(&r.to))
+                        f.refs.iter().any(|r| {
+                            matches!(r.kind, RefKind::Call | RefKind::TailCall)
+                                && hit.contains(&r.to)
+                        })
                     })
                     .map(|f| f.addr)
                     .collect();
@@ -254,12 +263,42 @@ impl Analysis {
             }
         }
         let target = crate::types::Target::of(image.arch(), image.program.format);
-        Analysis {
+        let mut a = Analysis {
             image,
             functions,
             xrefs,
             types: crate::types::Typing::new(target),
+            classes: Vec::new(),
+            tries: Vec::new(),
+            panics: Vec::new(),
+            debug: None,
+        };
+        // Functions only tables of pointers in data reach: callbacks, handlers.
+        let tabled = a.pointer_tables();
+        a.add_functions(&tabled);
+        // Debug information: its functions are functions, named as written.
+        if let Some(d) = crate::dwarf::read(&a.image) {
+            a.use_debug(d);
         }
+        // C++ and Rust names read as their language writes them.
+        crate::demangle::show(&mut a, crate::demangle::Style::Short);
+        // Classes from RTTI, which names vtables and virtual functions.
+        let classes = crate::rtti::find(&a);
+        crate::rtti::name(&mut a, &classes);
+        a.classes = classes;
+        // Exception data, with catches named from the classes.
+        let tries = crate::eh::find(&a);
+        let mut handlers: Vec<u64> = tries
+            .iter()
+            .flat_map(|t| t.catches.iter().map(|c| c.handler))
+            .filter(|&h| h != 0)
+            .collect();
+        handlers.extend(crate::eh::funclets(&tries));
+        a.add_functions(&handlers);
+        crate::eh::name(&mut a, &tries);
+        a.tries = tries;
+        a.panics = crate::panics::locations(&a.image);
+        a
     }
 
     /// Explore one function again, as Ghidra's Analyze Function does, with
@@ -296,6 +335,131 @@ impl Analysis {
         changed
     }
 
+    /// Make functions at `starts` that aren't functions yet, as tables of
+    /// code pointers (vtables, callbacks) show them, and the code they call.
+    pub fn add_functions(&mut self, starts: &[u64]) -> usize {
+        let mut known: BTreeSet<u64> = self.functions.keys().copied().collect();
+        let noreturn: HashSet<u64> = self
+            .functions
+            .values()
+            .filter(|f| f.noreturn)
+            .map(|f| f.addr)
+            .collect();
+        let returns = BTreeSet::new();
+        let mut todo: Vec<u64> = starts
+            .iter()
+            .copied()
+            .filter(|a| !known.contains(a) && self.image.is_code(*a))
+            .collect();
+        let mut added = 0;
+        while let Some(addr) = todo.pop() {
+            if !known.insert(addr) || added > 100_000 {
+                continue;
+            }
+            let ends = Ends {
+                found: &noreturn,
+                returns: &returns,
+            };
+            let f = explore(&self.image, addr, &known, ends).function;
+            for r in &f.refs {
+                if r.kind == RefKind::Call && self.image.is_code(r.to) && !known.contains(&r.to) {
+                    todo.push(r.to);
+                }
+            }
+            self.functions.insert(addr, f);
+            added += 1;
+        }
+        if added > 0 {
+            let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
+            for f in self.functions.values() {
+                for r in &f.refs {
+                    xrefs.entry(r.to).or_default().push(*r);
+                }
+            }
+            self.xrefs = xrefs;
+        }
+        added
+    }
+
+    /// Take debug information (DWARF, or a PDB read later): its functions
+    /// become functions, and they and its globals get its names where the
+    /// file gave none. Its types and prototypes reach the decompiler through
+    /// the project's types (see `Project::apply_types` in repx-assist).
+    pub fn use_debug(&mut self, d: crate::dwarf::Debug) {
+        let starts: Vec<u64> = d.functions.iter().map(|f| f.addr).collect();
+        self.add_functions(&starts);
+        for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
+            let name = f.linkage.clone().unwrap_or_else(|| f.name.clone());
+            // A mangled linkage name reads as its language writes it.
+            let shown = crate::demangle::short(&name).unwrap_or_else(|| name.clone());
+            if shown != name {
+                self.image.mangled.entry(f.addr).or_insert(name.clone());
+            }
+            self.image.names.entry(f.addr).or_insert(shown.clone());
+            if let Some(x) = self.functions.get_mut(&f.addr).filter(|x| !x.named) {
+                (x.name, x.named) = (shown, true);
+            }
+        }
+        for g in d.globals.iter().filter(|g| !g.name.is_empty()) {
+            if let Some(at) = g.addr {
+                self.image.names.entry(at).or_insert(g.name.clone());
+            }
+        }
+        self.debug = Some(d);
+    }
+
+    /// Code addresses held in tables in data: runs of at least two aligned
+    /// pointers into code that each start something decodable and aren't
+    /// inside a known function. Tables of callbacks and handlers, which
+    /// nothing in the code calls by address.
+    pub fn pointer_tables(&self) -> Vec<u64> {
+        let im = &self.image;
+        let w = im.ptr_size() as u64;
+        // Lazy-binding GOT entries point into the PLT until they're bound:
+        // neither is a table of functions.
+        let stubs = |t: u64| {
+            im.region(t)
+                .is_some_and(|r| r.name.contains("plt") || r.name.starts_with("__stub"))
+        };
+        let fresh = |t: u64| -> bool {
+            im.is_code(t)
+                && !stubs(t)
+                && !self.functions.contains_key(&t)
+                && self.function_at(t).is_none()
+                && (im.arch() != crate::Arch::AArch64 || t % 4 == 0)
+                && disasm::decode(im.arch(), im.bytes(t), t).is_some()
+        };
+        let code = |t: u64| im.is_code(t) && (self.functions.contains_key(&t) || fresh(t));
+        let mut out = Vec::new();
+        for r in im.regions.iter().filter(|r| {
+            !r.code && r.len > 0 && !r.name.contains("got") && !r.name.contains("symbol_ptr")
+        }) {
+            let (lo, hi) = (r.va.next_multiple_of(w), r.va + r.len as u64);
+            let mut at = lo;
+            while at + w <= hi {
+                // A run of code pointers.
+                let mut run = Vec::new();
+                let mut k = at;
+                while k + w <= hi {
+                    match im.ptr(k) {
+                        Some(t) if code(t) => run.push(t),
+                        _ => break,
+                    }
+                    k += w;
+                }
+                if run.len() >= 2 {
+                    out.extend(run.into_iter().filter(|&t| fresh(t)));
+                    at = k;
+                } else {
+                    at += w;
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
     /// The function whose blocks include `va`.
     pub fn function_at(&self, va: u64) -> Option<&Function> {
         // Blocks may be out of line, so check a few preceding functions.
@@ -311,6 +475,12 @@ impl Analysis {
     pub fn find(&self, q: &str) -> Option<&Function> {
         if let Some(f) = self.functions.values().find(|f| f.name == q) {
             return Some(f);
+        }
+        // As the file spells it: a mangled name.
+        if let Some((&a, _)) = self.image.mangled.iter().find(|(_, m)| *m == q) {
+            if let Some(f) = self.functions.get(&a) {
+                return Some(f);
+            }
         }
         let hex = q
             .strip_prefix("0x")
@@ -670,6 +840,12 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
     let mut seen: BTreeMap<u64, Step> = BTreeMap::new();
     let mut leaders = BTreeSet::from([addr]);
     let mut work = VecDeque::from([(addr, Consts::default())]);
+    // Exception landing pads: only unwinding reaches them.
+    for &p in image.landing.get(&addr).into_iter().flatten() {
+        if leaders.insert(p) {
+            work.push_back((p, Consts::default()));
+        }
+    }
     let mut returns = false;
     // `jmp` to a known function is a tail call, unless it's a loop to itself.
     let external = |t: u64| t != addr && (known.contains(&t) || image.imports.contains_key(&t));
@@ -759,7 +935,13 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
                     None => {
                         let slot = match data {
                             Some((a, RefKind::Read)) => Some(a),
-                            _ => recent.last().and_then(|p| loaded_slot(p, &f.refs)),
+                            // The load may be a few instructions back, as in
+                            // AArch64's PLT: ldr x17, [x16, …]; add x16 …; br x17.
+                            _ => recent
+                                .iter()
+                                .rev()
+                                .take(3)
+                                .find_map(|p| loaded_slot(p, &f.refs)),
                         }
                         .filter(|a| image.imports.contains_key(a));
                         if let Some(a) = slot {
@@ -769,7 +951,8 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
                                 to: a,
                                 kind: RefKind::TailCall,
                             });
-                            returns = true;
+                            // A stub for abort or exit never returns either.
+                            returns |= !noreturn.never(image, a);
                         } else {
                             let targets = jump_table(image, &i, &recent, &consts);
                             if targets.is_empty() {

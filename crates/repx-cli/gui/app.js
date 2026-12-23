@@ -6,7 +6,7 @@ import { Band } from "./map.js";
 import { Debugger, shade } from "./debug.js";
 import { debugWindows } from "./debugwin.js";
 import { fluid } from "./fluid.js";
-import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
+import { ICON_SETS, currentIcons, enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, setIcons, stagger, tips, toast } from "./liquid.js";
 import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
 import { setEffects, setMotion, setTheme, startThemes } from "./theme.js";
@@ -18,6 +18,8 @@ import { Prefs } from "./prefs.js";
 import { ProjectHome } from "./project.js";
 import { Views } from "./views.js";
 import { Structure } from "./structure.js"; // formats
+import { Analyzers } from "./analyzers.js"; // phase 4
+import { Tools } from "./tools.js"; // phase 5
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -285,6 +287,8 @@ function pieces(i) {
   if (i.n) out.push(["  ; " + clean(i.n), "note"]);
   if (i.r) out.push(["  ; " + clean(i.r), "note rep"]);
   if (i.ac && opts.auto) out.push(["  ; " + i.ac, "dim auto"]);
+  // Where a source statement starts, from the file's debug information.
+  if (i.src && opts.source !== false) out.push(["  // " + clean(i.src), "src"]);
   return out;
 }
 
@@ -758,6 +762,8 @@ function about() {
     fact("xref", "Referenced", `${fn.refs} time${fn.refs === 1 ? "" : "s"}`),
     fact("calls", "Calls", `${calls} function${calls === 1 ? "" : "s"}`));
   if (fn.noreturn) box.append(fact("stop", "Never returns", ""));
+  if (fn.conv) box.append(fact("calls", "Convention", fn.conv.split(":")[0]));
+  if (fn.source) box.append(fact("file", "Source", fn.source));
   const acts = el("div", "actions");
   acts.append(button("Rename", () => promptRename(fn.addr), "rename"), button("Comment", () => promptComment(sel || fn.addr), "comment"), button("References", () => quiet(references(fn.addr)), "xref"));
   box.append(acts);
@@ -823,6 +829,23 @@ const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Ca
 // formats: the File structure panel (structure.js).
 const structure = new Structure((r, q) => ask(r, q));
 PANES.push(["structure", "File structure", "segments", () => structure.show($("pane-structure"))]);
+// Phase 4: what the analyzers found.
+const analyzers = new Analyzers({
+  ask: (r, q) => ask(r, q), pane: (n) => $("pane-" + n), jump: (a, t) => jump(a, t), show: (n) => pane(n),
+  go: (a) => quiet(go(a)), edit: (r) => work.edit(r), prompt: (q, v, then) => prompt(q, v, then),
+  kept: () => kept.ui, keep: (patch) => ui(patch),
+});
+PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["consts", "Constants", "key", () => analyzers.constants()], ["panics", "Panic locations", "file", () => analyzers.panics()], ["hidden", "Hidden strings and APIs", "eye", () => analyzers.hidden()], ["script", "Script", "terminal", () => analyzers.script()]);
+// Phase 5: the tools.
+const tools = new Tools({
+  ask: (r, q) => ask(r, q), edit: (r, said) => work.edit(r, said), pane: (n) => $("pane-" + n), show: (n) => pane(n), jump: (a, t) => jump(a, t),
+  sel: () => sel, fn: () => fn, go: (a) => quiet(go(a)), status: (t) => status(t),
+  project: (r) => api.project(r),
+  openAt: async (hash, at) => { await work.switchTo?.(hash); quiet(go(at)); },
+});
+PANES.push(["calc", "Calculator", "hash", () => tools.calc()], ["checksums", "Checksums", "hash", () => tools.checksums()], ["entropy", "Entropy", "graph", () => tools.entropy()],
+  ["snapshots", "Snapshots", "clock", () => tools.snapshots()], ["compare", "Compare", "compare", () => tools.showCompare()], ["projsearch", "Search the project", "search", () => tools.searchAll()],
+  ["sigs", "Signatures", "library", () => tools.signatures()], ["convert", "Converter", "hash", () => tools.converter()], ["xorsearch", "XOR search", "key", () => tools.xorSearch()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -845,6 +868,14 @@ const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "det
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
+PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["consts", "Constants", "key", "pane-consts"], ["panics", "Panic locations", "file", "pane-panics"], ["hidden", "Hidden strings and APIs", "eye", "pane-hidden"], ["script", "Script", "terminal", "pane-script"]);
+PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksums", "hash", "pane-checksums"], ["entropy", "Entropy", "graph", "pane-entropy"],
+  ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"],
+  ["sigs", "Signatures", "library", "pane-sigs"], ["convert", "Converter", "hash", "pane-convert"], ["xorsearch", "XOR search", "key", "pane-xorsearch"]);
+// Beside Details, so pseudo-C and the listing stay in view.
+HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = HOMES.convert = HOMES.xorsearch = "details";
+HOMES.classes = HOMES.exceptions = HOMES.consts = HOMES.panics = HOMES.hidden = "details";
+HOMES.script = "pseudo";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
@@ -1235,7 +1266,8 @@ function toWelcome() {
 const panelCmd = (id) => ({ on: () => dock.isOpen(id), off: noFile, act: () => (dock.visible(id) ? dock.close(id) : dock.show(id)) });
 const textOf = (rows) => rows.map((r) => "    ".repeat(r.i || 0) + r.t).join("\n");
 const C = {
-  about: { act: () => sheet("About repX", el("p", "", `repX ${version}: a disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files.`), el("p", "", `${readyCount().toLocaleString()} features are ready, each proven by a test; ${plannedCount().toLocaleString()} more are planned so far. Help ▸ What repX can do lists them.`), el("p", "dim", "MIT-licensed. Analyse only what you own or may examine.")) },
+  about: { act: () => prefs.open("about") },
+  iconSettings: { act: () => prefs.open("icons") },
   preferences: { act: () => prefs.open() },
   appearance: { act: () => prefs.open("appearance") },
   sound: { on: soundOn, act: () => setSound(!soundOn()) },
@@ -1256,6 +1288,28 @@ const C = {
   exportC: { off: noFile, act: () => quiet(work.export("c")) },
   exportAsm: { off: noFile, act: () => quiet(work.export("asm")) },
   exportMap: { off: noFile, act: () => quiet(work.export("map")) },
+  exportIdc: { off: noFile, act: () => quiet(work.export("idc")) },
+  exportGhidra: { off: noFile, act: () => quiet(work.export("ghidra")) },
+  exportX64dbg: { off: noFile, act: () => quiet(work.export("x64dbg")) },
+  exportR2: { off: noFile, act: () => quiet(work.export("r2")) },
+  exportCsv: { off: noFile, act: () => quiet(work.export("csv")) },
+  exportHtml: { off: noFile, act: () => quiet(work.export("html")) },
+  exportSarif: { off: noFile, act: () => quiet(work.export("sarif")) },
+  importScript: { off: noFile, act: () => work.importScript() },
+  loadPdb: { off: () => !info?.format?.startsWith("PE"), act: () => work.loadPdb() },
+  calculator: { off: noFile, act: () => { pane("calc"); tools.calc(); } },
+  converter: { off: noFile, act: () => { pane("convert"); tools.converter(); } },
+  xorSearch: { off: noFile, act: () => { pane("xorsearch"); tools.xorSearch(); } },
+  checksums: { off: noFile, act: () => { pane("checksums"); quiet(tools.checksums()); } },
+  entropyGraph: { off: noFile, act: () => { pane("entropy"); quiet(tools.entropy()); } },
+  takeSnapshot: { off: noFile, act: () => prompt("A name for this snapshot", new Date().toLocaleString(), (n) => n.trim() && work.edit({ do: "snapshot", act: "take", name: n.trim() }, "Snapshot taken")) },
+  snapshotManager: { off: noFile, act: () => { pane("snapshots"); quiet(tools.snapshots()); } },
+  compareFile: { off: noFile, act: () => tools.compare() },
+  takeMatchedNames: { off: () => noFile() || !tools.other, act: () => { pane("compare"); quiet(tools.showCompare()); } },
+  searchProject: { off: () => !work.project, act: () => { pane("projsearch"); quiet(tools.searchAll()); } },
+  loadSigs: { off: noFile, act: () => tools.loadSigs() },
+  scriptCommand: { off: noFile, act: () => { pane("script"); analyzers.script(); setTimeout(() => $("pane-script").querySelector(".sc-code")?.focus(), 50); } },
+  scriptFile: { off: noFile, act: () => analyzers.scriptFile() },
   exportNames: { off: noFile, act: () => quiet(work.export("names")) },
   exportCallDot: { off: noFile, act: () => quiet(work.export("calls-dot")) },
   exportCallGraphml: { off: noFile, act: () => quiet(work.export("calls-graphml")) },
@@ -1477,7 +1531,7 @@ const C = {
   reanalyze: { off: noFile, act: () => quiet(reanalyze(false)) },
   reanalyzeFunc: { off: () => !fn || fn.loose, act: () => quiet(reanalyze(true)) },
   layouts: {},
-  themes: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
+  themes: {}, iconSet: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
 };
 // debugger: x64dbg's windows and commands (debugwin.js)
 Object.assign(C, debugWindows({ ask, dbg, dock, PANES, el, clean, jump, prompt, listing, graph, go: (a) => quiet(go(a)), view: (v) => setView(v), sel: () => sel, fn: () => fn, info: () => info, server: () => !!api?.server }));
@@ -1501,6 +1555,7 @@ window.repxProject = (r) => work.act(r);
 window.repxCommandList = () => Object.fromEntries(COMMAND_LIST.filter((c) => !c.sub).map((c) => [c.id, !!c.off?.()]));
 window.repxCommandKeys = (id) => C[id]?.keys || "";
 window.repxKeymap = (k) => setKeymap(k);
+window.repxCounts = () => [readyCount(), plannedCount()];
 window.repxAsk = (r) => ask(r);
 window.repxToolbar = (id, on) => showToolbar(id, on);
 // Phase 1's hooks: go somewhere as a link would, and the saved layouts.
@@ -1560,7 +1615,32 @@ const prefs = new Prefs({
   click: (kind) => (kind === "code" ? clickCode() : clickData()),
   setClick: (kind, v) => ui(kind === "code" ? { clickCode: v } : { clickData: v }),
   counts: () => [readyCount(), plannedCount(), Object.values(TARGETS).reduce((a, b) => a + b, 0)],
+  icons: () => ({ set: currentIcons(), follow: !!kept.ui?.iconsFollow }),
+  names: () => kept.ui?.names || "short",
+  setNames: (v) => quiet(setNames(v)),
+  setIcons: (id, follow) => chooseIcons(id, follow),
+  version: () => version,
+  settings: () => kept,
+  replaceSettings: async (j) => { kept = j; clearTimeout(keeping); await Promise.resolve(api.keep(kept)).catch(() => {}); },
+  catalog: () => C.catalog.act(),
 });
+/** How mangled names show, kept, and shown at once in the open file. */
+async function setNames(style) {
+  ui({ names: style });
+  if (!info) return;
+  await ask({ do: "names", style });
+  await fill();
+  if (fn) await load(fn.addr, sel || fn.addr);
+  toast(style === "off" ? "Names as the file spells them" : `${style === "full" ? "Full" : "Short"} names`, { icon: "function", kind: "good", ms: 1600 });
+}
+// Icon sets: one chosen, or the one that suits each theme.
+const THEME_ICONS = { modern: "outline", crt: "pixel", analog: "duotone" };
+function chooseIcons(id, follow) {
+  ui({ icons: follow ? null : id || currentIcons(), iconsFollow: !!follow });
+  setIcons(follow ? THEME_ICONS[root.dataset.theme] || "outline" : id || currentIcons());
+}
+const iconMenu = ICON_SETS.map(([id, label]) => ({ name: label, on: () => !kept.ui?.iconsFollow && currentIcons() === id, act: () => { chooseIcons(id, false); toast(`Icons: ${label}`, { icon: "guide", kind: "good", ms: 1800 }); } }))
+  .concat([null, { name: "Follow the theme", on: () => !!kept.ui?.iconsFollow, act: () => chooseIcons(null, true) }]);
 const keymapMenu = KEYMAPS.map(([id, label]) => ({ name: label, on: () => keymap === id, act: () => { setKeymap(id); toast(`Keys now as in ${label}`, { icon: "keyboard", kind: "good", ms: 2200 }); } }));
 
 // ---- menus ----
@@ -1569,11 +1649,11 @@ const themeMenu = [{ name: "Follow the system", icon: "system", act: () => setTh
 const recentMenu = [{ name: "None yet", off: () => true }];
 const sectionsMenu = [];
 const toolbarMenu = TOOLBARS.map(([id, label]) => ({ name: label, on: () => toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) }));
-const SUBS = { themes: themeMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
-const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Analysis", "Debug", "Help"];
+const SUBS = { themes: themeMenu, icons: iconMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
+const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Analysis", "Debug", "Tools", "Help"];
 function buildMenus() {
   const menus = TOP.map((name) => ({ name, items: [], ...(name === "repX" ? { app: true } : {}), ...(name === "Help" ? { search: true } : {}) }));
-  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Help: "info" };
+  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Tools: "options", Help: "info" };
   for (const m of menus) m.icon = ICONS_[m.name];
   const subOf = (items, name, pic) => { let s = items.find((x) => x?.name === name && x.sub && !x.id); if (!s) { s = { name, icon: pic, sub: [] }; items.push(s); } return s.sub; };
   for (const c of COMMAND_LIST) {
@@ -2001,6 +2081,8 @@ async function show(i) {
   projectHeader(work.project);
   sectionsMenu.length = 0;
   sectionsMenu.push(...i.regions.map((r) => ({ name: `${r.name}  ${r.addr}`, icon: r.code ? "code" : "data", act: () => quiet(go(r.addr)) })));
+  // Names as the analyst chose to read them.
+  if (kept.ui?.names && kept.ui.names !== "short") await ask({ do: "names", style: kept.ui.names }).catch(() => {});
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
   $("filter").value = "";
@@ -2074,6 +2156,8 @@ try {
   stringSetup = look.ui?.strings || null;
   graph.overview = !!look.ui?.overview;
   if (look.ui?.font) setFont(look.ui.font);
+  if (look.ui?.iconsFollow) setIcons(THEME_ICONS[root.dataset.theme] || "outline"); else if (look.ui?.icons) setIcons(look.ui.icons);
+  new MutationObserver(() => { if (kept.ui?.iconsFollow && currentIcons() !== (THEME_ICONS[root.dataset.theme] || "outline")) setIcons(THEME_ICONS[root.dataset.theme] || "outline"); }).observe(root, { attributeFilter: ["data-theme"] });
   setKeymap(keymap);
   refreshTools();
   fitToolbar();
