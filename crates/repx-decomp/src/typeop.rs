@@ -224,6 +224,15 @@ pub fn print_raw(fd: &Funcdata, s: &mut String, op: OpId) {
         v.map(|v| fd.glb.spaces.get(fd.vn(v).loc.offset as u16).name.clone())
             .unwrap_or_default()
     };
+    if o.opcode == IntSRight {
+        // TypeOpIntSright::printRaw.
+        fd.print_vn(s, o.output);
+        s.push_str(" = ");
+        fd.print_vn(s, inp(0));
+        s.push_str(" s>> ");
+        fd.print_vn(s, inp(1));
+        return;
+    }
     match shape(o.opcode) {
         Shape::Binary => {
             fd.print_vn(s, o.output);

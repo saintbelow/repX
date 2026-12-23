@@ -93,7 +93,9 @@ pub struct Funcdata {
 
 impl Funcdata {
     pub fn new(glb: Rc<Architecture>, name: &str, addr: Address) -> Funcdata {
-        let uniqbase = glb.translate.unique_base();
+        // Translate::getUniqueStart(ANALYSIS): the decompiler's own
+        // temporaries start here, clear of SLEIGH's.
+        let uniqbase = 0x10000000;
         let mut blocks = Blocks::default();
         let bblocks = blocks.alloc(BlockType::Graph);
         let sblocks = blocks.alloc(BlockType::Graph);

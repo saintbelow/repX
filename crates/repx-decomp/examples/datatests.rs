@@ -49,7 +49,7 @@ fn main() {
             if !ok && verbose {
                 let a: Vec<&str> = out.output.lines().collect();
                 let b: Vec<&str> = want.lines().collect();
-                for k in first_diff.saturating_sub(3)..(first_diff + 12).min(a.len().max(b.len())) {
+                for k in first_diff..(first_diff + 4).min(a.len().max(b.len())) {
                     println!("  ours  {}", a.get(k).unwrap_or(&""));
                     println!(
                         "  ghidra{}",
