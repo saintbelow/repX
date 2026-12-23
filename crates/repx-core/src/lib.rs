@@ -52,6 +52,7 @@ pub mod lift;
 pub mod obfus;
 pub mod panics;
 pub mod parse;
+pub mod pcode;
 pub mod pdb;
 pub mod read;
 pub mod regex;

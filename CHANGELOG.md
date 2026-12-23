@@ -4,6 +4,13 @@
 
 ### Added
 
+- Phase 6 begins: Ghidra's engine, in Rust.
+  - `repx_core::pcode`: the p-code model repX's ports share, with Ghidra's
+    opcode numbers and names, printed exactly as Ghidra's own SLEIGH prints it.
+  - `tools/ghidra_oracle.sh` builds reference tools from the C++ in a Ghidra
+    release, without changing it: Ghidra's test runner (all 597 of its datatest
+    checks pass), its console decompiler, and `pcode_dump`, which prints each
+    instruction's p-code as Ghidra translates it.
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

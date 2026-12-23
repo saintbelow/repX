@@ -45,10 +45,27 @@ against a target of 10,000. A feature counts as ready only when a test proves it
   changes (beyond what the GDB protocol allows), the RISC-V vector extension,
   more CPU variants, and lifting the new CPUs to pseudo-C
 - [x] Phase 3: merged into phase 2
-- [ ] Phase 4: analyzers: library signatures, RTTI, exception data, language
-  metadata
-- [ ] Phase 5: scripting, import and export, diffing
-- [ ] Phase 6: what only repX does: value history, decrypting by emulation,
+- [x] Phase 4: analyzers: demangling, RTTI, C++ and Windows exception data, DWARF
+  and PDB, library signatures, calling conventions, known constants, Rust panic
+  locations, stack strings, API hashing and text hidden by a key
+- [x] Phase 5: scripting (`repx pipe`, a Python client, a script console), import
+  and export with IDA, Ghidra, x64dbg and radare2, comparing builds, and tools:
+  calculator, converter, checksums, entropy, snapshots
+- [ ] Phase 6: Ghidra's engine, in Rust, then everything else Ghidra has. Each
+  part is ported from the C++ and Java of Ghidra 12.0.3 (Apache-2.0) and checked
+  against Ghidra itself: its own decompiler and SLEIGH, built from that release's
+  source by `tools/ghidra_oracle.sh`, and its regression tests.
+  - Wave 1, the engine: full p-code from SLEIGH for every language variant
+    Ghidra has (182); a p-code emulator for every CPU; Ghidra's decompiler,
+    which replaces repX's own once it matches Ghidra on Ghidra's regression
+    tests and passes repX's compile-and-run checks; Ghidra's data-driven
+    analysis (function-start patterns, compiler specifications, non-returning
+    functions); and the file formats and file systems Ghidra reads that repX
+    doesn't yet.
+  - Later waves: Ghidra's other analyzers and constant propagation, PDB in
+    full, Function ID and BSim, the SLEIGH assembler, version tracking, and
+    every window and action of Ghidra's that repX lacks, in repX's own interface.
+- [ ] Phase 7: what only repX does: value history, decrypting by emulation,
   solving for input
 
 ## Next
