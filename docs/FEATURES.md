@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,030 ready, 55 planned so far, toward 10,000.**
+**1,031 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 390 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 173 | 1 | 1200 |
+| Formats and structures | 174 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,030** | **55** | **10,000** |
+| **All** | **1,031** | **55** | **10,000** |
 
 ## Commands and actions
 
@@ -692,6 +692,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | xar, property lists and device trees: hostile input read safely | ready |  |
 | CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | ready | Ghidra CartFileSystem; cart |
 | LZFSE and LZVN decompression, as compression_tool writes them | ready | Ghidra LzfseFileSystem; compression_tool -decode |
+| cramfs images, little- and big-endian, CRC checked | ready | Ghidra CramFsFileSystem; 7-Zip |
 | Raw firmware with a chosen base | phase 2 |  |
 
 ## CPUs and instruction sets

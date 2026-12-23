@@ -1,7 +1,8 @@
 #!/bin/sh
 # Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
 #
-#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz lzfse ext mac dt cart
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz lzfse ext cramfs
+#                                              mac dt cart
 #
 # Each image is made by the tool that makes it in the wild, from the files in
 # fixtures/fs/tree (made here first), and each tool's own listing is kept
@@ -267,6 +268,20 @@ lzfse() {
   done
 }
 
+cramfs() {
+  staged
+  cd "$TMP"
+  # No Mac tool makes cramfs: tools/make_cramfs.py lays it out, and 7-Zip's
+  # own cramfs reader must list and unpack each image to the tree first.
+  for e in le be; do
+    python3 "$ROOT/tools/make_cramfs.py" tree "$OUT/tree_$e.cramfs" $([ $e = be ] && echo big)
+    rm -rf x && 7z x -ox "$OUT/tree_$e.cramfs" > /dev/null
+    (cd tree && find . -type f) | while IFS= read -r f; do cmp "tree/$f" "x/$f"; done
+  done
+  list_7z "$OUT/tree_le.cramfs" > "$OUT/tree.cramfs.list"
+  list_7z "$OUT/tree_be.cramfs" | cmp - "$OUT/tree.cramfs.list"
+}
+
 lz() {
   cd "$TMP"
   for i in 1 2 3 4 5 6; do cat "$TREE/lines.txt"; done > packed.bin
@@ -286,7 +301,7 @@ lz() {
   done
 }
 
-for family in ${@:-tree cpio iso sparse boot squashfs lz lzfse ext mac dt cart}; do
+for family in ${@:-tree cpio iso sparse boot squashfs lz lzfse ext cramfs mac dt cart}; do
   echo "== $family"
   $family
 done

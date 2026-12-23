@@ -732,6 +732,25 @@ fn lzfse_and_lzvn_as_compression_tool_writes_them() {
     );
 }
 
+#[test]
+fn cramfs_little_and_big_endian() {
+    for (img, order) in [
+        (fs!("tree_le.cramfs"), "little-endian"),
+        (fs!("tree_be.cramfs"), "big-endian"),
+    ] {
+        same_as_listing(img, fs!("tree.cramfs.list"), &[]);
+        let s = structure::of(img);
+        assert_eq!(s.name, "cramfs image");
+        assert_eq!(s.value_of("cramfs"), order);
+        assert!(s.value_of("cramfs/Superblock/CRC").ends_with("(matches)"));
+        assert!(!s.any_warn(), "{}", s.to_text());
+        hostile_with(img, 1500, every_member);
+    }
+    let mut bad = fs!("tree_le.cramfs").to_vec();
+    bad[200] ^= 1;
+    assert!(structure::of(&bad).any_warn());
+}
+
 /// What the LZ4 and lzop fixtures pack: lines.txt six times, then
 /// libtest.so (tools/make_fs_fixtures.sh, "lz").
 fn packed() -> Vec<u8> {

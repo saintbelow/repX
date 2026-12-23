@@ -16,6 +16,7 @@ pub mod apple;
 pub mod bplist;
 pub mod cart;
 pub mod cpio;
+pub mod cramfs;
 pub mod dtb;
 pub mod ext4;
 pub mod iso9660;
@@ -46,6 +47,8 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::Iso9660)
     } else if ext4::is_ext(b) {
         Some(Kind::Ext)
+    } else if cramfs::is_cramfs(b) {
+        Some(Kind::Cramfs)
     } else if apple::is_img4(b) {
         Some(Kind::Img4)
     } else if apple::is_img3(b) {
@@ -75,6 +78,7 @@ pub fn name(k: Kind) -> &'static str {
         Kind::AndroidVendorBoot => "Android vendor boot image",
         Kind::SquashFs => "SquashFS image",
         Kind::Ext => "ext2/3/4 image",
+        Kind::Cramfs => "cramfs image",
         Kind::Lz4 => "LZ4 frame",
         Kind::Lz4Legacy => "LZ4 legacy stream",
         Kind::Lzop => "lzop file",
@@ -101,6 +105,7 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         Kind::AndroidVendorBoot => Ok(android::vendor_boot_members(b)),
         Kind::SquashFs => squashfs::members(b),
         Kind::Ext => ext4::members(b),
+        Kind::Cramfs => cramfs::members(b),
         Kind::Img4 => apple::img4_members(b),
         Kind::Img3 => Ok(apple::img3_members(b)),
         Kind::Apple8900 => Ok(apple::apple8900_members(b)),
@@ -121,6 +126,7 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
         Some(Kind::AndroidSparse) => android::unsparse(b, MAX_OUTPUT),
         Some(Kind::SquashFs) => squashfs::extract(b, handle),
         Some(Kind::Ext) => ext4::extract(b, handle),
+        Some(Kind::Cramfs) => cramfs::extract(b, handle),
         Some(Kind::Apple8900) => apple::apple8900_decrypt(b),
         Some(Kind::IBootIm) => apple::ibootim_extract(b),
         Some(Kind::Xar) => xar::extract(b, handle),
@@ -138,6 +144,7 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::AndroidVendorBoot => android::vendor_boot_structure(b),
         Kind::SquashFs => squashfs::structure(b),
         Kind::Ext => ext4::structure(b),
+        Kind::Cramfs => cramfs::structure(b),
         Kind::Img4 => apple::img4_structure(b),
         Kind::Img3 => apple::img3_structure(b),
         Kind::Apple8900 => apple::apple8900_structure(b),

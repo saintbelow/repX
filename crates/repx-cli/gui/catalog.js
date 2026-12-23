@@ -7493,6 +7493,12 @@ export const FEATURES = [
 "m": "Ghidra LzfseFileSystem; compression_tool -decode"
 },
 {
+"area": "formats",
+"name": "cramfs images, little- and big-endian, CRC checked",
+"test": "cramfs_little_and_big_endian",
+"m": "Ghidra CramFsFileSystem; 7-Zip"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

@@ -49,6 +49,8 @@ pub enum Kind {
     SquashFs,
     /// ext2, ext3 or ext4.
     Ext,
+    /// cramfs, in either byte order.
+    Cramfs,
     /// An LZ4 frame (`.lz4`), or LZ4's legacy format (packed kernels).
     Lz4,
     Lz4Legacy,
@@ -154,7 +156,7 @@ pub fn members(b: &[u8]) -> Result<Vec<Member>, String> {
         Some(k) if crate::fs::detect(b) == Some(k) => crate::fs::members(b, k),
         Some(k) => crate::compress::members(b, k),
         None => Err(
-            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, lz4, lzop, lzfse, a dyld shared cache, cpio, ISO 9660, SquashFS, ext2/3/4, xar, CaRT, Apple firmware images, or an Android sparse or boot image)"
+            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, lz4, lzop, lzfse, a dyld shared cache, cpio, ISO 9660, SquashFS, ext2/3/4, cramfs, xar, CaRT, Apple firmware images, or an Android sparse or boot image)"
                 .into(),
         ),
     }

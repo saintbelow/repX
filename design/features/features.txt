@@ -727,3 +727,4 @@ formats | xar, property lists and device trees: hostile input read safely | test
 formats | CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | test:cart_files_unpack_with_their_hashes_checked | Ghidra CartFileSystem; cart
 commands | `repx members`, `extract` and every command open files inside file systems, through several layers | test:file_systems_list_extract_and_open_programs_inside |
 formats | LZFSE and LZVN decompression, as compression_tool writes them | test:lzfse_and_lzvn_as_compression_tool_writes_them | Ghidra LzfseFileSystem; compression_tool -decode
+formats | cramfs images, little- and big-endian, CRC checked | test:cramfs_little_and_big_endian | Ghidra CramFsFileSystem; 7-Zip
