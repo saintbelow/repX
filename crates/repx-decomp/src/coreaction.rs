@@ -256,7 +256,9 @@ impl Funcdata {
         let overrides = std::mem::take(&mut self.flow_overrides);
         let delays = std::mem::take(&mut self.deadcode_delay_override);
         let funcp = self.funcp.clone();
+        let locals = std::mem::take(&mut self.local_symbols);
         *self = Funcdata::new(glb, &name, addr);
+        self.local_symbols = locals;
         self.flow_overrides = overrides;
         self.deadcode_delay_override = delays;
         self.funcp = funcp;

@@ -443,6 +443,89 @@ impl Console {
                 fd.flow_overrides.insert(addr, kind);
                 Ok(())
             }
+            ["parse", "line"] => {
+                // As IfcParseLine and parse_C.
+                let decl = {
+                    let mut types = self.glb.types.borrow_mut();
+                    crate::cparse::parse_c(&mut types, args).map_err(CmdError::Parse)?
+                };
+                match decl {
+                    crate::cparse::Declaration::Prototype(mut pieces) => {
+                        let addr = self.glb.symbols.borrow().function_named(&pieces.name);
+                        let Some(addr) = addr else {
+                            return Err(CmdError::Parse(format!(
+                                "Unknown function name: {}",
+                                pieces.name
+                            )));
+                        };
+                        pieces.model = Some(self.glb.default_model);
+                        self.glb.symbols.borrow_mut().protos.insert(addr, pieces);
+                    }
+                    crate::cparse::Declaration::Type(_) => {}
+                    crate::cparse::Declaration::Value(..) => {
+                        // A plain declaration names nothing for the program.
+                    }
+                }
+                Ok(())
+            }
+            ["map", "address"] => {
+                // As IfcMapaddress: a variable of a type at an address.
+                let (atok, rest) = args
+                    .trim_start()
+                    .split_once(char::is_whitespace)
+                    .unwrap_or((args, ""));
+                let addr = self.parse_addr(atok)?;
+                let (name, ty) = {
+                    let mut types = self.glb.types.borrow_mut();
+                    crate::cparse::parse_type(&mut types, rest.trim()).map_err(CmdError::Parse)?
+                };
+                let flags = crate::ir::vf::NAMELOCK | crate::ir::vf::TYPELOCK;
+                match self.fd.as_mut() {
+                    Some(fd) => fd.local_symbols.push((addr, name, ty, flags)),
+                    None => {
+                        let props = self.glb.symbols.borrow().property(&addr);
+                        self.glb
+                            .symbols
+                            .borrow_mut()
+                            .globals
+                            .push((addr, name, ty, flags | props));
+                    }
+                }
+                Ok(())
+            }
+            ["pointer", "setting"] => {
+                // As IfcPointerSetting.
+                if a.len() < 3 {
+                    return Err(CmdError::Parse("Missing setting".into()));
+                }
+                let (type_name, base_type, setting) = (a[0], a[1], a[2]);
+                let mut types = self.glb.types.borrow_mut();
+                match setting {
+                    "offset" => {
+                        let off =
+                            a.get(3).and_then(|v| crate::arch::read_int(v)).unwrap_or(0) as i64;
+                        if off <= 0 {
+                            return Err(CmdError::Parse("Missing offset".into()));
+                        }
+                        let bt = types
+                            .find_by_name(base_type)
+                            .filter(|t| types.get(*t).meta == crate::types::Meta::Struct)
+                            .ok_or_else(|| {
+                                CmdError::Parse("Base-type must be a structure".into())
+                            })?;
+                        let ptrto = types.ptr_to_from_parent(bt, off as i32);
+                        let sp = self.glb.spaces.get(self.glb.spaces.default_data);
+                        let (sz, ws) = (sp.addr_size as i32, sp.word_size);
+                        types.get_pointer_rel(sz, bt, ptrto, ws, off as i32, type_name);
+                    }
+                    other => {
+                        return Err(CmdError::Parse(format!("Unknown pointer setting: {other}")))
+                    }
+                }
+                self.out
+                    .push_str(&format!("Successfully created pointer: {type_name}\n"));
+                Ok(())
+            }
             ["set", "context"] => {
                 // Context only changes how bytes decode; the p-code this
                 // port reads already reflects it.

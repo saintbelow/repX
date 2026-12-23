@@ -144,6 +144,10 @@ pub struct Symbols {
     pub global_ranges: RangeList,
     /// Property flags (readonly, volatile, incidental copy) by range.
     pub properties: Vec<(Range, u32)>,
+    /// Prototypes declared for functions (`parse line extern …`), by entry.
+    pub protos: BTreeMap<Address, crate::types::ProtoPieces>,
+    /// Global variables (`map address`): where, name, type and flags.
+    pub globals: Vec<(Address, String, crate::types::TypeId, u32)>,
 }
 
 impl Symbols {
@@ -219,6 +223,7 @@ pub struct Architecture {
     pub options: RefCell<Options>,
     pub userops: Vec<String>,
     pub big_endian: bool,
+    pub types: RefCell<crate::types::TypeFactory>,
     pub pointer_size: i32,
     pub alignment: u32,
     /// Joins made while decompiling.
@@ -363,6 +368,7 @@ impl Architecture {
             options: RefCell::new(Options::default()),
             userops,
             big_endian,
+            types: RefCell::new(crate::types::TypeFactory::new(default_size, 1)),
             pointer_size: default_size,
             alignment,
             joins: RefCell::new(Vec::new()),
@@ -644,6 +650,7 @@ impl Architecture {
                             self.pointer_size = v as i32;
                         }
                     }
+                    self.types.get_mut().decode_data_organization(el);
                 }
                 _ => {}
             }

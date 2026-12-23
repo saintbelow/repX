@@ -83,6 +83,9 @@ pub struct Funcdata {
     pub flow_overrides: BTreeMap<Address, u32>,
     /// Dead-code delays installed for spaces (`Override::insertDeadcodeDelay`).
     pub deadcode_delay_override: BTreeMap<SpaceId, i32>,
+    /// Variables mapped in this function's scope (`map address` while it
+    /// is current): where, name, type and flags.
+    pub local_symbols: Vec<(Address, String, crate::types::TypeId, u32)>,
     pub clean_up_index: u32,
     pub high_level_index: u32,
     pub cast_phase_index: u32,
@@ -113,6 +116,7 @@ impl Funcdata {
             comments: Vec::new(),
             flow_overrides: BTreeMap::new(),
             deadcode_delay_override: BTreeMap::new(),
+            local_symbols: Vec::new(),
             clean_up_index: 0,
             high_level_index: 0,
             cast_phase_index: 0,

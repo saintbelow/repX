@@ -18,6 +18,7 @@ pub mod arch;
 pub mod block;
 pub mod console;
 pub mod coreaction;
+pub mod cparse;
 pub mod datatest;
 pub mod fixtures;
 pub mod flow;
@@ -28,6 +29,7 @@ pub mod ir;
 pub mod ruleaction;
 pub mod translate;
 pub mod typeop;
+pub mod types;
 
 /// How far the port has got, in a phrase the CLI shows.
 pub const STAGE: &str = "flow and heritage (Ghidra's firstpass group) are ported";
