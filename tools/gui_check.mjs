@@ -181,6 +181,140 @@ scenario("preferences", async (p) => {
   await closeDialogs(p);
 });
 
+// ---- settings and icon sets ----
+/** Open Settings once the last one has gone, so only one is on the page. */
+const openSettings = async (p, command = "preferences") => {
+  await p.wait("!document.querySelector('dialog.prefs')");
+  await p.command(command);
+  await p.wait("document.querySelector('dialog.prefs[open]')");
+};
+scenario("icons", async (p) => {
+  await openSettings(p, "iconSettings");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 6");
+  const look = { solid: "path.solid[mask]", tiles: "rect.tile", pixel: "path.on", duotone: "path.t", hairline: "path", outline: "path" };
+  for (const set of ["solid", "duotone", "tiles", "pixel", "hairline", "outline"]) {
+    await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').click()`);
+    await sleep(120);
+    const [n, all] = await p.js(`[[...document.querySelectorAll('#toolbar svg.ic[data-ic]')].filter((s) => s.classList.contains('set-${set}')).length, document.querySelectorAll('#toolbar svg.ic[data-ic]').length]`);
+    assert(n > 20 && n === all, `every toolbar icon is drawn in ${set}: ${n} of ${all}`);
+    assert(await p.js(`!!document.querySelector('#toolbar svg.set-${set} ${look[set]}')`), `${set} icons are drawn as ${set}`);
+    assert(await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').getAttribute('aria-pressed') === 'true'`), `${set} shows as chosen`);
+  }
+  assert(await p.js("document.querySelector('#toolbar svg.set-outline').getAttribute('viewBox') === '0 0 24 24'"), "outline icons are on the 24 grid");
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=pixel]').click()");
+  assert(await p.js("document.querySelector('#toolbar svg.ic').getAttribute('viewBox') === '0 0 16 16'"), "pixel icons are on the 16 grid");
+  // Each set card previews its own set, whatever the page uses.
+  assert(await p.js("document.querySelectorAll('dialog.prefs .pv-set[data-set=solid] svg.set-solid').length === 8"), "the Solid card previews Solid icons");
+  // Following the theme: Pixel in CRT, Outline in Modern.
+  await p.js("document.querySelector('dialog.prefs input[aria-label=\"Follow the theme\"]').click()");
+  const was = await p.js("document.documentElement.dataset.palette");
+  await p.js("window.repxTheme('crt/phosphor')");
+  await p.wait("!!document.querySelector('#toolbar svg.set-pixel')");
+  await p.js("window.repxTheme('modern/graphite')");
+  await p.wait("!!document.querySelector('#toolbar svg.set-outline')");
+  // The choice is kept.
+  await closeDialogs(p);
+  await p.js("window.repxTheme(" + JSON.stringify(was) + ")");
+  await openSettings(p, "iconSettings");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 6");
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=duotone]').click()");
+  await sleep(500);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.icons === "duotone" && kept.ui?.iconsFollow === false, `the icon set is kept: ${JSON.stringify(kept.ui?.icons)}`);
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=outline]').click()");
+  await closeDialogs(p);
+});
+
+scenario("settings.pages", async (p) => {
+  await openSettings(p);
+  const pages = await p.js("[...document.querySelectorAll('dialog.prefs .pv-tab')].map((b) => b.textContent)");
+  assert(pages.join() === "Appearance,Icons,Code and size,Keyboard,Toolbars and layout,Workspace,Sound,Features,About", `pages: ${pages}`);
+  // Every page is cards of rows, under its own title.
+  for (const page of pages) {
+    await p.click("dialog.prefs .pv-tab", page);
+    assert(await p.js(`document.querySelector('dialog.prefs .pv-title h3').textContent === ${JSON.stringify(page)}`), `${page} has its title`);
+    assert(await p.js("document.querySelectorAll('dialog.prefs .pv-body .pv-card').length > 0"), `${page} is made of cards`);
+  }
+  // Features: the counts and a bar for every area.
+  await p.click("dialog.prefs .pv-tab", "Features");
+  const [shown, ready] = await p.js("[document.querySelector('.pv-stat b').textContent, window.repxCounts?.()[0]]");
+  assert(shown === ready.toLocaleString(), `Features shows ${shown} ready, the catalog has ${ready}`);
+  assert(await p.js("document.querySelectorAll('.pv-area .pv-bar').length === 13"), "a bar for each of the 13 areas");
+  // The author chip opens About, which credits the author and Ghidra.
+  await p.js("document.querySelector('dialog.prefs .pv-side .pv-author').click()");
+  await p.wait("document.querySelector('dialog.prefs .pv-title h3').textContent === 'About'");
+  const about = await p.text("dialog.prefs .pv-body");
+  for (const words of ["Rishi Saha", "@saintbelow", "github.com/saintbelow", "MIT", "Ghidra 12.2", "Apache License 2.0"]) assert(about.includes(words) || (await p.text("dialog.prefs .pv-side")).includes(words), `About says ${words}`);
+  assert(await p.js("document.querySelector('.pv-author.big').href === 'https://github.com/saintbelow'"), "the big chip links to the author's profile");
+  await closeDialogs(p);
+  // Help ▸ About repX and repX ▸ About repX open the same page.
+  await openSettings(p, "aboutHelp");
+  await p.wait("document.querySelector('dialog.prefs[open] .pv-title h3')?.textContent === 'About'");
+  await closeDialogs(p);
+});
+
+scenario("settings.search", async (p) => {
+  await openSettings(p);
+  const find = (q) => p.js(`(() => { const s = document.querySelector('dialog.prefs .pv-search'); s.value = ${JSON.stringify(q)}; s.dispatchEvent(new Event('input')); return [...document.querySelectorAll('dialog.prefs .pv-found-head b')].map((b) => b.textContent); })()`);
+  assert((await find("font")).includes("Code and size"), "font is found in Code and size");
+  assert((await find("quitting")).join() === "Workspace", "quitting is found only in Workspace");
+  assert((await find("pixel")).includes("Icons"), "pixel is found in Icons");
+  assert(await p.js("[...document.querySelectorAll('dialog.prefs .pv-tab.dim-tab')].length >= 5"), "pages without a match are dimmed");
+  // A found setting works where it is shown.
+  await find("scanlines");
+  assert(await p.js("!!document.querySelector('dialog.prefs .pv-found input[aria-label=\"Scanlines and glow\"]')"), "the found switch is there to use");
+  assert((await find("zzzz nothing")).length === 0, "no match shows nothing");
+  assert((await p.text("dialog.prefs .pv-title")).includes("Nothing matches"), "and says so");
+  await p.js("(() => { const s = document.querySelector('dialog.prefs .pv-search'); s.value = ''; s.dispatchEvent(new Event('input')); })()");
+  assert(await p.js("!document.querySelector('dialog.prefs .pv-tab.dim-tab')"), "clearing the search shows the page again");
+  await closeDialogs(p);
+});
+
+scenario("settings.file", async (p) => {
+  await openSettings(p);
+  await p.click("dialog.prefs .pv-tab", "Workspace");
+  // Save: the download is the settings repX keeps.
+  const saved = await p.js(`new Promise((done) => {
+    const was = URL.createObjectURL;
+    URL.createObjectURL = (b) => { URL.createObjectURL = was; b.text().then(done); return "blob:x"; };
+    [...document.querySelectorAll('dialog.prefs .pv-row')].find((r) => r.textContent.includes('Save settings')).querySelector('button').click();
+  })`);
+  const j = JSON.parse(saved);
+  assert(j.ui && "keymap" in j.ui || j.theme !== undefined || j.effects !== undefined, `the file holds the settings: ${saved.slice(0, 80)}`);
+  // Read: a file's settings replace those kept.
+  await p.js(`(() => {
+    const f = document.querySelector('dialog.prefs input[type=file]');
+    const dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify({ effects: false, ui: { keymap: "ghidra", icons: "tiles" } })], "mine.json", { type: "application/json" }));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes('mine.json')");
+  let kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.keymap === "ghidra" && kept.ui?.icons === "tiles" && kept.effects === false, `read settings are kept: ${JSON.stringify(kept)}`);
+  // A file that isn't settings is refused.
+  await p.js(`(() => {
+    const f = document.querySelector('dialog.prefs input[type=file]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["[1,2]"], "list.json"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes(\"Couldn't read list.json\")");
+  // Reset asks with a second click.
+  const reset = "[...document.querySelectorAll('dialog.prefs .pv-row')].find((r) => r.textContent.includes('Reset every setting')).querySelector('button')";
+  await p.js(`${reset}.click()`);
+  assert((await p.js(`${reset}.textContent`)).includes("Click again"), "the first click only asks");
+  kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.keymap === "ghidra", "nothing is reset yet");
+  await p.js(`${reset}.click()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes('back to how repX starts')");
+  kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(!kept.ui && kept.effects === true, `every setting is reset: ${JSON.stringify(kept)}`);
+  await closeDialogs(p);
+  await p.js("window.repxKeymap('repx')");
+});
+
 scenario("keymaps", async (p) => {
   await p.js("window.repxKeymap('ida')");
   await sleep(150);

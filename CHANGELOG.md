@@ -4,6 +4,14 @@
 
 ### Added
 
+- Settings, rebuilt: pages of cards under Look, Work and repX, a search that finds
+  any setting on any page, settings saved to a file and read back, a reset that
+  asks twice, feature progress for each area, and an About page with the author
+  chip, the licence and Ghidra's credit.
+- Six icon sets: Outline, Solid, Duotone, Tiles, Pixel and Hairline, chosen in
+  Settings ▸ Icons or repX ▸ Icon set, or following the theme. Pixel is every icon
+  redrawn on a 16-pixel grid by tools/pixel_icons.mjs.
+
 - A new README: an animated banner for light and dark, a video of the workspace
   and the debugger at work, and pictures of every part of it. tools/tour.mjs makes
   all of them from repX itself, on tools/beacon.c, so they can be made again.

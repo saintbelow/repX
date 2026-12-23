@@ -86,6 +86,14 @@ def icons():
     d.pop("about")
     return d
 
+def pixels(names):
+    """The Pixel icon set, drawn by tools/pixel_icons.mjs: one for every icon."""
+    d = json.loads(source("icons-pixel.json"))
+    d.pop("about")
+    missing = sorted(set(names) - set(d))
+    bad = [f"design/icons-pixel.json has no {', '.join(missing)}; run node tools/pixel_icons.mjs"] if missing else []
+    return {k: d[k] for k in names if k in d}, bad
+
 WAVES = {"sine", "square", "triangle", "sawtooth", "noise"}
 
 def sounds():
@@ -295,12 +303,15 @@ def main():
     catalog_, wrong = sounds()
     bad += wrong
     files = {"crates/repx-cli/src/palettes.rs": rust(t)}
+    pixel, wrong = pixels(icons())
+    bad += wrong
     for where in ("crates/repx-cli/gui", "site"):
         files[f"{where}/themes.css"] = css(t)
         files[f"{where}/themes.js"] = js(t)
         for name in ("theme.js", "liquid.js", "fluid.js", "sound.js", "menubar.js"):
             files[f"{where}/{name}"] = f"// {NOTICE.replace('tokens.json', name)}\n" + source(name)
-        files[f"{where}/icons.js"] = f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\nexport const BADGES = {json.dumps(BADGES)};\n"
+        files[f"{where}/icons.js"] = (f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\n"
+                                      f"export const BADGES = {json.dumps(BADGES)};\nexport const PIXELS = {json.dumps(pixel, indent=0)};\n")
         files[f"{where}/sounds.js"] = f"// {NOTICE.replace('tokens.json', 'sounds.json')}\nexport const SOUNDS = {json.dumps(catalog_, indent=0)};\n"
     for path in ("crates/repx-cli/gui/index.html", "site/index.html", "site/atlas/index.html", "site/design/index.html"):
         if os.path.exists(os.path.join(ROOT, path)):

@@ -526,6 +526,18 @@ ui | Two listings of one file side by side | gui:jumps | IDA new IDA View
 ui | Synchronised views across panels | gui:listing.options | IDA Synchronize with
 ui | Font choice | gui:layouts
 ui | Screen-reader labels for every tool | gui:a11y
+ui | Settings: pages of cards under Look, Work and repX | gui:settings.pages | IDA Options; Ghidra Tool Options; x64dbg Preferences
+ui | Search every setting by name | gui:settings.search | Ghidra Tool Options filter
+ui | Settings saved to a file and read back | gui:settings.file
+ui | Reset every setting, after a second click | gui:settings.file
+ui | Feature progress by area, in Settings | gui:settings.pages
+ui | About: the version, the licence, the author and Ghidra's credit | gui:settings.pages | IDA Help ▸ About
+ui | Icon set: Solid, filled shapes with the inner strokes cut out | gui:icons
+ui | Icon set: Duotone, a strong tinted shape under lighter strokes | gui:icons
+ui | Icon set: Tiles, each icon on a tile of its colour | gui:icons
+ui | Icon set: Pixel, redrawn on a 16-pixel grid | gui:icons
+ui | Icon set: Hairline, fine strokes and nothing filled | gui:icons
+ui | Icons follow the theme: Outline, Pixel or Duotone | gui:icons
 
 # ---- repX's own ----
 repx | Fork a live process into the emulator, rejoin untouched | test:emulation_steps_both_ways_and_stops_where_told |

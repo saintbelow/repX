@@ -6,7 +6,7 @@ import { Band } from "./map.js";
 import { Debugger, shade } from "./debug.js";
 import { debugWindows } from "./debugwin.js";
 import { fluid } from "./fluid.js";
-import { enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, stagger, tips, toast } from "./liquid.js";
+import { ICON_SETS, currentIcons, enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, setIcons, stagger, tips, toast } from "./liquid.js";
 import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
 import { setEffects, setMotion, setTheme, startThemes } from "./theme.js";
@@ -1235,7 +1235,8 @@ function toWelcome() {
 const panelCmd = (id) => ({ on: () => dock.isOpen(id), off: noFile, act: () => (dock.visible(id) ? dock.close(id) : dock.show(id)) });
 const textOf = (rows) => rows.map((r) => "    ".repeat(r.i || 0) + r.t).join("\n");
 const C = {
-  about: { act: () => sheet("About repX", el("p", "", `repX ${version}: a disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files.`), el("p", "", `${readyCount().toLocaleString()} features are ready, each proven by a test; ${plannedCount().toLocaleString()} more are planned so far. Help ▸ What repX can do lists them.`), el("p", "dim", "MIT-licensed. Analyse only what you own or may examine.")) },
+  about: { act: () => prefs.open("about") },
+  iconSettings: { act: () => prefs.open("icons") },
   preferences: { act: () => prefs.open() },
   appearance: { act: () => prefs.open("appearance") },
   sound: { on: soundOn, act: () => setSound(!soundOn()) },
@@ -1477,7 +1478,7 @@ const C = {
   reanalyze: { off: noFile, act: () => quiet(reanalyze(false)) },
   reanalyzeFunc: { off: () => !fn || fn.loose, act: () => quiet(reanalyze(true)) },
   layouts: {},
-  themes: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
+  themes: {}, iconSet: {}, keymap: {}, recent: {}, toolbars: {}, sections: {},
 };
 // debugger: x64dbg's windows and commands (debugwin.js)
 Object.assign(C, debugWindows({ ask, dbg, dock, PANES, el, clean, jump, prompt, listing, graph, go: (a) => quiet(go(a)), view: (v) => setView(v), sel: () => sel, fn: () => fn, info: () => info, server: () => !!api?.server }));
@@ -1501,6 +1502,7 @@ window.repxProject = (r) => work.act(r);
 window.repxCommandList = () => Object.fromEntries(COMMAND_LIST.filter((c) => !c.sub).map((c) => [c.id, !!c.off?.()]));
 window.repxCommandKeys = (id) => C[id]?.keys || "";
 window.repxKeymap = (k) => setKeymap(k);
+window.repxCounts = () => [readyCount(), plannedCount()];
 window.repxAsk = (r) => ask(r);
 window.repxToolbar = (id, on) => showToolbar(id, on);
 // Phase 1's hooks: go somewhere as a link would, and the saved layouts.
@@ -1560,7 +1562,21 @@ const prefs = new Prefs({
   click: (kind) => (kind === "code" ? clickCode() : clickData()),
   setClick: (kind, v) => ui(kind === "code" ? { clickCode: v } : { clickData: v }),
   counts: () => [readyCount(), plannedCount(), Object.values(TARGETS).reduce((a, b) => a + b, 0)],
+  icons: () => ({ set: currentIcons(), follow: !!kept.ui?.iconsFollow }),
+  setIcons: (id, follow) => chooseIcons(id, follow),
+  version: () => version,
+  settings: () => kept,
+  replaceSettings: async (j) => { kept = j; clearTimeout(keeping); await Promise.resolve(api.keep(kept)).catch(() => {}); },
+  catalog: () => C.catalog.act(),
 });
+// Icon sets: one chosen, or the one that suits each theme.
+const THEME_ICONS = { modern: "outline", crt: "pixel", analog: "duotone" };
+function chooseIcons(id, follow) {
+  ui({ icons: follow ? null : id || currentIcons(), iconsFollow: !!follow });
+  setIcons(follow ? THEME_ICONS[root.dataset.theme] || "outline" : id || currentIcons());
+}
+const iconMenu = ICON_SETS.map(([id, label]) => ({ name: label, on: () => !kept.ui?.iconsFollow && currentIcons() === id, act: () => { chooseIcons(id, false); toast(`Icons: ${label}`, { icon: "guide", kind: "good", ms: 1800 }); } }))
+  .concat([null, { name: "Follow the theme", on: () => !!kept.ui?.iconsFollow, act: () => chooseIcons(null, true) }]);
 const keymapMenu = KEYMAPS.map(([id, label]) => ({ name: label, on: () => keymap === id, act: () => { setKeymap(id); toast(`Keys now as in ${label}`, { icon: "keyboard", kind: "good", ms: 2200 }); } }));
 
 // ---- menus ----
@@ -1569,7 +1585,7 @@ const themeMenu = [{ name: "Follow the system", icon: "system", act: () => setTh
 const recentMenu = [{ name: "None yet", off: () => true }];
 const sectionsMenu = [];
 const toolbarMenu = TOOLBARS.map(([id, label]) => ({ name: label, on: () => toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) }));
-const SUBS = { themes: themeMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
+const SUBS = { themes: themeMenu, icons: iconMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
 const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Analysis", "Debug", "Help"];
 function buildMenus() {
   const menus = TOP.map((name) => ({ name, items: [], ...(name === "repX" ? { app: true } : {}), ...(name === "Help" ? { search: true } : {}) }));
@@ -2074,6 +2090,8 @@ try {
   stringSetup = look.ui?.strings || null;
   graph.overview = !!look.ui?.overview;
   if (look.ui?.font) setFont(look.ui.font);
+  if (look.ui?.iconsFollow) setIcons(THEME_ICONS[root.dataset.theme] || "outline"); else if (look.ui?.icons) setIcons(look.ui.icons);
+  new MutationObserver(() => { if (kept.ui?.iconsFollow && currentIcons() !== (THEME_ICONS[root.dataset.theme] || "outline")) setIcons(THEME_ICONS[root.dataset.theme] || "outline"); }).observe(root, { attributeFilter: ["data-theme"] });
   setKeymap(keymap);
   refreshTools();
   fitToolbar();

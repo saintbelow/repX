@@ -12,11 +12,11 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**820 ready, 92 planned so far, toward 10,000.**
+**834 ready, 92 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 358 | 38 | 1800 |
+| Commands and actions | 360 | 38 | 1800 |
 | Windows, columns and filters | 40 | 7 | 700 |
 | Formats and structures | 144 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
@@ -27,18 +27,20 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 0 | 3 | 800 |
 | Import and export | 6 | 5 | 250 |
 | Search and diff | 3 | 1 | 250 |
-| Interface | 33 | 0 | 300 |
+| Interface | 45 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **820** | **92** | **10,000** |
+| **All** | **834** | **92** | **10,000** |
 
 ## Commands and actions
 
 | Feature | Status | Like |
 |---|---|---|
 | repX ▸ About repX | ready |  |
-| repX ▸ Preferences… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
+| repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
 | repX ▸ Theme | ready |  |
+| repX ▸ Icon set | ready |  |
+| repX ▸ Icons… | ready |  |
 | repX ▸ Keyboard map | ready | IDA, Ghidra and x64dbg keys |
 | repX ▸ Sound | ready |  |
 | repX ▸ Typing clicks | ready |  |
@@ -994,6 +996,18 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Synchronised views across panels | ready | IDA Synchronize with |
 | Font choice | ready |  |
 | Screen-reader labels for every tool | ready |  |
+| Settings: pages of cards under Look, Work and repX | ready | IDA Options; Ghidra Tool Options; x64dbg Preferences |
+| Search every setting by name | ready | Ghidra Tool Options filter |
+| Settings saved to a file and read back | ready |  |
+| Reset every setting, after a second click | ready |  |
+| Feature progress by area, in Settings | ready |  |
+| About: the version, the licence, the author and Ghidra's credit | ready | IDA Help ▸ About |
+| Icon set: Solid, filled shapes with the inner strokes cut out | ready |  |
+| Icon set: Duotone, a strong tinted shape under lighter strokes | ready |  |
+| Icon set: Tiles, each icon on a tile of its colour | ready |  |
+| Icon set: Pixel, redrawn on a 16-pixel grid | ready |  |
+| Icon set: Hairline, fine strokes and nothing filled | ready |  |
+| Icons follow the theme: Outline, Pixel or Duotone | ready |  |
 
 ## repX's own
 

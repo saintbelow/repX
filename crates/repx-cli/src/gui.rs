@@ -27,7 +27,7 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 25] = assets![
+const ASSETS: [(&str, &str, &str); 26] = assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
@@ -50,6 +50,7 @@ const ASSETS: [(&str, &str, &str); 25] = assets![
     "themes.css": CSS,
     "catalog.js": JS,
     "prefs.js": JS,
+    "prefs.css": CSS,
     "project.js": JS,
     // Phase 1's windows.
     "views.js": JS,

@@ -10,7 +10,7 @@ export const COMMANDS = [
 },
 {
 "id": "preferences",
-"name": "Preferences…",
+"name": "Settings…",
 "menu": "repX",
 "sep": true,
 "icon": "options",
@@ -33,6 +33,19 @@ export const COMMANDS = [
 "menu": "repX",
 "icon": "theme",
 "sub": "themes"
+},
+{
+"id": "iconSet",
+"name": "Icon set",
+"menu": "repX",
+"icon": "guide",
+"sub": "icons"
+},
+{
+"id": "iconSettings",
+"name": "Icons…",
+"menu": "repX",
+"icon": "guide"
 },
 {
 "id": "keymap",
@@ -6153,6 +6166,78 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "ui",
+"name": "Settings: pages of cards under Look, Work and repX",
+"test": "gui:settings.pages",
+"m": "IDA Options; Ghidra Tool Options; x64dbg Preferences"
+},
+{
+"area": "ui",
+"name": "Search every setting by name",
+"test": "gui:settings.search",
+"m": "Ghidra Tool Options filter"
+},
+{
+"area": "ui",
+"name": "Settings saved to a file and read back",
+"test": "gui:settings.file",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Reset every setting, after a second click",
+"test": "gui:settings.file",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Feature progress by area, in Settings",
+"test": "gui:settings.pages",
+"m": ""
+},
+{
+"area": "ui",
+"name": "About: the version, the licence, the author and Ghidra's credit",
+"test": "gui:settings.pages",
+"m": "IDA Help ▸ About"
+},
+{
+"area": "ui",
+"name": "Icon set: Solid, filled shapes with the inner strokes cut out",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Duotone, a strong tinted shape under lighter strokes",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Tiles, each icon on a tile of its colour",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Pixel, redrawn on a 16-pixel grid",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icon set: Hairline, fine strokes and nothing filled",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "ui",
+"name": "Icons follow the theme: Outline, Pixel or Duotone",
+"test": "gui:icons",
+"m": ""
+},
+{
 "area": "repx",
 "name": "Fork a live process into the emulator, rejoin untouched",
 "test": "emulation_steps_both_ways_and_stops_where_told",
@@ -6551,12 +6636,12 @@ export const FEATURES = [
 {
 "area": "commands",
 "name": "repX ▸ About repX",
-"test": "gui:commands",
+"test": "gui:settings.pages",
 "m": ""
 },
 {
 "area": "commands",
-"name": "repX ▸ Preferences…",
+"name": "repX ▸ Settings…",
 "test": "gui:preferences",
 "m": "IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences"
 },
@@ -6570,6 +6655,18 @@ export const FEATURES = [
 "area": "commands",
 "name": "repX ▸ Theme",
 "test": "gui:preferences",
+"m": ""
+},
+{
+"area": "commands",
+"name": "repX ▸ Icon set",
+"test": "gui:icons",
+"m": ""
+},
+{
+"area": "commands",
+"name": "repX ▸ Icons…",
+"test": "gui:icons",
 "m": ""
 },
 {
