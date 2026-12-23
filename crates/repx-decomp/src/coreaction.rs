@@ -74,7 +74,7 @@ impl Leaf {
             }
             Leaf::Segmentize | Leaf::InternalStorage | Leaf::LaneDivide => Ok(0),
             Leaf::Spacebase => {
-                fd.spacebase();
+                fd.spacebase()?;
                 Ok(0)
             }
             Leaf::StartCleanUp => {
@@ -117,9 +117,10 @@ fn constbase(fd: &mut Funcdata) {
 /// default model until the symbol database is ported).
 fn default_params(fd: &mut Funcdata) {
     let glb = fd.glb.clone();
+    let evalfp = glb.evalfp_called.unwrap_or(glb.default_model);
     for fc in fd.qlst.iter_mut() {
         if !fc.proto.has_model() {
-            fc.proto = FuncProto::new_with_model(&glb, glb.default_model);
+            fc.proto = FuncProto::new_with_model(&glb, evalfp);
         }
     }
 }
@@ -158,25 +159,45 @@ fn extra_pop_setup(fd: &mut Funcdata) {
     }
 }
 
-/// As `ActionVarnodeProps::apply`, without read-only filling and volatile
-/// replacement yet.
+/// As `ActionVarnodeProps::apply`, without volatile replacement yet.
 fn varnode_props(fd: &mut Funcdata, count: &mut i32) {
     let pass = fd.heritage_pass();
-    for vn in fd.loc_all() {
-        if fd.vn(vn).gone {
-            continue;
-        }
+    let cachereadonly = fd.glb.options.borrow().readonlypropagate;
+    let mut key = None;
+    while let Some(vn) = fd.loc_next(key) {
+        key = Some(fd.vn(vn).lockey);
         let v = fd.vn(vn);
         if v.is_annotation() {
             continue;
         }
         if v.is_auto_live_hold() {
             if pass > 0 {
+                if let Some(d) = v.def {
+                    if fd.op(d).opcode == Opcode::Load {
+                        let mut ptr = fd.op(d).input(1);
+                        if fd.vn(ptr).is_constant() || fd.vn(ptr).is_readonly() {
+                            continue;
+                        }
+                        if let Some(cd) = fd.vn(ptr).def {
+                            if fd.op(cd).opcode == Opcode::Copy {
+                                ptr = fd.op(cd).input(0);
+                                if fd.vn(ptr).is_constant() || fd.vn(ptr).is_readonly() {
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
                 fd.vn_mut(vn).flags &= !vf::AUTOLIVE_HOLD;
                 *count += 1;
             }
         } else if v.flags & (vf::READONLY | vf::VOLATIL) != 0 {
-            // fillinReadOnly and replaceVolatile are not ported yet.
+            if cachereadonly && v.is_readonly() {
+                if fd.fillin_read_only(vn) {
+                    *count += 1;
+                }
+            }
+            // replaceVolatile is not ported yet.
         } else if v.nzm & v.consumed == 0 && v.size <= 8 {
             if v.is_constant() {
                 continue;
@@ -243,24 +264,30 @@ impl Funcdata {
         self.funcp = funcp;
     }
 
-    /// As `Funcdata::spacebase`: mark stack pointers.
-    pub fn spacebase(&mut self) {
+    /// As `Funcdata::spacebase`: mark stack pointers, and split the uses
+    /// of ones still shared.
+    pub fn spacebase(&mut self) -> Result<()> {
         let glb = self.glb.clone();
         for spc in &glb.spaces.spaces {
             for point in &spc.spacebase {
                 let addr = Address::new(point.space, point.offset);
                 for vn in self.loc_size_addr(point.size as i32, addr) {
-                    if self.vn(vn).is_free() {
+                    if self.vn(vn).gone || self.vn(vn).is_free() {
                         continue;
                     }
                     if self.vn(vn).is_spacebase() {
-                        // splitUses on INT_ADD definitions is not ported yet.
+                        if let Some(op) = self.vn(vn).def {
+                            if self.op(op).opcode == Opcode::IntAdd {
+                                self.split_uses(vn)?;
+                            }
+                        }
                     } else {
                         self.vn_mut(vn).flags |= vf::SPACEBASE;
                     }
                 }
             }
         }
+        Ok(())
     }
 
     /// As `Funcdata::totalReplaceConstant`.

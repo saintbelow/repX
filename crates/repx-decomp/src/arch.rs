@@ -211,6 +211,9 @@ pub struct Architecture {
     pub tracked: RefCell<Vec<Tracked>>,
     pub models: Vec<ProtoModel>,
     pub default_model: usize,
+    /// Models for evaluating the current function and called ones.
+    pub evalfp_current: Option<usize>,
+    pub evalfp_called: Option<usize>,
     pub default_return_addr: Option<VarnodeData>,
     pub symbols: RefCell<Symbols>,
     pub options: RefCell<Options>,
@@ -353,6 +356,8 @@ impl Architecture {
             tracked: RefCell::new(Vec::new()),
             models: Vec::new(),
             default_model: 0,
+            evalfp_current: None,
+            evalfp_called: None,
             default_return_addr: None,
             symbols: RefCell::new(Symbols::default()),
             options: RefCell::new(Options::default()),
@@ -660,9 +665,24 @@ impl Architecture {
                         self.models.push(m);
                     }
                 }
-                "prototype" | "resolveprototype" => {
+                "prototype" => {
                     let m = ProtoModel::decode(self, el)?;
                     self.models.push(m);
+                }
+                "resolveprototype" => {
+                    let m = ProtoModel::merged(self, el)?;
+                    self.models.push(m);
+                }
+                "eval_current_prototype" | "eval_called_prototype" => {
+                    let n = el.attr("name").unwrap_or("");
+                    let k = self
+                        .model_by_name(n)
+                        .ok_or_else(|| format!("Unknown prototype model name: {n}"))?;
+                    if el.name == "eval_current_prototype" {
+                        self.evalfp_current = Some(k);
+                    } else {
+                        self.evalfp_called = Some(k);
+                    }
                 }
                 "global" => {
                     for r in el.elements() {

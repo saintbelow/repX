@@ -452,6 +452,112 @@ impl Funcdata {
         Ok(())
     }
 
+    /// The varnode after `key` in location order: a live iteration that,
+    /// like a `std::set` iterator, sees varnodes added behind it.
+    pub fn loc_next(&self, key: Option<LocKey>) -> Option<VarnodeId> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        match key {
+            None => self.vbank.loc_tree.values().next().copied(),
+            Some(k) => self
+                .vbank
+                .loc_tree
+                .range((Excluded(k), Unbounded))
+                .next()
+                .map(|(_, v)| *v),
+        }
+    }
+
+    /// As `Funcdata::fillinReadOnly`.
+    pub fn fillin_read_only(&mut self, vn: VarnodeId) -> bool {
+        if let Some(defop) = self.vn(vn).def {
+            if self.op(defop).is_marker() {
+                self.op_mut(defop).addlflags |= oaf::WARNING;
+            } else if self.op(defop).addlflags & oaf::WARNING == 0 {
+                self.op_mut(defop).addlflags |= oaf::WARNING;
+                if !self.vn(vn).is_addr_force() || !self.vn(vn).has_no_descend() {
+                    let a = self.vn(vn).loc;
+                    let mut s = format!("Read-only address ({},", self.space(a.space).name);
+                    self.glb.print_raw_addr(&mut s, &a);
+                    s.push_str(") is written");
+                    let pc = self.op(defop).addr();
+                    self.warning(&s, pc);
+                }
+            }
+            return false;
+        }
+        let size = self.vn(vn).size;
+        if size > 8 {
+            return false;
+        }
+        let a = self.vn(vn).loc;
+        let Some(bytes) = self.glb.load_fill(a, size as usize) else {
+            self.vn_mut(vn).flags &= !vf::READONLY;
+            return true;
+        };
+        let mut res: u64 = 0;
+        if self.space(a.space).is_big_endian() {
+            for b in &bytes {
+                res = (res << 8) | *b as u64;
+            }
+        } else {
+            for b in bytes.iter().rev() {
+                res = (res << 8) | *b as u64;
+            }
+        }
+        let mut changemade = false;
+        for op in self.vn(vn).descend.clone() {
+            let Some(i) = self.op(op).slot(vn) else {
+                continue;
+            };
+            if self.op(op).is_marker() {
+                if self.op(op).opcode != Opcode::Indirect || i != 0 {
+                    continue;
+                }
+                let outvn = self.op(op).output.unwrap();
+                if self.vn(outvn).loc == a {
+                    continue;
+                }
+                self.op_remove_input(op, 1);
+                self.op_set_opcode(op, Opcode::Copy);
+            }
+            let cvn = self.new_constant(size, res);
+            self.op_set_input(op, cvn, i);
+            changemade = true;
+        }
+        changemade
+    }
+
+    /// As `Funcdata::splitUses`: one copy of the defining op per reader.
+    pub fn split_uses(&mut self, vn: VarnodeId) -> Result<()> {
+        let Some(op) = self.vn(vn).def else {
+            return Ok(());
+        };
+        let desc = self.vn(vn).descend.clone();
+        if desc.len() < 2 {
+            return Ok(());
+        }
+        for useop in desc {
+            let Some(slot) = self.op(useop).slot(vn) else {
+                continue;
+            };
+            let n = self.op(op).num_input();
+            let pc = self.op(op).addr();
+            let newop = self.new_op(n, pc);
+            let (s, a) = (self.vn(vn).size, self.vn(vn).loc);
+            let newvn = self.new_varnode(s, a);
+            let newvn = self.op_set_output(newop, newvn)?;
+            let opc = self.op(op).opcode;
+            self.op_set_opcode(newop, opc);
+            for i in 0..n {
+                let v = self.op(op).input(i);
+                self.op_set_input(newop, v, i);
+            }
+            self.op_set_input(useop, newvn, slot);
+            self.op_insert_before(newop, op);
+        }
+        Ok(())
+    }
+
     /// Varnodes in location order (`beginLoc()`..`endLoc()`).
     pub fn loc_all(&self) -> Vec<VarnodeId> {
         self.vbank.loc_tree.values().copied().collect()
@@ -1376,7 +1482,8 @@ impl Funcdata {
         let expect = self.print_vn_no_markup(s, v);
         let vn = self.vn(v);
         if expect != vn.size {
-            s.push_str(&format!(":{}", vn.size));
+            // The stream is still in hex from the address.
+            s.push_str(&format!(":{:x}", vn.size));
         }
         if vn.flags & vf::INPUT != 0 {
             s.push_str("(i)");

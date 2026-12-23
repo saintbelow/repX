@@ -539,6 +539,7 @@ impl ProtoModel {
             }
         }
         m.effects.sort_by(|a, b| effect_cmp(&a.range, &b.range));
+        // (Ghidra's std::sort; no two effects here share an address.)
         m.likelytrash.sort();
         m.internalstorage.sort();
         if !sawlocal {
@@ -640,6 +641,76 @@ impl ProtoModel {
     pub fn has_effect(&self, arch: &Architecture, addr: &Address, size: i32) -> u32 {
         Self::lookup_effect(arch, &self.effects, addr, size)
     }
+
+    /// As `ProtoModelMerged::decode` and `foldIn`: one model standing for
+    /// several, keeping only the effects they share. (The merged input
+    /// list, `ParamListMerged`, keeps the first model's entries for now.)
+    pub fn merged(arch: &Architecture, el: &Element) -> Result<ProtoModel, String> {
+        let name = el.attr("name").ok_or("resolveprototype without a name")?;
+        let mut res: Option<ProtoModel> = None;
+        for m in el.all("model") {
+            let mname = m.attr("name").unwrap_or("");
+            let k = arch
+                .model_by_name(mname)
+                .ok_or_else(|| format!("Missing prototype model: {mname}"))?;
+            let model = &arch.models[k];
+            match res.as_mut() {
+                None => {
+                    let mut c = model.clone();
+                    c.name = name.to_string();
+                    res = Some(c);
+                }
+                Some(r) => {
+                    if r.extrapop != model.extrapop {
+                        r.extrapop = EXTRAPOP_UNKNOWN;
+                    }
+                    let mut newlist = Vec::new();
+                    let (mut i, mut j) = (0, 0);
+                    while i < r.effects.len() && j < model.effects.len() {
+                        let (e1, e2) = (r.effects[i], model.effects[j]);
+                        match effect_cmp(&e1.range, &e2.range) {
+                            std::cmp::Ordering::Less => i += 1,
+                            std::cmp::Ordering::Greater => j += 1,
+                            std::cmp::Ordering::Equal => {
+                                if e1 == e2 {
+                                    newlist.push(e1);
+                                }
+                                i += 1;
+                                j += 1;
+                            }
+                        }
+                    }
+                    r.effects = newlist;
+                    intersect_registers(&mut r.likelytrash, &model.likelytrash);
+                    intersect_registers(&mut r.internalstorage, &model.internalstorage);
+                    for x in &model.localrange.ranges {
+                        r.localrange.insert(x.space, x.first, x.last);
+                    }
+                    for x in &model.paramrange.ranges {
+                        r.paramrange.insert(x.space, x.first, x.last);
+                    }
+                }
+            }
+        }
+        res.ok_or_else(|| "resolveprototype without models".to_string())
+    }
+}
+
+fn intersect_registers(a: &mut Vec<VarnodeData>, b: &[VarnodeData]) {
+    let mut newlist = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        if a[i] < b[j] {
+            i += 1;
+        } else if b[j] < a[i] {
+            j += 1;
+        } else {
+            newlist.push(a[i]);
+            i += 1;
+            j += 1;
+        }
+    }
+    *a = newlist;
 }
 
 // FuncProto flags.

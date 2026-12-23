@@ -31,7 +31,15 @@ fn datatest_harness_passes_ghidras_own_output() {
 
 /// Tests whose p-code after Ghidra's "firstpass" action group (flow,
 /// heritage and the other "base" actions) is identical to Ghidra's.
-const FIRSTPASS_IDENTICAL: &[&str] = &["boolless", "lzcount", "revisit"];
+const FIRSTPASS_IDENTICAL: &[&str] = &[
+    "boolless",
+    "lzcount",
+    "modulo2",
+    "multiret",
+    "nan",
+    "promotecompare",
+    "revisit",
+];
 
 #[test]
 fn firstpass_flow_and_heritage_match_ghidra() {

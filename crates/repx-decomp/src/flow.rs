@@ -484,7 +484,7 @@ impl FlowInfo {
             self.visited.insert(curaddr, stat);
             fd.op_mark_start_instruction(f);
             if let Some(&kind) = fd.flow_overrides.get(&curaddr) {
-                override_flow(fd, curaddr, kind);
+                override_flow(fd, curaddr, kind)?;
             }
             isfallthru = self.xref_control_flow(fd, f, startbasic)?;
         } else {
@@ -725,64 +725,91 @@ impl FlowInfo {
     }
 }
 
+/// As `Funcdata::findPrimaryBranch`.
+fn find_primary_branch(
+    fd: &Funcdata,
+    ops: &[OpId],
+    findbranch: bool,
+    findcall: bool,
+    findreturn: bool,
+) -> Option<OpId> {
+    for &op in ops {
+        match fd.op(op).opcode {
+            Opcode::Branch | Opcode::CBranch => {
+                if findbranch {
+                    let in0 = fd.op(op).input(0);
+                    if !fd.vn(in0).is_constant() {
+                        return Some(op);
+                    }
+                }
+            }
+            Opcode::BranchInd => {
+                if findbranch {
+                    return Some(op);
+                }
+            }
+            Opcode::Call | Opcode::CallInd => {
+                if findcall {
+                    return Some(op);
+                }
+            }
+            Opcode::Return => {
+                if findreturn {
+                    return Some(op);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// As `Funcdata::overrideFlow`.
-pub fn override_flow(fd: &mut Funcdata, addr: Address, kind: u32) {
+pub fn override_flow(fd: &mut Funcdata, addr: Address, kind: u32) -> Result<()> {
     let ops = fd.obank.at(addr);
     let op = match kind {
-        ovr::BRANCH => ops.iter().copied().find(|o| {
-            matches!(
-                fd.op(*o).opcode,
-                Opcode::Call | Opcode::CallInd | Opcode::BranchInd | Opcode::Return
-            )
-        }),
-        ovr::CALL | ovr::CALL_RETURN => ops.iter().copied().find(|o| {
-            matches!(
-                fd.op(*o).opcode,
-                Opcode::Branch | Opcode::CBranch | Opcode::BranchInd
-            )
-        }),
-        ovr::RETURN => ops
-            .iter()
-            .copied()
-            .find(|o| matches!(fd.op(*o).opcode, Opcode::BranchInd | Opcode::CallInd)),
+        ovr::BRANCH => find_primary_branch(fd, &ops, false, true, true),
+        ovr::CALL => find_primary_branch(fd, &ops, true, false, true),
+        ovr::CALL_RETURN => find_primary_branch(fd, &ops, true, true, true),
+        ovr::RETURN => find_primary_branch(fd, &ops, true, true, false),
         _ => None,
     };
-    let Some(op) = op else {
-        fd.warning("Could not apply flow override", addr);
-        return;
+    let op = match op {
+        Some(o) if fd.op(o).is_dead() => o,
+        _ => return Err("Could not apply flowoverride".into()),
     };
+    let opc = fd.op(op).opcode;
     match kind {
-        ovr::BRANCH => {
-            let opc = fd.op(op).opcode;
-            if opc == Opcode::Call {
-                fd.op_set_opcode(op, Opcode::Branch);
-            } else if opc == Opcode::CallInd || opc == Opcode::Return {
-                fd.op_set_opcode(op, Opcode::BranchInd);
-            }
-        }
+        ovr::BRANCH => match opc {
+            Opcode::Call => fd.op_set_opcode(op, Opcode::Branch),
+            Opcode::CallInd | Opcode::Return => fd.op_set_opcode(op, Opcode::BranchInd),
+            _ => {}
+        },
         ovr::CALL | ovr::CALL_RETURN => {
-            let opc = fd.op(op).opcode;
-            if opc == Opcode::Branch {
-                fd.op_set_opcode(op, Opcode::Call);
-            } else if opc == Opcode::BranchInd {
-                fd.op_set_opcode(op, Opcode::CallInd);
-            } else if opc == Opcode::CBranch {
-                return;
+            match opc {
+                Opcode::Branch => fd.op_set_opcode(op, Opcode::Call),
+                Opcode::BranchInd | Opcode::Return => fd.op_set_opcode(op, Opcode::CallInd),
+                Opcode::CBranch => return Err("Do not currently support CBRANCH overrides".into()),
+                _ => {}
             }
             if kind == ovr::CALL_RETURN {
-                let a = fd.op(op).addr();
-                let newop = fd.new_op(1, a);
+                let newop = fd.new_op(1, addr);
                 fd.op_set_opcode(newop, Opcode::Return);
                 let c = fd.new_constant(1, 0);
                 fd.op_set_input(newop, c, 0);
                 fd.op_dead_insert_after(newop, op);
             }
         }
-        ovr::RETURN => {
-            fd.op_set_opcode(op, Opcode::Return);
-        }
+        ovr::RETURN => match opc {
+            Opcode::Branch | Opcode::CBranch | Opcode::Call => {
+                return Err("Do not currently support complex overrides".into())
+            }
+            Opcode::BranchInd | Opcode::CallInd => fd.op_set_opcode(op, Opcode::Return),
+            _ => {}
+        },
         _ => {}
     }
+    Ok(())
 }
 
 impl Funcdata {

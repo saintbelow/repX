@@ -60,7 +60,12 @@ def ref(exe, mode, test, *extra):
         if err.startswith("init:"):
             return None
         sys.exit("decomp_ref %s %s failed: %s" % (mode, test, err))
-    return r.stdout.decode("utf-8", errors="replace")
+    out = r.stdout.decode("utf-8", errors="replace")
+    # Sections are packed one after another: end each with a newline (only
+    # a failed script's console messages lack one).
+    if out and not out.endswith("\n"):
+        out += "\n"
+    return out
 
 
 def language_files(arch):
