@@ -14,6 +14,7 @@
 pub mod android;
 pub mod apple;
 pub mod bplist;
+pub mod cart;
 pub mod cpio;
 pub mod dtb;
 pub mod ext4;
@@ -55,6 +56,8 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::IBootIm)
     } else if xar::is_xar(b) {
         Some(Kind::Xar)
+    } else if cart::is_cart(b) {
+        Some(Kind::Cart)
     } else if dtb::is_table(b) {
         Some(Kind::DtTable)
     } else {
@@ -81,6 +84,7 @@ pub fn name(k: Kind) -> &'static str {
         Kind::Apple8900 => "Apple 8900 file",
         Kind::IBootIm => "iBoot image",
         Kind::Xar => "xar archive",
+        Kind::Cart => "CaRT file",
         Kind::DtTable => "Android DT table image",
         _ => "archive",
     }
@@ -101,6 +105,7 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         Kind::Apple8900 => Ok(apple::apple8900_members(b)),
         Kind::IBootIm => apple::ibootim_members(b),
         Kind::Xar => xar::members(b),
+        Kind::Cart => cart::members(b),
         Kind::DtTable => Ok(dtb::table_members(b)),
         _ => Err("repX can't open this kind of container".into()),
     }
@@ -118,6 +123,7 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
         Some(Kind::Apple8900) => apple::apple8900_decrypt(b),
         Some(Kind::IBootIm) => apple::ibootim_extract(b),
         Some(Kind::Xar) => xar::extract(b, handle),
+        Some(Kind::Cart) => cart::extract(b),
         _ => Err(format!("{} can't be unpacked", m.name)),
     }
 }
@@ -136,6 +142,7 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::Apple8900 => apple::apple8900_structure(b),
         Kind::IBootIm => apple::ibootim_structure(b),
         Kind::Xar => xar::structure(b),
+        Kind::Cart => cart::structure(b),
         Kind::DtTable => dtb::table_structure(b),
         _ => return None,
     })

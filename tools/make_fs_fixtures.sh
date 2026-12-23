@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
 #
-#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz ext mac dt
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz ext mac dt cart
 #
 # Each image is made by the tool that makes it in the wild, from the files in
 # fixtures/fs/tree (made here first), and each tool's own listing is kept
@@ -12,7 +12,7 @@
 # (Homebrew e2fsprogs), dtc, xar and plutil (macOS), python3, and AOSP's
 # mkbootimg.py and unpack_bootimg.py (from platform/system/tools/mkbootimg)
 # and mkdtboimg.py (from platform/system/libufdt): set MKBOOTIMG to the
-# folder holding them.
+# folder holding them; and the cart tool (pip install cart; set CART).
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/crates/repx-core/tests/fixtures/fs"
@@ -245,6 +245,17 @@ dt() {
   python3 "$MKBOOTIMG/mkdtboimg.py" dump "$OUT/dtbo.img" > "$OUT/dtbo.img.dump"
 }
 
+cart() {
+  [ -n "$CART" ] || { echo "set CART to the cart tool (pip install cart)" >&2; exit 1; }
+  cd "$TMP"
+  cp "$TREE/bin/libtest.so" sample.so
+  "$CART" -f -i -n libtest.so -j '{"origin": "repX fixture"}' -o "$OUT/libtest.so.cart" sample.so
+  # A private key: the header's key is zeros, and the file can't be opened.
+  # (cart's -i, which ignores a configured key, ignores -k too.)
+  "$CART" -f -k AAECAwQFBgcICQoLDA0ODw== -o "$OUT/private.cart" sample.so
+  "$CART" -f -i -s "$OUT/libtest.so.cart" > "$OUT/libtest.so.cart.meta"
+}
+
 lz() {
   cd "$TMP"
   for i in 1 2 3 4 5 6; do cat "$TREE/lines.txt"; done > packed.bin
@@ -264,7 +275,7 @@ lz() {
   done
 }
 
-for family in ${@:-tree cpio iso sparse boot squashfs lz ext mac dt}; do
+for family in ${@:-tree cpio iso sparse boot squashfs lz ext mac dt cart}; do
   echo "== $family"
   $family
 done

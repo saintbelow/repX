@@ -7475,6 +7475,12 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "formats",
+"name": "CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted",
+"test": "cart_files_unpack_with_their_hashes_checked",
+"m": "Ghidra CartFileSystem; cart"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

@@ -724,3 +724,4 @@ formats | Binary property lists decoded: every object type, as a tree and as tex
 formats | Device tree blobs shown as the source dtc writes back | test:device_trees_read_back_as_dtc_writes_them | Ghidra DtbAnalyzer; dtc -I dtb
 formats | Android DT and DTBO table images: their device trees as members | test:android_dtbo_tables_list_their_blobs | Ghidra DtTableHeader; mkdtboimg dump
 formats | xar, property lists and device trees: hostile input read safely | test:xar_plist_and_device_tree_hostile_input_never_panics |
+formats | CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | test:cart_files_unpack_with_their_hashes_checked | Ghidra CartFileSystem; cart

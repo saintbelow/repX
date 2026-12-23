@@ -669,6 +669,39 @@ fn xar_plist_and_device_tree_hostile_input_never_panics() {
     }
 }
 
+#[test]
+fn cart_files_unpack_with_their_hashes_checked() {
+    let b = fs!("libtest.so.cart");
+    assert_eq!(only_member(b), ("libtest.so".to_string(), SO.to_vec()));
+    // The cart tool's own reading of the metadata.
+    let meta =
+        repx_core::Json::parse(std::str::from_utf8(fs!("libtest.so.cart.meta")).unwrap()).unwrap();
+    let s = structure::of(b);
+    assert_eq!(s.name, "CaRT file");
+    assert_eq!(s.value_of("CaRT/Key"), "the default key");
+    assert_eq!(s.value_of("CaRT/Header metadata/origin"), "repX fixture");
+    for k in ["md5", "sha1", "sha256", "length"] {
+        assert_eq!(
+            s.value_of(&format!("CaRT/Footer metadata/{k}")),
+            meta.get(k).and_then(|v| v.as_str()).unwrap(),
+            "{k}"
+        );
+    }
+    assert_eq!(container::members(b).unwrap()[0].size, SO.len() as u64);
+    // A private key isn't in the file: listed, but encrypted.
+    let p = fs!("private.cart");
+    let m = container::members(p).unwrap();
+    assert!(m[0].encrypted);
+    assert!(container::extract(p, &m[0])
+        .unwrap_err()
+        .contains("encrypted"));
+    assert_eq!(
+        structure::of(p).value_of("CaRT/Key"),
+        "a private key, not in the file"
+    );
+    hostile_with(b, 1500, every_member);
+}
+
 /// What the LZ4 and lzop fixtures pack: lines.txt six times, then
 /// libtest.so (tools/make_fs_fixtures.sh, "lz").
 fn packed() -> Vec<u8> {

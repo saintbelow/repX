@@ -21,7 +21,7 @@
     format) and lzop, Apple's Image4 payloads, img3, 8900 (decrypted with
     the 0x837 key), iBoot images (as PNG) and LZSS-packed kernelcaches,
     xar archives, binary property lists, device tree blobs (shown as the
-    source dtc writes back) and Android DTBO tables.
+    source dtc writes back), Android DTBO tables and CaRT files.
     LZ4, LZO1X and LZSS are new decompressors of repX's own. Each is
     checked against files made by the tools that make them
     (`tools/make_fs_fixtures.sh`, `tools/make_apple_fixtures.py`).

@@ -499,7 +499,8 @@ ext3 and ext4 (extents, hashed directories, inline data; not yet meta_bg), LZ4
 frames and legacy streams, lzop files, and Apple firmware: Image4 payloads
 (`im4p_data`), LZSS kernelcaches (`complzss`), img3 DATA tags, 8900 files
 (decrypted with the 0x837 key) and iBoot images (as a PNG); xar archives
-(`.pkg`, `.xip`) and Android DT/DTBO tables (`dt0.dtb`, …). `repx structure`
+(`.pkg`, `.xip`), Android DT/DTBO tables (`dt0.dtb`, …), and CaRT files packed
+with the default key (their hashes checked). `repx structure`
 decodes binary property lists and shows a device tree blob as its source.
 `repx extract system.simg.gz!data!image.raw` follows each layer in turn.
 
