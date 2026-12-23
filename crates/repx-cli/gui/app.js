@@ -286,6 +286,8 @@ function pieces(i) {
   if (i.n) out.push(["  ; " + clean(i.n), "note"]);
   if (i.r) out.push(["  ; " + clean(i.r), "note rep"]);
   if (i.ac && opts.auto) out.push(["  ; " + i.ac, "dim auto"]);
+  // Where a source statement starts, from the file's debug information.
+  if (i.src && opts.source !== false) out.push(["  // " + clean(i.src), "src"]);
   return out;
 }
 

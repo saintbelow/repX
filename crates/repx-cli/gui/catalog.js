@@ -6185,9 +6185,69 @@ export const FEATURES = [
 },
 {
 "area": "interop",
-"name": "Import DWARF",
-"phase": 5,
+"name": "DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64",
+"test": "functions_have_their_prototypes_and_lines",
+"m": "IDA DWARF plugin; Ghidra DWARF analyzer"
+},
+{
+"area": "interop",
+"name": "DWARF line tables, row for row as llvm-dwarfdump reads them",
+"test": "line_tables_agree_with_llvm_dwarfdump",
+"m": "llvm-dwarfdump"
+},
+{
+"area": "interop",
+"name": "DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers",
+"test": "globals_and_types_as_c",
+"m": ""
+},
+{
+"area": "interop",
+"name": "DWARF types laid out as the compiler did",
+"test": "globals_and_types_as_c",
+"m": ""
+},
+{
+"area": "interop",
+"name": "DWARF globals named, placed and typed",
+"test": "globals_and_types_as_c",
+"m": ""
+},
+{
+"area": "interop",
+"name": "DWARF locals, static locals and inlined calls with their source line",
+"test": "inlined_calls_and_locals",
 "m": "IDA DWARF plugin"
+},
+{
+"area": "interop",
+"name": "Damaged DWARF read safely",
+"test": "damaged_debug_information_never_panics",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx dwarf`: units, functions with prototypes and source, types as C",
+"test": "dwarf_lists_units_functions_and_types",
+"m": "llvm-dwarfdump"
+},
+{
+"area": "decompiler",
+"name": "Prototypes from DWARF: parameter names and types, members through them",
+"test": "debug_information_names_types_and_places_the_code",
+"m": "IDA DWARF plugin"
+},
+{
+"area": "decompiler",
+"name": "The analyst's prototype wins over the debug information's",
+"test": "debug_information_names_types_and_places_the_code",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Source lines in the listing, from DWARF, inlined code's too",
+"test": "gui:debuginfo",
+"m": "IDA source view; Ghidra Source Files"
 },
 {
 "area": "interop",

@@ -595,6 +595,22 @@ impl Project {
         user.declare(&self.types);
         called.retain(|n| user.function(n).is_none());
         t.library = repx_core::types::library::apply(&mut t.lib, &ids, &called);
+        // The file's own debug information comes next: its types, the
+        // prototypes of its functions and the types of its globals. What the
+        // analyst declares or gives still comes after, and wins.
+        if let Some(d) = &a.debug {
+            t.lib.declare(&d.declarations());
+            for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
+                if let Ok(p) = prototype(&t.lib, &d.prototype(f)) {
+                    t.signatures.insert(f.addr, p);
+                }
+            }
+            for g in &d.globals {
+                if let (Some(at), Ok(ty)) = (g.addr, t.lib.parse_type(&d.c_type(g.ty, ""))) {
+                    t.data.insert(at, ty);
+                }
+            }
+        }
         t.lib.declare(&self.types);
         for (addr, text) in &self.signatures {
             if let Ok(p) = prototype(&t.lib, text) {

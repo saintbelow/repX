@@ -14,6 +14,11 @@
   - Exports for IDA (IDC), Ghidra (a Python script), x64dbg (a database),
     radare2, CSV, an HTML report and SARIF; and File ▸ Take names and comments
     from IDA, x64dbg or radare2, and from symbol maps.
+  - DWARF 4 and 5, read from linked ELF files on x86-64 and AArch64: functions
+    with their prototypes, locals and inlined calls, types as C laid out as the
+    compiler did, globals, and the line table, row for row as llvm-dwarfdump
+    reads it. Pseudo-C takes the prototypes (the analyst's own still win), the
+    listing shows each statement's source line, and `repx dwarf` prints it all.
 
 - Phase 4 begins: names demangled everywhere, and classes from RTTI.
   - Demanglers for Itanium C++ (GCC, Clang), Microsoft C++ and Rust (v0 and

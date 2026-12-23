@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**904 ready, 74 planned so far, toward 10,000.**
+**915 ready, 73 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 373 | 34 | 1800 |
-| Windows, columns and filters | 43 | 6 | 700 |
+| Windows, columns and filters | 44 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 59 | 9 | 700 |
-| Decompiler | 8 | 8 | 500 |
+| Decompiler | 10 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
-| Import and export | 20 | 3 | 250 |
+| Import and export | 28 | 2 | 250 |
 | Search and diff | 3 | 1 | 250 |
 | Interface | 46 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **904** | **74** | **10,000** |
+| **All** | **915** | **73** | **10,000** |
 
 ## Commands and actions
 
@@ -483,6 +483,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Sort any list by any column | ready |  |
 | Script console | ready | IDA Output window; Ghidra Console |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
+| Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
@@ -804,6 +805,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Structures on the stack | ready | IDA stack variables |
 | Floating-point return values | ready |  |
 | Split and merge variables by hand | ready | IDA Split variable |
+| Prototypes from DWARF: parameter names and types, members through them | ready | IDA DWARF plugin |
+| The analyst's prototype wins over the debug information's | ready |  |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -986,6 +989,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Projects as folders | ready | Ghidra projects |
 | Damaged project files stay inside their folder | ready |  |
 | Names, comments and types between copies | ready |  |
+| DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | ready | IDA DWARF plugin; Ghidra DWARF analyzer |
+| DWARF line tables, row for row as llvm-dwarfdump reads them | ready | llvm-dwarfdump |
+| DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers | ready |  |
+| DWARF types laid out as the compiler did | ready |  |
+| DWARF globals named, placed and typed | ready |  |
+| DWARF locals, static locals and inlined calls with their source line | ready | IDA DWARF plugin |
+| Damaged DWARF read safely | ready |  |
+| `repx dwarf`: units, functions with prototypes and source, types as C | ready | llvm-dwarfdump |
 | Import IDA scripts (IDC): names and comments, as one edit to undo | ready | IDA File ▸ Script file |
 | Import x64dbg databases: labels and comments at module offsets | ready | x64dbg File ▸ Import database |
 | Import radare2 scripts: flags and comments | ready | radare2 |
@@ -998,7 +1009,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | HTML report | ready | IDA Create HTML file |
 | SARIF findings, for code scanning | ready |  |
 | Import PDB symbols | phase 5 | IDA Load PDB |
-| Import DWARF | phase 5 | IDA DWARF plugin |
 | Import Ghidra name exports | phase 5 |  |
 
 ## Search and diff

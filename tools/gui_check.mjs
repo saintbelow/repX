@@ -1738,6 +1738,17 @@ scenario("script", async (p) => {
   await p.wait("(document.querySelector('#pane-script .sc-error:last-child')?.textContent || '').includes(\"isn't something scripts can do\")");
 });
 
+scenario("debuginfo", async (p) => {
+  // A library built with -g: DWARF names the parameters and places the code.
+  await dropFixture(p, "libdebug_x64.so", "libdebug_x64.so");
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'packet_ok' })")).addr;
+  await p.js(`window.repxGo(${JSON.stringify(at)})`);
+  await p.wait("document.getElementById('name').textContent === 'packet_ok'");
+  await p.wait("(document.getElementById('pseudo')?.innerText || '').includes('struct packet *p, int limit')");
+  await p.wait("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug.c:39'))");
+  assert(await p.js("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug_util.h:'))"), "inlined code shows the header's lines");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

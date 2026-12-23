@@ -772,3 +772,68 @@ pub fn run_exceptions(bytes: &[u8], args: &Args) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+/// `repx dwarf FILE [--c]`: what the file's DWARF says.
+pub fn run_dwarf(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let Some(d) = &a.debug else {
+        println!("no DWARF debug information: the file was built without -g, or it was stripped");
+        return ExitCode::SUCCESS;
+    };
+    if args.c {
+        print!("{}", d.declarations());
+        for g in &d.globals {
+            println!("{};", d.c_type(g.ty, &g.name));
+        }
+        for f in &d.functions {
+            println!("{};", d.prototype(f));
+        }
+        return ExitCode::SUCCESS;
+    }
+    for u in &d.units {
+        println!(
+            "{} DWARF {}, 0x{:x}-0x{:x}, {}",
+            design::paint_err("info", &u.name),
+            u.version,
+            u.low,
+            u.high,
+            u.producer
+        );
+    }
+    println!();
+    for f in &d.functions {
+        println!(
+            "0x{:x}  {}  {}:{}",
+            f.addr,
+            d.prototype(f),
+            f.file.trim_start_matches("./"),
+            f.line
+        );
+        for i in &f.inlined {
+            println!(
+                "          inlined {} from {}:{}",
+                i.name,
+                i.file.trim_start_matches("./"),
+                i.line
+            );
+        }
+    }
+    if !d.globals.is_empty() {
+        println!();
+        for g in &d.globals {
+            println!("0x{:x}  {}", g.addr.unwrap_or(0), d.c_type(g.ty, &g.name));
+        }
+    }
+    println!(
+        "\n{} functions, {} globals, {} types, {} line rows in {} files",
+        d.functions.len(),
+        d.globals.len(),
+        d.types.len(),
+        d.lines.len(),
+        d.files.len()
+    );
+    ExitCode::SUCCESS
+}

@@ -343,6 +343,7 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
 | `cpus [filter]` | Every CPU repX decodes, with its `--arch` name and the decoder behind it. `--json` too. |
 | `pipe <file>` | Every workbench request as JSON lines on standard input and output, or JSON-RPC 2.0, for scripts in any language. `clients/python/repx.py` is a Python client. |
+| `dwarf <file> [--c]` | The file's debug information: compile units, functions with their prototypes, source lines and inlined calls, and globals. `--c` prints its types as C. |
 | `exceptions <file>` | C++ try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches. |
 | `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |
 | `demangle [NAME...]` | C++ names (GCC, Clang, MSVC) and Rust names in their language. With no names it reads standard input and rewrites mangled words where they stand, as `c++filt` does. `--names short` for the short form. |

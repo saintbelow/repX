@@ -117,6 +117,8 @@ pub struct Analysis {
     pub classes: Vec<crate::rtti::Class>,
     /// C++ `try` blocks, from the file's exception data.
     pub tries: Vec<crate::eh::Try>,
+    /// The file's DWARF: functions, types, globals and source lines.
+    pub debug: Option<crate::dwarf::Debug>,
 }
 
 /// Library functions that never return.
@@ -266,10 +268,29 @@ impl Analysis {
             types: crate::types::Typing::new(target),
             classes: Vec::new(),
             tries: Vec::new(),
+            debug: None,
         };
         // Functions only tables of pointers in data reach: callbacks, handlers.
         let tabled = a.pointer_tables();
         a.add_functions(&tabled);
+        // Debug information: its functions are functions, named as written.
+        if let Some(d) = crate::dwarf::read(&a.image) {
+            let starts: Vec<u64> = d.functions.iter().map(|f| f.addr).collect();
+            a.add_functions(&starts);
+            for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
+                let name = f.linkage.clone().unwrap_or_else(|| f.name.clone());
+                a.image.names.entry(f.addr).or_insert(name.clone());
+                if let Some(x) = a.functions.get_mut(&f.addr).filter(|x| !x.named) {
+                    (x.name, x.named) = (name, true);
+                }
+            }
+            for g in d.globals.iter().filter(|g| !g.name.is_empty()) {
+                if let Some(at) = g.addr {
+                    a.image.names.entry(at).or_insert(g.name.clone());
+                }
+            }
+            a.debug = Some(d);
+        }
         // C++ and Rust names read as their language writes them.
         crate::demangle::show(&mut a, crate::demangle::Style::Short);
         // Classes from RTTI, which names vtables and virtual functions.

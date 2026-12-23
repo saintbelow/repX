@@ -512,7 +512,18 @@ interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
 interop | Damaged project files stay inside their folder | test:a_damaged_project_file_cannot_escape_its_folder |
 interop | Names, comments and types between copies | test:calls_lists_findings_export_and_functions |
 interop | Import PDB symbols | phase 5 | IDA Load PDB
-interop | Import DWARF | phase 5 | IDA DWARF plugin
+# Phase 5: DWARF, checked against llvm-dwarfdump and the source.
+interop | DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | test:functions_have_their_prototypes_and_lines | IDA DWARF plugin; Ghidra DWARF analyzer
+interop | DWARF line tables, row for row as llvm-dwarfdump reads them | test:line_tables_agree_with_llvm_dwarfdump | llvm-dwarfdump
+interop | DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers | test:globals_and_types_as_c |
+interop | DWARF types laid out as the compiler did | test:globals_and_types_as_c |
+interop | DWARF globals named, placed and typed | test:globals_and_types_as_c |
+interop | DWARF locals, static locals and inlined calls with their source line | test:inlined_calls_and_locals | IDA DWARF plugin
+interop | Damaged DWARF read safely | test:damaged_debug_information_never_panics |
+interop | `repx dwarf`: units, functions with prototypes and source, types as C | test:dwarf_lists_units_functions_and_types | llvm-dwarfdump
+decompiler | Prototypes from DWARF: parameter names and types, members through them | test:debug_information_names_types_and_places_the_code | IDA DWARF plugin
+decompiler | The analyst's prototype wins over the debug information's | test:debug_information_names_types_and_places_the_code |
+windows | Source lines in the listing, from DWARF, inlined code's too | gui:debuginfo | IDA source view; Ghidra Source Files
 interop | Import IDA scripts (IDC): names and comments, as one edit to undo | test:idc_and_ghidra_scripts_carry_names_and_comments | IDA File ▸ Script file
 interop | Import x64dbg databases: labels and comments at module offsets | test:x64dbg_database_counts_from_the_module_base | x64dbg File ▸ Import database
 interop | Import radare2 scripts: flags and comments | test:radare2_script_and_symbol_maps_read_back | radare2

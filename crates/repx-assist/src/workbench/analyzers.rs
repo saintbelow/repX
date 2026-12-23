@@ -117,4 +117,68 @@ mod tests {
         let r = call(&mut w, r#"{"do":"exceptions","filter":"notfound"}"#);
         assert_eq!(r.get("rows").and_then(Json::as_array).unwrap().len(), 1);
     }
+
+    const DBG: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/libdebug_x64.so");
+
+    #[test]
+    fn debug_information_names_types_and_places_the_code() {
+        let mut w = Workbench::open("libdebug_x64.so", DBG, None).unwrap();
+        let at = call(&mut w, r#"{"do":"locate","q":"packet_ok"}"#);
+        let a = at.get("addr").and_then(Json::as_str).unwrap().to_string();
+        let f = call(&mut w, &format!(r#"{{"do":"function","addr":"{a}"}}"#));
+        let pseudo: Vec<String> = f
+            .get("pseudo")
+            .and_then(Json::as_array)
+            .unwrap()
+            .iter()
+            .filter_map(|l| l.get("t").and_then(Json::as_str).map(str::to_string))
+            .collect();
+        // The prototype DWARF gives, and members through it.
+        assert_eq!(
+            pseudo[0], "int packet_ok(struct packet *p, int limit)",
+            "{pseudo:?}"
+        );
+        assert!(
+            pseudo.iter().any(|l| l.contains("p->tag["))
+                && pseudo.iter().any(|l| l.contains("p->len")),
+            "{pseudo:?}"
+        );
+        // Statements carry their source line.
+        let src: Vec<String> = f
+            .get("blocks")
+            .and_then(Json::as_array)
+            .unwrap()
+            .iter()
+            .flat_map(|b| {
+                b.get("insns")
+                    .and_then(Json::as_array)
+                    .map(<[Json]>::to_vec)
+                    .unwrap_or_default()
+            })
+            .filter_map(|i| i.get("src").and_then(Json::as_str).map(str::to_string))
+            .collect();
+        assert_eq!(
+            src.first().map(String::as_str),
+            Some("debug.c:39"),
+            "{src:?}"
+        );
+        assert!(
+            src.iter().any(|s| s.starts_with("debug_util.h:")),
+            "inlined lines come from the header: {src:?}"
+        );
+        // The analyst's own prototype still wins over DWARF's.
+        call(
+            &mut w,
+            &format!(
+                r#"{{"do":"signature","addr":"{a}","text":"int packet_ok(struct packet *pkt, int max)"}}"#
+            ),
+        );
+        let f = call(&mut w, &format!(r#"{{"do":"function","addr":"{a}"}}"#));
+        let first = f.get("pseudo").and_then(Json::as_array).unwrap()[0]
+            .get("t")
+            .and_then(Json::as_str)
+            .unwrap()
+            .to_string();
+        assert_eq!(first, "int packet_ok(struct packet *pkt, int max)");
+    }
 }

@@ -830,3 +830,23 @@ fn python_client_works() {
         String::from_utf8_lossy(&o.stderr)
     );
 }
+
+#[test]
+fn dwarf_lists_units_functions_and_types() {
+    let so = format!("{FIXTURES}/libdebug_x64.so");
+    let t = stdout(&repx(&["dwarf", &so]));
+    assert!(t.contains("debug.c DWARF 5"), "{t}");
+    assert!(
+        t.contains("int packet_ok(const struct packet *p, int limit)  debug.c:38"),
+        "{t}"
+    );
+    assert!(t.contains("inlined clamp from debug.c:39"), "{t}");
+    assert!(t.contains("struct packet g_head"), "{t}");
+    let c = stdout(&repx(&["dwarf", &so, "--c"]));
+    assert!(
+        c.contains("typedef int (*handler_fn)(int, void *);")
+            && c.contains("struct packet *chain(struct packet *a, struct packet *b);"),
+        "{c}"
+    );
+    assert!(stdout(&repx(&["dwarf", FIXTURE])).contains("no DWARF"));
+}

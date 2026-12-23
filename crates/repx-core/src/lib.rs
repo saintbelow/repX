@@ -35,6 +35,7 @@ pub mod decompile;
 pub mod demangle;
 pub mod diff;
 pub mod disasm;
+pub mod dwarf;
 pub mod eh;
 pub mod emulate;
 pub mod entropy;

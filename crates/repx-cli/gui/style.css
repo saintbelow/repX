@@ -362,3 +362,6 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 .sc-saved { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; } .sc-saved:empty { display: none; }
 .sc-out { flex: 1; min-height: 80px; margin: 0; padding: 8px 11px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-s); background: color-mix(in srgb, var(--bg) 70%, black); font: 12px/1.5 var(--mono); white-space: pre-wrap; }
 .sc-out .sc-error { color: var(--ret); } .sc-out .sc-result { color: var(--second); } .sc-out .sc-file { color: var(--dim); }
+
+/* Source lines from debug information, in the listing. */
+#listing .src, #listing2 .src { color: var(--second); opacity: .8; font-style: italic; }

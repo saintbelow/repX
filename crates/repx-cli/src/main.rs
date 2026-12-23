@@ -112,6 +112,7 @@ fn main() -> ExitCode {
         "classes" => with_file(&args, 1, native_cmd::run_classes),
         "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
         "pipe" => with_file(&args, 1, pipe::run),
+        "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
                 run_callgraph(b, a)
@@ -1459,6 +1460,8 @@ READ CODE
   cpus [filter]           the CPUs repX decodes, with their --arch names
   classes <file> [filter] C++ classes from RTTI: bases, offsets and vtables
   exceptions <file>       C++ try blocks: the code covered and what each catches
+  dwarf <file> [--c]      debug information: units, functions with prototypes and
+                          source lines, globals; --c prints its types as C
   pipe <file>             every workbench request as JSON lines on stdin and stdout
                           (or JSON-RPC 2.0), for scripts; clients/python/repx.py
   demangle [NAME...]      C++ (GCC, Clang, MSVC) and Rust names in their language;
