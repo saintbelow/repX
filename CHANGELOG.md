@@ -4,6 +4,17 @@
 
 ### Added
 
+- Phase 5 begins: scripting, and other tools' files.
+  - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
+    standard input and output, with edits kept with the file.
+    `clients/python/repx.py` is a client with no dependencies.
+  - File ▸ Script command and Script file, and View ▸ Panels ▸ Script: JavaScript
+    with a `repx` object, run in a sandboxed frame of its own origin that can
+    reach the workspace only by asking it; scripts' edits undo as the analyst's.
+  - Exports for IDA (IDC), Ghidra (a Python script), x64dbg (a database),
+    radare2, CSV, an HTML report and SARIF; and File ▸ Take names and comments
+    from IDA, x64dbg or radare2, and from symbol maps.
+
 - Phase 4 begins: names demangled everywhere, and classes from RTTI.
   - Demanglers for Itanium C++ (GCC, Clang), Microsoft C++ and Rust (v0 and
     legacy), written for repX and checked name by name against LLVM's: 5,748 of

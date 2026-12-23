@@ -759,3 +759,74 @@ fn exceptions_lists_try_blocks() {
     let o = repx(&["exceptions", &format!("{FIXTURES}/hello_x64.o")]);
     assert!(stdout(&o).contains("no C++ exception data"));
 }
+
+#[test]
+fn pipe_answers_requests_and_json_rpc() {
+    use std::io::Write;
+    let home = std::env::temp_dir().join(format!("repx-pipe-{}", std::process::id()));
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_repx"))
+        .args(["pipe", FIXTURE])
+        .env("REPX_WORKSPACES", home.join("ws"))
+        .env("REPX_PROJECTS", home.join("projects"))
+        .env("REPX_SETTINGS", home.join("settings.json"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut i = child.stdin.take().unwrap();
+    writeln!(i, r#"{{"do":"info"}}"#).unwrap();
+    writeln!(
+        i,
+        r#"{{"jsonrpc":"2.0","id":7,"method":"locate","params":{{"q":"main"}}}}"#
+    )
+    .unwrap();
+    writeln!(i, r#"{{"jsonrpc":"2.0","id":8,"method":"rename","params":{{"addr":"0x0","name":"bad name!"}}}}"#).unwrap();
+    writeln!(i, "not json").unwrap();
+    drop(i);
+    let out = child.wait_with_output().unwrap();
+    let lines: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect();
+    assert_eq!(lines.len(), 4, "{lines:?}");
+    assert!(lines[0].contains("\"format\":\"ELF\""), "{}", lines[0]);
+    assert!(
+        lines[1].starts_with(r#"{"jsonrpc":"2.0","id":7,"result":{"#)
+            && lines[1].contains("\"addr\""),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        lines[2].contains(r#""id":8,"error":{"code":-32000"#),
+        "{}",
+        lines[2]
+    );
+    assert!(lines[3].contains("-32700"), "{}", lines[3]);
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[test]
+fn python_client_works() {
+    // python3 is on every CI runner; a machine without it skips this.
+    let Ok(py) = std::process::Command::new("python3")
+        .arg("--version")
+        .output()
+    else {
+        eprintln!("no python3: skipped");
+        return;
+    };
+    assert!(py.status.success());
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python");
+    let o = std::process::Command::new("python3")
+        .arg(format!("{dir}/test_repx.py"))
+        .arg(env!("CARGO_BIN_EXE_repx"))
+        .arg(FIXTURES)
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+}

@@ -27,7 +27,7 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 27] = assets![
+const ASSETS: [(&str, &str, &str); 28] = assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
@@ -59,6 +59,8 @@ const ASSETS: [(&str, &str, &str); 27] = assets![
     "structure.css": CSS,
     // Phase 4: the analyzers' windows.
     "analyzers.js": JS,
+    // Phase 5: the script console's sandbox.
+    "script.html": "text/html; charset=utf-8",
 ];
 
 /// Largest file the page can send.
@@ -281,7 +283,13 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
         req.path.as_str()
     };
     if let Some((_, kind, body)) = ASSETS.iter().find(|a| a.0 == path && req.method == "GET") {
-        return respond(&mut s, "200 OK", kind, body.as_bytes());
+        // Only the script sandbox may be framed, and only by repX's page.
+        let frames = if path == "/script.html" {
+            "SAMEORIGIN"
+        } else {
+            "DENY"
+        };
+        return crate::serve::respond_framed(&mut s, "200 OK", kind, body.as_bytes(), frames);
     }
     if !req.path.starts_with("/api/") {
         return respond(&mut s, "404 Not Found", "text/plain", b"not found");

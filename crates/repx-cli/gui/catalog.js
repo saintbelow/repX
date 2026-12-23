@@ -218,6 +218,55 @@ export const COMMANDS = [
 "m": "IDA File ▸ Produce file ▸ Dump database to IDC"
 },
 {
+"id": "exportIdc",
+"name": "IDA script (.idc)",
+"menu": "File/Export",
+"icon": "export",
+"m": "IDA File ▸ Produce file ▸ Dump database to IDC"
+},
+{
+"id": "exportGhidra",
+"name": "Ghidra script (.py)",
+"menu": "File/Export",
+"icon": "export",
+"m": "Ghidra Script Manager"
+},
+{
+"id": "exportX64dbg",
+"name": "x64dbg database (.dd64)",
+"menu": "File/Export",
+"icon": "export",
+"m": "x64dbg File ▸ Export database"
+},
+{
+"id": "exportR2",
+"name": "radare2 script (.r2)",
+"menu": "File/Export",
+"icon": "export",
+"m": "radare2 ."
+},
+{
+"id": "exportCsv",
+"name": "Functions as a table (.csv)",
+"menu": "File/Export",
+"icon": "export"
+},
+{
+"id": "exportHtml",
+"name": "Report (.html)",
+"menu": "File/Export",
+"icon": "export",
+"m": "IDA File ▸ Produce file ▸ Create HTML file"
+},
+{
+"id": "exportSarif",
+"name": "Findings for code scanning (.sarif)",
+"menu": "File/Export",
+"sep": true,
+"icon": "export",
+"m": "SARIF 2.1.0"
+},
+{
 "id": "exportCallDot",
 "name": "Call graph (.dot)",
 "menu": "File/Export",
@@ -237,6 +286,29 @@ export const COMMANDS = [
 "menu": "File/Export",
 "icon": "graph.out",
 "m": "IDA File ▸ Produce file ▸ Create flow chart GDL"
+},
+{
+"id": "scriptCommand",
+"name": "Script command…",
+"menu": "File",
+"icon": "terminal",
+"ida": "Shift F2",
+"m": "IDA File ▸ Script command (Shift F2); Ghidra Python console"
+},
+{
+"id": "scriptFile",
+"name": "Script file…",
+"menu": "File",
+"icon": "terminal",
+"ida": "Alt F7",
+"m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
+},
+{
+"id": "importScript",
+"name": "Take names and comments from IDA, x64dbg or radare2…",
+"menu": "File",
+"icon": "open",
+"m": "IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database"
 },
 {
 "id": "importNames",
@@ -1327,6 +1399,14 @@ export const COMMANDS = [
 "icon": "exception",
 "on": true,
 "m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"id": "p.script",
+"name": "Script",
+"menu": "View/Panels",
+"icon": "terminal",
+"on": true,
+"m": "IDA Output window; Ghidra Console"
 },
 {
 "id": "p.classes",
@@ -3496,8 +3576,8 @@ export const FEATURES = [
 {
 "area": "windows",
 "name": "Script console",
-"phase": 5,
-"m": "IDA Output window"
+"test": "gui:script",
+"m": "IDA Output window; Ghidra Console"
 },
 {
 "area": "formats",
@@ -6111,39 +6191,117 @@ export const FEATURES = [
 },
 {
 "area": "interop",
-"name": "Import IDA and Ghidra name exports",
+"name": "Import IDA scripts (IDC): names and comments, as one edit to undo",
+"test": "idc_and_ghidra_scripts_carry_names_and_comments",
+"m": "IDA File ▸ Script file"
+},
+{
+"area": "interop",
+"name": "Import x64dbg databases: labels and comments at module offsets",
+"test": "x64dbg_database_counts_from_the_module_base",
+"m": "x64dbg File ▸ Import database"
+},
+{
+"area": "interop",
+"name": "Import radare2 scripts: flags and comments",
+"test": "radare2_script_and_symbol_maps_read_back",
+"m": "radare2"
+},
+{
+"area": "interop",
+"name": "Import symbol maps: GNU ld's, and lists of addresses and names",
+"test": "radare2_script_and_symbol_maps_read_back",
+"m": "IDA Load file ▸ Map file"
+},
+{
+"area": "interop",
+"name": "Import Ghidra name exports",
 "phase": 5,
+"m": ""
+},
+{
+"area": "interop",
+"name": "Export an IDA script (IDC): functions, names and comments",
+"test": "idc_and_ghidra_scripts_carry_names_and_comments",
+"m": "IDA Dump database to IDC"
+},
+{
+"area": "interop",
+"name": "Export a Ghidra script: functions, labels and comments",
+"test": "idc_and_ghidra_scripts_carry_names_and_comments",
+"m": "Ghidra Script Manager"
+},
+{
+"area": "interop",
+"name": "Export an x64dbg database: labels, comments, bookmarks and functions",
+"test": "x64dbg_database_counts_from_the_module_base",
+"m": "x64dbg"
+},
+{
+"area": "interop",
+"name": "Export a radare2 script: flags, functions and comments",
+"test": "radare2_script_and_symbol_maps_read_back",
+"m": "radare2"
+},
+{
+"area": "interop",
+"name": "Export functions as a table (CSV)",
+"test": "csv_html_and_sarif_are_well_formed",
 "m": ""
 },
 {
 "area": "interop",
 "name": "HTML report",
-"phase": 5,
-"m": ""
+"test": "csv_html_and_sarif_are_well_formed",
+"m": "IDA Create HTML file"
 },
 {
 "area": "interop",
-"name": "SARIF findings",
-"phase": 5,
+"name": "SARIF findings, for code scanning",
+"test": "csv_html_and_sarif_are_well_formed",
 "m": ""
 },
 {
 "area": "scripting",
-"name": "`repx pipe`: every workbench request as JSON-RPC",
-"phase": 5,
+"name": "`repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0",
+"test": "pipe_answers_requests_and_json_rpc",
 "m": "IDAPython; Ghidra scripting; r2pipe"
 },
 {
 "area": "scripting",
-"name": "Script console in the workspace",
-"phase": 5,
-"m": "IDA Output window"
+"name": "Edits a script makes are kept with the file",
+"test": "python_client_works",
+"m": ""
 },
 {
 "area": "scripting",
-"name": "Python client",
-"phase": 5,
+"name": "Script console in the workspace: JavaScript with a repx object",
+"test": "gui:script",
+"m": "IDA Script command; Ghidra Console"
+},
+{
+"area": "scripting",
+"name": "Scripts run sandboxed, away from the workspace and its token",
+"test": "gui:script",
 "m": ""
+},
+{
+"area": "scripting",
+"name": "Script file: a .js file run from the File menu",
+"test": "gui:script",
+"m": "IDA Script file"
+},
+{
+"area": "scripting",
+"name": "A script's edits can be undone, as the analyst's",
+"test": "gui:script",
+"m": ""
+},
+{
+"area": "scripting",
+"name": "Python client, with no dependencies",
+"test": "python_client_works",
+"m": "IDAPython; r2pipe"
 },
 {
 "area": "ui",
@@ -6663,27 +6821,9 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "File ▸ Script file",
-"phase": 5,
-"m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
-},
-{
-"area": "commands",
-"name": "File ▸ Script command",
-"phase": 5,
-"m": "IDA File ▸ Script command (Shift F2)"
-},
-{
-"area": "commands",
 "name": "File ▸ Load PDB file",
 "phase": 5,
 "m": "IDA File ▸ Load file ▸ PDB file"
-},
-{
-"area": "commands",
-"name": "File ▸ Load a symbol map",
-"phase": 5,
-"m": "IDA File ▸ Load file ▸ Map file"
 },
 {
 "area": "commands",
@@ -6696,12 +6836,6 @@ export const FEATURES = [
 "name": "File ▸ Load a type library",
 "phase": 5,
 "m": "IDA File ▸ Load file ▸ Parse C header (Ctrl F9)"
-},
-{
-"area": "commands",
-"name": "File ▸ Produce an HTML report",
-"phase": 5,
-"m": "IDA File ▸ Produce file ▸ Create HTML file"
 },
 {
 "area": "commands",
@@ -6993,6 +7127,48 @@ export const FEATURES = [
 },
 {
 "area": "commands",
+"name": "File ▸ Export ▸ IDA script (.idc)",
+"test": "gui:interop",
+"m": "IDA File ▸ Produce file ▸ Dump database to IDC"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Ghidra script (.py)",
+"test": "gui:interop",
+"m": "Ghidra Script Manager"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ x64dbg database (.dd64)",
+"test": "gui:interop",
+"m": "x64dbg File ▸ Export database"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ radare2 script (.r2)",
+"test": "gui:interop",
+"m": "radare2 ."
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Functions as a table (.csv)",
+"test": "gui:interop",
+"m": ""
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Report (.html)",
+"test": "gui:interop",
+"m": "IDA File ▸ Produce file ▸ Create HTML file"
+},
+{
+"area": "commands",
+"name": "File ▸ Export ▸ Findings for code scanning (.sarif)",
+"test": "gui:interop",
+"m": "SARIF 2.1.0"
+},
+{
+"area": "commands",
 "name": "File ▸ Export ▸ Call graph (.dot)",
 "test": "gui:export",
 "m": "IDA File ▸ Produce file ▸ Create GDL file"
@@ -7008,6 +7184,24 @@ export const FEATURES = [
 "name": "File ▸ Export ▸ This function's flow graph (.dot)",
 "test": "gui:export",
 "m": "IDA File ▸ Produce file ▸ Create flow chart GDL"
+},
+{
+"area": "commands",
+"name": "File ▸ Script command…",
+"test": "gui:script",
+"m": "IDA File ▸ Script command (Shift F2); Ghidra Python console"
+},
+{
+"area": "commands",
+"name": "File ▸ Script file…",
+"test": "gui:script",
+"m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
+},
+{
+"area": "commands",
+"name": "File ▸ Take names and comments from IDA, x64dbg or radare2…",
+"test": "gui:interop",
+"m": "IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database"
 },
 {
 "area": "commands",
@@ -7656,6 +7850,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Exceptions",
 "test": "gui:exceptions",
 "m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Script",
+"test": "gui:script",
+"m": "IDA Output window; Ghidra Console"
 },
 {
 "area": "commands",

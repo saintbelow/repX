@@ -512,6 +512,22 @@ export class Work {
     this.ui.status(`Saved ${r.name}`);
   }
 
+  /** Names and comments from IDA (IDC), x64dbg (database), radare2 or a map. */
+  importScript() {
+    const f = el("input");
+    f.type = "file";
+    f.accept = ".idc,.dd64,.dd32,.json,.r2,.map,.txt";
+    f.hidden = true;
+    document.body.append(f);
+    f.addEventListener("change", async () => {
+      f.remove();
+      if (!f.files[0]) return;
+      const r = await this.edit({ do: "import-script", text: await f.files[0].text() });
+      toast(`Took ${r.named} names and ${r.comments} comments from ${f.files[0].name}`, { icon: "check", kind: "good" });
+    });
+    f.click();
+  }
+
   importNames() {
     const f = el("input");
     f.type = "file";

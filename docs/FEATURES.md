@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**874 ready, 84 planned so far, toward 10,000.**
+**904 ready, 74 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 362 | 38 | 1800 |
-| Windows, columns and filters | 42 | 7 | 700 |
+| Commands and actions | 373 | 34 | 1800 |
+| Windows, columns and filters | 43 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 59 | 9 | 700 |
 | Decompiler | 8 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
-| Scripting | 0 | 3 | 800 |
-| Import and export | 9 | 5 | 250 |
+| Scripting | 7 | 0 | 800 |
+| Import and export | 20 | 3 | 250 |
 | Search and diff | 3 | 1 | 250 |
 | Interface | 46 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **874** | **84** | **10,000** |
+| **All** | **904** | **74** | **10,000** |
 
 ## Commands and actions
 
@@ -62,9 +62,19 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Export ▸ Listing (.asm) | ready | IDA File ▸ Produce file ▸ Create ASM file; Ghidra File ▸ Export Program (ASCII) |
 | File ▸ Export ▸ Address map (.map) | ready | IDA File ▸ Produce file ▸ Create MAP file |
 | File ▸ Export ▸ Names, comments and types (.json) | ready | IDA File ▸ Produce file ▸ Dump database to IDC |
+| File ▸ Export ▸ IDA script (.idc) | ready | IDA File ▸ Produce file ▸ Dump database to IDC |
+| File ▸ Export ▸ Ghidra script (.py) | ready | Ghidra Script Manager |
+| File ▸ Export ▸ x64dbg database (.dd64) | ready | x64dbg File ▸ Export database |
+| File ▸ Export ▸ radare2 script (.r2) | ready | radare2 . |
+| File ▸ Export ▸ Functions as a table (.csv) | ready |  |
+| File ▸ Export ▸ Report (.html) | ready | IDA File ▸ Produce file ▸ Create HTML file |
+| File ▸ Export ▸ Findings for code scanning (.sarif) | ready | SARIF 2.1.0 |
 | File ▸ Export ▸ Call graph (.dot) | ready | IDA File ▸ Produce file ▸ Create GDL file |
 | File ▸ Export ▸ Call graph (.graphml) | ready |  |
 | File ▸ Export ▸ This function's flow graph (.dot) | ready | IDA File ▸ Produce file ▸ Create flow chart GDL |
+| File ▸ Script command… | ready | IDA File ▸ Script command (Shift F2); Ghidra Python console |
+| File ▸ Script file… | ready | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
+| File ▸ Take names and comments from IDA, x64dbg or radare2… | ready | IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database |
 | File ▸ Take names and types from a file… | ready | IDA File ▸ Script file (IDC) |
 | File ▸ Copy file hash | ready |  |
 | Edit ▸ Undo | ready | IDA Edit ▸ Undo; Ghidra Edit ▸ Undo |
@@ -173,6 +183,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
 | View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| View ▸ Panels ▸ Script | ready | IDA Output window; Ghidra Console |
 | View ▸ Panels ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
 | View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
 | View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
@@ -417,13 +428,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit/Patch ▸ Assemble an instruction | phase 2 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
 | View ▸ Graph: group nodes | phase 4 | IDA Graph ▸ Group nodes |
 | Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
-| File ▸ Script file | phase 5 | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
-| File ▸ Script command | phase 5 | IDA File ▸ Script command (Shift F2) |
 | File ▸ Load PDB file | phase 5 | IDA File ▸ Load file ▸ PDB file |
-| File ▸ Load a symbol map | phase 5 | IDA File ▸ Load file ▸ Map file |
 | File ▸ Load a signature file | phase 5 | IDA File ▸ Load file ▸ FLIRT signature file |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
-| File ▸ Produce an HTML report | phase 5 | IDA File ▸ Produce file ▸ Create HTML file |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
 | File ▸ Take a database snapshot | phase 5 | IDA File ▸ Take database snapshot (Ctrl Shift W) |
 | File ▸ Snapshot manager | phase 5 | IDA View ▸ Database snapshot manager |
@@ -474,6 +481,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Relocations at the program's addresses: object files by section, PE by image base | ready |  |
 | Columns chosen per list | ready |  |
 | Sort any list by any column | ready |  |
+| Script console | ready | IDA Output window; Ghidra Console |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
@@ -488,7 +496,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Watch | phase 2 | x64dbg Watch |
 | Trace | phase 2 | x64dbg Trace |
 | Breakpoints table | phase 2 | x64dbg Breakpoints |
-| Script console | phase 5 | IDA Output window |
 
 ## Formats and structures
 
@@ -958,9 +965,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
 | Feature | Status | Like |
 |---|---|---|
-| `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe |
-| Script console in the workspace | phase 5 | IDA Output window |
-| Python client | phase 5 |  |
+| `repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0 | ready | IDAPython; Ghidra scripting; r2pipe |
+| Edits a script makes are kept with the file | ready |  |
+| Script console in the workspace: JavaScript with a repx object | ready | IDA Script command; Ghidra Console |
+| Scripts run sandboxed, away from the workspace and its token | ready |  |
+| Script file: a .js file run from the File menu | ready | IDA Script file |
+| A script's edits can be undone, as the analyst's | ready |  |
+| Python client, with no dependencies | ready | IDAPython; r2pipe |
 
 ## Import and export
 
@@ -975,11 +986,20 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Projects as folders | ready | Ghidra projects |
 | Damaged project files stay inside their folder | ready |  |
 | Names, comments and types between copies | ready |  |
+| Import IDA scripts (IDC): names and comments, as one edit to undo | ready | IDA File ▸ Script file |
+| Import x64dbg databases: labels and comments at module offsets | ready | x64dbg File ▸ Import database |
+| Import radare2 scripts: flags and comments | ready | radare2 |
+| Import symbol maps: GNU ld's, and lists of addresses and names | ready | IDA Load file ▸ Map file |
+| Export an IDA script (IDC): functions, names and comments | ready | IDA Dump database to IDC |
+| Export a Ghidra script: functions, labels and comments | ready | Ghidra Script Manager |
+| Export an x64dbg database: labels, comments, bookmarks and functions | ready | x64dbg |
+| Export a radare2 script: flags, functions and comments | ready | radare2 |
+| Export functions as a table (CSV) | ready |  |
+| HTML report | ready | IDA Create HTML file |
+| SARIF findings, for code scanning | ready |  |
 | Import PDB symbols | phase 5 | IDA Load PDB |
 | Import DWARF | phase 5 | IDA DWARF plugin |
-| Import IDA and Ghidra name exports | phase 5 |  |
-| HTML report | phase 5 |  |
-| SARIF findings | phase 5 |  |
+| Import Ghidra name exports | phase 5 |  |
 
 ## Search and diff
 

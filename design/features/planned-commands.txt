@@ -13,13 +13,9 @@
 2 | Debug | SEH chain | x64dbg SEH
 2 | Debug | Hide the debugger from the program | x64dbg ScyllaHide; Options ▸ Hide debugger
 2 | Debug | Debug a child process | x64dbg Options ▸ Debug child processes
-5 | File | Script file | IDA File ▸ Script file (Alt F7); Ghidra Script Manager
-5 | File | Script command | IDA File ▸ Script command (Shift F2)
 5 | File | Load PDB file | IDA File ▸ Load file ▸ PDB file
-5 | File | Load a symbol map | IDA File ▸ Load file ▸ Map file
 5 | File | Load a signature file | IDA File ▸ Load file ▸ FLIRT signature file
 5 | File | Load a type library | IDA File ▸ Load file ▸ Parse C header (Ctrl F9)
-5 | File | Produce an HTML report | IDA File ▸ Produce file ▸ Create HTML file
 5 | File | Produce an executable | IDA File ▸ Produce file ▸ Create EXE file
 5 | File | Take a database snapshot | IDA File ▸ Take database snapshot (Ctrl Shift W)
 5 | File | Snapshot manager | IDA View ▸ Database snapshot manager

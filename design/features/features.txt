@@ -46,7 +46,7 @@ windows | SEH chain | phase 2 | x64dbg SEH
 windows | Watch | phase 2 | x64dbg Watch
 windows | Trace | phase 2 | x64dbg Trace
 windows | Breakpoints table | phase 2 | x64dbg Breakpoints
-windows | Script console | phase 5 | IDA Output window
+windows | Script console | gui:script | IDA Output window; Ghidra Console
 
 # ---- formats: ready ----
 formats | ELF headers, entry point and segments | test:parses_header_and_entry | IDA ELF loader; Ghidra ELF loader
@@ -513,14 +513,27 @@ interop | Damaged project files stay inside their folder | test:a_damaged_projec
 interop | Names, comments and types between copies | test:calls_lists_findings_export_and_functions |
 interop | Import PDB symbols | phase 5 | IDA Load PDB
 interop | Import DWARF | phase 5 | IDA DWARF plugin
-interop | Import IDA and Ghidra name exports | phase 5 |
-interop | HTML report | phase 5 |
-interop | SARIF findings | phase 5 |
+interop | Import IDA scripts (IDC): names and comments, as one edit to undo | test:idc_and_ghidra_scripts_carry_names_and_comments | IDA File ▸ Script file
+interop | Import x64dbg databases: labels and comments at module offsets | test:x64dbg_database_counts_from_the_module_base | x64dbg File ▸ Import database
+interop | Import radare2 scripts: flags and comments | test:radare2_script_and_symbol_maps_read_back | radare2
+interop | Import symbol maps: GNU ld's, and lists of addresses and names | test:radare2_script_and_symbol_maps_read_back | IDA Load file ▸ Map file
+interop | Import Ghidra name exports | phase 5 |
+interop | Export an IDA script (IDC): functions, names and comments | test:idc_and_ghidra_scripts_carry_names_and_comments | IDA Dump database to IDC
+interop | Export a Ghidra script: functions, labels and comments | test:idc_and_ghidra_scripts_carry_names_and_comments | Ghidra Script Manager
+interop | Export an x64dbg database: labels, comments, bookmarks and functions | test:x64dbg_database_counts_from_the_module_base | x64dbg
+interop | Export a radare2 script: flags, functions and comments | test:radare2_script_and_symbol_maps_read_back | radare2
+interop | Export functions as a table (CSV) | test:csv_html_and_sarif_are_well_formed |
+interop | HTML report | test:csv_html_and_sarif_are_well_formed | IDA Create HTML file
+interop | SARIF findings, for code scanning | test:csv_html_and_sarif_are_well_formed |
 
 # ---- scripting ----
-scripting | `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe
-scripting | Script console in the workspace | phase 5 | IDA Output window
-scripting | Python client | phase 5 |
+scripting | `repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0 | test:pipe_answers_requests_and_json_rpc | IDAPython; Ghidra scripting; r2pipe
+scripting | Edits a script makes are kept with the file | test:python_client_works |
+scripting | Script console in the workspace: JavaScript with a repx object | gui:script | IDA Script command; Ghidra Console
+scripting | Scripts run sandboxed, away from the workspace and its token | gui:script |
+scripting | Script file: a .js file run from the File menu | gui:script | IDA Script file
+scripting | A script's edits can be undone, as the analyst's | gui:script |
+scripting | Python client, with no dependencies | test:python_client_works | IDAPython; r2pipe
 
 # ---- ui ----
 ui | Workspace in the browser, guarded by a token | test:gui_needs_its_token_and_its_own_origin |

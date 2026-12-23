@@ -825,8 +825,12 @@ const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Ca
 const structure = new Structure((r, q) => ask(r, q));
 PANES.push(["structure", "File structure", "segments", () => structure.show($("pane-structure"))]);
 // Phase 4: what the analyzers found.
-const analyzers = new Analyzers({ ask: (r, q) => ask(r, q), pane: (n) => $("pane-" + n), jump: (a, t) => jump(a, t) });
-PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()]);
+const analyzers = new Analyzers({
+  ask: (r, q) => ask(r, q), pane: (n) => $("pane-" + n), jump: (a, t) => jump(a, t), show: (n) => pane(n),
+  go: (a) => quiet(go(a)), edit: (r) => work.edit(r), prompt: (q, v, then) => prompt(q, v, then),
+  kept: () => kept.ui, keep: (patch) => ui(patch),
+});
+PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["script", "Script", "terminal", () => analyzers.script()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -849,8 +853,9 @@ const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "det
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
-PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"]);
+PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["script", "Script", "terminal", "pane-script"]);
 HOMES.classes = HOMES.exceptions = "details";
+HOMES.script = "pseudo";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
@@ -1263,6 +1268,16 @@ const C = {
   exportC: { off: noFile, act: () => quiet(work.export("c")) },
   exportAsm: { off: noFile, act: () => quiet(work.export("asm")) },
   exportMap: { off: noFile, act: () => quiet(work.export("map")) },
+  exportIdc: { off: noFile, act: () => quiet(work.export("idc")) },
+  exportGhidra: { off: noFile, act: () => quiet(work.export("ghidra")) },
+  exportX64dbg: { off: noFile, act: () => quiet(work.export("x64dbg")) },
+  exportR2: { off: noFile, act: () => quiet(work.export("r2")) },
+  exportCsv: { off: noFile, act: () => quiet(work.export("csv")) },
+  exportHtml: { off: noFile, act: () => quiet(work.export("html")) },
+  exportSarif: { off: noFile, act: () => quiet(work.export("sarif")) },
+  importScript: { off: noFile, act: () => work.importScript() },
+  scriptCommand: { off: noFile, act: () => { pane("script"); analyzers.script(); setTimeout(() => $("pane-script").querySelector(".sc-code")?.focus(), 50); } },
+  scriptFile: { off: noFile, act: () => analyzers.scriptFile() },
   exportNames: { off: noFile, act: () => quiet(work.export("names")) },
   exportCallDot: { off: noFile, act: () => quiet(work.export("calls-dot")) },
   exportCallGraphml: { off: noFile, act: () => quiet(work.export("calls-graphml")) },

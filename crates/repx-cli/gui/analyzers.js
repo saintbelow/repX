@@ -78,4 +78,131 @@ export class Analyzers {
     const none = r.total ? "Nothing matches." : "No C++ exception data: nothing in this file is inside a try.";
     box.replaceChildren(this.head("exception", `Exceptions · ${r.rows.length}`), el("div", "actions", input), r.rows.length ? el("ul", "cls-list", ...r.rows.map(card)) : el("p", "dim", none));
   }
+
+  // ---- the script console: JavaScript with a repx object, as IDA's
+  // Script command and Ghidra's console ----
+
+  script() {
+    const box = this.ui.pane("script");
+    if (box.querySelector(".sc-code")) return;
+    const code = el("textarea", "sc-code mono");
+    code.spellcheck = false;
+    code.setAttribute("aria-label", "Script");
+    code.value = this.ui.kept()?.scriptDraft ?? `// repx.ask(request) sends any workbench request; print() writes below.
+const fs = await repx.functions();
+print(\`\${fs.length} functions; the biggest:\`);
+for (const f of fs.sort((a, b) => b.size - a.size).slice(0, 5)) print(f.addr, f.name, f.size);`;
+    const out = el("pre", "sc-out mono");
+    out.setAttribute("aria-label", "Script output");
+    const run = el("button", "rx-key primary", icon("go"), "Run");
+    run.title = "Ctrl Enter";
+    const saved = el("div", "sc-saved");
+    const paintSaved = () => {
+      const all = this.ui.kept()?.scripts || {};
+      saved.replaceChildren(...Object.keys(all).sort().map((n) => {
+        const b = el("button", "go", n);
+        b.addEventListener("click", () => { code.value = all[n]; });
+        return b;
+      }));
+    };
+    const save = el("button", "rx-key", icon("save"), "Keep as…");
+    save.addEventListener("click", () => this.ui.prompt("A name for this script", "", (n) => {
+      if (!n.trim()) return;
+      this.ui.keep({ scripts: { ...(this.ui.kept()?.scripts || {}), [n.trim()]: code.value } });
+      paintSaved();
+    }));
+    const clear = el("button", "rx-key", icon("close"), "Clear");
+    clear.addEventListener("click", () => out.replaceChildren());
+    run.addEventListener("click", () => this.run(code.value, out));
+    code.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.run(code.value, out); } });
+    code.addEventListener("input", () => { clearTimeout(this.draftTimer); this.draftTimer = setTimeout(() => this.ui.keep({ scriptDraft: code.value }), 500); });
+    paintSaved();
+    box.replaceChildren(this.head("terminal", "Script"), code, el("div", "actions", run, save, clear), saved, out);
+  }
+
+  /** The sandbox scripts run in: script.html in an iframe of its own origin. */
+  sandbox() {
+    if (this.frame?.isConnected) return this.ready;
+    const f = el("iframe", "sc-frame");
+    f.setAttribute("sandbox", "allow-scripts");
+    f.title = "Script sandbox";
+    f.hidden = true;
+    f.src = "script.html";
+    this.frame = f;
+    this.runs = new Map();
+    this.ready = new Promise((ok) => { this.ok = ok; });
+    if (!this.listening) {
+      this.listening = true;
+      addEventListener("message", (e) => this.heard(e));
+    }
+    document.body.append(f);
+    return this.ready;
+  }
+
+  /** What the sandbox says: it's ready, a line to print, a call to repX, or
+      that a script ended. Only messages from the sandbox count. */
+  async heard(e) {
+    if (!this.frame || e.source !== this.frame.contentWindow) return;
+    const m = e.data || {};
+    if (m.kind === "ready") return this.ok();
+    const r = this.runs.get(m.id);
+    if (m.kind === "print" && r) return r.line("", m.line);
+    if (m.kind === "done" && r) {
+      if (m.error) r.line("sc-error", m.error);
+      else if (m.result !== undefined) r.line("sc-result", m.result);
+      this.runs.delete(m.id);
+      return r.done();
+    }
+    if (m.kind !== "call") return;
+    const answer = (value, error) => this.frame.contentWindow.postMessage({ kind: "answer", n: m.n, value, error }, "*");
+    try { answer(await this.call(m.what, m.args || [])); } catch (err) { answer(undefined, String(err?.message || err)); }
+  }
+
+  /** The calls a script can make: any workbench request, and shortcuts. */
+  async call(what, args) {
+    const ask = async (r) => { const v = await this.ui.ask(r, true); if (v?.error) throw new Error(v.error); return v; };
+    switch (what) {
+      case "ask": if (!args[0] || typeof args[0] !== "object") throw new Error("ask takes a request, like { do: 'info' }"); return ask(args[0]);
+      case "info": return ask({ do: "info" });
+      case "functions": return (await ask({ do: "list", what: "functions", filter: args[0] || "" })).rows;
+      case "strings": return (await ask({ do: "list", what: "strings", filter: args[0] || "" })).rows;
+      case "imports": return (await ask({ do: "list", what: "imports", filter: args[0] || "" })).rows;
+      case "locate": return (await ask({ do: "locate", q: String(args[0]) })).addr;
+      case "decompile": return (await ask({ do: "function", addr: String(args[0]) })).pseudo.map((l) => l.t).join("\n");
+      case "rename": return this.ui.edit({ do: "rename", addr: String(args[0]), name: String(args[1]) });
+      case "comment": return this.ui.edit({ do: "comment", addr: String(args[0]), text: String(args[1]) });
+      case "go": return this.ui.go(String(args[0]));
+      default: throw new Error(`repx.${what} isn't something scripts can do: ask, info, functions, strings, imports, locate, decompile, rename, comment, go`);
+    }
+  }
+
+  /** Run a script in the sandbox; what it returns is printed too. */
+  async run(source, out = this.ui.pane("script").querySelector(".sc-out")) {
+    const line = (cls, text) => { out.append(el("div", cls, text)); out.scrollTop = out.scrollHeight; };
+    await this.sandbox();
+    const id = ++this.count || (this.count = 1);
+    return new Promise((done) => {
+      this.runs.set(id, { line, done });
+      this.frame.contentWindow.postMessage({ kind: "run", id, code: source }, "*");
+    });
+  }
+
+  /** File ▸ Script file: pick a .js file and run it. */
+  scriptFile() {
+    const f = el("input");
+    f.type = "file";
+    f.accept = ".js,.txt";
+    f.hidden = true;
+    document.body.append(f);
+    f.addEventListener("change", async () => {
+      f.remove();
+      if (!f.files[0]) return;
+      this.ui.show("script");
+      this.script();
+      const out = this.ui.pane("script").querySelector(".sc-out");
+      out.append(el("div", "sc-file", `▸ ${f.files[0].name}`));
+      await this.run(await f.files[0].text(), out);
+    });
+    f.click();
+  }
 }

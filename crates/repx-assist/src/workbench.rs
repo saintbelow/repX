@@ -25,6 +25,8 @@ mod views;
 mod structure;
 // Phase 4: the analyzers.
 mod analyzers;
+// Phase 5: other tools' files, written and read.
+mod interop;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -235,6 +237,7 @@ impl Workbench {
             "findings" => Ok(self.findings()),
             "export" => self.export_text(r),
             "import-names" => self.import_names(r),
+            "import-script" => self.import_script(r),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),

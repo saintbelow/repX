@@ -354,3 +354,11 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 .cls-bases { margin: 5px 0 2px 23px; font-size: 12px; } .cls-base { font-family: var(--mono); }
 .cls-vt { margin: 4px 0 0 23px; font-size: 12px; } .cls-vt summary { cursor: pointer; display: flex; align-items: center; gap: 4px; } .cls-vt summary .ic { width: 12px; height: 12px; color: var(--dim); }
 .cls-slots { list-style: none; margin: 4px 0 4px 16px; padding: 0; font-family: var(--mono); font-size: 11.5px; } .cls-slots li { padding: 1px 0; }
+
+/* ---- Script console (analyzers.js) ---- */
+#pane-script { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.sc-code { min-height: 150px; resize: vertical; padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg); color: var(--text); font: 12px/1.55 var(--mono); tab-size: 2; }
+.sc-code:focus { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 1px; }
+.sc-saved { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; } .sc-saved:empty { display: none; }
+.sc-out { flex: 1; min-height: 80px; margin: 0; padding: 8px 11px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-s); background: color-mix(in srgb, var(--bg) 70%, black); font: 12px/1.5 var(--mono); white-space: pre-wrap; }
+.sc-out .sc-error { color: var(--ret); } .sc-out .sc-result { color: var(--second); } .sc-out .sc-file { color: var(--dim); }

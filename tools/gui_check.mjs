@@ -1672,6 +1672,72 @@ scenario("exceptions", async (p) => {
   await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 1");
 });
 
+scenario("interop", async (p) => {
+  await openFile(p, "types_x64.o");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'conn_descriptor' })");
+  // Each export is what a download would hold.
+  const saved = (cmd) => p.js(`new Promise((done) => {
+    const was = URL.createObjectURL;
+    URL.createObjectURL = (b) => { URL.createObjectURL = was; b.text().then(done); return "blob:x"; };
+    window.repxCommand(${JSON.stringify(cmd)});
+  })`);
+  assert((await saved("exportIdc")).includes('set_name(0x400000, "conn_descriptor"'), "the IDC script names it");
+  assert((await saved("exportGhidra")).includes('createLabel(at(0x400000), "conn_descriptor"'), "the Ghidra script names it");
+  assert(JSON.parse(await saved("exportX64dbg")).labels.some((l) => l.text === "conn_descriptor"), "the x64dbg database names it");
+  assert((await saved("exportR2")).includes("f conn_descriptor @ 0x400000"), "the radare2 script names it");
+  assert((await saved("exportCsv")).startsWith("address,name,"), "the table has its header");
+  assert((await saved("exportHtml")).includes("conn_descriptor"), "the report lists it");
+  assert(JSON.parse(await saved("exportSarif")).version === "2.1.0", "SARIF 2.1.0");
+  // An IDC script read back: its names and comments are taken.
+  await p.command("importScript");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept^=".idc"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['#include <idc.idc>\\nstatic main() {\\n  set_name(0x400010, "sent_total", SN_NOWARN);\\n  set_cmt(0x400010, "adds up", 0);\\n}\\n'], "names.idc"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_total'))");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: '' })");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400010', name: '' })");
+});
+
+scenario("script", async (p) => {
+  await openFile(p, "types_x64.o");
+  await p.command("scriptCommand");
+  await p.wait("!!document.querySelector('#pane-script .sc-code')");
+  const run = async (code) => {
+    // Clicked later, outside DevTools' evaluation, as a person's click is.
+    await p.js(`(() => { const c = document.querySelector('#pane-script .sc-code'); c.value = ${JSON.stringify(code)}; setTimeout(() => document.querySelector('#pane-script .actions .primary').click(), 0); })()`);
+  };
+  await run("const fs = await repx.functions(); print('found', fs.length); return fs.find((f) => f.name === 'conn_fd').addr;");
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('found 6')");
+  assert((await p.text("#pane-script .sc-out")).includes("0x400000"), "what a script returns is printed");
+  // Scripts edit as the analyst does, and can be undone.
+  await run("await repx.rename('0x400010', 'sent_sum'); print(await repx.locate('sent_sum'));");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_sum'))");
+  await p.command("editUndo");
+  await p.wait("![...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_sum'))");
+  // Errors are shown, not thrown.
+  await run("throw new Error('boom')");
+  await p.wait("(document.querySelector('#pane-script .sc-error')?.textContent || '').includes('boom')");
+  // A script file runs too.
+  await p.command("scriptFile");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept=".js,.txt"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["print('from a file', (await repx.info()).format)"], "hello.js"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('from a file ELF')");
+  // The sandbox can't reach the workspace itself: only by asking.
+  await run("try { print(parent.document.title) } catch (e) { print('walled off') }");
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('walled off')");
+  await run("await repx.secretToken()");
+  await p.wait("(document.querySelector('#pane-script .sc-error:last-child')?.textContent || '').includes(\"isn't something scripts can do\")");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");
