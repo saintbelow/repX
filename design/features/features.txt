@@ -704,6 +704,7 @@ cpus | P-code across Hexagon packets (crossbuild) | test:pcode_hexagon_le_32_def
 cpus | Context flowing between instructions (globalset), as Ghidra's context database keeps it | test:pcode_arm_le_32_v8t | Ghidra context
 cpus | 32-bit variants of 64-bit specifications (truncated spaces), as Ghidra narrows them | test:pcode_aarch64_le_32_ilp32 | Ghidra truncate_space
 cpus | SLEIGH tables compressed (LZ77, then Huffman); damaged streams refused | test:sleigh_tables_compress_and_refuse_damage |
+cpus | Address spaces numbered, named and sized, and every register named, as Ghidra does, in all 188 languages | test:pcode_spaces_and_registers_are_ghidras | Ghidra SleighBase
 cpus | P-code for random bytes in every language never panics | test:pcode_random_bytes_never_panic |
 cpus | P-code random and damaged instruction bytes never panic | test:pcode_truncated_and_mutated_corpora_never_panic |
 cpus | Every language variant of Ghidra 12.0.3 embedded: 181, and 7 more from 12.2 | test:pcode_every_ghidra_variant_is_embedded | Ghidra .ldefs

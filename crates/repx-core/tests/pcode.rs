@@ -1011,6 +1011,70 @@ fn pcode_file_machines_name_their_languages() {
     }
 }
 
+/// Every language's address spaces are numbered, named and sized as Ghidra
+/// numbers them, and every register Ghidra names has that name here
+/// (`fixtures/pcode/registers.txt.xz`, from Ghidra 12.0.3's SLEIGH).
+#[test]
+fn pcode_spaces_and_registers_are_ghidras() {
+    let xz = std::fs::read(format!("{DIR}registers.txt.xz")).unwrap();
+    let text =
+        String::from_utf8(repx_core::compress::xz::decompress(&xz, 1 << 28).unwrap()).unwrap();
+    let (mut langs, mut regs) = (0, 0);
+    let mut cur: Option<(Language, repx_core::pcode::Spaces, usize)> = None;
+    for line in text.lines() {
+        if let Some(id) = line.strip_prefix("lang ") {
+            if let Some((l, sp, n)) = &cur {
+                assert_eq!(sp.0.len(), *n, "{}: spaces", l.def.id);
+            }
+            let l = Language::get(id).unwrap_or_else(|| panic!("{id} isn't embedded"));
+            cur = Some((l, l.spaces(), 0));
+            langs += 1;
+            continue;
+        }
+        let (l, sp, n) = cur.as_mut().expect("lang first");
+        let f: Vec<&str> = line.splitn(5, ' ').collect();
+        match f[0] {
+            "space" => {
+                let i: usize = f[1].parse().unwrap();
+                let s = sp
+                    .get(i as u16)
+                    .unwrap_or_else(|| panic!("{}: no space {i}", l.def.id));
+                assert_eq!(
+                    (
+                        s.name.as_str(),
+                        s.addr_size.to_string(),
+                        s.word_size.to_string()
+                    ),
+                    (f[2], f[3].to_string(), f[4].to_string()),
+                    "{}: space {i}",
+                    l.def.id
+                );
+                *n += 1;
+            }
+            "reg" => {
+                let space = sp.by_name(f[1]).unwrap();
+                let off = u64::from_str_radix(f[2].trim_start_matches("0x"), 16).unwrap();
+                let (size, name) = f[3..]
+                    .join(" ")
+                    .split_once(' ')
+                    .map(|(a, b)| (a.parse::<u32>().unwrap(), b.to_string()))
+                    .unwrap();
+                assert_eq!(
+                    l.register_name(space, off, size),
+                    Some(name.as_str()),
+                    "{}: register at {} {off:#x}:{size}",
+                    l.def.id,
+                    f[1]
+                );
+                regs += 1;
+            }
+            x => panic!("unknown line {x}"),
+        }
+    }
+    assert_eq!(langs, languages().len());
+    assert!(regs > 10_000, "{regs} registers");
+}
+
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {

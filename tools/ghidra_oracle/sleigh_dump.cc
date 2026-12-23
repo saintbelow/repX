@@ -7,6 +7,11 @@
 // (Apache-2.0); a development tool, not part of repX.
 //
 //     sleigh_dump <sleigh home> <language id> <raw file> <base>
+//     sleigh_dump --registers <sleigh home> <language id>
+//
+// The second form prints the language's address spaces as Ghidra numbers
+// them ("space <index> <name> <address bytes> <word bytes>") and every
+// register ("reg <space> 0x<offset> <size> <name>").
 //
 // Output, one block per instruction from <base> on (addresses in the code
 // space's units):
@@ -85,7 +90,33 @@ public:
     : SleighArchitecture(i->getFileName(), targ, estream) { img = i; }
 };
 
+static int registers(const char *home, const char *lang) {
+  startDecompilerLibrary(home);
+  UnitImage *img = new UnitImage("none");
+  DumpArchitecture *g = new DumpArchitecture(img, lang, &cerr);
+  DocumentStorage store;
+  try {
+    g->init(store);
+  } catch (LowlevelError &e) {
+    cerr << "init: " << e.explain << endl;
+    return 1;
+  }
+  const Translate *t = g->translate;
+  for (int4 i = 0; i < t->numSpaces(); ++i) {
+    AddrSpace *s = t->getSpace(i);
+    if (s == (AddrSpace *)0) continue;
+    cout << "space " << s->getIndex() << ' ' << s->getName() << ' ' << s->getAddrSize() << ' ' << s->getWordSize() << '\n';
+  }
+  map<VarnodeData, string> regs;
+  t->getAllRegisters(regs);
+  for (map<VarnodeData, string>::const_iterator it = regs.begin(); it != regs.end(); ++it)
+    cout << "reg " << it->first.space->getName() << " 0x" << hex << it->first.offset << dec << ' ' << it->first.size << ' ' << it->second << '\n';
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc == 4 && string(argv[1]) == "--registers")
+    return registers(argv[2], argv[3]);
   if (argc < 5) {
     cerr << "usage: sleigh_dump <sleigh home> <language id> <raw file> <base>" << endl;
     return 2;

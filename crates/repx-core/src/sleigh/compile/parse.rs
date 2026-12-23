@@ -346,6 +346,26 @@ impl Compiler {
             self.want_ch(',')?;
             let n = self.want_int()? as u16;
             self.want_ch(']')?;
+            // Ghidra's `defineBitrange`: whole bytes are an ordinary
+            // varnode.
+            if lo % 8 == 0 && n % 8 == 0 && n > 0 {
+                let base = self.vars[v as usize].clone();
+                let size = base.size as u64 * 8;
+                let off = if self.big_endian {
+                    base.offset + (size.saturating_sub(lo as u64 + n as u64)) / 8
+                } else {
+                    base.offset + lo as u64 / 8
+                };
+                let nv = self.vars.len() as u32;
+                self.vars.push(m::Var {
+                    name: name.clone(),
+                    space: base.space,
+                    offset: off,
+                    size: n as u32 / 8,
+                });
+                self.syms.insert(name, Sym::Var(nv));
+                continue;
+            }
             let i = self.bitranges.len() as u32;
             self.bitranges.push((v, lo, n));
             self.syms.insert(name, Sym::Bitrange(i));

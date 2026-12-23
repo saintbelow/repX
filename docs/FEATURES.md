@@ -12,14 +12,14 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,186 ready, 72 planned so far, toward 10,000.**
+**1,187 ready, 72 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 391 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 146 | 1 | 1200 |
-| CPUs and instruction sets | 241 | 22 | 1700 |
+| CPUs and instruction sets | 242 | 22 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 49 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,186** | **72** | **10,000** |
+| **All** | **1,187** | **72** | **10,000** |
 
 ## Commands and actions
 
@@ -739,6 +739,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Context flowing between instructions (globalset), as Ghidra's context database keeps it | ready | Ghidra context |
 | 32-bit variants of 64-bit specifications (truncated spaces), as Ghidra narrows them | ready | Ghidra truncate_space |
 | SLEIGH tables compressed (LZ77, then Huffman); damaged streams refused | ready |  |
+| Address spaces numbered, named and sized, and every register named, as Ghidra does, in all 188 languages | ready | Ghidra SleighBase |
 | P-code for random bytes in every language never panics | ready |  |
 | P-code random and damaged instruction bytes never panic | ready |  |
 | Every language variant of Ghidra 12.0.3 embedded: 181, and 7 more from 12.2 | ready | Ghidra .ldefs |

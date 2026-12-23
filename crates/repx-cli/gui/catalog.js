@@ -7364,6 +7364,12 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "Address spaces numbered, named and sized, and every register named, as Ghidra does, in all 188 languages",
+"test": "pcode_spaces_and_registers_are_ghidras",
+"m": "Ghidra SleighBase"
+},
+{
+"area": "cpus",
 "name": "P-code for random bytes in every language never panics",
 "test": "pcode_random_bytes_never_panic",
 "m": ""

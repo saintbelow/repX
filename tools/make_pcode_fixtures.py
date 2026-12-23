@@ -170,6 +170,23 @@ def ghidra_languages():
     print(f"{len(ids)} language variants in {os.path.basename(g)}")
 
 
+def registers(table):
+    """Every language's spaces and registers as Ghidra numbers and names
+    them, in one file: "lang <id>" then sleigh_dump --registers' lines."""
+    out = []
+    for lang, _spec, _ws, _desc in table:
+        p = run([DUMP, "--registers", REF, lang], text=True)
+        if p.returncode != 0:
+            print(f"{lang}: no registers ({p.stderr.strip()})")
+            continue
+        out.append(f"lang {lang}\n" + p.stdout)
+    path = os.path.join(OUT, "registers.txt")
+    with open(path, "w") as f:
+        f.write("".join(out))
+    subprocess.run(["xz", "-9e", "-f", path], check=True)
+    print(f"registers of {len(out)} languages")
+
+
 def main():
     if not os.path.exists(DUMP):
         raise SystemExit("run tools/sleigh_reference.sh first")
@@ -180,6 +197,8 @@ def main():
     wanted = set(sys.argv[1:])
     os.makedirs(OUT, exist_ok=True)
     ghidra_languages()
+    if not wanted:
+        registers(table)
     seen = set()
     for lang, spec, ws, _desc in table:
         # Variants of one specification share their patterns.
