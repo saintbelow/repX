@@ -14,6 +14,7 @@
 pub mod android;
 pub mod cpio;
 pub mod iso9660;
+pub mod squashfs;
 
 use crate::container::{Kind, Member, Packing, MAX_OUTPUT};
 use crate::structure::Node;
@@ -33,6 +34,8 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::AndroidBoot)
     } else if android::is_vendor_boot(b) {
         Some(Kind::AndroidVendorBoot)
+    } else if squashfs::is_squashfs(b) {
+        Some(Kind::SquashFs)
     } else if iso9660::is_iso(b) {
         Some(Kind::Iso9660)
     } else {
@@ -48,6 +51,10 @@ pub fn name(k: Kind) -> &'static str {
         Kind::AndroidSparse => "Android sparse image",
         Kind::AndroidBoot => "Android boot image",
         Kind::AndroidVendorBoot => "Android vendor boot image",
+        Kind::SquashFs => "SquashFS image",
+        Kind::Lz4 => "LZ4 frame",
+        Kind::Lz4Legacy => "LZ4 legacy stream",
+        Kind::Lzop => "lzop file",
         _ => "archive",
     }
 }
@@ -60,6 +67,7 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         Kind::AndroidSparse => android::sparse_members(b),
         Kind::AndroidBoot => Ok(android::boot_members(b)),
         Kind::AndroidVendorBoot => Ok(android::vendor_boot_members(b)),
+        Kind::SquashFs => squashfs::members(b),
         _ => Err("repX can't open this kind of container".into()),
     }
 }
@@ -71,10 +79,8 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
     };
     match detect(b) {
         Some(Kind::AndroidSparse) => android::unsparse(b, MAX_OUTPUT),
-        _ => {
-            let _ = handle;
-            Err(format!("{} can't be unpacked", m.name))
-        }
+        Some(Kind::SquashFs) => squashfs::extract(b, handle),
+        _ => Err(format!("{} can't be unpacked", m.name)),
     }
 }
 
@@ -85,6 +91,7 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::Iso9660 => iso9660::structure(b),
         Kind::AndroidSparse => android::sparse_structure(b),
         Kind::AndroidVendorBoot => android::vendor_boot_structure(b),
+        Kind::SquashFs => squashfs::structure(b),
         _ => return None,
     })
 }
@@ -97,7 +104,8 @@ pub(crate) fn handled(name: String, size: u64, handle: u64) -> Member {
     m
 }
 
-/// zlib: a two-byte header, DEFLATE, and an Adler-32 of what it unpacks to.
+/// zlib: a two-byte header, then DEFLATE (the Adler-32 after it isn't
+/// checked: DEFLATE's own structure catches damage first).
 pub fn zlib(b: &[u8], max: usize) -> Result<Vec<u8>, String> {
     let (cmf, flg) = match b {
         [c, f, ..] => (*c, *f),
@@ -132,7 +140,7 @@ pub(crate) fn safe_name(raw: &[u8]) -> Option<String> {
 }
 
 /// Unix permissions and file type, as `ls -l` shows them.
-pub(crate) fn mode_text(mode: u32) -> String {
+pub fn mode_text(mode: u32) -> String {
     let kind = match mode & 0o170000 {
         0o040000 => 'd',
         0o120000 => 'l',

@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,008 ready, 55 planned so far, toward 10,000.**
+**1,013 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 389 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 152 | 1 | 1200 |
+| Formats and structures | 157 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,008** | **55** | **10,000** |
+| **All** | **1,013** | **55** | **10,000** |
 
 ## Commands and actions
 
@@ -670,6 +670,11 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Android sparse images expanded | ready | Ghidra SparseImageFileSystem; simg2img |
 | Android boot and vendor boot images: their parts as members | ready | Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg |
 | cpio, ISO 9660, sparse and boot images: hostile input read safely | ready |  |
+| SquashFS 4 images with gzip, LZMA, LZO, xz (with branch filters), LZ4 or Zstandard | ready | Ghidra SquashFileSystem; unsquashfs |
+| SquashFS stored blocks, fragments, sparse blocks and hard links | ready | unsquashfs |
+| LZ4 decompression: frames, linked blocks, block and content checksums, legacy format | ready | Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d |
+| LZO1X decompression, and lzop files with their checksums | ready | lzop -d |
+| SquashFS, LZ4 and lzop: hostile input read safely | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
 
 ## CPUs and instruction sets

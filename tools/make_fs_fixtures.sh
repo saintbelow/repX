@@ -1,13 +1,14 @@
 #!/bin/sh
 # Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
 #
-#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz
 #
 # Each image is made by the tool that makes it in the wild, from the files in
 # fixtures/fs/tree (made here first), and each tool's own listing is kept
 # beside its image as NAME.list: those files and listings are what the tests
 # compare repX with. Needs: bsdcpio (macOS's cpio) and GNU cpio (Homebrew
-# cpio), xorriso and 7z, img2simg and simg2img (Homebrew simg2img), mke2fs
+# cpio), xorriso and 7z, mksquashfs and unsquashfs (Homebrew squashfs), lz4,
+# lzop, img2simg and simg2img (Homebrew simg2img), mke2fs
 # (Homebrew e2fsprogs), dtc, python3, and AOSP's mkbootimg.py and
 # unpack_bootimg.py (from platform/system/tools/mkbootimg; set MKBOOTIMG to
 # the folder holding them).
@@ -149,7 +150,49 @@ boot() {
   done
 }
 
-for family in ${@:-tree cpio iso sparse boot}; do
+squashfs() {
+  staged
+  cd "$TMP"
+  # A file with a block of zeros, which mksquashfs stores as a sparse block.
+  python3 -c '
+import sys
+open(sys.argv[1], "wb").write(b"\0" * 4096 + b"x" * 4096 + b"\0" * 4096 + b"end\n")' "$OUT/sparse.bin"
+  cp "$OUT/sparse.bin" tree/sparse.bin
+  for c in gzip lzma lzo xz lz4 zstd; do
+    extra=
+    [ $c = xz ] && extra="-Xbcj x86"
+    mksquashfs tree "$OUT/tree_$c.sqfs" -comp $c $extra -b 4096 -noappend -no-progress -quiet \
+      -no-xattrs -all-root -mkfs-time 0 -all-time 0
+  done
+  # Nothing compressed: metadata, data and fragments stored as they are.
+  mksquashfs tree "$OUT/tree_stored.sqfs" -noI -noD -noF -b 4096 -noappend -no-progress -quiet \
+    -no-xattrs -all-root -mkfs-time 0 -all-time 0
+  # unsquashfs's listing: mode, owner, size, date, time, path.
+  unsquashfs -lls -d '' "$OUT/tree_gzip.sqfs" \
+    | awk '$1 ~ /^-/ {s = $3; for (i = 1; i <= 5; i++) $i = ""; sub(/^ +\//, ""); print s, $0}' \
+    | sort -k2 > "$OUT/tree.sqfs.list"
+}
+
+lz() {
+  cd "$TMP"
+  for i in 1 2 3 4 5 6; do cat "$TREE/lines.txt"; done > packed.bin
+  cat "$TREE/bin/libtest.so" >> packed.bin
+  # Frames: the default, then small linked blocks with every checksum and
+  # the content size, then the legacy format kernels are packed in.
+  lz4 -q -9 -f packed.bin "$OUT/packed.lz4"
+  lz4 -q -f -B4 -BD -BX --content-size packed.bin "$OUT/packed_linked.lz4"
+  lz4 -q -f -l packed.bin "$OUT/packed_legacy.lz4"
+  lzop -q -9 -f -o "$OUT/packed_999.lzo" packed.bin
+  lzop -q -1 --crc32 -f -o "$OUT/packed_1.lzo" packed.bin
+  for f in packed.lz4 packed_linked.lz4 packed_legacy.lz4; do
+    lz4 -q -d -c "$OUT/$f" | cmp - packed.bin
+  done
+  for f in packed_999.lzo packed_1.lzo; do
+    lzop -q -d -c "$OUT/$f" | cmp - packed.bin
+  done
+}
+
+for family in ${@:-tree cpio iso sparse boot squashfs lz}; do
   echo "== $family"
   $family
 done

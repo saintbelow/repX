@@ -7361,6 +7361,36 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "formats",
+"name": "SquashFS 4 images with gzip, LZMA, LZO, xz (with branch filters), LZ4 or Zstandard",
+"test": "squashfs_with_every_compressor",
+"m": "Ghidra SquashFileSystem; unsquashfs"
+},
+{
+"area": "formats",
+"name": "SquashFS stored blocks, fragments, sparse blocks and hard links",
+"test": "squashfs_stored_blocks_fragments_sparse_files_and_hard_links",
+"m": "unsquashfs"
+},
+{
+"area": "formats",
+"name": "LZ4 decompression: frames, linked blocks, block and content checksums, legacy format",
+"test": "lz4_frames_linked_blocks_checksums_and_legacy",
+"m": "Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d"
+},
+{
+"area": "formats",
+"name": "LZO1X decompression, and lzop files with their checksums",
+"test": "lzop_files_lzo1x_999_and_1_15",
+"m": "lzop -d"
+},
+{
+"area": "formats",
+"name": "SquashFS, LZ4 and lzop: hostile input read safely",
+"test": "squashfs_lz4_and_lzop_hostile_input_never_panics",
+"m": ""
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

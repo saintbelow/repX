@@ -24,6 +24,7 @@ fn tree_file(path: &str) -> &'static [u8] {
         "lines.txt" => fs!("tree/lines.txt"),
         "empty" => fs!("tree/empty"),
         "bin/libtest.so" => fs!("tree/bin/libtest.so"),
+        "sparse.bin" => fs!("sparse.bin"),
         "docs/deep/er/still/notes.md" => fs!("tree/docs/deep/er/still/notes.md"),
         "docs/a long file name with spaces.txt" | "docs/a_long_file_name_with_space.txt" => {
             fs!("tree/docs/A long file name with spaces.txt")
@@ -284,6 +285,146 @@ fn android_boot_and_vendor_boot_parts() {
         s.value_of("Android vendor boot image/Header/Board"),
         "repx_vb4"
     );
+}
+
+#[test]
+fn squashfs_with_every_compressor() {
+    for (img, codec) in [
+        (fs!("tree_gzip.sqfs"), "gzip"),
+        (fs!("tree_lzma.sqfs"), "LZMA"),
+        (fs!("tree_lzo.sqfs"), "LZO"),
+        (fs!("tree_xz.sqfs"), "xz"),
+        (fs!("tree_lz4.sqfs"), "LZ4"),
+        (fs!("tree_zstd.sqfs"), "Zstandard"),
+    ] {
+        same_as_listing(img, fs!("tree.sqfs.list"), &[]);
+        let s = structure::of(img);
+        assert_eq!(s.name, "SquashFS image");
+        assert!(
+            s.value_of("SquashFS")
+                .contains(&format!(", {codec}, 4096 byte blocks")),
+            "{}",
+            s.to_text()
+        );
+        assert!(!s.any_warn(), "{}", s.to_text());
+    }
+}
+
+#[test]
+fn squashfs_stored_blocks_fragments_sparse_files_and_hard_links() {
+    let img = fs!("tree_stored.sqfs");
+    same_as_listing(img, fs!("tree.sqfs.list"), &[]);
+    let s = structure::of(img);
+    assert!(s
+        .value_of("SquashFS/Superblock/Flags")
+        .contains("inodes stored"));
+    // mksquashfs packs small files into fragments; a larger file's last
+    // partial block stays a block of its own (its -tailends is off).
+    let lines = s.find("lines.txt").unwrap();
+    assert_eq!(lines.value_of("Blocks"), "5");
+    assert!(lines.get("Tail").is_none());
+    let hello = s.find("hello.txt").unwrap();
+    assert_eq!(hello.value_of("Blocks"), "0");
+    assert!(hello.value_of("Tail").starts_with("fragment "));
+    // sparse.bin's zero blocks are stored nowhere.
+    let sparse = container::open_path(img.to_vec(), ["sparse.bin"].into_iter()).unwrap();
+    assert_eq!(sparse, fs!("sparse.bin"));
+    // Both names of a hard-linked file are one inode.
+    let a = s.find("hello.txt").unwrap().value_of("Inode").to_string();
+    let b = s
+        .find("docs/hard.txt")
+        .unwrap()
+        .value_of("Inode")
+        .to_string();
+    assert_eq!(a, b);
+    assert_eq!(s.find("docs/hard.txt").unwrap().value_of("Links"), "2");
+}
+
+/// What the LZ4 and lzop fixtures pack: lines.txt six times, then
+/// libtest.so (tools/make_fs_fixtures.sh, "lz").
+fn packed() -> Vec<u8> {
+    let mut v = fs!("tree/lines.txt").repeat(6);
+    v.extend_from_slice(fs!("tree/bin/libtest.so"));
+    v
+}
+
+fn only_member(b: &[u8]) -> (String, Vec<u8>) {
+    let m = container::members(b).unwrap();
+    assert_eq!(m.len(), 1);
+    (m[0].name.clone(), container::extract(b, &m[0]).unwrap())
+}
+
+#[test]
+fn lz4_frames_linked_blocks_checksums_and_legacy() {
+    use repx_core::compress::lz4;
+    let want = packed();
+    for b in [
+        fs!("packed.lz4"),
+        fs!("packed_linked.lz4"),
+        fs!("packed_legacy.lz4"),
+    ] {
+        assert_eq!(only_member(b), ("data".to_string(), want.clone()));
+    }
+    let (_, frames) = lz4::decompress_frames(fs!("packed_linked.lz4"), 1 << 24).unwrap();
+    assert_eq!(frames.len(), 1);
+    let f = &frames[0];
+    assert!(!f.independent && f.block_checksums && f.content_checksum);
+    assert_eq!(f.content_size, Some(want.len() as u64));
+    assert_eq!(f.block_max, 64 << 10);
+    assert_eq!(f.blocks, 2);
+    assert_eq!(
+        container::members(fs!("packed_linked.lz4")).unwrap()[0].size,
+        want.len() as u64
+    );
+    let s = structure::of(fs!("packed_linked.lz4"));
+    assert_eq!(s.name, "LZ4 frame");
+    assert_eq!(s.value_of("LZ4/Frame 1/Checksums"), "blocks and content");
+    // A changed byte is caught by a checksum.
+    let mut bad = fs!("packed_linked.lz4").to_vec();
+    let n = bad.len();
+    bad[n / 2] ^= 4;
+    assert!(lz4::decompress_frames(&bad, 1 << 24).is_err());
+}
+
+#[test]
+fn lzop_files_lzo1x_999_and_1_15() {
+    use repx_core::compress::lzo;
+    let want = packed();
+    for (b, method) in [
+        (fs!("packed_999.lzo"), "LZO1X-999"),
+        (fs!("packed_1.lzo"), "LZO1X-1(15)"),
+    ] {
+        assert_eq!(only_member(b), ("packed.bin".to_string(), want.clone()));
+        let s = structure::of(b);
+        assert_eq!(s.name, "lzop file");
+        assert_eq!(s.value_of("lzop/Method"), method);
+        let mut bad = b.to_vec();
+        let n = bad.len();
+        bad[n - 40] ^= 1;
+        assert!(lzo::decompress_lzop(&bad, 1 << 24).is_err());
+    }
+}
+
+#[test]
+fn squashfs_lz4_and_lzop_hostile_input_never_panics() {
+    for b in [
+        fs!("tree_gzip.sqfs"),
+        fs!("tree_lzo.sqfs"),
+        fs!("tree_lz4.sqfs"),
+        fs!("tree_zstd.sqfs"),
+        fs!("tree_stored.sqfs"),
+    ] {
+        hostile_with(b, 600, every_member);
+    }
+    for b in [
+        fs!("packed.lz4"),
+        fs!("packed_linked.lz4"),
+        fs!("packed_legacy.lz4"),
+        fs!("packed_999.lzo"),
+        fs!("packed_1.lzo"),
+    ] {
+        hostile_with(b, 600, every_member);
+    }
 }
 
 fn every_member(b: &[u8]) {
