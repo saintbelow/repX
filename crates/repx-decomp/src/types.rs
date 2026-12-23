@@ -155,7 +155,8 @@ impl TypeFactory {
             size_of_pointer: pointer_size,
             size_of_char: 1,
             size_of_wchar: 2,
-            enumsize: 4,
+            // TypeFactory::setupSizes: the default size of the language.
+            enumsize: pointer_size,
             enum_signed: false,
             pointer_size,
             pointer_wordsize,
@@ -525,26 +526,47 @@ impl TypeFactory {
         Ok(())
     }
 
-    /// As `TypeFactory::getTypeEnum` with `TypeEnum::assignValues`.
+    /// As `TypeFactory::getTypeEnum` with `TypeEnum::assignValues`:
+    /// explicit values first, then each other name the next free value
+    /// above the largest explicit one.
     pub fn new_enum(
         &mut self,
         name: &str,
         members: &[(String, Option<u64>)],
     ) -> Result<TypeId, String> {
         let mut map = BTreeMap::new();
-        let mut next: u64 = 0;
         let mask = if self.enumsize >= 8 {
             u64::MAX
         } else {
             (1u64 << (8 * self.enumsize)) - 1
         };
+        let mut maxval: u64 = 0;
         for (n, v) in members {
-            let val = v.unwrap_or(next) & mask;
-            if map.contains_key(&val) {
-                return Err(format!("Enumeration {name} has duplicate value"));
+            if let Some(v) = v {
+                if *v > maxval {
+                    maxval = *v;
+                }
+                let val = v & mask;
+                if map.contains_key(&val) {
+                    return Err(format!("Enum \"{name}\": \"{n}\" is a duplicate value"));
+                }
+                map.insert(val, n.clone());
             }
-            map.insert(val, n.clone());
-            next = val.wrapping_add(1);
+        }
+        for (n, v) in members {
+            if v.is_none() {
+                let mut val;
+                let mut guard = 0u32;
+                loop {
+                    maxval = maxval.wrapping_add(1);
+                    val = maxval & mask;
+                    guard += 1;
+                    if !map.contains_key(&val) || guard > 1 << 20 {
+                        break;
+                    }
+                }
+                map.insert(val, n.clone());
+            }
         }
         let meta = if self.enum_signed {
             Meta::EnumInt

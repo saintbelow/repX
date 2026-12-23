@@ -148,6 +148,12 @@ pub struct Symbols {
     pub protos: BTreeMap<Address, crate::types::ProtoPieces>,
     /// Global variables (`map address`): where, name, type and flags.
     pub globals: Vec<(Address, String, crate::types::TypeId, u32)>,
+    /// Functions marked as not returning (`option noreturn`).
+    pub noreturn: std::collections::BTreeSet<Address>,
+    /// Code labels (`map label`).
+    pub labels: BTreeMap<Address, String>,
+    /// Instruction comments (`comment instruction`): function, address, text.
+    pub comments: Vec<(Address, Address, String)>,
 }
 
 impl Symbols {
@@ -833,15 +839,18 @@ impl Architecture {
 
     /// Tracked registers at `addr` (`ContextDatabase::getTrackedSet`).
     pub fn tracked_set(&self, addr: &Address) -> Vec<Tracked> {
-        self.tracked
-            .borrow()
+        // A set made for a range (`set track`, `createSet`) holds the
+        // defaults as they were then, plus its own; the latest made wins.
+        let all = self.tracked.borrow();
+        let ranged = all
             .iter()
-            .filter(|t| match t.range {
-                None => true,
-                Some((a, b)) => a.space == addr.space && a <= *addr && *addr <= b,
-            })
-            .cloned()
-            .collect()
+            .rev()
+            .find(|t| matches!(t.range, Some((a, b)) if a.space == addr.space && a <= *addr && *addr < b))
+            .and_then(|t| t.range);
+        match ranged {
+            Some(r) => all.iter().filter(|t| t.range == Some(r)).cloned().collect(),
+            None => all.iter().filter(|t| t.range.is_none()).cloned().collect(),
+        }
     }
 
     /// As `Architecture::getLanedRegister`: by size alone.

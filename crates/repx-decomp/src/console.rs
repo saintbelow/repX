@@ -324,16 +324,19 @@ impl Console {
                 .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
             return Ok(Address::new(space, o));
         }
+        // parse_machaddr: a leading '0' is the default code space,
+        // otherwise a space's shortcut character comes first.
         let mut ch = t.chars();
         let c = ch
             .next()
             .ok_or_else(|| CmdError::Parse("Missing address".into()))?;
-        let space = self
-            .glb
-            .spaces
-            .by_shortcut(c)
-            .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
-        let o = crate::arch::read_int(ch.as_str())
+        let (space, rest) = if c == '0' {
+            (Some(self.glb.spaces.default_code), t)
+        } else {
+            (self.glb.spaces.by_shortcut(c), ch.as_str())
+        };
+        let space = space.ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
+        let o = crate::arch::read_int(rest)
             .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
         Ok(Address::new(space, o))
     }
@@ -422,6 +425,32 @@ impl Console {
                     "readonly" => {
                         self.glb.options.borrow_mut().readonlypropagate = val == "on";
                         Ok(())
+                    }
+                    "noreturn" => {
+                        // OptionNoReturn: the function stops flow at calls.
+                        let addr = self.glb.symbols.borrow().function_named(val);
+                        let Some(addr) = addr else {
+                            return Err(CmdError::Lowlevel(format!(
+                                "Unknown function name: {val}"
+                            )));
+                        };
+                        let on = a.get(2).map_or(true, |v| *v != "off");
+                        let mut syms = self.glb.symbols.borrow_mut();
+                        if on {
+                            syms.noreturn.insert(addr);
+                        } else {
+                            syms.noreturn.remove(&addr);
+                        }
+                        Ok(())
+                    }
+                    "integerformat" => {
+                        // How C output shows integers; printing comes later.
+                        match val {
+                            "hex" | "dec" | "best" => Ok(()),
+                            _ => Err(CmdError::Lowlevel(format!(
+                                "Unknown integer format option: {val}"
+                            ))),
+                        }
                     }
                     _ => Err(CmdError::Exec(format!("option not ported yet: {name}"))),
                 }
@@ -524,6 +553,98 @@ impl Console {
                 }
                 self.out
                     .push_str(&format!("Successfully created pointer: {type_name}\n"));
+                Ok(())
+            }
+            ["set", "track"] => {
+                // As IfcSettrackedrange.
+                let name = a.first().copied().unwrap_or("");
+                if name.is_empty() {
+                    return Err(CmdError::Parse("Missing tracked register name".into()));
+                }
+                let val = a
+                    .get(1)
+                    .and_then(|v| crate::arch::read_int(v))
+                    .ok_or_else(|| CmdError::Parse("Missing context value".into()))?;
+                let loc = self
+                    .glb
+                    .register(name)
+                    .ok_or_else(|| CmdError::Lowlevel(format!("Unknown register: {name}")))?;
+                let mut tracked = self.glb.tracked.borrow_mut();
+                if a.len() < 3 {
+                    tracked.push(crate::arch::Tracked {
+                        loc,
+                        val,
+                        range: None,
+                    });
+                    return Ok(());
+                }
+                let a1 = self.parse_addr(a[2])?;
+                let a2 = self.parse_addr(a.get(3).copied().unwrap_or(""))?;
+                if a2 <= a1 {
+                    return Err(CmdError::Parse("Bad address range".into()));
+                }
+                let r = Some((a1, a2));
+                let defaults: Vec<crate::arch::Tracked> = tracked
+                    .iter()
+                    .filter(|t| t.range.is_none())
+                    .cloned()
+                    .collect();
+                tracked.retain(|t| t.range != r);
+                for mut d in defaults {
+                    d.range = r;
+                    tracked.push(d);
+                }
+                tracked.push(crate::arch::Tracked { loc, val, range: r });
+                Ok(())
+            }
+            ["volatile"] => {
+                // As IfcVolatile: `[space,offset,size]`.
+                let tok = a.first().copied().unwrap_or("");
+                let inner = tok.trim_start_matches('[').trim_end_matches(']');
+                let parts: Vec<&str> = inner.split(',').collect();
+                let size = parts
+                    .get(2)
+                    .and_then(|v| crate::arch::read_int(v))
+                    .unwrap_or(0);
+                if size == 0 {
+                    return Err(CmdError::Exec("Must specify a size".into()));
+                }
+                let addr =
+                    self.parse_addr(&format!("[{},{}]", parts[0], parts.get(1).unwrap_or(&"")))?;
+                let range = Range {
+                    space: addr.space,
+                    first: addr.offset,
+                    last: addr.offset + size - 1,
+                };
+                self.glb
+                    .symbols
+                    .borrow_mut()
+                    .properties
+                    .push((range, crate::ir::vf::VOLATIL));
+                self.out.push_str("Successfully marked range as volatile\n");
+                Ok(())
+            }
+            ["map", "label"] => {
+                let name = a.first().copied().unwrap_or("").to_string();
+                let addr = self.parse_addr(a.get(1).copied().unwrap_or(""))?;
+                self.glb.symbols.borrow_mut().labels.insert(addr, name);
+                Ok(())
+            }
+            ["comment", "instruction"] => {
+                let Some(fd) = self.fd.as_ref() else {
+                    return Err(CmdError::Exec("No function selected".into()));
+                };
+                let (atok, rest) = args
+                    .trim_start()
+                    .split_once(char::is_whitespace)
+                    .unwrap_or((args, ""));
+                let addr = self.parse_addr(atok)?;
+                let f = fd.baseaddr;
+                self.glb.symbols.borrow_mut().comments.push((
+                    f,
+                    addr,
+                    rest.trim_start().to_string(),
+                ));
                 Ok(())
             }
             ["set", "context"] => {

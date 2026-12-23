@@ -33,4 +33,4 @@ pub mod typeop;
 pub mod types;
 
 /// How far the port has got, in a phrase the CLI shows.
-pub const STAGE: &str = "flow, heritage and lane splitting (Ghidra's firstpass group) are ported, matching Ghidra on 50 of its 78 regression tests";
+pub const STAGE: &str = "flow, heritage and lane splitting (Ghidra's firstpass group) are ported, matching Ghidra on 58 of its 78 regression tests";

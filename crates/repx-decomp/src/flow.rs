@@ -301,9 +301,13 @@ impl FlowInfo {
         let in0 = fd.op(op).input(0);
         let target = fd.vn(in0).loc;
         fc.entryaddress = target;
+        // queryCall: a known callee lends its flow effects.
         if let Some(name) = fd.glb.symbols.borrow().function_at(&target) {
             fc.name = name.to_string();
             fc.fd = Some(target);
+            if fd.glb.symbols.borrow().noreturn.contains(&target) {
+                fc.proto.flags |= crate::fspec::fp::NO_RETURN;
+            }
         }
         let idx = fd.qlst.len();
         fd.qlst.push(fc);
