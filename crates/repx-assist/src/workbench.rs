@@ -238,6 +238,7 @@ impl Workbench {
             "export" => self.export_text(r),
             "import-names" => self.import_names(r),
             "import-script" => self.import_script(r),
+            "load-pdb" => self.load_pdb(r),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),

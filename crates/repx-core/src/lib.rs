@@ -48,6 +48,7 @@ pub mod ir;
 pub mod json;
 pub mod lift;
 pub mod parse;
+pub mod pdb;
 pub mod read;
 pub mod regex;
 pub mod rtti;

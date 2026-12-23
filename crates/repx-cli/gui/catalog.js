@@ -304,6 +304,13 @@ export const COMMANDS = [
 "m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
 },
 {
+"id": "loadPdb",
+"name": "Load a PDB file…",
+"menu": "File",
+"icon": "open",
+"m": "IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File"
+},
+{
 "id": "importScript",
 "name": "Take names and comments from IDA, x64dbg or radare2…",
 "menu": "File",
@@ -6179,9 +6186,51 @@ export const FEATURES = [
 },
 {
 "area": "interop",
-"name": "Import PDB symbols",
-"phase": 5,
-"m": "IDA Load PDB"
+"name": "PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols",
+"test": "functions_agree_with_the_dwarf_of_the_same_source",
+"m": "IDA Load PDB; Ghidra PDB analyzer"
+},
+{
+"area": "interop",
+"name": "PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs",
+"test": "globals_typedefs_and_types_agree_with_dwarf",
+"m": ""
+},
+{
+"area": "interop",
+"name": "PDB types laid out as MSVC does",
+"test": "globals_typedefs_and_types_agree_with_dwarf",
+"m": ""
+},
+{
+"area": "interop",
+"name": "PDB globals named and typed",
+"test": "globals_typedefs_and_types_agree_with_dwarf",
+"m": ""
+},
+{
+"area": "interop",
+"name": "A PDB checked against the program's GUID and age",
+"test": "a_pdb_matches_its_program_only",
+"m": "IDA PDB plugin"
+},
+{
+"area": "interop",
+"name": "Damaged PDBs read safely",
+"test": "damaged_pdbs_never_panic",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx pdb`, and --pdb for every command",
+"test": "pdb_reads_a_programs_database",
+"m": ""
+},
+{
+"area": "decompiler",
+"name": "Prototypes from a PDB: parameter names and types in pseudo-C",
+"test": "a_pdb_gives_names_prototypes_and_types",
+"m": "IDA PDB plugin"
 },
 {
 "area": "interop",
@@ -6881,12 +6930,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "File ▸ Load PDB file",
-"phase": 5,
-"m": "IDA File ▸ Load file ▸ PDB file"
-},
-{
-"area": "commands",
 "name": "File ▸ Load a signature file",
 "phase": 5,
 "m": "IDA File ▸ Load file ▸ FLIRT signature file"
@@ -7256,6 +7299,12 @@ export const FEATURES = [
 "name": "File ▸ Script file…",
 "test": "gui:script",
 "m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
+},
+{
+"area": "commands",
+"name": "File ▸ Load a PDB file…",
+"test": "gui:pdb",
+"m": "IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File"
 },
 {
 "area": "commands",

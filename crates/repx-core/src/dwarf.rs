@@ -1242,6 +1242,8 @@ impl Debug {
         };
         match ty {
             Ty::Base { name, .. } => join(name, decl),
+            // A typedef without a name stands for what it names.
+            Ty::Typedef { name, of } if name.is_empty() => self.c_type_depth(*of, decl, depth + 1),
             Ty::Typedef { name, .. } => join(name, decl),
             Ty::Record { kind, name, .. } => join(
                 &format!(
@@ -1396,7 +1398,7 @@ impl Debug {
                 let vs: Vec<String> = values.iter().map(|(n, v)| format!("{n} = {v}")).collect();
                 out.push_str(&format!("enum {name} {{ {} }};\n", vs.join(", ")));
             }
-            Ty::Typedef { name, of } => {
+            Ty::Typedef { name, of } if !name.is_empty() => {
                 for x in by_value(*of) {
                     self.declare(x, done, out, names, depth + 1);
                 }

@@ -537,6 +537,39 @@ impl Workbench {
     }
 }
 
+impl Workbench {
+    /// `{"do":"load-pdb","data":base64}`: a program database for this
+    /// program, as IDA's File > Load file > PDB file. It must be the one the
+    /// program names (same GUID), unless `"force":true`.
+    pub(super) fn load_pdb(&mut self, r: &Json) -> Reply {
+        let pdb = unbase64(text(r, "data"));
+        if pdb.is_empty() {
+            return Err("give the PDB's bytes as base64 in data".into());
+        }
+        if self.a.image.program.format != repx_core::Format::Pe {
+            return Err("a PDB goes with a Windows program, and this isn't one".into());
+        }
+        let wanted = repx_core::pdb::wanted(&self.file);
+        let same = repx_core::pdb::matches(&self.file, &pdb);
+        if !same && !matches!(r.get("force"), Some(Json::Bool(true))) {
+            return Err(match wanted {
+                Some((_, _, path)) => format!("that PDB isn't the one this program was built with ({path}); load it anyway with force"),
+                None => "this program names no PDB; load it anyway with force".into(),
+            });
+        }
+        let d = repx_core::pdb::read(&pdb, &self.a.image)?;
+        let (funcs, globals, types) = (d.functions.len(), d.globals.len(), d.types.len());
+        self.a.use_debug(d);
+        self.project.apply(&mut self.a);
+        Ok(obj(vec![
+            ("functions", Json::U64(funcs as u64)),
+            ("globals", Json::U64(globals as u64)),
+            ("types", Json::U64(types as u64)),
+            ("matched", Json::Bool(same)),
+        ]))
+    }
+}
+
 type Taken = (Vec<(u64, String)>, Vec<(u64, String)>);
 
 fn guess(t: &str) -> &'static str {
@@ -722,7 +755,7 @@ fn base64(b: &[u8]) -> String {
     o
 }
 
-fn unbase64(s: &str) -> Vec<u8> {
+pub(super) fn unbase64(s: &str) -> Vec<u8> {
     let mut out = Vec::new();
     let (mut acc, mut bits) = (0u32, 0);
     for c in s.bytes() {
@@ -915,5 +948,51 @@ mod tests {
             Some("repX")
         );
         assert!(run.get("results").and_then(Json::as_array).is_some());
+    }
+
+    const PDBDLL: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/debug_x64.dll");
+    const PDB: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/debug_x64.pdb");
+
+    #[test]
+    fn a_pdb_gives_names_prototypes_and_types() {
+        let mut w = Workbench::open("debug_x64.dll", PDBDLL, None).unwrap();
+        let b64 = super::base64(PDB);
+        let r = call(&mut w, &format!(r#"{{"do":"load-pdb","data":"{b64}"}}"#));
+        assert_eq!(r.get("functions").and_then(Json::as_u64), Some(4), "{r}");
+        assert_eq!(
+            r.get("matched").and_then(|m| if let Json::Bool(b) = m {
+                Some(*b)
+            } else {
+                None
+            }),
+            Some(true)
+        );
+        let f = call(&mut w, r#"{"do":"function","addr":"0x180001000"}"#);
+        let first = f.get("pseudo").and_then(Json::as_array).unwrap()[0]
+            .get("t")
+            .and_then(Json::as_str)
+            .unwrap()
+            .to_string();
+        assert_eq!(first, "int packet_ok(struct packet *p, int limit)", "{f}");
+        // Another program's PDB is refused unless forced (this one names
+        // no PDB at all).
+        let mut other = Workbench::open("flow_x64.dll", DLL, None).unwrap();
+        let r = call(
+            &mut other,
+            &format!(r#"{{"do":"load-pdb","data":"{b64}"}}"#),
+        );
+        assert!(
+            r.get("error")
+                .and_then(Json::as_str)
+                .is_some_and(|e| e.contains("load it anyway with force")),
+            "{r}"
+        );
+        // And an ELF file takes none.
+        let mut elf = Workbench::open("types_x64.o", ELF, None).unwrap();
+        assert!(
+            call(&mut elf, &format!(r#"{{"do":"load-pdb","data":"{b64}"}}"#))
+                .get("error")
+                .is_some()
+        );
     }
 }

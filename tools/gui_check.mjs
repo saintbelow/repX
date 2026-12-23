@@ -1749,6 +1749,25 @@ scenario("debuginfo", async (p) => {
   assert(await p.js("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug_util.h:'))"), "inlined code shows the header's lines");
 });
 
+scenario("pdb", async (p) => {
+  await dropFixture(p, "debug_x64.dll", "debug_x64.dll");
+  await p.command("loadPdb");
+  const b64 = readFileSync(join(FIX, "debug_x64.pdb")).toString("base64");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept=".pdb"]');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "debug_x64.pdb"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.js("window.repxGo('0x180001000')");
+  await p.wait("(document.getElementById('pseudo')?.innerText || '').includes('packet_ok(struct packet *p, int limit)')");
+  // A file that isn't Windows can't take one.
+  await openFile(p, "hello_x64.o");
+  assert(await p.js("window.repxCommandList().loadPdb === true"), "Load a PDB file is off for an ELF file");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

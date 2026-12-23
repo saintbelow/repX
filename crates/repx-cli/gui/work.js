@@ -512,6 +512,28 @@ export class Work {
     this.ui.status(`Saved ${r.name}`);
   }
 
+  /** A Windows program's PDB: its names, prototypes and types. */
+  loadPdb() {
+    const f = el("input");
+    f.type = "file";
+    f.accept = ".pdb";
+    f.hidden = true;
+    document.body.append(f);
+    f.addEventListener("change", async () => {
+      f.remove();
+      if (!f.files[0]) return;
+      const bytes = new Uint8Array(await f.files[0].arrayBuffer());
+      let bin = "";
+      for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+      try {
+        const r = await this.ui.ask({ do: "load-pdb", data: btoa(bin) });
+        toast(`${f.files[0].name}: ${r.functions} functions, ${r.globals} globals, ${r.types} types`, { icon: "check", kind: "good" });
+        await this.ui.reload();
+      } catch { /* ask said why */ }
+    });
+    f.click();
+  }
+
   /** Names and comments from IDA (IDC), x64dbg (database), radare2 or a map. */
   importScript() {
     const f = el("input");

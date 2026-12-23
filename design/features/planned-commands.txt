@@ -13,7 +13,6 @@
 2 | Debug | SEH chain | x64dbg SEH
 2 | Debug | Hide the debugger from the program | x64dbg ScyllaHide; Options ▸ Hide debugger
 2 | Debug | Debug a child process | x64dbg Options ▸ Debug child processes
-5 | File | Load PDB file | IDA File ▸ Load file ▸ PDB file
 5 | File | Load a signature file | IDA File ▸ Load file ▸ FLIRT signature file
 5 | File | Load a type library | IDA File ▸ Load file ▸ Parse C header (Ctrl F9)
 5 | File | Produce an executable | IDA File ▸ Produce file ▸ Create EXE file

@@ -43,6 +43,7 @@
     {"id": "exportCfgDot", "name": "This function's flow graph (.dot)", "menu": "File/Export", "icon": "graph.out", "test": "gui:export", "m": "IDA File ▸ Produce file ▸ Create flow chart GDL"},
     {"id": "scriptCommand", "name": "Script command…", "menu": "File", "icon": "terminal", "ida": "Shift F2", "test": "gui:script", "m": "IDA File ▸ Script command (Shift F2); Ghidra Python console"},
     {"id": "scriptFile", "name": "Script file…", "menu": "File", "icon": "terminal", "ida": "Alt F7", "test": "gui:script", "m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"},
+    {"id": "loadPdb", "name": "Load a PDB file…", "menu": "File", "icon": "open", "test": "gui:pdb", "m": "IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File"},
     {"id": "importScript", "name": "Take names and comments from IDA, x64dbg or radare2…", "menu": "File", "icon": "open", "test": "gui:interop", "m": "IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database"},
     {"id": "importNames", "name": "Take names and types from a file…", "menu": "File", "icon": "open", "test": "gui:commands", "m": "IDA File ▸ Script file (IDC)"},
     {"id": "hash", "name": "Copy file hash", "menu": "File", "sep": true, "icon": "copy", "test": "gui:commands"},

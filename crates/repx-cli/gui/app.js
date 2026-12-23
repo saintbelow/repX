@@ -1278,6 +1278,7 @@ const C = {
   exportHtml: { off: noFile, act: () => quiet(work.export("html")) },
   exportSarif: { off: noFile, act: () => quiet(work.export("sarif")) },
   importScript: { off: noFile, act: () => work.importScript() },
+  loadPdb: { off: () => !info?.format?.startsWith("PE"), act: () => work.loadPdb() },
   scriptCommand: { off: noFile, act: () => { pane("script"); analyzers.script(); setTimeout(() => $("pane-script").querySelector(".sc-code")?.focus(), 50); } },
   scriptFile: { off: noFile, act: () => analyzers.scriptFile() },
   exportNames: { off: noFile, act: () => quiet(work.export("names")) },

@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**915 ready, 73 planned so far, toward 10,000.**
+**924 ready, 71 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 373 | 34 | 1800 |
+| Commands and actions | 374 | 33 | 1800 |
 | Windows, columns and filters | 44 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 59 | 9 | 700 |
-| Decompiler | 10 | 8 | 500 |
+| Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
-| Import and export | 28 | 2 | 250 |
+| Import and export | 35 | 1 | 250 |
 | Search and diff | 3 | 1 | 250 |
 | Interface | 46 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **915** | **73** | **10,000** |
+| **All** | **924** | **71** | **10,000** |
 
 ## Commands and actions
 
@@ -74,6 +74,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Export ▸ This function's flow graph (.dot) | ready | IDA File ▸ Produce file ▸ Create flow chart GDL |
 | File ▸ Script command… | ready | IDA File ▸ Script command (Shift F2); Ghidra Python console |
 | File ▸ Script file… | ready | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
+| File ▸ Load a PDB file… | ready | IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File |
 | File ▸ Take names and comments from IDA, x64dbg or radare2… | ready | IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database |
 | File ▸ Take names and types from a file… | ready | IDA File ▸ Script file (IDC) |
 | File ▸ Copy file hash | ready |  |
@@ -428,7 +429,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit/Patch ▸ Assemble an instruction | phase 2 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
 | View ▸ Graph: group nodes | phase 4 | IDA Graph ▸ Group nodes |
 | Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
-| File ▸ Load PDB file | phase 5 | IDA File ▸ Load file ▸ PDB file |
 | File ▸ Load a signature file | phase 5 | IDA File ▸ Load file ▸ FLIRT signature file |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
@@ -805,6 +805,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Structures on the stack | ready | IDA stack variables |
 | Floating-point return values | ready |  |
 | Split and merge variables by hand | ready | IDA Split variable |
+| Prototypes from a PDB: parameter names and types in pseudo-C | ready | IDA PDB plugin |
 | Prototypes from DWARF: parameter names and types, members through them | ready | IDA DWARF plugin |
 | The analyst's prototype wins over the debug information's | ready |  |
 | for loops | phase 4 |  |
@@ -989,6 +990,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Projects as folders | ready | Ghidra projects |
 | Damaged project files stay inside their folder | ready |  |
 | Names, comments and types between copies | ready |  |
+| PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols | ready | IDA Load PDB; Ghidra PDB analyzer |
+| PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs | ready |  |
+| PDB types laid out as MSVC does | ready |  |
+| PDB globals named and typed | ready |  |
+| A PDB checked against the program's GUID and age | ready | IDA PDB plugin |
+| Damaged PDBs read safely | ready |  |
+| `repx pdb`, and --pdb for every command | ready |  |
 | DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | ready | IDA DWARF plugin; Ghidra DWARF analyzer |
 | DWARF line tables, row for row as llvm-dwarfdump reads them | ready | llvm-dwarfdump |
 | DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers | ready |  |
@@ -1008,7 +1016,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Export functions as a table (CSV) | ready |  |
 | HTML report | ready | IDA Create HTML file |
 | SARIF findings, for code scanning | ready |  |
-| Import PDB symbols | phase 5 | IDA Load PDB |
 | Import Ghidra name exports | phase 5 |  |
 
 ## Search and diff

@@ -511,7 +511,15 @@ interop | File graphs exported well formed | test:exports_are_well_formed_and_es
 interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
 interop | Damaged project files stay inside their folder | test:a_damaged_project_file_cannot_escape_its_folder |
 interop | Names, comments and types between copies | test:calls_lists_findings_export_and_functions |
-interop | Import PDB symbols | phase 5 | IDA Load PDB
+# Phase 5: PDB, checked against the DWARF of the same source and llvm-pdbutil.
+interop | PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols | test:functions_agree_with_the_dwarf_of_the_same_source | IDA Load PDB; Ghidra PDB analyzer
+interop | PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs | test:globals_typedefs_and_types_agree_with_dwarf |
+interop | PDB types laid out as MSVC does | test:globals_typedefs_and_types_agree_with_dwarf |
+interop | PDB globals named and typed | test:globals_typedefs_and_types_agree_with_dwarf |
+interop | A PDB checked against the program's GUID and age | test:a_pdb_matches_its_program_only | IDA PDB plugin
+interop | Damaged PDBs read safely | test:damaged_pdbs_never_panic |
+interop | `repx pdb`, and --pdb for every command | test:pdb_reads_a_programs_database |
+decompiler | Prototypes from a PDB: parameter names and types in pseudo-C | test:a_pdb_gives_names_prototypes_and_types | IDA PDB plugin
 # Phase 5: DWARF, checked against llvm-dwarfdump and the source.
 interop | DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | test:functions_have_their_prototypes_and_lines | IDA DWARF plugin; Ghidra DWARF analyzer
 interop | DWARF line tables, row for row as llvm-dwarfdump reads them | test:line_tables_agree_with_llvm_dwarfdump | llvm-dwarfdump

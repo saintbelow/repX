@@ -19,6 +19,11 @@
     compiler did, globals, and the line table, row for row as llvm-dwarfdump
     reads it. Pseudo-C takes the prototypes (the analyst's own still win), the
     listing shows each statement's source line, and `repx dwarf` prints it all.
+  - PDB files (MSF 7.0), read into the same shape: functions with prototypes and
+    parameter names, types laid out as MSVC does, typedefs and globals, checked
+    against the program's GUID and age. File ▸ Load a PDB file, `repx pdb`, and
+    `--pdb` for every command; the prototypes agree with DWARF's for the same
+    source.
 
 - Phase 4 begins: names demangled everywhere, and classes from RTTI.
   - Demanglers for Itanium C++ (GCC, Clang), Microsoft C++ and Rust (v0 and

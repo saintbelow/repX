@@ -850,3 +850,32 @@ fn dwarf_lists_units_functions_and_types() {
     );
     assert!(stdout(&repx(&["dwarf", FIXTURE])).contains("no DWARF"));
 }
+
+#[test]
+fn pdb_reads_a_programs_database() {
+    let dll = format!("{FIXTURES}/debug_x64.dll");
+    let pdb = format!("{FIXTURES}/debug_x64.pdb");
+    let t = stdout(&repx(&["pdb", &dll, &pdb]));
+    assert!(
+        t.contains("is the PDB the program names (debug_x64.pdb"),
+        "{t}"
+    );
+    assert!(
+        t.contains("0x180001000  int packet_ok(const struct packet *p, int limit)"),
+        "{t}"
+    );
+    assert!(t.contains("struct packet g_head"), "{t}");
+    // With --pdb, other commands read the program with it.
+    let d = stdout(&repx(&[
+        "decompile",
+        &dll,
+        "--func",
+        "packet_ok",
+        "--pdb",
+        &pdb,
+    ]));
+    assert!(
+        d.starts_with("int packet_ok(struct packet *p, int limit)"),
+        "{d}"
+    );
+}

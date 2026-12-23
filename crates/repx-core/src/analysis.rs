@@ -275,21 +275,7 @@ impl Analysis {
         a.add_functions(&tabled);
         // Debug information: its functions are functions, named as written.
         if let Some(d) = crate::dwarf::read(&a.image) {
-            let starts: Vec<u64> = d.functions.iter().map(|f| f.addr).collect();
-            a.add_functions(&starts);
-            for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
-                let name = f.linkage.clone().unwrap_or_else(|| f.name.clone());
-                a.image.names.entry(f.addr).or_insert(name.clone());
-                if let Some(x) = a.functions.get_mut(&f.addr).filter(|x| !x.named) {
-                    (x.name, x.named) = (name, true);
-                }
-            }
-            for g in d.globals.iter().filter(|g| !g.name.is_empty()) {
-                if let Some(at) = g.addr {
-                    a.image.names.entry(at).or_insert(g.name.clone());
-                }
-            }
-            a.debug = Some(d);
+            a.use_debug(d);
         }
         // C++ and Rust names read as their language writes them.
         crate::demangle::show(&mut a, crate::demangle::Style::Short);
@@ -388,6 +374,33 @@ impl Analysis {
             self.xrefs = xrefs;
         }
         added
+    }
+
+    /// Take debug information (DWARF, or a PDB read later): its functions
+    /// become functions, and they and its globals get its names where the
+    /// file gave none. Its types and prototypes reach the decompiler through
+    /// the project's types (see `Project::apply_types` in repx-assist).
+    pub fn use_debug(&mut self, d: crate::dwarf::Debug) {
+        let starts: Vec<u64> = d.functions.iter().map(|f| f.addr).collect();
+        self.add_functions(&starts);
+        for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
+            let name = f.linkage.clone().unwrap_or_else(|| f.name.clone());
+            // A mangled linkage name reads as its language writes it.
+            let shown = crate::demangle::short(&name).unwrap_or_else(|| name.clone());
+            if shown != name {
+                self.image.mangled.entry(f.addr).or_insert(name.clone());
+            }
+            self.image.names.entry(f.addr).or_insert(shown.clone());
+            if let Some(x) = self.functions.get_mut(&f.addr).filter(|x| !x.named) {
+                (x.name, x.named) = (shown, true);
+            }
+        }
+        for g in d.globals.iter().filter(|g| !g.name.is_empty()) {
+            if let Some(at) = g.addr {
+                self.image.names.entry(at).or_insert(g.name.clone());
+            }
+        }
+        self.debug = Some(d);
     }
 
     /// Code addresses held in tables in data: runs of at least two aligned

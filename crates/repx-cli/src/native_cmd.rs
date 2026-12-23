@@ -114,6 +114,17 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
             .ok_or_else(|| fail(format!("--names takes short, full or off, not {n:?}")))?;
         repx_core::demangle::show(&mut a, style);
     }
+    if let Some(path) = &args.pdb {
+        let pdb = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
+        if !repx_core::pdb::matches(bytes, &pdb) {
+            eprintln!(
+                "{} {path} isn't the PDB this program was built with; reading it anyway",
+                design::paint_err("warn", "note:")
+            );
+        }
+        let d = repx_core::pdb::read(&pdb, &a.image).map_err(|e| fail(format!("{path}: {e}")))?;
+        a.use_debug(d);
+    }
     repx_assist::project::Project::open(hash).apply(&mut a);
     if let Some(path) = &args.types {
         let text = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
@@ -773,6 +784,45 @@ pub fn run_exceptions(bytes: &[u8], args: &Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `repx pdb PROGRAM PDB [--c]`: what a Windows program's PDB says.
+pub fn run_pdb(bytes: &[u8], args: &Args) -> ExitCode {
+    let Some(path) = args.at(2) else {
+        eprintln!("usage: repx pdb <program> <pdb> [--c]");
+        return ExitCode::from(2);
+    };
+    let pdb = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let Some(im) = repx_core::image::Image::load(bytes) else {
+        eprintln!("that program can't be read");
+        return ExitCode::from(2);
+    };
+    match repx_core::pdb::wanted(bytes) {
+        Some((_, age, want)) if repx_core::pdb::matches(bytes, &pdb) => {
+            println!("{path} is the PDB the program names ({want}, age {age})")
+        }
+        Some((_, _, want)) => println!(
+            "{} the program names {want}, and {path} has another GUID",
+            design::paint_err("warn", "note:")
+        ),
+        None => println!(
+            "{} the program names no PDB",
+            design::paint_err("warn", "note:")
+        ),
+    }
+    match repx_core::pdb::read(&pdb, &im) {
+        Ok(d) => show_debug(&d, args),
+        Err(e) => {
+            eprintln!("{path}: {e}");
+            ExitCode::from(1)
+        }
+    }
+}
+
 /// `repx dwarf FILE [--c]`: what the file's DWARF says.
 pub fn run_dwarf(bytes: &[u8], args: &Args) -> ExitCode {
     let a = match open(bytes, args) {
@@ -783,6 +833,11 @@ pub fn run_dwarf(bytes: &[u8], args: &Args) -> ExitCode {
         println!("no DWARF debug information: the file was built without -g, or it was stripped");
         return ExitCode::SUCCESS;
     };
+    show_debug(d, args)
+}
+
+/// Debug information, as `repx dwarf` and `repx pdb` print it.
+fn show_debug(d: &repx_core::dwarf::Debug, args: &Args) -> ExitCode {
     if args.c {
         print!("{}", d.declarations());
         for g in &d.globals {

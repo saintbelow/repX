@@ -113,6 +113,7 @@ fn main() -> ExitCode {
         "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
         "pipe" => with_file(&args, 1, pipe::run),
         "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
+        "pdb" => with_file(&args, 1, native_cmd::run_pdb),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
                 run_callgraph(b, a)
@@ -205,6 +206,8 @@ struct Args {
     attach: Option<String>,
     /// How mangled names show: short, full or off.
     names: Option<String>,
+    /// A program database to read with a Windows program.
+    pdb: Option<String>,
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
@@ -305,6 +308,7 @@ impl Args {
                 "--connect" => a.connect = value("--connect"),
                 "--attach" => a.attach = value("--attach"),
                 "--names" => a.names = value("--names"),
+                "--pdb" => a.pdb = value("--pdb"),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1462,6 +1466,8 @@ READ CODE
   exceptions <file>       C++ try blocks: the code covered and what each catches
   dwarf <file> [--c]      debug information: units, functions with prototypes and
                           source lines, globals; --c prints its types as C
+  pdb <program> <pdb> [--c]   the same from a Windows program's PDB
+     --pdb FILE                          read a Windows program with its PDB
   pipe <file>             every workbench request as JSON lines on stdin and stdout
                           (or JSON-RPC 2.0), for scripts; clients/python/repx.py
   demangle [NAME...]      C++ (GCC, Clang, MSVC) and Rust names in their language;
