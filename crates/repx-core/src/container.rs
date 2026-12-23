@@ -64,6 +64,10 @@ pub enum Kind {
     Apple8900,
     /// An iBoot image: its picture.
     IBootIm,
+    /// A xar archive (`.pkg`, `.xip`).
+    Xar,
+    /// Android's table of device trees (`dtb.img`, `dtbo.img`).
+    DtTable,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -146,7 +150,7 @@ pub fn members(b: &[u8]) -> Result<Vec<Member>, String> {
         Some(k) if crate::fs::detect(b) == Some(k) => crate::fs::members(b, k),
         Some(k) => crate::compress::members(b, k),
         None => Err(
-            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, lz4, lzop, a dyld shared cache, cpio, ISO 9660, SquashFS, ext2/3/4, Apple firmware images, or an Android sparse or boot image)"
+            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, lz4, lzop, a dyld shared cache, cpio, ISO 9660, SquashFS, ext2/3/4, xar, Apple firmware images, or an Android sparse or boot image)"
                 .into(),
         ),
     }

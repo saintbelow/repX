@@ -7445,6 +7445,36 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "formats",
+"name": "xar archives (.pkg, .xip): zlib, bzip2 or stored files, hard links, TOC and file checksums checked",
+"test": "xar_archives_gzip_bzip2_and_stored",
+"m": "7-Zip, as Ghidra opens xar; xar -t"
+},
+{
+"area": "formats",
+"name": "Binary property lists decoded: every object type, as a tree and as text",
+"test": "binary_property_lists_read_as_plutil_wrote_them",
+"m": "Ghidra BinaryPropertyListAnalyzer; plutil"
+},
+{
+"area": "formats",
+"name": "Device tree blobs shown as the source dtc writes back",
+"test": "device_trees_read_back_as_dtc_writes_them",
+"m": "Ghidra DtbAnalyzer; dtc -I dtb"
+},
+{
+"area": "formats",
+"name": "Android DT and DTBO table images: their device trees as members",
+"test": "android_dtbo_tables_list_their_blobs",
+"m": "Ghidra DtTableHeader; mkdtboimg dump"
+},
+{
+"area": "formats",
+"name": "xar, property lists and device trees: hostile input read safely",
+"test": "xar_plist_and_device_tree_hostile_input_never_panics",
+"m": ""
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

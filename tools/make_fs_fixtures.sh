@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
 #
-#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz ext
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz ext mac dt
 #
 # Each image is made by the tool that makes it in the wild, from the files in
 # fixtures/fs/tree (made here first), and each tool's own listing is kept
@@ -9,9 +9,10 @@
 # compare repX with. Needs: bsdcpio (macOS's cpio) and GNU cpio (Homebrew
 # cpio), xorriso and 7z, mksquashfs and unsquashfs (Homebrew squashfs), lz4,
 # lzop, img2simg and simg2img (Homebrew simg2img), mke2fs and e2fsck
-# (Homebrew e2fsprogs), dtc, python3, and AOSP's mkbootimg.py and
-# unpack_bootimg.py (from platform/system/tools/mkbootimg; set MKBOOTIMG to
-# the folder holding them).
+# (Homebrew e2fsprogs), dtc, xar and plutil (macOS), python3, and AOSP's
+# mkbootimg.py and unpack_bootimg.py (from platform/system/tools/mkbootimg)
+# and mkdtboimg.py (from platform/system/libufdt): set MKBOOTIMG to the
+# folder holding them.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT="$ROOT/crates/repx-core/tests/fixtures/fs"
@@ -217,6 +218,33 @@ walk("")' "$E2FS/debugfs" $t.img | LC_ALL=C sort -k2 > "$OUT/$t.img.list"
   unset E2FSPROGS_FAKE_TIME
 }
 
+mac() {
+  staged
+  cd "$TMP"
+  # xar, as pkgutil and Safari make them: gzip (zlib), bzip2, or stored.
+  for c in gzip bzip2 none; do
+    rm -f "$OUT/tree_$c.xar"
+    xar -cf "$OUT/tree_$c.xar" --compression=$c tree 2>/dev/null
+  done
+  xar -tvf "$OUT/tree_gzip.xar" 2>/dev/null \
+    | awk '$1 ~ /^-/ {s = $3; for (i = 1; i <= 5; i++) $i = ""; sub(/^ +/, ""); print s, $0}' \
+    | sort -k2 > "$OUT/tree.xar.list"
+  # A binary property list, by plutil, from src/sample.plist.
+  plutil -convert binary1 -o "$OUT/sample.bplist" "$OUT/src/sample.plist"
+}
+
+dt() {
+  cd "$TMP"
+  # A device tree blob, and what dtc reads back from it.
+  dtc -q -I dts -O dtb -o "$OUT/board.dtb" "$OUT/src/board.dts"
+  dtc -q -I dtb -O dts -o "$OUT/board.dtb.dts" "$OUT/board.dtb"
+  # Android's DTBO table of two blobs, by AOSP's mkdtboimg.py.
+  cp "$OUT/boot/board.dtb" small.dtb
+  python3 "$MKBOOTIMG/mkdtboimg.py" create "$OUT/dtbo.img" --id=0x10 --rev=0x2 "$OUT/board.dtb" \
+    --id=0x20 small.dtb > /dev/null
+  python3 "$MKBOOTIMG/mkdtboimg.py" dump "$OUT/dtbo.img" > "$OUT/dtbo.img.dump"
+}
+
 lz() {
   cd "$TMP"
   for i in 1 2 3 4 5 6; do cat "$TREE/lines.txt"; done > packed.bin
@@ -236,7 +264,7 @@ lz() {
   done
 }
 
-for family in ${@:-tree cpio iso sparse boot squashfs lz ext}; do
+for family in ${@:-tree cpio iso sparse boot squashfs lz ext mac dt}; do
   echo "== $family"
   $family
 done

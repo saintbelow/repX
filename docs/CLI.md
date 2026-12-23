@@ -438,7 +438,7 @@ match, a table that runs past the end of the file.
 | Firmware | Intel HEX and S-records (checksums, regions, start address), U-Boot images (CRCs, parts), UEFI firmware volumes (FFS files and sections, nested volumes, LZMA sections unpacked), TE images. |
 | Windows minidumps | System, threads with registers, modules with versions and PDB records, memory ranges, the exception. |
 | Archives | xz streams with their blocks and checks, 7z folders and methods, and every member. |
-| File systems | cpio headers (mode, owner, time, checksums checked), ISO 9660 volume descriptors and the El Torito boot catalog, Android sparse chunks, vendor boot headers, the SquashFS superblock and each file's inode, blocks and fragment, the ext superblock with its features and each file's inode and extents, LZ4 frames and lzop headers, Image4 payloads, img3 tags, 8900 headers, iBoot images as pictures. |
+| File systems | cpio headers (mode, owner, time, checksums checked), ISO 9660 volume descriptors and the El Torito boot catalog, Android sparse chunks, vendor boot headers, the SquashFS superblock and each file's inode, blocks and fragment, the ext superblock with its features and each file's inode and extents, LZ4 frames and lzop headers, Image4 payloads, img3 tags, 8900 headers, iBoot images as pictures, xar tables of contents with their checksums, binary property lists, device trees as source, DTBO tables. |
 
 ## Types
 
@@ -498,7 +498,9 @@ and vendor boot images, SquashFS (gzip, LZMA, LZO, xz, LZ4 or Zstandard), ext2,
 ext3 and ext4 (extents, hashed directories, inline data; not yet meta_bg), LZ4
 frames and legacy streams, lzop files, and Apple firmware: Image4 payloads
 (`im4p_data`), LZSS kernelcaches (`complzss`), img3 DATA tags, 8900 files
-(decrypted with the 0x837 key) and iBoot images (as a PNG).
+(decrypted with the 0x837 key) and iBoot images (as a PNG); xar archives
+(`.pkg`, `.xip`) and Android DT/DTBO tables (`dt0.dtb`, …). `repx structure`
+decodes binary property lists and shows a device tree blob as its source.
 `repx extract system.simg.gz!data!image.raw` follows each layer in turn.
 
 ## Where things are kept

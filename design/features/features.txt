@@ -719,3 +719,8 @@ formats | img3 files: tags, and the DATA tag as a member | test:img3_tags_and_da
 formats | Apple 8900 files, decrypted with the 0x837 key | test:apple_8900_plain_and_decrypted | Ghidra Apple8900FileSystem
 formats | iBoot images (iBootIm) shown and extracted as PNG | test:iboot_image_becomes_a_png | Ghidra iBootImFileSystem
 formats | Apple firmware containers: hostile input read safely | test:apple_firmware_hostile_input_never_panics |
+formats | xar archives (.pkg, .xip): zlib, bzip2 or stored files, hard links, TOC and file checksums checked | test:xar_archives_gzip_bzip2_and_stored | 7-Zip, as Ghidra opens xar; xar -t
+formats | Binary property lists decoded: every object type, as a tree and as text | test:binary_property_lists_read_as_plutil_wrote_them | Ghidra BinaryPropertyListAnalyzer; plutil
+formats | Device tree blobs shown as the source dtc writes back | test:device_trees_read_back_as_dtc_writes_them | Ghidra DtbAnalyzer; dtc -I dtb
+formats | Android DT and DTBO table images: their device trees as members | test:android_dtbo_tables_list_their_blobs | Ghidra DtTableHeader; mkdtboimg dump
+formats | xar, property lists and device trees: hostile input read safely | test:xar_plist_and_device_tree_hostile_input_never_panics |

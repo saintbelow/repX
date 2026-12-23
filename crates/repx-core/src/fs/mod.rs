@@ -13,10 +13,13 @@
 
 pub mod android;
 pub mod apple;
+pub mod bplist;
 pub mod cpio;
+pub mod dtb;
 pub mod ext4;
 pub mod iso9660;
 pub mod squashfs;
+pub mod xar;
 
 use crate::container::{Kind, Member, Packing, MAX_OUTPUT};
 use crate::structure::Node;
@@ -50,6 +53,10 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::Apple8900)
     } else if apple::is_ibootim(b) {
         Some(Kind::IBootIm)
+    } else if xar::is_xar(b) {
+        Some(Kind::Xar)
+    } else if dtb::is_table(b) {
+        Some(Kind::DtTable)
     } else {
         None
     }
@@ -73,6 +80,8 @@ pub fn name(k: Kind) -> &'static str {
         Kind::Img3 => "img3 file",
         Kind::Apple8900 => "Apple 8900 file",
         Kind::IBootIm => "iBoot image",
+        Kind::Xar => "xar archive",
+        Kind::DtTable => "Android DT table image",
         _ => "archive",
     }
 }
@@ -91,6 +100,8 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         Kind::Img3 => Ok(apple::img3_members(b)),
         Kind::Apple8900 => Ok(apple::apple8900_members(b)),
         Kind::IBootIm => apple::ibootim_members(b),
+        Kind::Xar => xar::members(b),
+        Kind::DtTable => Ok(dtb::table_members(b)),
         _ => Err("repX can't open this kind of container".into()),
     }
 }
@@ -106,6 +117,7 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
         Some(Kind::Ext) => ext4::extract(b, handle),
         Some(Kind::Apple8900) => apple::apple8900_decrypt(b),
         Some(Kind::IBootIm) => apple::ibootim_extract(b),
+        Some(Kind::Xar) => xar::extract(b, handle),
         _ => Err(format!("{} can't be unpacked", m.name)),
     }
 }
@@ -123,8 +135,33 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::Img3 => apple::img3_structure(b),
         Kind::Apple8900 => apple::apple8900_structure(b),
         Kind::IBootIm => apple::ibootim_structure(b),
+        Kind::Xar => xar::structure(b),
+        Kind::DtTable => dtb::table_structure(b),
         _ => return None,
     })
+}
+
+/// What a file that holds no members but has a structure here is: a
+/// device tree or a binary property list.
+pub fn kind_of(b: &[u8]) -> Option<&'static str> {
+    if dtb::is_fdt(b) {
+        Some("device tree blob")
+    } else if bplist::is_bplist(b) {
+        Some("binary property list")
+    } else {
+        None
+    }
+}
+
+/// The structure of such a file.
+pub fn structure_of(b: &[u8]) -> Option<Node> {
+    if dtb::is_fdt(b) {
+        Some(dtb::structure(b))
+    } else if bplist::is_bplist(b) {
+        Some(bplist::structure(b))
+    } else {
+        None
+    }
 }
 
 /// A member made from a handle its reader resolves when extracting.

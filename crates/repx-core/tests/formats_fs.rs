@@ -509,6 +509,166 @@ fn apple_firmware_hostile_input_never_panics() {
     }
 }
 
+#[test]
+fn xar_archives_gzip_bzip2_and_stored() {
+    for (img, enc) in [
+        (fs!("tree_gzip.xar"), Some("x-gzip")),
+        (fs!("tree_bzip2.xar"), Some("x-bzip2")),
+        (fs!("tree_none.xar"), None),
+    ] {
+        same_as_listing(img, fs!("tree.xar.list"), &[]);
+        let s = structure::of(img);
+        assert_eq!(s.name, "xar archive");
+        assert!(
+            s.value_of("xar/TOC checksum").ends_with("(matches)"),
+            "{}",
+            s.to_text()
+        );
+        if let Some(e) = enc {
+            assert_eq!(s.find("tree/lines.txt").unwrap().value_of("Encoding"), e);
+        }
+        assert!(!s.any_warn(), "{}", s.to_text());
+    }
+    // Each file's extracted checksum is checked.
+    let img = fs!("tree_none.xar");
+    let at = img.windows(10).position(|w| w == b"line 00100").unwrap();
+    let mut bad = img.to_vec();
+    bad[at] ^= 1;
+    let m = container::members(&bad).unwrap();
+    let lines = container::find(&m, "tree/lines.txt").unwrap();
+    assert!(container::extract(&bad, lines)
+        .unwrap_err()
+        .contains("damaged"));
+}
+
+/// Check a decoded property list node against the XML plist plutil was
+/// given, value by value: the tests' own reading of that XML. plutil
+/// orders a dictionary's keys as it likes, so keys are found by name.
+fn same_as_plist(n: &repx_core::structure::Node, e: &repx_core::xml::Element) {
+    let kids: Vec<&repx_core::xml::Element> = e.elements().collect();
+    let want = match e.name.as_str() {
+        "dict" => {
+            for pair in kids.chunks(2) {
+                let key = pair[0].text();
+                let child = n.children.iter().find(|c| c.name == key);
+                same_as_plist(child.unwrap_or_else(|| panic!("no key {key}")), pair[1]);
+            }
+            format!("{} keys", kids.len() / 2)
+        }
+        "array" => {
+            for (i, k) in kids.iter().enumerate() {
+                same_as_plist(&n.children[i], k);
+            }
+            format!("{} items", kids.len())
+        }
+        "string" => format!("\"{}\"", e.text()),
+        "integer" | "date" => e.text(),
+        "real" => format!("{:?}", e.text().parse::<f64>().unwrap()),
+        "true" | "false" => e.name.clone(),
+        "data" => {
+            let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let (mut bits, mut n, mut hex) = (0u32, 0, String::new());
+            for c in e.text().bytes().filter(|c| alphabet.contains(c)) {
+                bits = bits << 6 | alphabet.iter().position(|&a| a == c).unwrap() as u32;
+                n += 6;
+                if n >= 8 {
+                    n -= 8;
+                    hex.push_str(&format!("{:02x}", bits >> n & 0xff));
+                }
+            }
+            format!("<{hex}>")
+        }
+        other => panic!("{other} isn't in the sample"),
+    };
+    assert_eq!(n.value, want, "{}", n.name);
+}
+
+#[test]
+fn binary_property_lists_read_as_plutil_wrote_them() {
+    let xml = std::str::from_utf8(fs!("src/sample.plist")).unwrap();
+    let root = repx_core::xml::parse(xml).unwrap();
+    let s = structure::of(fs!("sample.bplist"));
+    assert_eq!(s.name, "Property list");
+    same_as_plist(&s, root.elements().next().unwrap());
+    let text = s.text.as_deref().unwrap();
+    assert!(
+        text.contains("  \"Unicode\" = \"naïve café ☕\"\n"),
+        "{text}"
+    );
+    assert_eq!(
+        structure::kind(fs!("sample.bplist")),
+        Some("binary property list")
+    );
+}
+
+#[test]
+fn device_trees_read_back_as_dtc_writes_them() {
+    let s = structure::of(fs!("board.dtb"));
+    assert_eq!(s.name, "Device tree");
+    let want = std::str::from_utf8(fs!("board.dtb.dts")).unwrap();
+    assert_eq!(s.get("Source").unwrap().text.as_deref(), Some(want));
+    assert_eq!(s.value_of("Source"), "5 nodes");
+    // The DTB a boot image carries is one too.
+    assert_eq!(
+        repx_core::fs::dtb::source(fs!("boot/board.dtb"))
+            .unwrap()
+            .lines()
+            .nth(3),
+        Some("\tmodel = \"repX test board\";")
+    );
+}
+
+#[test]
+fn android_dtbo_tables_list_their_blobs() {
+    let img = fs!("dtbo.img");
+    let dump = std::str::from_utf8(fs!("dtbo.img.dump")).unwrap();
+    // mkdtboimg's dump: each entry's size, offset, id and revision.
+    let field = |entry: usize, name: &str| -> String {
+        let at = dump.find(&format!("dt_table_entry[{entry}]:")).unwrap();
+        let line = dump[at..]
+            .lines()
+            .find(|l| l.trim_start().starts_with(name))
+            .unwrap();
+        line.split(" = ").nth(1).unwrap().trim().to_string()
+    };
+    let m = container::members(img).unwrap();
+    assert_eq!(names(&m), ["dt0.dtb", "dt1.dtb"]);
+    for (i, x) in m.iter().enumerate() {
+        assert_eq!(x.size.to_string(), field(i, "dt_size"));
+        assert_eq!(x.offset.to_string(), field(i, "dt_offset"));
+    }
+    assert_eq!(container::extract(img, &m[0]).unwrap(), fs!("board.dtb"));
+    assert_eq!(
+        container::extract(img, &m[1]).unwrap(),
+        fs!("boot/board.dtb")
+    );
+    let s = structure::of(img);
+    let first = s.find("dt0.dtb").unwrap();
+    assert_eq!(
+        first.value,
+        format!(
+            "{} bytes, id 0x{:x}, revision 0x{:x}",
+            field(0, "dt_size"),
+            u32::from_str_radix(&field(0, "id"), 16).unwrap(),
+            u32::from_str_radix(&field(0, "rev"), 16).unwrap()
+        )
+    );
+    assert!(!s.any_warn(), "{}", s.to_text());
+}
+
+#[test]
+fn xar_plist_and_device_tree_hostile_input_never_panics() {
+    for b in [
+        fs!("tree_gzip.xar"),
+        fs!("tree_bzip2.xar"),
+        fs!("sample.bplist"),
+        fs!("board.dtb"),
+        fs!("dtbo.img"),
+    ] {
+        hostile_with(b, 800, every_member);
+    }
+}
+
 /// What the LZ4 and lzop fixtures pack: lines.txt six times, then
 /// libtest.so (tools/make_fs_fixtures.sh, "lz").
 fn packed() -> Vec<u8> {
