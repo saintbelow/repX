@@ -710,3 +710,6 @@ formats | SquashFS stored blocks, fragments, sparse blocks and hard links | test
 formats | LZ4 decompression: frames, linked blocks, block and content checksums, legacy format | test:lz4_frames_linked_blocks_checksums_and_legacy | Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d
 formats | LZO1X decompression, and lzop files with their checksums | test:lzop_files_lzo1x_999_and_1_15 | lzop -d
 formats | SquashFS, LZ4 and lzop: hostile input read safely | test:squashfs_lz4_and_lzop_hostile_input_never_panics |
+formats | ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit | test:ext2_ext3_and_ext4_images | Ghidra Ext4FileSystem; debugfs
+formats | ext4 inline data | test:ext4_inline_data | debugfs
+formats | ext2/3/4: hostile input read safely | test:ext_hostile_input_never_panics |

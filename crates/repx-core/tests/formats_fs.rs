@@ -25,6 +25,8 @@ fn tree_file(path: &str) -> &'static [u8] {
         "empty" => fs!("tree/empty"),
         "bin/libtest.so" => fs!("tree/bin/libtest.so"),
         "sparse.bin" => fs!("sparse.bin"),
+        // The ext images' big directory holds empty files.
+        p if p.starts_with("many/") => fs!("tree/empty"),
         "docs/deep/er/still/notes.md" => fs!("tree/docs/deep/er/still/notes.md"),
         "docs/a long file name with spaces.txt" | "docs/a_long_file_name_with_space.txt" => {
             fs!("tree/docs/A long file name with spaces.txt")
@@ -338,6 +340,76 @@ fn squashfs_stored_blocks_fragments_sparse_files_and_hard_links() {
         .to_string();
     assert_eq!(a, b);
     assert_eq!(s.find("docs/hard.txt").unwrap().value_of("Links"), "2");
+}
+
+#[test]
+fn ext2_ext3_and_ext4_images() {
+    for (img, list, flavour) in [
+        (fs!("ext2.img.gz"), fs!("ext2.img.list"), "ext2"),
+        (fs!("ext3.img.gz"), fs!("ext3.img.list"), "ext3"),
+        (fs!("ext4.img.gz"), fs!("ext4.img.list"), "ext4"),
+        (fs!("ext4_64.img.gz"), fs!("ext4_64.img.list"), "ext4"),
+    ] {
+        let img = gunzip(img);
+        same_as_listing(&img, list, &[]);
+        let s = structure::of(&img);
+        assert_eq!(s.name, "ext2/3/4 image");
+        assert_eq!(s.value_of("ext"), flavour);
+        assert!(!s.any_warn(), "{}", s.to_text());
+        let data = s.find("lines.txt").unwrap().value_of("Data").to_string();
+        if flavour == "ext4" {
+            assert!(data.ends_with("extents"), "{data}");
+        } else {
+            assert_eq!(data, "block map");
+        }
+    }
+    let s = structure::of(&gunzip(fs!("ext4_64.img.gz")));
+    assert!(s
+        .value_of("ext/Superblock/Incompatible features")
+        .contains("64bit"));
+    assert!(s
+        .value_of("ext/Superblock/Read-only features")
+        .contains("metadata_csum"));
+    assert_eq!(s.value_of("ext/Superblock/Volume name"), "repx-ext4_64");
+    // e2fsck -D hashed the big directory; its 120 entries are all found.
+    let s = structure::of(&gunzip(fs!("ext3.img.gz")));
+    assert!(s
+        .value_of("ext/Superblock/Compatible features")
+        .contains("dir_index"));
+    assert!(s
+        .value_of("ext/Superblock/Compatible features")
+        .contains("has_journal"));
+}
+
+#[test]
+fn ext4_inline_data() {
+    let img = gunzip(fs!("ext4_inline.img.gz"));
+    same_as_listing(&img, fs!("ext4_inline.img.list"), &[]);
+    let s = structure::of(&img);
+    assert!(s
+        .value_of("ext/Superblock/Incompatible features")
+        .contains("inline_data"));
+    assert_eq!(s.find("hello.txt").unwrap().value_of("Data"), "inline");
+    // Too big for the inode, so in blocks.
+    assert!(s
+        .find("lines.txt")
+        .unwrap()
+        .value_of("Data")
+        .ends_with("extents"));
+}
+
+#[test]
+fn ext_hostile_input_never_panics() {
+    for (b, keep) in [
+        (fs!("ext2.img.gz"), 256 << 10),
+        (fs!("ext4_inline.img.gz"), 256 << 10),
+        (fs!("ext4_64.img.gz"), 512 << 10),
+    ] {
+        // Where the superblock, group descriptors, inode tables and
+        // directories are, so mutations land on them.
+        let img = gunzip(b);
+        hostile_with(&img[..keep], 600, every_member);
+    }
 }
 
 /// What the LZ4 and lzop fixtures pack: lines.txt six times, then

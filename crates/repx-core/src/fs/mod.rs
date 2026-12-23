@@ -13,6 +13,7 @@
 
 pub mod android;
 pub mod cpio;
+pub mod ext4;
 pub mod iso9660;
 pub mod squashfs;
 
@@ -38,6 +39,8 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::SquashFs)
     } else if iso9660::is_iso(b) {
         Some(Kind::Iso9660)
+    } else if ext4::is_ext(b) {
+        Some(Kind::Ext)
     } else {
         None
     }
@@ -52,6 +55,7 @@ pub fn name(k: Kind) -> &'static str {
         Kind::AndroidBoot => "Android boot image",
         Kind::AndroidVendorBoot => "Android vendor boot image",
         Kind::SquashFs => "SquashFS image",
+        Kind::Ext => "ext2/3/4 image",
         Kind::Lz4 => "LZ4 frame",
         Kind::Lz4Legacy => "LZ4 legacy stream",
         Kind::Lzop => "lzop file",
@@ -68,6 +72,7 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         Kind::AndroidBoot => Ok(android::boot_members(b)),
         Kind::AndroidVendorBoot => Ok(android::vendor_boot_members(b)),
         Kind::SquashFs => squashfs::members(b),
+        Kind::Ext => ext4::members(b),
         _ => Err("repX can't open this kind of container".into()),
     }
 }
@@ -80,6 +85,7 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
     match detect(b) {
         Some(Kind::AndroidSparse) => android::unsparse(b, MAX_OUTPUT),
         Some(Kind::SquashFs) => squashfs::extract(b, handle),
+        Some(Kind::Ext) => ext4::extract(b, handle),
         _ => Err(format!("{} can't be unpacked", m.name)),
     }
 }
@@ -92,6 +98,7 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::AndroidSparse => android::sparse_structure(b),
         Kind::AndroidVendorBoot => android::vendor_boot_structure(b),
         Kind::SquashFs => squashfs::structure(b),
+        Kind::Ext => ext4::structure(b),
         _ => return None,
     })
 }

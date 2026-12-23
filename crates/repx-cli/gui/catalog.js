@@ -7391,6 +7391,24 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "formats",
+"name": "ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit",
+"test": "ext2_ext3_and_ext4_images",
+"m": "Ghidra Ext4FileSystem; debugfs"
+},
+{
+"area": "formats",
+"name": "ext4 inline data",
+"test": "ext4_inline_data",
+"m": "debugfs"
+},
+{
+"area": "formats",
+"name": "ext2/3/4: hostile input read safely",
+"test": "ext_hostile_input_never_panics",
+"m": ""
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

@@ -17,7 +17,8 @@
     members`, `repx extract`, `outer!inner` paths and the File structure
     panel: cpio in every form, ISO 9660 (Rock Ridge, Joliet, El Torito),
     Android sparse, boot and vendor boot images, SquashFS with all six of
-    its compressors, LZ4 (frames and the legacy format) and lzop. LZ4 and
+    its compressors, ext2, ext3 and ext4, LZ4 (frames and the legacy
+    format) and lzop. LZ4 and
     LZO1X are new decompressors of repX's own. Each is checked against
     images made by the tools that make them (`tools/make_fs_fixtures.sh`).
 - Phase 5 begins: scripting, and other tools' files.

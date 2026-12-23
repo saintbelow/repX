@@ -1,14 +1,14 @@
 #!/bin/sh
 # Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
 #
-#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz ext
 #
 # Each image is made by the tool that makes it in the wild, from the files in
 # fixtures/fs/tree (made here first), and each tool's own listing is kept
 # beside its image as NAME.list: those files and listings are what the tests
 # compare repX with. Needs: bsdcpio (macOS's cpio) and GNU cpio (Homebrew
 # cpio), xorriso and 7z, mksquashfs and unsquashfs (Homebrew squashfs), lz4,
-# lzop, img2simg and simg2img (Homebrew simg2img), mke2fs
+# lzop, img2simg and simg2img (Homebrew simg2img), mke2fs and e2fsck
 # (Homebrew e2fsprogs), dtc, python3, and AOSP's mkbootimg.py and
 # unpack_bootimg.py (from platform/system/tools/mkbootimg; set MKBOOTIMG to
 # the folder holding them).
@@ -173,6 +173,50 @@ open(sys.argv[1], "wb").write(b"\0" * 4096 + b"x" * 4096 + b"\0" * 4096 + b"end\
     | sort -k2 > "$OUT/tree.sqfs.list"
 }
 
+ext() {
+  staged
+  cd "$TMP"
+  # A directory big enough to be hashed (e2fsck -D indexes it).
+  mkdir -p tree/many
+  i=0
+  while [ $i -lt 120 ]; do : > "tree/many/an-entry-with-a-longer-name-$i"; i=$((i + 1)); done
+  export E2FSPROGS_FAKE_TIME=1700000000
+  for t in ext2 ext3 ext4 ext4_inline ext4_64; do
+    size=2 block=1024 fs=$t opts=
+    case $t in
+      ext4_inline) fs=ext4 opts="-O inline_data,^has_journal" ;;
+      ext4_64) fs=ext4 opts="-O 64bit,metadata_csum" size=8 block=4096 ;;
+    esac
+    rm -f $t.img
+    python3 -c "import sys; open(sys.argv[1], 'wb').truncate($size << 20)" $t.img
+    "$E2FS/mke2fs" -q -F -t $fs $opts -b $block -L repx-$t -U 6a1f3d4e-0b7c-4f2e-9a51-3c2b1d0e4f60 \
+      -E root_owner=0:0,hash_seed=0b5e5e5e-1111-4222-8333-444455556666 -d tree $t.img
+    "$E2FS/e2fsck" -fyD $t.img > /dev/null 2>&1 || true
+    "$E2FS/e2fsck" -fn $t.img > /dev/null
+    # debugfs's listing, directory by directory: every regular file and the
+    # size its inode gives (its rdump pads inline files to a block).
+    python3 -c '
+import subprocess, sys
+debugfs, img = sys.argv[1:3]
+def walk(path):
+    req = "ls -l -p \"%s\"" % (path or "/")
+    text = subprocess.run([debugfs, "-R", req, img], capture_output=True, text=True).stdout
+    for line in text.splitlines():
+        p = line.split("/")
+        if len(p) != 8 or p[5] in (".", ".."):
+            continue
+        mode, name, size = int(p[2], 8), p[5], p[6]
+        full = path + "/" + name if path else name
+        if mode & 0o170000 == 0o040000:
+            walk(full)
+        elif mode & 0o170000 == 0o100000:
+            print(size, full)
+walk("")' "$E2FS/debugfs" $t.img | LC_ALL=C sort -k2 > "$OUT/$t.img.list"
+    gzip -9 -n -c $t.img > "$OUT/$t.img.gz"
+  done
+  unset E2FSPROGS_FAKE_TIME
+}
+
 lz() {
   cd "$TMP"
   for i in 1 2 3 4 5 6; do cat "$TREE/lines.txt"; done > packed.bin
@@ -192,7 +236,7 @@ lz() {
   done
 }
 
-for family in ${@:-tree cpio iso sparse boot squashfs lz}; do
+for family in ${@:-tree cpio iso sparse boot squashfs lz ext}; do
   echo "== $family"
   $family
 done
