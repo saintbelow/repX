@@ -72,7 +72,11 @@ impl Leaf {
                 fd.op_heritage()?;
                 Ok(0)
             }
-            Leaf::Segmentize | Leaf::InternalStorage | Leaf::LaneDivide => Ok(0),
+            Leaf::LaneDivide => {
+                *count += crate::transform::lane_divide(fd)?;
+                Ok(0)
+            }
+            Leaf::Segmentize | Leaf::InternalStorage => Ok(0),
             Leaf::Spacebase => {
                 fd.spacebase()?;
                 Ok(0)

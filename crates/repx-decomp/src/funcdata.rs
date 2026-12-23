@@ -86,6 +86,10 @@ pub struct Funcdata {
     /// Variables mapped in this function's scope (`map address` while it
     /// is current): where, name, type and flags.
     pub local_symbols: Vec<(Address, String, crate::types::TypeId, u32)>,
+    /// Varnodes this size or bigger may be laned registers.
+    pub min_laned_size: i32,
+    /// Storage that may be split into lanes (`lanedMap`).
+    pub laned_map: BTreeMap<VarnodeData, crate::transform::LanedRegister>,
     pub clean_up_index: u32,
     pub high_level_index: u32,
     pub cast_phase_index: u32,
@@ -100,7 +104,8 @@ impl Funcdata {
         let bblocks = blocks.alloc(BlockType::Graph);
         let sblocks = blocks.alloc(BlockType::Graph);
         let funcp = FuncProto::new_with_model(&glb, glb.default_model);
-        Funcdata {
+        let min_laned = glb.min_laned_size();
+        let mut fd = Funcdata {
             heritage: Heritage::new(&glb),
             glb,
             flags: 0,
@@ -119,10 +124,14 @@ impl Funcdata {
             flow_overrides: BTreeMap::new(),
             deadcode_delay_override: BTreeMap::new(),
             local_symbols: Vec::new(),
+            min_laned_size: min_laned,
+            laned_map: BTreeMap::new(),
             clean_up_index: 0,
             high_level_index: 0,
             cast_phase_index: 0,
-        }
+        };
+        fd.min_laned_size = min_laned;
+        fd
     }
 
     // --- Accessors ---
@@ -693,6 +702,7 @@ impl Funcdata {
     /// As `Funcdata::newVarnode`, with properties from the symbol scopes.
     pub fn new_varnode(&mut self, size: i32, addr: Address) -> VarnodeId {
         let v = self.vb_create(size, addr);
+        self.check_for_laned_register(size, addr);
         let fl = self.query_properties(&addr, size);
         self.vn_mut(v).flags |= fl & !vf::TYPELOCK;
         v
@@ -701,7 +711,9 @@ impl Funcdata {
     pub fn new_unique(&mut self, size: i32) -> VarnodeId {
         let a = Address::new(self.glb.spaces.unique, self.vbank.uniqid);
         self.vbank.uniqid += size as u64;
-        self.vb_create(size, a)
+        let v = self.vb_create(size, a);
+        self.check_for_laned_register(size, a);
+        v
     }
 
     /// As `Funcdata::newVarnodeOut`.
@@ -711,6 +723,7 @@ impl Funcdata {
         self.vn_mut(v).flags |= vf::WRITTEN | vf::COVERDIRTY;
         let v = self.vb_xref(v);
         self.op_mut(op).output = Some(v);
+        self.check_for_laned_register(size, addr);
         let fl = self.query_properties(&addr, size);
         self.vn_mut(v).flags |= fl & !vf::TYPELOCK;
         v
@@ -725,6 +738,7 @@ impl Funcdata {
         self.vn_mut(v).flags |= vf::WRITTEN | vf::COVERDIRTY;
         let v = self.vb_xref(v);
         self.op_mut(op).output = Some(v);
+        self.check_for_laned_register(size, a);
         v
     }
 

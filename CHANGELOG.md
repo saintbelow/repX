@@ -15,8 +15,8 @@
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
   - `repx-decomp`: Ghidra's decompiler, being ported file by file. So far its
     flow following, basic blocks, call sites and prototype models, heritage
-    (SSA), and the C declarations and data types its tests declare; after
-    Ghidra's firstpass group 42 of Ghidra's 78 regression tests give p-code
+    (SSA), vector registers split into lanes, and the C declarations and data
+    types its tests declare; after Ghidra's firstpass group 50 of Ghidra's 78 regression tests give p-code
     identical to Ghidra's. Ghidra's datatests run as Ghidra's runner
     runs them (all 597 of its checks pass on Ghidra's own output), with p-code
     and language details made by `tools/decomp_fixtures.py`. `repx decompile

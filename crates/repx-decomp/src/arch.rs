@@ -228,6 +228,8 @@ pub struct Architecture {
     pub alignment: u32,
     /// Joins made while decompiling.
     pub joins: RefCell<Vec<JoinRecord>>,
+    /// Lane splits allowed for registers of each size (`lanerecords`).
+    pub lanerecords: Vec<crate::transform::LanedRegister>,
 }
 
 fn attr_u64(s: &str) -> Option<u64> {
@@ -372,6 +374,7 @@ impl Architecture {
             pointer_size: default_size,
             alignment,
             joins: RefCell::new(Vec::new()),
+            lanerecords: Vec::new(),
         };
         arch.assign_shortcuts();
         if let Some(img) = image {
@@ -619,6 +622,50 @@ impl Architecture {
                             .push((range, crate::ir::vf::VOLATIL));
                     }
                 }
+                "register_data" => {
+                    // As decodeRegisterData: lane sizes by register size,
+                    // and volatile registers.
+                    let mut masks: Vec<u32> = Vec::new();
+                    for r in el.all("register") {
+                        let lanes = r.attr("vector_lane_sizes");
+                        let vol = r.attr("volatile") == Some("true");
+                        if lanes.is_none() && !vol {
+                            continue;
+                        }
+                        let v = self.decode_varnode(r)?;
+                        if let Some(l) = lanes {
+                            let lr =
+                                crate::transform::LanedRegister::parse_sizes(v.size as i32, l)?;
+                            let k = lr.whole_size as usize;
+                            if k < 4096 {
+                                while masks.len() <= k {
+                                    masks.push(0);
+                                }
+                                masks[k] |= lr.size_bit_mask;
+                            }
+                        }
+                        if vol {
+                            let range = Range {
+                                space: v.space,
+                                first: v.offset,
+                                last: v.offset + v.size as u64 - 1,
+                            };
+                            self.symbols
+                                .get_mut()
+                                .properties
+                                .push((range, crate::ir::vf::VOLATIL));
+                        }
+                    }
+                    self.lanerecords.clear();
+                    for (i, m) in masks.iter().enumerate() {
+                        if *m != 0 {
+                            self.lanerecords.push(crate::transform::LanedRegister {
+                                whole_size: i as i32,
+                                size_bit_mask: *m,
+                            });
+                        }
+                    }
+                }
                 "incidentalcopy" => {
                     for r in el.elements() {
                         let v = self.decode_varnode(r)?;
@@ -795,6 +842,19 @@ impl Architecture {
             })
             .cloned()
             .collect()
+    }
+
+    /// As `Architecture::getLanedRegister`: by size alone.
+    pub fn laned_register(&self, size: i32) -> Option<crate::transform::LanedRegister> {
+        self.lanerecords
+            .iter()
+            .find(|r| r.whole_size == size)
+            .copied()
+    }
+
+    /// As `Architecture::getMinimumLanedRegisterSize`.
+    pub fn min_laned_size(&self) -> i32 {
+        self.lanerecords.first().map_or(-1, |r| r.whole_size)
     }
 
     pub fn default_model(&self) -> &ProtoModel {
