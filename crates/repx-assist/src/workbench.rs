@@ -31,6 +31,8 @@ mod interop;
 mod tools;
 // Phase 6: Ghidra's language specifications.
 mod language;
+// Phase 6: emulating a function on any CPU through p-code.
+mod pemu;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -271,6 +273,7 @@ impl Workbench {
             "hidden" => self.hidden(),
             "languages" => self.languages(),
             "language" => self.language(r),
+            "emulate-function" => self.emulate_function(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)

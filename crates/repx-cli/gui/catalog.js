@@ -8345,6 +8345,228 @@ export const FEATURES = [
 "m": "Ghidra datatest wayoffarray"
 },
 {
+"area": "debugger",
+"name": "P-code integer arithmetic, 1 to 8 bytes, as Ghidra computes it: add, subtract, multiply, negate, and, or, xor",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra OpBehavior"
+},
+{
+"area": "debugger",
+"name": "P-code comparisons, carries and signed overflow, 1 to 8 bytes",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra OpBehavior"
+},
+{
+"area": "debugger",
+"name": "P-code shifts by any amount, past the width included",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra OpBehavior"
+},
+{
+"area": "debugger",
+"name": "P-code division and remainder, signed and unsigned; by zero and overflow stop the machine as the CPU traps",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra OpBehavior"
+},
+{
+"area": "debugger",
+"name": "P-code booleans, extensions, PIECE and SUBPIECE, POPCOUNT and LZCOUNT",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra OpBehavior"
+},
+{
+"area": "debugger",
+"name": "P-code float arithmetic, comparisons, NaN tests and conversions, with Ghidra's rounding and NaN signs",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra FloatFormat"
+},
+{
+"area": "debugger",
+"name": "P-code on values wider than 8 bytes (SSE, AVX, SVE registers), as Ghidra's Java emulator computes it",
+"test": "wide_values_and_other_floats_agree_with_ghidras_java_emulator",
+"m": "Ghidra BytesPcodeArithmetic"
+},
+{
+"area": "debugger",
+"name": "Single-precision floats, as Ghidra's testfloatemu checks them",
+"test": "single_precision_operations_follow_testfloatemu",
+"m": "Ghidra FloatFormat"
+},
+{
+"area": "debugger",
+"name": "Double-precision floats",
+"test": "every_opcode_agrees_with_ghidras_cpp_opbehavior",
+"m": "Ghidra FloatFormat"
+},
+{
+"area": "debugger",
+"name": "Half-precision floats",
+"test": "wide_values_and_other_floats_agree_with_ghidras_java_emulator",
+"m": "Ghidra FloatFormat"
+},
+{
+"area": "debugger",
+"name": "x87 80-bit extended floats",
+"test": "wide_values_and_other_floats_agree_with_ghidras_java_emulator",
+"m": "Ghidra BigFloat"
+},
+{
+"area": "debugger",
+"name": "Quad-precision floats",
+"test": "wide_values_and_other_floats_agree_with_ghidras_java_emulator",
+"m": "Ghidra BigFloat"
+},
+{
+"area": "debugger",
+"name": "P-code machine state: memory, registers and temporaries as sparse pages over the program",
+"test": "values_pages_and_the_image_beneath",
+"m": "Ghidra MemoryState"
+},
+{
+"area": "debugger",
+"name": "Branches within an instruction's p-code, and user-defined operations run by hooks",
+"test": "intra_instruction_branches_and_userops",
+"m": "Ghidra EmulatePcodeCache"
+},
+{
+"area": "debugger",
+"name": "P-code emulation with breakpoints, hooks that replace an instruction, single p-code steps and run limits",
+"test": "breakpoints_hooks_userops_and_steps",
+"m": "Ghidra PcodeThread"
+},
+{
+"area": "debugger",
+"name": "The same results as Ghidra's own emulator, call for call, on ten CPUs",
+"test": "x86_64_programs_run_as_on_the_real_cpu",
+"m": "Ghidra EmulatePcodeCache"
+},
+{
+"area": "debugger",
+"name": "P-code snippets that write only temporaries, as Ghidra evaluates executable p-code",
+"test": "snippets_run_as_emulatesnippet_does",
+"m": "Ghidra EmulateSnippet"
+},
+{
+"area": "debugger",
+"name": "Hostile p-code stops the machine with a reason, never a crash",
+"test": "hostile_pcode_stops_the_machine_without_panicking",
+"m": ""
+},
+{
+"area": "debugger",
+"name": "Ghidra's p-code and language descriptions read, damaged ones refused",
+"test": "pcode_and_language_text_is_read_without_panicking",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Registers of repX's SLEIGH languages as Ghidra has them, for emulation",
+"test": "sleigh_languages_have_ghidras_registers_and_userops",
+"m": "Ghidra Translate"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of x86-64 programs",
+"test": "x86_64_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of 32-bit x86 programs",
+"test": "x86_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of AArch64 programs",
+"test": "aarch64_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of 32-bit ARM programs",
+"test": "arm_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of Thumb programs, with ARM's ISA mode switch",
+"test": "thumb_programs_run_as_on_the_real_cpu",
+"m": "Ghidra ARMEmulateInstructionStateModifier"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of MIPS32 and MIPS64 programs",
+"test": "mips_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of RISC-V 64 programs",
+"test": "riscv64_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "cpus",
+"name": "P-code emulation of PowerPC and PowerPC64 programs",
+"test": "powerpc_programs_run_as_on_the_real_cpu",
+"m": "Ghidra Emulator"
+},
+{
+"area": "commands",
+"name": "`repx emulate`: a function run to its return on any CPU, on the p-code or native engine",
+"test": "emulate_runs_a_function_on_the_pcode_and_native_engines",
+"m": "Ghidra EmulatorHelper"
+},
+{
+"area": "scripting",
+"name": "Workbench request `emulate-function`, on either engine",
+"test": "workbench_emulates_a_function_on_either_engine",
+"m": "Ghidra EmulatorHelper"
+},
+{
+"area": "debugger",
+"name": "P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand",
+"phase": 6,
+"m": "Ghidra Emulator"
+},
+{
+"area": "debugger",
+"name": "Calling conventions for emulated calls from the compiler specifications",
+"phase": 6,
+"m": "Ghidra PrototypeModel"
+},
+{
+"area": "debugger",
+"name": "AArch64's multi-precision and SIMD helper operations, PowerPC's vectorPermute and Xtensa's register windows",
+"phase": 6,
+"m": "Ghidra EmulateInstructionStateModifier"
+},
+{
+"area": "debugger",
+"name": "System calls in the p-code emulator",
+"phase": 6,
+"m": "Ghidra EmuLinux"
+},
+{
+"area": "debugger",
+"name": "The p-code engine in the debugger and the workspace, stepping back included",
+"phase": 6,
+"m": "Ghidra Debugger Emulator"
+},
+{
+"area": "debugger",
+"name": "Emulating the decompiler's own p-code (jump tables)",
+"phase": 6,
+"m": "Ghidra EmulatePcodeOp"
+},
+{
+"area": "cpus",
+"name": "P-code emulation checked on SPARC, 68000, AVR, MSP430, Hexagon, LoongArch and the other SLEIGH languages",
+"phase": 6,
+"m": "Ghidra Emulator"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

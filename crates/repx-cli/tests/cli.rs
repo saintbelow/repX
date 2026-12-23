@@ -1026,6 +1026,7 @@ fn file_systems_list_extract_and_open_programs_inside() {
     assert!(o.status.success(), "{o:?}");
     assert_eq!(std::fs::read(&out).unwrap(), b"hello from repX\n");
     let _ = std::fs::remove_dir_all(&dir);
+}
 
 #[test]
 fn funcs_uses_function_start_patterns_unless_told_not_to() {

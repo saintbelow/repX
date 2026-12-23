@@ -214,6 +214,27 @@ At the prompt, `help` lists every command. Commands can also come from a file:
 | stop when memory is written | `watch ADDR` | | |
 | x64dbg's commands, below | as typed | Debug ▸ Debugger command line | |
 
+### Emulating a function on any CPU
+
+`repx emulate <file> FUNC [NUMBER]...` runs one function to its return and
+prints what it returned. Two engines run it:
+
+| `--engine` | What runs it | CPUs |
+|---|---|---|
+| `pcode` | repX's port of Ghidra's p-code emulator | any Ghidra has a language for |
+| `native` | repX's own emulator, which also steps backwards | x86, x86-64, AArch64 |
+
+The p-code engine needs each instruction's p-code. Until repX's own SLEIGH
+produces it, `--pcode DUMP` gives Ghidra's, as `tools/ghidra_oracle/pcode_dump`
+prints it for the file's code. `--lang ID` picks the Ghidra language (the
+file's own by default), `--limit N` the most instructions to run, `--trace`
+prints each instruction's address, and `--json` prints the result as JSON.
+The workbench's `emulate-function` request does the same for scripts.
+
+```bash
+repx emulate prog.elf t_gcd 48 36 --engine pcode --pcode prog.pcode
+```
+
 ### As in x64dbg
 
 Breakpoints are records: each can be switched off and on, and has a condition,

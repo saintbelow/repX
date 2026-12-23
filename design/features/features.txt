@@ -876,3 +876,42 @@ decompiler | A two-dimensional array (datatest twodim) | phase 6 | Ghidra datate
 decompiler | Union data types (datatest union_datatype) | phase 6 | Ghidra datatest union_datatype
 decompiler | Address-tied values not merged across aliased accesses (datatest varcross) | phase 6 | Ghidra datatest varcross
 decompiler | An array in a structure indexed far off its start (datatest wayoffarray) | phase 6 | Ghidra datatest wayoffarray
+# Phase 6: the p-code emulator, checked against Ghidra 12.0.3's own C++ and Java
+# arithmetic, its own emulator, and the real CPU (tests/pemu.rs).
+debugger | P-code integer arithmetic, 1 to 8 bytes, as Ghidra computes it: add, subtract, multiply, negate, and, or, xor | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra OpBehavior
+debugger | P-code comparisons, carries and signed overflow, 1 to 8 bytes | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra OpBehavior
+debugger | P-code shifts by any amount, past the width included | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra OpBehavior
+debugger | P-code division and remainder, signed and unsigned; by zero and overflow stop the machine as the CPU traps | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra OpBehavior
+debugger | P-code booleans, extensions, PIECE and SUBPIECE, POPCOUNT and LZCOUNT | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra OpBehavior
+debugger | P-code float arithmetic, comparisons, NaN tests and conversions, with Ghidra's rounding and NaN signs | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra FloatFormat
+debugger | P-code on values wider than 8 bytes (SSE, AVX, SVE registers), as Ghidra's Java emulator computes it | test:wide_values_and_other_floats_agree_with_ghidras_java_emulator | Ghidra BytesPcodeArithmetic
+debugger | Single-precision floats, as Ghidra's testfloatemu checks them | test:single_precision_operations_follow_testfloatemu | Ghidra FloatFormat
+debugger | Double-precision floats | test:every_opcode_agrees_with_ghidras_cpp_opbehavior | Ghidra FloatFormat
+debugger | Half-precision floats | test:wide_values_and_other_floats_agree_with_ghidras_java_emulator | Ghidra FloatFormat
+debugger | x87 80-bit extended floats | test:wide_values_and_other_floats_agree_with_ghidras_java_emulator | Ghidra BigFloat
+debugger | Quad-precision floats | test:wide_values_and_other_floats_agree_with_ghidras_java_emulator | Ghidra BigFloat
+debugger | P-code machine state: memory, registers and temporaries as sparse pages over the program | test:values_pages_and_the_image_beneath | Ghidra MemoryState
+debugger | Branches within an instruction's p-code, and user-defined operations run by hooks | test:intra_instruction_branches_and_userops | Ghidra EmulatePcodeCache
+debugger | P-code emulation with breakpoints, hooks that replace an instruction, single p-code steps and run limits | test:breakpoints_hooks_userops_and_steps | Ghidra PcodeThread
+debugger | The same results as Ghidra's own emulator, call for call, on ten CPUs | test:x86_64_programs_run_as_on_the_real_cpu | Ghidra EmulatePcodeCache
+debugger | P-code snippets that write only temporaries, as Ghidra evaluates executable p-code | test:snippets_run_as_emulatesnippet_does | Ghidra EmulateSnippet
+debugger | Hostile p-code stops the machine with a reason, never a crash | test:hostile_pcode_stops_the_machine_without_panicking |
+debugger | Ghidra's p-code and language descriptions read, damaged ones refused | test:pcode_and_language_text_is_read_without_panicking |
+cpus | Registers of repX's SLEIGH languages as Ghidra has them, for emulation | test:sleigh_languages_have_ghidras_registers_and_userops | Ghidra Translate
+cpus | P-code emulation of x86-64 programs | test:x86_64_programs_run_as_on_the_real_cpu | Ghidra Emulator
+cpus | P-code emulation of 32-bit x86 programs | test:x86_programs_run_as_on_the_real_cpu | Ghidra Emulator
+cpus | P-code emulation of AArch64 programs | test:aarch64_programs_run_as_on_the_real_cpu | Ghidra Emulator
+cpus | P-code emulation of 32-bit ARM programs | test:arm_programs_run_as_on_the_real_cpu | Ghidra Emulator
+cpus | P-code emulation of Thumb programs, with ARM's ISA mode switch | test:thumb_programs_run_as_on_the_real_cpu | Ghidra ARMEmulateInstructionStateModifier
+cpus | P-code emulation of MIPS32 and MIPS64 programs | test:mips_programs_run_as_on_the_real_cpu | Ghidra Emulator
+cpus | P-code emulation of RISC-V 64 programs | test:riscv64_programs_run_as_on_the_real_cpu | Ghidra Emulator
+cpus | P-code emulation of PowerPC and PowerPC64 programs | test:powerpc_programs_run_as_on_the_real_cpu | Ghidra Emulator
+commands | `repx emulate`: a function run to its return on any CPU, on the p-code or native engine | test:emulate_runs_a_function_on_the_pcode_and_native_engines | Ghidra EmulatorHelper
+scripting | Workbench request `emulate-function`, on either engine | test:workbench_emulates_a_function_on_either_engine | Ghidra EmulatorHelper
+debugger | P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand | phase 6 | Ghidra Emulator
+debugger | Calling conventions for emulated calls from the compiler specifications | phase 6 | Ghidra PrototypeModel
+debugger | AArch64's multi-precision and SIMD helper operations, PowerPC's vectorPermute and Xtensa's register windows | phase 6 | Ghidra EmulateInstructionStateModifier
+debugger | System calls in the p-code emulator | phase 6 | Ghidra EmuLinux
+debugger | The p-code engine in the debugger and the workspace, stepping back included | phase 6 | Ghidra Debugger Emulator
+debugger | Emulating the decompiler's own p-code (jump tables) | phase 6 | Ghidra EmulatePcodeOp
+cpus | P-code emulation checked on SPARC, 68000, AVR, MSP430, Hexagon, LoongArch and the other SLEIGH languages | phase 6 | Ghidra Emulator

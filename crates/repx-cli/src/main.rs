@@ -12,6 +12,7 @@ mod ghidra_engine;
 mod gui;
 mod native_cmd;
 mod palettes;
+mod pemu_cmd;
 mod pipe;
 mod project_cmd;
 mod serve;
@@ -82,6 +83,7 @@ fn main() -> ExitCode {
         "members" => with_file(&args, 1, archive_cmd::run_members),
         "extract" => with_file(&args, 1, archive_cmd::run_extract),
         "debug" => with_file(&args, 1, debug_cmd::run_debug),
+        "emulate" => with_file(&args, 1, pemu_cmd::run),
         "diff" => native_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
         "app" => app::run_app(&args),
@@ -222,7 +224,7 @@ struct Args {
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
-    /// `decompile --engine repx|ghidra`.
+    /// `decompile --engine repx|ghidra`; `emulate --engine native|pcode`.
     engine: Option<String>,
     import: Option<String>,
     remove: Option<String>,
@@ -233,6 +235,11 @@ struct Args {
     target: Option<String>,
     /// `gui --project NAME|DIR`.
     project: Option<String>,
+    // `emulate` options (and `engine`, above)
+    pcode: Option<String>,
+    lang: Option<String>,
+    limit: Option<usize>,
+    trace: bool,
     /// Everything after `--`.
     rest: Vec<String>,
     errors: Vec<String>,
@@ -325,6 +332,12 @@ impl Args {
                 "--pdb" => a.pdb = value("--pdb"),
                 "--sig" => a.sig.extend(value("--sig")),
                 "--no-patterns" => repx_core::analysis::set_patterns(false),
+                "--pcode" => a.pcode = value("--pcode"),
+                "--lang" => a.lang = value("--lang"),
+                "--limit" => {
+                    a.limit = value("--limit").and_then(|v| parse_num(&mut a.errors, "--limit", &v))
+                }
+                "--trace" => a.trace = true,
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1465,6 +1478,10 @@ RUN IT
   debug <file> [-- ARGS]         start it, stopped at its entry point
   debug <file> --emulate FUNC [NUMBER]...    run one function inside repX; it can
                                  step backwards, and nothing runs for real
+  emulate <file> FUNC [NUMBER]...            run one function to its return, on any
+                                 CPU: --engine pcode (Ghidra's emulator, ported;
+                                 --pcode DUMP gives Ghidra's p-code for the file)
+                                 or native; --lang ID --limit N --trace
   debug <file> --connect HOST:PORT           use gdbserver, QEMU or a probe
   debug <file> --attach PID      debug a running program (Windows)
 
