@@ -7337,6 +7337,30 @@ export const FEATURES = [
 "m": "Ghidra decomp_opt"
 },
 {
+"area": "decompiler",
+"name": "Ghidra's integer and boolean p-code semantics, as its decompiler folds constants",
+"test": "pcode_integer_semantics_match_ghidras_opbehavior",
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Vector registers split into lanes, as Ghidra's decompiler splits them",
+"test": "firstpass_flow_and_heritage_match_ghidra",
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "C declarations Ghidra's decompiler reads: structures, unions, enums, typedefs and prototypes",
+"test": "declarations_build_ghidras_types",
+"m": "Ghidra Parse C Source"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's floating-point p-code semantics (float.cc)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
 "area": "commands",
 "name": "decompile --engine ghidra: Ghidra's decompiler for any file, once SLEIGH gives full p-code",
 "phase": 6,
@@ -7359,12 +7383,6 @@ export const FEATURES = [
 "name": "Ghidra's data types and type propagation (type.cc, typeop.cc, coreaction ActionInferTypes)",
 "phase": 6,
 "m": "Ghidra decompiler"
-},
-{
-"area": "decompiler",
-"name": "Ghidra's C declarations for prototypes and types (parse line)",
-"phase": 6,
-"m": "Ghidra Parse C Source"
 },
 {
 "area": "decompiler",

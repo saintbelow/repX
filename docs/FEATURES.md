@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,004 ready, 143 planned so far, toward 10,000.**
+**1,007 ready, 143 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -21,7 +21,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
-| Decompiler | 14 | 94 | 500 |
+| Decompiler | 17 | 94 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,004** | **143** | **10,000** |
+| **All** | **1,007** | **143** | **10,000** |
 
 ## Commands and actions
 
@@ -862,6 +862,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Ghidra's own regression tests run as Ghidra's runner runs them, every check counted | ready | Ghidra decomp_test |
 | Ghidra's flow following, basic blocks and heritage (SSA), identical to Ghidra's after its firstpass group | ready | Ghidra decompiler |
 | Ghidra's decompiler console commands, abbreviated as Ghidra's console takes them | ready | Ghidra decomp_opt |
+| Ghidra's integer and boolean p-code semantics, as its decompiler folds constants | ready | Ghidra decompiler |
+| Vector registers split into lanes, as Ghidra's decompiler splits them | ready | Ghidra decompiler |
+| C declarations Ghidra's decompiler reads: structures, unions, enums, typedefs and prototypes | ready | Ghidra Parse C Source |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -870,9 +873,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Inline memcpy and memset as calls | phase 4 |  |
 | Ternary expressions | phase 4 |  |
 | Fewer gotos | phase 4 |  |
+| Ghidra's floating-point p-code semantics (float.cc) | phase 6 | Ghidra decompiler |
 | Ghidra's rules (ruleaction.cc), every one in Ghidra's pools | phase 6 | Ghidra decompiler |
 | Ghidra's data types and type propagation (type.cc, typeop.cc, coreaction ActionInferTypes) | phase 6 | Ghidra decompiler |
-| Ghidra's C declarations for prototypes and types (parse line) | phase 6 | Ghidra Parse C Source |
 | Ghidra's parameter and return recovery (fspec.cc ParamActive, modelrules.cc) | phase 6 | Ghidra decompiler |
 | Ghidra's jump table recovery (jumptable.cc) | phase 6 | Ghidra decompiler |
 | Ghidra's variable merging and naming (merge.cc, cover.cc, variable.cc, varmap.cc) | phase 6 | Ghidra decompiler |

@@ -115,3 +115,40 @@ fn firstpass_flow_and_heritage_match_ghidra() {
         same
     );
 }
+
+/// Every integer and boolean p-code operation computes what Ghidra's
+/// opbehavior.cc computes, over 43,000 evaluations at sizes 1 to 8
+/// (tools/ghidra_oracle/opbehave_ref.cc).
+#[test]
+fn pcode_integer_semantics_match_ghidras_opbehavior() {
+    use repx_core::pcode::Opcode;
+    use repx_decomp::opbehavior::{evaluate_binary, evaluate_unary, is_unary};
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let xz = std::fs::read(root.join("tests/ghidra/opbehavior.xz")).unwrap();
+    let text =
+        String::from_utf8(repx_core::compress::xz::decompress(&xz, 16 << 20).unwrap()).unwrap();
+    let hex = |s: &str| u64::from_str_radix(s.trim_start_matches("0x"), 16).unwrap();
+    let (mut n, mut bad) = (0, 0);
+    for line in text.lines() {
+        let f: Vec<&str> = line.split(' ').collect();
+        let opc = Opcode::from_name(f[0]).unwrap();
+        let (so, si): (i32, i32) = (f[1].parse().unwrap(), f[2].parse().unwrap());
+        let (got, want) = if is_unary(opc) {
+            (evaluate_unary(opc, so, si, hex(f[3])), f[4])
+        } else {
+            (evaluate_binary(opc, so, si, hex(f[3]), hex(f[4])), f[5])
+        };
+        let got = match got {
+            Ok(v) => format!("0x{v:x}"),
+            Err(_) => "err".to_string(),
+        };
+        n += 1;
+        if got != want {
+            bad += 1;
+            if bad < 10 {
+                eprintln!("{line}: got {got}");
+            }
+        }
+    }
+    assert_eq!((n, bad), (43774, 0));
+}

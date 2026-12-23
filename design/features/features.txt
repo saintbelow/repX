@@ -704,11 +704,14 @@ analysis | Names taken from a compared build: a stripped file gets its symbols b
 decompiler | Ghidra's own regression tests run as Ghidra's runner runs them, every check counted | test:datatest_harness_passes_ghidras_own_output | Ghidra decomp_test
 decompiler | Ghidra's flow following, basic blocks and heritage (SSA), identical to Ghidra's after its firstpass group | test:firstpass_flow_and_heritage_match_ghidra | Ghidra decompiler
 decompiler | Ghidra's decompiler console commands, abbreviated as Ghidra's console takes them | test:commands_abbreviate_as_ghidras_console | Ghidra decomp_opt
+decompiler | Ghidra's integer and boolean p-code semantics, as its decompiler folds constants | test:pcode_integer_semantics_match_ghidras_opbehavior | Ghidra decompiler
+decompiler | Vector registers split into lanes, as Ghidra's decompiler splits them | test:firstpass_flow_and_heritage_match_ghidra | Ghidra decompiler
+decompiler | C declarations Ghidra's decompiler reads: structures, unions, enums, typedefs and prototypes | test:declarations_build_ghidras_types | Ghidra Parse C Source
+decompiler | Ghidra's floating-point p-code semantics (float.cc) | phase 6 | Ghidra decompiler
 commands | decompile --engine ghidra: Ghidra's decompiler for any file, once SLEIGH gives full p-code | phase 6 | Ghidra decompiler
 ui | Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window
 decompiler | Ghidra's rules (ruleaction.cc), every one in Ghidra's pools | phase 6 | Ghidra decompiler
 decompiler | Ghidra's data types and type propagation (type.cc, typeop.cc, coreaction ActionInferTypes) | phase 6 | Ghidra decompiler
-decompiler | Ghidra's C declarations for prototypes and types (parse line) | phase 6 | Ghidra Parse C Source
 decompiler | Ghidra's parameter and return recovery (fspec.cc ParamActive, modelrules.cc) | phase 6 | Ghidra decompiler
 decompiler | Ghidra's jump table recovery (jumptable.cc) | phase 6 | Ghidra decompiler
 decompiler | Ghidra's variable merging and naming (merge.cc, cover.cc, variable.cc, varmap.cc) | phase 6 | Ghidra decompiler

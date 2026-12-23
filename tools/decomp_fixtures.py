@@ -21,6 +21,9 @@ It writes, all from Ghidra itself:
       each "print C" replaced by "print raw", the p-code at that stage.
       (Flag computations make x86 p-code long, and it compresses about 90
       times.)
+  crates/repx-decomp/tests/ghidra/opbehavior.xz  what Ghidra's integer
+      p-code operations give for many sizes and inputs
+      (tools/ghidra_oracle/opbehave_ref.cc).
 Tests whose language Ghidra itself can't load (Toy) are listed in
 crates/repx-decomp/tests/ghidra/skipped.txt, as Ghidra's runner skips them.
 """
@@ -51,6 +54,15 @@ def build():
         "-o", exe, os.path.join(HERE, "tools/ghidra_oracle/decomp_ref.cc"),
         "-Wl,-force_load," + os.path.join(CPP, "libdecomp.a"), "-lz"])
     return exe
+
+
+def build_behave():
+    exe = os.path.join(BUILD, "opbehave_ref")
+    subprocess.check_call([
+        "clang++", "-arch", "x86_64", "-O2", "-std=c++11", "-w", "-I" + CPP,
+        "-o", exe, os.path.join(HERE, "tools/ghidra_oracle/opbehave_ref.cc"),
+        "-Wl,-force_load," + os.path.join(CPP, "libdecomp.a"), "-lz"])
+    return subprocess.check_output([exe])
 
 
 def ref(exe, mode, test, *extra):
@@ -128,6 +140,10 @@ def main():
     data = "".join(packed).encode()
     with open(os.path.join(OUT, "ref.xz"), "wb") as o:
         o.write(lzma.compress(data, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC64,
+                              preset=9 | lzma.PRESET_EXTREME))
+    # Integer p-code semantics (opbehavior.cc), evaluated by Ghidra.
+    with open(os.path.join(OUT, "opbehavior.xz"), "wb") as o:
+        o.write(lzma.compress(build_behave(), format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC64,
                               preset=9 | lzma.PRESET_EXTREME))
     with open(os.path.join(OUT, "skipped.txt"), "w") as o:
         o.write("".join(x + "\n" for x in skipped))

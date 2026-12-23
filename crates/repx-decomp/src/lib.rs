@@ -26,6 +26,7 @@ pub mod fspec;
 pub mod funcdata;
 pub mod heritage;
 pub mod ir;
+pub mod opbehavior;
 pub mod ruleaction;
 pub mod transform;
 pub mod translate;
