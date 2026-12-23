@@ -85,6 +85,7 @@ pub fn name(k: Kind) -> &'static str {
         Kind::IBootIm => "iBoot image",
         Kind::Xar => "xar archive",
         Kind::Cart => "CaRT file",
+        Kind::Lzfse => "LZFSE stream",
         Kind::DtTable => "Android DT table image",
         _ => "archive",
     }

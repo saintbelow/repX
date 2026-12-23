@@ -726,3 +726,4 @@ formats | Android DT and DTBO table images: their device trees as members | test
 formats | xar, property lists and device trees: hostile input read safely | test:xar_plist_and_device_tree_hostile_input_never_panics |
 formats | CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | test:cart_files_unpack_with_their_hashes_checked | Ghidra CartFileSystem; cart
 commands | `repx members`, `extract` and every command open files inside file systems, through several layers | test:file_systems_list_extract_and_open_programs_inside |
+formats | LZFSE and LZVN decompression, as compression_tool writes them | test:lzfse_and_lzvn_as_compression_tool_writes_them | Ghidra LzfseFileSystem; compression_tool -decode

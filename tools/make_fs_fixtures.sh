@@ -1,7 +1,7 @@
 #!/bin/sh
 # Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
 #
-#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz ext mac dt cart
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot squashfs lz lzfse ext mac dt cart
 #
 # Each image is made by the tool that makes it in the wild, from the files in
 # fixtures/fs/tree (made here first), and each tool's own listing is kept
@@ -9,7 +9,7 @@
 # compare repX with. Needs: bsdcpio (macOS's cpio) and GNU cpio (Homebrew
 # cpio), xorriso and 7z, mksquashfs and unsquashfs (Homebrew squashfs), lz4,
 # lzop, img2simg and simg2img (Homebrew simg2img), mke2fs and e2fsck
-# (Homebrew e2fsprogs), dtc, xar and plutil (macOS), python3, and AOSP's
+# (Homebrew e2fsprogs), dtc, xar, plutil and compression_tool (macOS), python3, and AOSP's
 # mkbootimg.py and unpack_bootimg.py (from platform/system/tools/mkbootimg)
 # and mkdtboimg.py (from platform/system/libufdt): set MKBOOTIMG to the
 # folder holding them; and the cart tool (pip install cart; set CART).
@@ -256,6 +256,17 @@ cart() {
   "$CART" -f -i -s "$OUT/libtest.so.cart" > "$OUT/libtest.so.cart.meta"
 }
 
+lzfse() {
+  cd "$TMP"
+  # compression_tool writes LZFSE blocks, LZVN for small inputs, and stores
+  # what is too small to pack.
+  head -c 3000 "$TREE/lines.txt" > small.txt
+  for f in "$TREE/lines.txt" "$TREE/bin/libtest.so" small.txt "$TREE/hello.txt"; do
+    compression_tool -encode -a lzfse -i "$f" -o "$OUT/$(basename "$f").lzfse"
+    compression_tool -decode -a lzfse -i "$OUT/$(basename "$f").lzfse" | cmp - "$f"
+  done
+}
+
 lz() {
   cd "$TMP"
   for i in 1 2 3 4 5 6; do cat "$TREE/lines.txt"; done > packed.bin
@@ -275,7 +286,7 @@ lz() {
   done
 }
 
-for family in ${@:-tree cpio iso sparse boot squashfs lz ext mac dt cart}; do
+for family in ${@:-tree cpio iso sparse boot squashfs lz lzfse ext mac dt cart}; do
   echo "== $family"
   $family
 done

@@ -6,6 +6,7 @@
 
 pub mod bzip2;
 pub mod lz4;
+pub mod lzfse;
 pub mod lzma;
 pub mod lzo;
 pub mod lzss;
@@ -57,6 +58,8 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::Lzop)
     } else if lzss::is_complzss(b) {
         Some(Kind::CompLzss)
+    } else if lzfse::is_lzfse(b) {
+        Some(Kind::Lzfse)
     } else if firmware::is_ihex(b) {
         Some(Kind::IntelHex)
     } else if firmware::is_srec(b) {
@@ -78,6 +81,7 @@ fn stream(b: &[u8], k: Kind) -> Result<Vec<u8>, String> {
         Kind::Lz4Legacy => lz4::decompress_legacy(b, MAX_OUTPUT),
         Kind::Lzop => lzo::decompress_lzop(b, MAX_OUTPUT),
         Kind::CompLzss => lzss::decompress_comp(b, MAX_OUTPUT),
+        Kind::Lzfse => lzfse::decompress(b, MAX_OUTPUT),
         _ => Err("not a compressed stream".into()),
     }
 }
@@ -171,7 +175,8 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         | Kind::Lz4
         | Kind::Lz4Legacy
         | Kind::Lzop
-        | Kind::CompLzss => {
+        | Kind::CompLzss
+        | Kind::Lzfse => {
             // One stream, one member, its size as the stream states it;
             // lzop keeps the packed file's name.
             let name = match lzo::header(b) {
@@ -264,6 +269,14 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::Lz4 => Some(lz4_structure(b)),
         Kind::Lz4Legacy => Some(Node::field("LZ4", "legacy format, blocks of up to 8 MiB")),
         Kind::Lzop => Some(lzop_structure(b)),
+        Kind::Lzfse => Some(Node::field(
+            "LZFSE",
+            match b.get(..4) {
+                Some(b"bvx2") => "LZFSE blocks",
+                Some(b"bvxn") => "LZVN blocks",
+                _ => "stored blocks",
+            },
+        )),
         Kind::CompLzss => Some(match lzss::header(b) {
             Ok(h) => {
                 let mut n = Node::field("LZSS", "Apple's complzss header").at(0, lzss::HEADER);

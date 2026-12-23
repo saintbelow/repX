@@ -7487,6 +7487,12 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "formats",
+"name": "LZFSE and LZVN decompression, as compression_tool writes them",
+"test": "lzfse_and_lzvn_as_compression_tool_writes_them",
+"m": "Ghidra LzfseFileSystem; compression_tool -decode"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

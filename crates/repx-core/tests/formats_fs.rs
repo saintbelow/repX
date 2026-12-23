@@ -702,6 +702,36 @@ fn cart_files_unpack_with_their_hashes_checked() {
     hostile_with(b, 1500, every_member);
 }
 
+#[test]
+fn lzfse_and_lzvn_as_compression_tool_writes_them() {
+    let lines = fs!("tree/lines.txt");
+    for (b, want, kind) in [
+        (fs!("lines.txt.lzfse"), lines, "LZFSE blocks"),
+        (fs!("libtest.so.lzfse"), SO, "LZFSE blocks"),
+        (fs!("small.txt.lzfse"), &lines[..3000], "LZVN blocks"),
+        (
+            fs!("hello.txt.lzfse"),
+            fs!("tree/hello.txt"),
+            "stored blocks",
+        ),
+    ] {
+        assert_eq!(
+            only_member(b),
+            ("data".to_string(), want.to_vec()),
+            "{kind}"
+        );
+        let s = structure::of(b);
+        assert_eq!(s.name, "LZFSE stream");
+        assert_eq!(s.value_of("LZFSE"), kind);
+        hostile_with(b, 1500, every_member);
+    }
+    assert!(
+        repx_core::compress::lzfse::decompress(fs!("libtest.so.lzfse"), 100)
+            .unwrap_err()
+            .contains("more than 100")
+    );
+}
+
 /// What the LZ4 and lzop fixtures pack: lines.txt six times, then
 /// libtest.so (tools/make_fs_fixtures.sh, "lz").
 fn packed() -> Vec<u8> {

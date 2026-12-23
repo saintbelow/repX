@@ -496,7 +496,8 @@ Rock Ridge, Joliet or plain names with El Torito boot images as `[BOOT]/…`,
 Android sparse images (expanded to `image.raw`), the parts of Android boot
 and vendor boot images, SquashFS (gzip, LZMA, LZO, xz, LZ4 or Zstandard), ext2,
 ext3 and ext4 (extents, hashed directories, inline data; not yet meta_bg), LZ4
-frames and legacy streams, lzop files, and Apple firmware: Image4 payloads
+frames and legacy streams, lzop files, LZFSE streams (`bvx2`, LZVN), and Apple
+firmware: Image4 payloads
 (`im4p_data`), LZSS kernelcaches (`complzss`), img3 DATA tags, 8900 files
 (decrypted with the 0x837 key) and iBoot images (as a PNG); xar archives
 (`.pkg`, `.xip`), Android DT/DTBO tables (`dt0.dtb`, …), and CaRT files packed
