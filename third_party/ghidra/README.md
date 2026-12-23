@@ -48,3 +48,15 @@ Paths are relative to `Ghidra/Processors/` in the Ghidra tree and to
 | `Xtensa` | `cust.sinc`, `flix.sinc`, `xtensa.cspec`, `xtensa.ldefs`, `xtensa.pspec`, `xtensaArch.sinc`, `xtensaInstructions.sinc`, `xtensaMain.sinc`, `xtensa_be.slaspec`, `xtensa_depbits.sinc`, `xtensa_le.slaspec` |
 | `Z80` | `z180.pspec`, `z180.slaspec`, `z182.pspec`, `z80.cspec`, `z80.ldefs`, `z80.pspec`, `z80.slaspec`, `z8401x.pspec` |
 | `eBPF` | `eBPF.cspec`, `eBPF.ldefs`, `eBPF.pspec`, `eBPF.sinc`, `eBPF_be.slaspec`, `eBPF_le.slaspec` |
+
+## Language descriptions for the p-code emulator
+
+`pemu/*.lang.xz` are not Ghidra files but descriptions printed by Ghidra
+**12.0.3**'s own C++ (`tools/ghidra_oracle/lang_dump.cc`, run by
+`tools/make_pemu_fixtures.sh`): the address spaces, every register with its
+offset and size, the user-defined p-code operations by number, and the
+program counter of `x86:LE:64:default`, `x86:LE:32:default` and
+`AARCH64:LE:64:v8A`, the languages repX has no SLEIGH tables for. The p-code
+emulator (`crates/repx-core/src/pemu/lang.rs`) builds them in, xz-compressed.
+Note that the specifications above are from 12.2 while these, and the
+emulator's reference fixtures, are from 12.0.3.
