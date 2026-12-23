@@ -5,9 +5,9 @@
 //! calling conventions, tracked context), its bytes, and its symbols.
 //!
 //! Language details come from Ghidra's `.ldefs`, `.pspec` and `.cspec`
-//! files, read here with `repx_core::xml` behind [`SpecFiles`]: a small seam
-//! that repX's full specification reader (`repx_core::spec`, another
-//! workstream) can replace.
+//! files as `repx_core::spec` bundles and reads them; a folder of
+//! replacement files can stand in for bundled ones (the datatests use
+//! Ghidra 12.0.3's own copies where repX's bundle differs).
 
 use crate::address::*;
 use crate::fspec::ProtoModel;
@@ -17,49 +17,13 @@ use repx_core::xml::Element;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-/// Where language specification files come from.
-pub trait SpecFiles {
-    /// The text of a file named in an `.ldefs` (a `.pspec` or `.cspec`), or
-    /// of every `.ldefs`.
-    fn read(&self, name: &str) -> Option<String>;
-    fn ldefs(&self) -> Vec<String>;
-}
-
-/// Specification files in a directory tree (one folder per processor), as
-/// vendored under third_party/ghidra/decompiler/languages.
+/// Language files that replace bundled ones: a folder per processor
+/// family, holding `.pspec` and `.cspec` files by name.
 pub struct SpecDir(pub std::path::PathBuf);
 
-impl SpecFiles for SpecDir {
-    fn read(&self, name: &str) -> Option<String> {
-        let rd = std::fs::read_dir(&self.0).ok()?;
-        for proc in rd.flatten() {
-            let p = proc.path().join(name);
-            if let Ok(s) = std::fs::read_to_string(&p) {
-                return Some(s);
-            }
-        }
-        None
-    }
-    fn ldefs(&self) -> Vec<String> {
-        let mut out = Vec::new();
-        if let Ok(rd) = std::fs::read_dir(&self.0) {
-            let mut dirs: Vec<_> = rd.flatten().map(|d| d.path()).collect();
-            dirs.sort();
-            for d in dirs {
-                if let Ok(files) = std::fs::read_dir(&d) {
-                    let mut fs: Vec<_> = files.flatten().map(|f| f.path()).collect();
-                    fs.sort();
-                    for f in fs {
-                        if f.extension().and_then(|e| e.to_str()) == Some("ldefs") {
-                            if let Ok(s) = std::fs::read_to_string(&f) {
-                                out.push(s);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        out
+impl SpecDir {
+    fn read(&self, family: &str, name: &str) -> Option<String> {
+        std::fs::read_to_string(self.0.join(family).join(name)).ok()
     }
 }
 
@@ -71,49 +35,44 @@ pub struct LanguageSpec {
     pub cspec: Element,
 }
 
-/// Find `arch` ("x86:LE:64:default:gcc") in the `.ldefs` and read its
-/// processor and compiler specifications, as `SleighArchitecture` does
-/// (an unknown compiler falls back to "default", then the first).
-pub fn load_language(files: &dyn SpecFiles, arch: &str) -> Result<LanguageSpec, String> {
+/// Find `arch` ("x86:LE:64:default:gcc") among the languages
+/// `repx_core::spec` reads from the `.ldefs`, and read its processor and
+/// compiler specifications, as `SleighArchitecture` does (an unknown
+/// compiler falls back to "default", then the first). Files in
+/// `overrides` replace the bundled ones of the same name.
+pub fn load_language(arch: &str, overrides: Option<&SpecDir>) -> Result<LanguageSpec, String> {
     let parts: Vec<&str> = arch.split(':').collect();
     if parts.len() < 4 {
         return Err(format!("bad language id {arch}"));
     }
     let lang = parts[..4].join(":");
     let compiler = parts.get(4).copied().unwrap_or("default");
-    for text in files.ldefs() {
-        let root = repx_core::xml::parse(&text)?;
-        for l in root.all("language") {
-            if l.attr("id") != Some(lang.as_str()) {
-                continue;
-            }
-            let pspec_name = l
-                .attr("processorspec")
-                .ok_or("language has no processorspec")?;
-            let comps: Vec<&Element> = l.all("compiler").collect();
-            if comps.is_empty() {
-                return Err(format!("{lang} has no compiler"));
-            }
-            let pick = comps
-                .iter()
-                .find(|c| c.attr("id") == Some(compiler))
-                .or_else(|| comps.iter().find(|c| c.attr("id") == Some("default")))
-                .unwrap_or(&comps[0]);
-            let cspec_name = pick.attr("spec").ok_or("compiler has no spec")?;
-            let ptext = files
-                .read(pspec_name)
-                .ok_or_else(|| format!("missing {pspec_name}"))?;
-            let ctext = files
-                .read(cspec_name)
-                .ok_or_else(|| format!("missing {cspec_name}"))?;
-            return Ok(LanguageSpec {
-                id: lang,
-                pspec: repx_core::xml::parse(&ptext)?,
-                cspec: repx_core::xml::parse(&ctext)?,
-            });
-        }
+    let l = repx_core::spec::language(&lang)
+        .ok_or_else(|| format!("No sleigh specification for {lang}"))?;
+    let comps = &l.compilers;
+    if comps.is_empty() {
+        return Err(format!("{lang} has no compiler"));
     }
-    Err(format!("No sleigh specification for {lang}"))
+    let pick = comps
+        .iter()
+        .find(|c| c.id == compiler)
+        .or_else(|| comps.iter().find(|c| c.id == "default"))
+        .unwrap_or(&comps[0]);
+    let read = |name: &str| -> Result<String, String> {
+        if let Some(t) = overrides.and_then(|o| o.read(&l.family, name)) {
+            return Ok(t);
+        }
+        repx_core::spec::language_file(&l.family, name)
+            .map(str::to_string)
+            .ok_or_else(|| format!("missing {name}"))
+    };
+    let ptext = read(&l.processorspec)?;
+    let ctext = read(&pick.spec)?;
+    Ok(LanguageSpec {
+        id: lang,
+        pspec: repx_core::xml::parse(&ptext)?,
+        cspec: repx_core::xml::parse(&ctext)?,
+    })
 }
 
 /// One chunk of a program's bytes (`LoadImageXml`).
