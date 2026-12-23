@@ -12,29 +12,30 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,001 ready, 55 planned so far, toward 10,000.**
+**1,030 ready, 62 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 389 | 23 | 1800 |
+| Commands and actions | 390 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
-| CPUs and instruction sets | 61 | 5 | 1700 |
+| CPUs and instruction sets | 70 | 6 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
-| Debugger | 104 | 2 | 900 |
+| Debugger | 122 | 8 | 900 |
 | Types and data | 32 | 0 | 600 |
-| Scripting | 7 | 0 | 800 |
+| Scripting | 8 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,001** | **55** | **10,000** |
+| **All** | **1,030** | **62** | **10,000** |
 
 ## Commands and actions
 
 | Feature | Status | Like |
 |---|---|---|
+| `repx emulate`: a function run to its return on any CPU, on the p-code or native engine | ready | Ghidra EmulatorHelper |
 | repX ▸ About repX | ready |  |
 | repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
@@ -730,11 +731,21 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | ready | Ghidra BPF |
+| Registers of repX's SLEIGH languages as Ghidra has them, for emulation | ready | Ghidra Translate |
+| P-code emulation of x86-64 programs | ready | Ghidra Emulator |
+| P-code emulation of 32-bit x86 programs | ready | Ghidra Emulator |
+| P-code emulation of AArch64 programs | ready | Ghidra Emulator |
+| P-code emulation of 32-bit ARM programs | ready | Ghidra Emulator |
+| P-code emulation of Thumb programs, with ARM's ISA mode switch | ready | Ghidra ARMEmulateInstructionStateModifier |
+| P-code emulation of MIPS32 and MIPS64 programs | ready | Ghidra Emulator |
+| P-code emulation of RISC-V 64 programs | ready | Ghidra Emulator |
+| P-code emulation of PowerPC and PowerPC64 programs | ready | Ghidra Emulator |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
+| P-code emulation checked on SPARC, 68000, AVR, MSP430, Hexagon, LoongArch and the other SLEIGH languages | phase 6 | Ghidra Emulator |
 
 ## Analysis
 
@@ -975,8 +986,32 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Windows: attach, pause and detach, leaving nothing behind | ready | x64dbg Attach; Detach |
 | Windows: 32-bit programs under WOW64 | ready | x32dbg |
 | Windows: steps worked out here match the CPU | ready |  |
+| P-code integer arithmetic, 1 to 8 bytes, as Ghidra computes it: add, subtract, multiply, negate, and, or, xor | ready | Ghidra OpBehavior |
+| P-code comparisons, carries and signed overflow, 1 to 8 bytes | ready | Ghidra OpBehavior |
+| P-code shifts by any amount, past the width included | ready | Ghidra OpBehavior |
+| P-code division and remainder, signed and unsigned; by zero and overflow stop the machine as the CPU traps | ready | Ghidra OpBehavior |
+| P-code booleans, extensions, PIECE and SUBPIECE, POPCOUNT and LZCOUNT | ready | Ghidra OpBehavior |
+| P-code float arithmetic, comparisons, NaN tests and conversions, with Ghidra's rounding and NaN signs | ready | Ghidra FloatFormat |
+| P-code on values wider than 8 bytes (SSE, AVX, SVE registers), as Ghidra's Java emulator computes it | ready | Ghidra BytesPcodeArithmetic |
+| Single-precision floats, as Ghidra's testfloatemu checks them | ready | Ghidra FloatFormat |
+| Double-precision floats | ready | Ghidra FloatFormat |
+| Half-precision floats | ready | Ghidra FloatFormat |
+| x87 80-bit extended floats | ready | Ghidra BigFloat |
+| Quad-precision floats | ready | Ghidra BigFloat |
+| P-code machine state: memory, registers and temporaries as sparse pages over the program | ready | Ghidra MemoryState |
+| Branches within an instruction's p-code, and user-defined operations run by hooks | ready | Ghidra EmulatePcodeCache |
+| P-code emulation with breakpoints, hooks that replace an instruction, single p-code steps and run limits | ready | Ghidra PcodeThread |
+| The same results as Ghidra's own emulator, call for call, on ten CPUs | ready | Ghidra EmulatePcodeCache |
+| Hostile p-code stops the machine with a reason, never a crash | ready |  |
+| Ghidra's p-code and language descriptions read, damaged ones refused | ready |  |
 | Patch memory, then the file | phase 2 | x64dbg Patches |
 | Live debugging on ARM64 Linux | phase 2 |  |
+| P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand | phase 6 | Ghidra Emulator |
+| Calling conventions for emulated calls from the compiler specifications | phase 6 | Ghidra PrototypeModel |
+| AArch64's multi-precision and SIMD helper operations, PowerPC's vectorPermute and Xtensa's register windows | phase 6 | Ghidra EmulateInstructionStateModifier |
+| System calls in the p-code emulator | phase 6 | Ghidra EmuLinux |
+| The p-code engine in the debugger and the workspace, stepping back included | phase 6 | Ghidra Debugger Emulator |
+| Emulating the decompiler's own p-code (jump tables) | phase 6 | Ghidra EmulatePcodeOp |
 
 ## Types and data
 
@@ -1026,6 +1061,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Script file: a .js file run from the File menu | ready | IDA Script file |
 | A script's edits can be undone, as the analyst's | ready |  |
 | Python client, with no dependencies | ready | IDAPython; r2pipe |
+| Workbench request `emulate-function`, on either engine | ready | Ghidra EmulatorHelper |
 
 ## Import and export
 

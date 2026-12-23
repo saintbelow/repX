@@ -13,6 +13,16 @@
     instruction's p-code as Ghidra translates it.
   - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
+  - `repx_core::pemu`: Ghidra's p-code emulator, ported, for every CPU. Every
+    p-code operation computes exactly what Ghidra's does, at every size: all
+    108,499 checks of its C++ `OpBehavior` and 109,187 of its Java emulator's
+    arithmetic (values wider than 8 bytes; half, x87 extended and quad
+    floats) agree. Functions compiled for x86-64, x86, AArch64, ARM, Thumb,
+    MIPS32, MIPS64, RISC-V 64, PowerPC and PowerPC64 run through Ghidra's
+    p-code for them and return what the real CPU computes, and exactly what
+    Ghidra's own emulator returns. `repx emulate FILE FUNC [NUMBER]...`
+    runs a function on either engine (`--engine pcode|native`), as does the
+    workbench's `emulate-function` request.
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

@@ -29,6 +29,8 @@ mod analyzers;
 mod interop;
 // Phase 5: the calculator, checksums, entropy, snapshots and comparing.
 mod tools;
+// Phase 6: emulating a function on any CPU through p-code.
+mod pemu;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -267,6 +269,7 @@ impl Workbench {
             "constants" => self.constants(),
             "panics" => self.panics(r),
             "hidden" => self.hidden(),
+            "emulate-function" => self.emulate_function(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
