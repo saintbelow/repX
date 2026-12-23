@@ -264,7 +264,12 @@ impl Funcdata {
         let dynamic = std::mem::take(&mut self.dynamic_symbols);
         let equates = std::mem::take(&mut self.equates);
         let pieces = std::mem::take(&mut self.proto_pieces);
-        *self = Funcdata::new(glb, &name, addr);
+        let (localmap, fsym) = (self.localmap, self.function_symbol);
+        *self = Funcdata::new_bare(glb.clone(), &name, addr);
+        self.localmap = localmap;
+        self.function_symbol = fsym;
+        // Funcdata::clear: unlocked symbols go, the window is reset.
+        let _ = glb.symboltab.borrow_mut().clear_unlocked(&glb, localmap);
         self.local_symbols = locals;
         self.dynamic_symbols = dynamic;
         self.equates = equates;
@@ -272,6 +277,7 @@ impl Funcdata {
         self.flow_overrides = overrides;
         self.deadcode_delay_override = delays;
         self.funcp = funcp;
+        self.reset_local_window();
     }
 
     /// As `Funcdata::spacebase`: mark stack pointers, and split the uses

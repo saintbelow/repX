@@ -93,49 +93,20 @@ pub struct Tracked {
     pub range: Option<(Address, Address)>,
 }
 
-/// Function symbols and other mapped names (a stand-in for Ghidra's
-/// `Database` and `ScopeInternal` until database.cc is ported).
+/// What console commands record for analyses not ported yet: declared
+/// prototypes, non-returning functions, forced display formats and
+/// instruction comments. Names and storage live in the symbol database
+/// (`symboltab`).
 #[derive(Clone, Debug, Default)]
 pub struct Symbols {
-    /// Functions: entry point to name.
-    pub functions: BTreeMap<Address, String>,
-    /// Ranges owned by the global scope.
-    pub global_ranges: RangeList,
-    /// Property flags (readonly, volatile, incidental copy) by range.
-    pub properties: Vec<(Range, u32)>,
     /// Prototypes declared for functions (`parse line extern …`), by entry.
     pub protos: BTreeMap<Address, crate::types::ProtoPieces>,
-    /// Global variables (`map address`): where, name, type and flags.
-    pub globals: Vec<(Address, String, crate::types::TypeId, u32)>,
     /// Functions marked as not returning (`option noreturn`).
     pub noreturn: std::collections::BTreeSet<Address>,
     /// Display formats forced on data types (`force datatype`).
     pub type_formats: BTreeMap<crate::types::TypeId, String>,
-    /// Code labels (`map label`).
-    pub labels: BTreeMap<Address, String>,
     /// Instruction comments (`comment instruction`): function, address, text.
     pub comments: Vec<(Address, Address, String)>,
-}
-
-impl Symbols {
-    pub fn property(&self, a: &Address) -> u32 {
-        let mut fl = 0;
-        for (r, f) in &self.properties {
-            if r.contains(a) {
-                fl |= f;
-            }
-        }
-        fl
-    }
-    pub fn function_at(&self, a: &Address) -> Option<&str> {
-        self.functions.get(a).map(|s| s.as_str())
-    }
-    pub fn function_named(&self, name: &str) -> Option<Address> {
-        self.functions
-            .iter()
-            .find(|(_, n)| n.as_str() == name)
-            .map(|(a, _)| *a)
-    }
 }
 
 /// Global options (`Architecture`'s settings and `options.cc`).
@@ -187,6 +158,11 @@ pub struct Architecture {
     pub evalfp_called: Option<usize>,
     pub default_return_addr: Option<VarnodeData>,
     pub symbols: RefCell<Symbols>,
+    /// Every scope and symbol (`symboltab`).
+    pub symboltab: RefCell<crate::database::Database>,
+    /// Functions the loader names (`LoadImageXml`'s symbols), read into
+    /// the database after the specs (`readLoaderSymbols`).
+    loader_symbols: Vec<(Address, String)>,
     pub options: RefCell<Options>,
     pub userops: Vec<String>,
     pub big_endian: bool,
@@ -334,6 +310,8 @@ impl Architecture {
             evalfp_called: None,
             default_return_addr: None,
             symbols: RefCell::new(Symbols::default()),
+            symboltab: RefCell::new(crate::database::Database::new(true)),
+            loader_symbols: Vec::new(),
             options: RefCell::new(Options::default()),
             userops,
             big_endian,
@@ -344,6 +322,12 @@ impl Architecture {
             lanerecords: Vec::new(),
         };
         arch.assign_shortcuts();
+        // Architecture::buildDatabase: the global scope.
+        {
+            let db = arch.symboltab.get_mut();
+            let g = db.new_scope(0, "", None);
+            db.attach_scope(g, None)?;
+        }
         if let Some(img) = image {
             arch.load_image(img)?;
         }
@@ -351,6 +335,7 @@ impl Architecture {
         arch.parse_compiler_config(&spec.cspec)?;
         arch.build_types();
         arch.fill_in_readonly_from_loader();
+        arch.read_loader_symbols()?;
         Ok(arch)
     }
 
@@ -512,7 +497,7 @@ impl Architecture {
             match el.name.as_str() {
                 "symbol" => {
                     let name = el.attr("name").unwrap_or("").to_string();
-                    self.symbols.get_mut().functions.insert(addr, name);
+                    self.loader_symbols.push((addr, name));
                 }
                 "bytechunk" => {
                     let hex: String = el.text().chars().filter(|c| !c.is_whitespace()).collect();
@@ -573,10 +558,37 @@ impl Architecture {
                 last: c.addr.offset + c.bytes.len() as u64 - 1,
             })
             .collect();
-        let s = self.symbols.get_mut();
         for r in ro {
-            s.properties.push((r, crate::ir::vf::READONLY));
+            self.set_property(&r, crate::ir::vf::READONLY);
         }
+    }
+
+    /// As `Database::setPropertyRange`.
+    pub fn set_property(&mut self, r: &Range, flags: u32) {
+        self.symboltab
+            .get_mut()
+            .set_property_range(&self.spaces, flags, r, true);
+    }
+
+    /// As `Architecture::readLoaderSymbols("::")`.
+    fn read_loader_symbols(&mut self) -> Result<(), String> {
+        let syms = std::mem::take(&mut self.loader_symbols);
+        for (addr, name) in syms {
+            let db = &mut *self.symboltab.borrow_mut();
+            let (scope, base) = db.find_create_scope_from_symbol_name(&name, "::", None)?;
+            db.add_function(self, scope, addr, &base)?;
+        }
+        Ok(())
+    }
+
+    /// `Architecture::min_funcsymbol_size` (the instruction alignment).
+    pub fn min_funcsymbol_size(&self) -> i32 {
+        self.alignment as i32
+    }
+
+    /// The global scope.
+    pub fn global_scope(&self) -> crate::database::ScopeId {
+        self.symboltab.borrow().global_scope()
     }
 
     fn parse_context(&mut self, el: &Element) -> Result<(), String> {
@@ -611,10 +623,7 @@ impl Architecture {
                 "volatile" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;
-                        self.symbols
-                            .get_mut()
-                            .properties
-                            .push((range, crate::ir::vf::VOLATIL));
+                        self.set_property(&range, crate::ir::vf::VOLATIL);
                     }
                 }
                 "register_data" => {
@@ -645,10 +654,7 @@ impl Architecture {
                                 first: v.offset,
                                 last: v.offset + v.size as u64 - 1,
                             };
-                            self.symbols
-                                .get_mut()
-                                .properties
-                                .push((range, crate::ir::vf::VOLATIL));
+                            self.set_property(&range, crate::ir::vf::VOLATIL);
                         }
                     }
                     self.lanerecords.clear();
@@ -669,10 +675,7 @@ impl Architecture {
                             first: v.offset,
                             last: v.offset + v.size as u64 - 1,
                         };
-                        self.symbols
-                            .get_mut()
-                            .properties
-                            .push((range, crate::ir::vf::INCIDENTAL_COPY));
+                        self.set_property(&range, crate::ir::vf::INCIDENTAL_COPY);
                     }
                 }
                 _ => {}
@@ -736,20 +739,16 @@ impl Architecture {
                 "global" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;
-                        self.symbols.get_mut().global_ranges.insert(
-                            range.space,
-                            range.first,
-                            range.last,
-                        );
+                        let g = self.symboltab.get_mut().global_scope();
+                        self.symboltab
+                            .get_mut()
+                            .add_range(g, range.space, range.first, range.last);
                     }
                 }
                 "readonly" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;
-                        self.symbols
-                            .get_mut()
-                            .properties
-                            .push((range, crate::ir::vf::READONLY));
+                        self.set_property(&range, crate::ir::vf::READONLY);
                     }
                 }
                 "context_data" => self.parse_context(el)?,
@@ -766,7 +765,8 @@ impl Architecture {
         // The OTHER space belongs to the global scope too.
         if let Some(o) = self.space_by_name("OTHER") {
             let hi = self.spaces.get(o).highest;
-            self.symbols.get_mut().global_ranges.insert(o, 0, hi);
+            let g = self.symboltab.get_mut().global_scope();
+            self.symboltab.get_mut().add_range(g, o, 0, hi);
         }
         if let Some(n) = default_name {
             self.default_model = self.models.iter().position(|m| m.name == n).unwrap_or(0);
