@@ -12,6 +12,7 @@
 //! what has been seen, so a loop in a hostile image ends.
 
 pub mod android;
+pub mod apple;
 pub mod cpio;
 pub mod ext4;
 pub mod iso9660;
@@ -41,6 +42,14 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::Iso9660)
     } else if ext4::is_ext(b) {
         Some(Kind::Ext)
+    } else if apple::is_img4(b) {
+        Some(Kind::Img4)
+    } else if apple::is_img3(b) {
+        Some(Kind::Img3)
+    } else if apple::is_8900(b) {
+        Some(Kind::Apple8900)
+    } else if apple::is_ibootim(b) {
+        Some(Kind::IBootIm)
     } else {
         None
     }
@@ -59,6 +68,11 @@ pub fn name(k: Kind) -> &'static str {
         Kind::Lz4 => "LZ4 frame",
         Kind::Lz4Legacy => "LZ4 legacy stream",
         Kind::Lzop => "lzop file",
+        Kind::CompLzss => "LZSS (complzss)",
+        Kind::Img4 => "Image4 payload",
+        Kind::Img3 => "img3 file",
+        Kind::Apple8900 => "Apple 8900 file",
+        Kind::IBootIm => "iBoot image",
         _ => "archive",
     }
 }
@@ -73,6 +87,10 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         Kind::AndroidVendorBoot => Ok(android::vendor_boot_members(b)),
         Kind::SquashFs => squashfs::members(b),
         Kind::Ext => ext4::members(b),
+        Kind::Img4 => apple::img4_members(b),
+        Kind::Img3 => Ok(apple::img3_members(b)),
+        Kind::Apple8900 => Ok(apple::apple8900_members(b)),
+        Kind::IBootIm => apple::ibootim_members(b),
         _ => Err("repX can't open this kind of container".into()),
     }
 }
@@ -86,6 +104,8 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
         Some(Kind::AndroidSparse) => android::unsparse(b, MAX_OUTPUT),
         Some(Kind::SquashFs) => squashfs::extract(b, handle),
         Some(Kind::Ext) => ext4::extract(b, handle),
+        Some(Kind::Apple8900) => apple::apple8900_decrypt(b),
+        Some(Kind::IBootIm) => apple::ibootim_extract(b),
         _ => Err(format!("{} can't be unpacked", m.name)),
     }
 }
@@ -99,6 +119,10 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::AndroidVendorBoot => android::vendor_boot_structure(b),
         Kind::SquashFs => squashfs::structure(b),
         Kind::Ext => ext4::structure(b),
+        Kind::Img4 => apple::img4_structure(b),
+        Kind::Img3 => apple::img3_structure(b),
+        Kind::Apple8900 => apple::apple8900_structure(b),
+        Kind::IBootIm => apple::ibootim_structure(b),
         _ => return None,
     })
 }

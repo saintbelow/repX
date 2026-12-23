@@ -54,6 +54,16 @@ pub enum Kind {
     Lz4Legacy,
     /// A file `lzop` packed (LZO1X).
     Lzop,
+    /// Apple's LZSS with its `complzss` header (kernelcaches).
+    CompLzss,
+    /// An Image4 payload (IM4P), alone or in an IMG4.
+    Img4,
+    /// An img3 file: its DATA tags.
+    Img3,
+    /// An S5L8900 file.
+    Apple8900,
+    /// An iBoot image: its picture.
+    IBootIm,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -136,7 +146,7 @@ pub fn members(b: &[u8]) -> Result<Vec<Member>, String> {
         Some(k) if crate::fs::detect(b) == Some(k) => crate::fs::members(b, k),
         Some(k) => crate::compress::members(b, k),
         None => Err(
-            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, lz4, lzop, a dyld shared cache, cpio, ISO 9660, SquashFS, ext2/3/4, or an Android sparse or boot image)"
+            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, lz4, lzop, a dyld shared cache, cpio, ISO 9660, SquashFS, ext2/3/4, Apple firmware images, or an Android sparse or boot image)"
                 .into(),
         ),
     }

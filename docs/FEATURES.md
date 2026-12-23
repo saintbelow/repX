@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,016 ready, 55 planned so far, toward 10,000.**
+**1,022 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 389 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 160 | 1 | 1200 |
+| Formats and structures | 166 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,016** | **55** | **10,000** |
+| **All** | **1,022** | **55** | **10,000** |
 
 ## Commands and actions
 
@@ -678,6 +678,12 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit | ready | Ghidra Ext4FileSystem; debugfs |
 | ext4 inline data | ready | debugfs |
 | ext2/3/4: hostile input read safely | ready |  |
+| Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn | ready | Ghidra Img4FileSystem; pyimg4 |
+| LZSS decompression, and Apple's complzss kernelcache header with its Adler-32 | ready | Ghidra CompLzssFileSystem, LzssCodec; pylzss |
+| img3 files: tags, and the DATA tag as a member | ready | Ghidra Img3FileSystem |
+| Apple 8900 files, decrypted with the 0x837 key | ready | Ghidra Apple8900FileSystem |
+| iBoot images (iBootIm) shown and extracted as PNG | ready | Ghidra iBootImFileSystem |
+| Apple firmware containers: hostile input read safely | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
 
 ## CPUs and instruction sets

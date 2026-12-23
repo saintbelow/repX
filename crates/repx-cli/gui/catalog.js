@@ -7409,6 +7409,42 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "formats",
+"name": "Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn",
+"test": "image4_payloads_plain_and_lzss",
+"m": "Ghidra Img4FileSystem; pyimg4"
+},
+{
+"area": "formats",
+"name": "LZSS decompression, and Apple's complzss kernelcache header with its Adler-32",
+"test": "complzss_kernelcache_lzss",
+"m": "Ghidra CompLzssFileSystem, LzssCodec; pylzss"
+},
+{
+"area": "formats",
+"name": "img3 files: tags, and the DATA tag as a member",
+"test": "img3_tags_and_data",
+"m": "Ghidra Img3FileSystem"
+},
+{
+"area": "formats",
+"name": "Apple 8900 files, decrypted with the 0x837 key",
+"test": "apple_8900_plain_and_decrypted",
+"m": "Ghidra Apple8900FileSystem"
+},
+{
+"area": "formats",
+"name": "iBoot images (iBootIm) shown and extracted as PNG",
+"test": "iboot_image_becomes_a_png",
+"m": "Ghidra iBootImFileSystem"
+},
+{
+"area": "formats",
+"name": "Apple firmware containers: hostile input read safely",
+"test": "apple_firmware_hostile_input_never_panics",
+"m": ""
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

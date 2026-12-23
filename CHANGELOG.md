@@ -18,9 +18,11 @@
     panel: cpio in every form, ISO 9660 (Rock Ridge, Joliet, El Torito),
     Android sparse, boot and vendor boot images, SquashFS with all six of
     its compressors, ext2, ext3 and ext4, LZ4 (frames and the legacy
-    format) and lzop. LZ4 and
-    LZO1X are new decompressors of repX's own. Each is checked against
-    images made by the tools that make them (`tools/make_fs_fixtures.sh`).
+    format) and lzop, Apple's Image4 payloads, img3, 8900 (decrypted with
+    the 0x837 key), iBoot images (as PNG) and LZSS-packed kernelcaches.
+    LZ4, LZO1X and LZSS are new decompressors of repX's own. Each is
+    checked against files made by the tools that make them
+    (`tools/make_fs_fixtures.sh`, `tools/make_apple_fixtures.py`).
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

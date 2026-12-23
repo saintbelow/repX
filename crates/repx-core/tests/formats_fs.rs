@@ -412,6 +412,103 @@ fn ext_hostile_input_never_panics() {
     }
 }
 
+// ---- Apple firmware (tools/make_apple_fixtures.py) ----
+
+const SO: &[u8] = fs!("tree/bin/libtest.so");
+
+#[test]
+fn image4_payloads_plain_and_lzss() {
+    let plain = fs!("apple/plain.im4p");
+    assert_eq!(only_member(plain), ("im4p_data".to_string(), SO.to_vec()));
+    let s = structure::of(plain);
+    assert_eq!(s.name, "Image4 payload");
+    assert_eq!(s.value_of("Image4/Type"), "krnl");
+    assert_eq!(s.value_of("Image4/Description"), "repX test kernel");
+    assert!(
+        s.value_of("Image4/Payload").ends_with("ELF"),
+        "{}",
+        s.to_text()
+    );
+    // pyimg4 --lzss: the payload is a complzss file, opened in turn.
+    let k = fs!("apple/kernel.im4p");
+    let s = structure::of(k);
+    assert!(s.value_of("Image4/Payload").ends_with("LZSS (complzss)"));
+    let out = container::open_path(k.to_vec(), ["im4p_data", "data"].into_iter());
+    assert_eq!(out.unwrap(), SO);
+}
+
+#[test]
+fn complzss_kernelcache_lzss() {
+    let b = fs!("apple/kernel.complzss");
+    assert_eq!(only_member(b), ("data".to_string(), SO.to_vec()));
+    assert_eq!(container::members(b).unwrap()[0].size, SO.len() as u64);
+    let s = structure::of(b);
+    assert_eq!(s.value_of("LZSS/Unpacked size"), SO.len().to_string());
+    // The Adler-32 in the header is checked.
+    let mut bad = b.to_vec();
+    bad[11] ^= 1;
+    let m = container::members(&bad).unwrap();
+    assert!(container::extract(&bad, &m[0])
+        .unwrap_err()
+        .contains("Adler-32"));
+}
+
+#[test]
+fn img3_tags_and_data() {
+    let b = fs!("apple/iboot.img3");
+    assert_eq!(only_member(b), ("DATA".to_string(), SO.to_vec()));
+    let s = structure::of(b);
+    assert_eq!(s.name, "img3 file");
+    assert_eq!(s.value_of("img3"), "ibot");
+    assert_eq!(s.value_of("img3/Tags/TYPE"), "ibot");
+    assert_eq!(s.value_of("img3/Tags/VERS"), "iBoot-repX.1");
+    assert_eq!(s.value_of("img3/Tags/SEPO"), "0x3");
+    assert!(!s.any_warn(), "{}", s.to_text());
+}
+
+#[test]
+fn apple_8900_plain_and_decrypted() {
+    for (b, how) in [
+        (fs!("apple/plain.8900"), "plain"),
+        (fs!("apple/encrypted.8900"), "encrypted with the 0x837 key"),
+    ] {
+        assert_eq!(only_member(b), ("DATA".to_string(), SO.to_vec()), "{how}");
+        assert_eq!(structure::of(b).value_of("Apple 8900"), how);
+    }
+}
+
+#[test]
+fn iboot_image_becomes_a_png() {
+    let b = fs!("apple/logo.ibootim");
+    let (name, png) = only_member(b);
+    assert_eq!(name, "argb_image.png");
+    let (w, h, rgba) = common::read_png(&png);
+    assert_eq!((w, h), (16, 8));
+    // The file stores blue, green, red, alpha.
+    let want: Vec<u8> = fs!("apple/logo.bgra")
+        .chunks(4)
+        .flat_map(|p| [p[2], p[1], p[0], p[3]])
+        .collect();
+    assert_eq!(rgba, want);
+    let s = structure::of(b);
+    assert_eq!(s.value_of("iBoot image"), "16 × 8");
+    assert!(s.find("Picture").unwrap().png.is_some());
+}
+
+#[test]
+fn apple_firmware_hostile_input_never_panics() {
+    for b in [
+        fs!("apple/plain.im4p"),
+        fs!("apple/kernel.im4p"),
+        fs!("apple/kernel.complzss"),
+        fs!("apple/iboot.img3"),
+        fs!("apple/encrypted.8900"),
+        fs!("apple/logo.ibootim"),
+    ] {
+        hostile_with(b, 600, every_member);
+    }
+}
+
 /// What the LZ4 and lzop fixtures pack: lines.txt six times, then
 /// libtest.so (tools/make_fs_fixtures.sh, "lz").
 fn packed() -> Vec<u8> {

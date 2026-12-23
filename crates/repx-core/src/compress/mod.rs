@@ -8,6 +8,7 @@ pub mod bzip2;
 pub mod lz4;
 pub mod lzma;
 pub mod lzo;
+pub mod lzss;
 pub mod sevenz;
 pub mod xz;
 pub mod zstd;
@@ -54,6 +55,8 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::Lz4Legacy)
     } else if lzo::is_lzop(b) {
         Some(Kind::Lzop)
+    } else if lzss::is_complzss(b) {
+        Some(Kind::CompLzss)
     } else if firmware::is_ihex(b) {
         Some(Kind::IntelHex)
     } else if firmware::is_srec(b) {
@@ -74,6 +77,7 @@ fn stream(b: &[u8], k: Kind) -> Result<Vec<u8>, String> {
         Kind::Lz4 => lz4::decompress_frames(b, MAX_OUTPUT).map(|f| f.0),
         Kind::Lz4Legacy => lz4::decompress_legacy(b, MAX_OUTPUT),
         Kind::Lzop => lzo::decompress_lzop(b, MAX_OUTPUT),
+        Kind::CompLzss => lzss::decompress_comp(b, MAX_OUTPUT),
         _ => Err("not a compressed stream".into()),
     }
 }
@@ -130,6 +134,7 @@ fn stated_size(b: &[u8], k: Kind) -> u64 {
                 .map_or(0, |s| u64::from_le_bytes(s.try_into().unwrap_or([0; 8]))),
             _ => 0,
         },
+        Kind::CompLzss => lzss::header(b).map_or(0, |h| u64::from(h.size)),
         Kind::Lzma => b
             .get(5..13)
             .map_or(0, |s| u64::from_le_bytes(s.try_into().unwrap_or([0; 8])))
@@ -165,7 +170,8 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
         | Kind::Zstd
         | Kind::Lz4
         | Kind::Lz4Legacy
-        | Kind::Lzop => {
+        | Kind::Lzop
+        | Kind::CompLzss => {
             // One stream, one member, its size as the stream states it;
             // lzop keeps the packed file's name.
             let name = match lzo::header(b) {
@@ -258,6 +264,16 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
         Kind::Lz4 => Some(lz4_structure(b)),
         Kind::Lz4Legacy => Some(Node::field("LZ4", "legacy format, blocks of up to 8 MiB")),
         Kind::Lzop => Some(lzop_structure(b)),
+        Kind::CompLzss => Some(match lzss::header(b) {
+            Ok(h) => {
+                let mut n = Node::field("LZSS", "Apple's complzss header").at(0, lzss::HEADER);
+                n.add_at("Adler-32", format!("0x{:08x}", h.checksum), 8, 4);
+                n.add_at("Unpacked size", h.size.to_string(), 12, 4);
+                n.add_at("Packed size", h.packed.to_string(), 16, 4);
+                n
+            }
+            Err(e) => Node::problem("LZSS", e),
+        }),
         Kind::Lzma => Some(Node::field(
             "LZMA",
             format!(

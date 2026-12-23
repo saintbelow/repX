@@ -713,3 +713,9 @@ formats | SquashFS, LZ4 and lzop: hostile input read safely | test:squashfs_lz4_
 formats | ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit | test:ext2_ext3_and_ext4_images | Ghidra Ext4FileSystem; debugfs
 formats | ext4 inline data | test:ext4_inline_data | debugfs
 formats | ext2/3/4: hostile input read safely | test:ext_hostile_input_never_panics |
+formats | Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn | test:image4_payloads_plain_and_lzss | Ghidra Img4FileSystem; pyimg4
+formats | LZSS decompression, and Apple's complzss kernelcache header with its Adler-32 | test:complzss_kernelcache_lzss | Ghidra CompLzssFileSystem, LzssCodec; pylzss
+formats | img3 files: tags, and the DATA tag as a member | test:img3_tags_and_data | Ghidra Img3FileSystem
+formats | Apple 8900 files, decrypted with the 0x837 key | test:apple_8900_plain_and_decrypted | Ghidra Apple8900FileSystem
+formats | iBoot images (iBootIm) shown and extracted as PNG | test:iboot_image_becomes_a_png | Ghidra iBootImFileSystem
+formats | Apple firmware containers: hostile input read safely | test:apple_firmware_hostile_input_never_panics |
