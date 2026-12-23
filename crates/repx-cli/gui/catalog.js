@@ -1321,6 +1321,14 @@ export const COMMANDS = [
 "m": "x64dbg Log"
 },
 {
+"id": "p.exceptions",
+"name": "Exceptions",
+"menu": "View/Panels",
+"icon": "exception",
+"on": true,
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
 "id": "p.classes",
 "name": "Classes",
 "menu": "View/Panels",
@@ -4987,7 +4995,43 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "C++ exception handling (SEH, C++ EH, DWARF CFI)",
+"name": "Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64)",
+"test": "itanium_try_blocks_and_their_catches",
+"m": "IDA exception handling; Ghidra GCC exception analyzer"
+},
+{
+"area": "analysis",
+"name": "Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets",
+"test": "microsoft_try_blocks_and_catch_funclets",
+"m": "IDA exception handling"
+},
+{
+"area": "analysis",
+"name": "Landing pads explored as part of their function, named for what they catch",
+"test": "itanium_try_blocks_and_their_catches",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Catch funclets found as functions and named for what they catch",
+"test": "microsoft_try_blocks_and_catch_funclets",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Functions found from .eh_frame entries, with or without .eh_frame_hdr",
+"test": "unwind_entries_start_functions",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "No try blocks made up in C files",
+"test": "c_files_have_no_try_blocks",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Windows SEH scope tables (__try / __except)",
 "phase": 4,
 "m": ""
 },
@@ -5995,6 +6039,12 @@ export const FEATURES = [
 },
 {
 "area": "interop",
+"name": "`repx exceptions`: try blocks and catches on the command line",
+"test": "exceptions_lists_try_blocks",
+"m": ""
+},
+{
+"area": "interop",
 "name": "Call graphs as JSON, DOT and GraphML",
 "test": "callgraph_in_every_format",
 "m": ""
@@ -6520,6 +6570,12 @@ export const FEATURES = [
 "name": "Classes: every class from RTTI, its bases and its vtables' slots",
 "test": "gui:classes",
 "m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"area": "windows",
+"name": "Exceptions: try blocks, landing pads, and what each catch catches",
+"test": "gui:exceptions",
+"m": "IDA exception handling"
 },
 {
 "area": "commands",
@@ -7570,6 +7626,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Log",
 "test": "gui:debug.state",
 "m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Exceptions",
+"test": "gui:exceptions",
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
 },
 {
 "area": "commands",

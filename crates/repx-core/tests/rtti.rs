@@ -181,9 +181,11 @@ fn microsoft_classes_from_rtti() {
         "zoo::Bird struct [zoo::Animal@0] []",
         "zoo::Dog struct [zoo::Animal@0] [0:3]",
         "zoo::Duck struct [zoo::Bird@0, zoo::Swimmer@16] [0:3 16:2]",
+        "zoo::Error struct [] [0:1]",
         "zoo::Fungus struct [virtual zoo::Living@0] []",
         "zoo::Lichen struct [zoo::Plant@0, zoo::Fungus@16] [0:1 32:1 16:1]",
         "zoo::Living struct [] []",
+        "zoo::NotFound struct [zoo::Error@0] [0:1]",
         "zoo::Plant struct [virtual zoo::Living@0] []",
         "zoo::Swimmer struct [] []",
     ];

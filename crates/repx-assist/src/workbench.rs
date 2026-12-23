@@ -244,6 +244,7 @@ impl Workbench {
             "relocations" => self.relocations(r),
             "names" => self.names_style(r),
             "classes" => self.classes(r),
+            "exceptions" => self.exceptions(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -1041,6 +1042,54 @@ impl Workbench {
             .collect();
         Ok(obj(vec![
             ("total", num(self.a.classes.len())),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"exceptions","filter":…}`: C++ try blocks, with the code they
+    /// cover, their landing pad or catch funclets, and what each catches.
+    fn exceptions(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let rows: Vec<Json> = self
+            .a
+            .tries
+            .iter()
+            .filter(|t| {
+                q.is_empty()
+                    || self.name(t.function).to_lowercase().contains(&q)
+                    || t.catches
+                        .iter()
+                        .any(|c| c.ty.as_deref().unwrap_or("...").to_lowercase().contains(&q))
+            })
+            .map(|t| {
+                let ranges = t
+                    .ranges
+                    .iter()
+                    .map(|&(a, b)| Json::Array(vec![hex(a), hex(b)]))
+                    .collect();
+                let catches = t
+                    .catches
+                    .iter()
+                    .map(|c| {
+                        obj(vec![
+                            ("type", c.ty.clone().map_or(Json::Null, Json::str)),
+                            ("typeinfo", hex(c.typeinfo)),
+                            ("handler", hex(c.handler)),
+                        ])
+                    })
+                    .collect();
+                obj(vec![
+                    ("function", hex(t.function)),
+                    ("name", Json::str(self.name(t.function))),
+                    ("ranges", Json::Array(ranges)),
+                    ("landing", hex(t.landing)),
+                    ("cleanup", Json::Bool(t.cleanup)),
+                    ("catches", Json::Array(catches)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.tries.len())),
             ("rows", Json::Array(rows)),
         ]))
     }

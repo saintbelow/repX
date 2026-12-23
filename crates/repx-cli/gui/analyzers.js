@@ -61,4 +61,21 @@ export class Analyzers {
     const count = `${r.rows.length.toLocaleString()}${this.classFilter ? ` of ${r.total.toLocaleString()}` : ""}`;
     box.replaceChildren(this.head("struct", `Classes · ${count}`), el("div", "actions", input), r.rows.length ? el("ul", "cls-list", ...r.rows.slice(0, 2000).map(card)) : el("p", "dim", none));
   }
+
+  // ---- exceptions: try blocks and what they catch ----
+
+  async exceptions() {
+    const box = this.ui.pane("exceptions");
+    const r = await this.ui.ask({ do: "exceptions", filter: this.ehFilter || "" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
+    const input = this.filter("eh-filter", "Filter: a function or a type caught", this.ehFilter || "", async (v) => { this.ehFilter = v; await this.exceptions(); });
+    const card = (t) => el("li", "cls-card eh-card",
+      el("div", "cls-name", icon("exception"), this.ui.jump(t.function, clean(t.name)), el("span", "dim", `${t.ranges.length} range${t.ranges.length === 1 ? "" : "s"}`)),
+      el("div", "cls-bases", el("span", "dim", "try "), ...t.ranges.flatMap(([a, b], i) => [i ? ", " : null, this.ui.jump(a, a.slice(2)), el("span", "dim", `–${b.slice(2)}`)])),
+      t.landing !== "0x0" ? el("div", "cls-bases", el("span", "dim", "landing pad "), this.ui.jump(t.landing, t.landing.slice(2))) : null,
+      t.cleanup ? el("div", "cls-bases dim", "cleanup only: destructors run, nothing is caught") : null,
+      el("ul", "cls-slots", ...t.catches.map((c) => el("li", "", el("span", "dim", "catch "), el("b", "", clean(c.type ?? "...")), c.handler !== "0x0" ? el("span", "", " → ", this.ui.jump(c.handler, c.handler.slice(2))) : null))));
+    const none = r.total ? "Nothing matches." : "No C++ exception data: nothing in this file is inside a try.";
+    box.replaceChildren(this.head("exception", `Exceptions · ${r.rows.length}`), el("div", "actions", input), r.rows.length ? el("ul", "cls-list", ...r.rows.map(card)) : el("p", "dim", none));
+  }
 }

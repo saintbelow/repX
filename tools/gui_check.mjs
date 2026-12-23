@@ -1659,6 +1659,19 @@ scenario("classes", async (p) => {
   await p.wait("(document.querySelector('#pane-classes')?.innerText || '').includes('no RTTI')");
 });
 
+scenario("exceptions", async (p) => {
+  await dropFixture(p, "zoo_x64.dll", "zoo_x64.dll");
+  await p.command("p.exceptions");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 2");
+  const t = await p.text("#pane-exceptions");
+  assert(t.includes("zoo::safe_find") && t.includes("zoo::NotFound") && t.includes("..."), `the try blocks: ${t}`);
+  // A catch goes to its funclet, named for what it catches.
+  await p.js("[...document.querySelectorAll('#pane-exceptions .eh-card')][0].querySelectorAll('.cls-slots [data-go]')[1].click()");
+  await p.wait("document.getElementById('name').textContent === 'zoo::safe_find::catch (zoo::Error)'");
+  await p.js("(() => { const i = document.querySelector('#pane-exceptions .eh-filter'); i.value = 'notfound'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 1");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

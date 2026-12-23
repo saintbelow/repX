@@ -342,6 +342,7 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `search <file> bytes\|text\|value\|insn QUERY` | Finds a byte pattern (`'48 8b ?? 05'`, `4?` leaves half a byte open), ASCII or UTF-16 text, a number where code uses it or data holds it, or instruction text. `--len N` for more. |
 | `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
 | `cpus [filter]` | Every CPU repX decodes, with its `--arch` name and the decoder behind it. `--json` too. |
+| `exceptions <file>` | C++ try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches. |
 | `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |
 | `demangle [NAME...]` | C++ names (GCC, Clang, MSVC) and Rust names in their language. With no names it reads standard input and rewrites mangled words where they stand, as `c++filt` does. `--names short` for the short form. |
 

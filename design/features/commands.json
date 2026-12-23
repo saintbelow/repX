@@ -145,6 +145,7 @@
     {"id": "p.locals", "name": "Locals", "menu": "View/Panels", "icon": "data", "on": true, "test": "gui:debug.state", "m": "IDA Debugger ▸ Locals"},
     {"id": "p.signals", "name": "Signals", "menu": "View/Panels", "icon": "exception", "on": true, "test": "gui:debug.state", "m": "x64dbg Options ▸ Exceptions"},
     {"id": "p.log", "name": "Log", "menu": "View/Panels", "icon": "terminal", "x64": "Alt L", "on": true, "tb": "debug", "test": "gui:debug.state", "m": "x64dbg Log"},
+    {"id": "p.exceptions", "name": "Exceptions", "menu": "View/Panels", "icon": "exception", "on": true, "test": "gui:exceptions", "m": "IDA exception handling; Ghidra Exception Handler analyzer"},
     {"id": "p.classes", "name": "Classes", "menu": "View/Panels", "icon": "struct", "on": true, "test": "gui:classes", "m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"},
     {"id": "p.relocs", "name": "Relocations", "menu": "View/Panels", "icon": "link", "on": true, "test": "gui:relocations", "m": "Ghidra Window ▸ Relocation Table; IDA relocation info"},
     {"id": "p.structure", "name": "File structure", "menu": "View/Panels", "icon": "segments", "on": true, "test": "gui:structure", "m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"},

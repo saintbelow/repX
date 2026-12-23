@@ -115,6 +115,8 @@ pub struct Analysis {
     pub types: crate::types::Typing,
     /// C++ classes the file's RTTI describes.
     pub classes: Vec<crate::rtti::Class>,
+    /// C++ `try` blocks, from the file's exception data.
+    pub tries: Vec<crate::eh::Try>,
 }
 
 /// Library functions that never return.
@@ -262,6 +264,7 @@ impl Analysis {
             xrefs,
             types: crate::types::Typing::new(target),
             classes: Vec::new(),
+            tries: Vec::new(),
         };
         // C++ and Rust names read as their language writes them.
         crate::demangle::show(&mut a, crate::demangle::Style::Short);
@@ -269,6 +272,16 @@ impl Analysis {
         let classes = crate::rtti::find(&a);
         crate::rtti::name(&mut a, &classes);
         a.classes = classes;
+        // Exception data, with catches named from the classes.
+        let tries = crate::eh::find(&a);
+        let handlers: Vec<u64> = tries
+            .iter()
+            .flat_map(|t| t.catches.iter().map(|c| c.handler))
+            .filter(|&h| h != 0)
+            .collect();
+        a.add_functions(&handlers);
+        crate::eh::name(&mut a, &tries);
+        a.tries = tries;
         a
     }
 
@@ -732,6 +745,12 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
     let mut seen: BTreeMap<u64, Step> = BTreeMap::new();
     let mut leaders = BTreeSet::from([addr]);
     let mut work = VecDeque::from([(addr, Consts::default())]);
+    // Exception landing pads: only unwinding reaches them.
+    for &p in image.landing.get(&addr).into_iter().flatten() {
+        if leaders.insert(p) {
+            work.push_back((p, Consts::default()));
+        }
+    }
     let mut returns = false;
     // `jmp` to a known function is a tail call, unless it's a loop to itself.
     let external = |t: u64| t != addr && (known.contains(&t) || image.imports.contains_key(&t));

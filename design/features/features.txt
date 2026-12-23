@@ -310,7 +310,14 @@ analysis | A stripped library's typeinfo, vtables and virtual functions named fr
 analysis | Virtual functions found as functions, though nothing calls them | test:stripped_library_gets_names_from_rtti | IDA vtable analysis
 analysis | No classes made up where a file has no RTTI | test:files_without_rtti_have_no_classes |
 formats | Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | test:relative_relocations_are_applied_in_libraries | IDA ELF loader
-analysis | C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |
+# Phase 4: exception data.
+analysis | Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64) | test:itanium_try_blocks_and_their_catches | IDA exception handling; Ghidra GCC exception analyzer
+analysis | Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets | test:microsoft_try_blocks_and_catch_funclets | IDA exception handling
+analysis | Landing pads explored as part of their function, named for what they catch | test:itanium_try_blocks_and_their_catches |
+analysis | Catch funclets found as functions and named for what they catch | test:microsoft_try_blocks_and_catch_funclets |
+analysis | Functions found from .eh_frame entries, with or without .eh_frame_hdr | test:unwind_entries_start_functions |
+analysis | No try blocks made up in C files | test:c_files_have_no_try_blocks |
+analysis | Windows SEH scope tables (__try / __except) | phase 4 |
 analysis | Go function names from pclntab | phase 4 | GoReSym
 analysis | Rust v0 names demangled as LLVM does (646 of 646 real names) | test:rust_v0_names_read_as_llvm_reads_them | rustfilt
 analysis | Rust legacy names: escapes decoded, hash kept or dropped | test:rust_legacy_names_decode_their_escapes | rustc-demangle
@@ -494,6 +501,7 @@ search | Search all files of a project | phase 5 |
 interop | JSON for every command | test:info_json_is_one_object_with_program |
 interop | `repx demangle`: names, or a filter over text, as c++filt | test:demangle_reads_names_and_filters_lines | c++filt; llvm-undname
 interop | `repx classes`: classes from RTTI on the command line | test:classes_lists_rtti_classes |
+interop | `repx exceptions`: try blocks and catches on the command line | test:exceptions_lists_try_blocks |
 interop | Call graphs as JSON, DOT and GraphML | test:callgraph_in_every_format |
 interop | File graphs exported well formed | test:exports_are_well_formed_and_escaped |
 interop | Projects as folders | test:create_add_reopen_remove | Ghidra projects
@@ -590,6 +598,7 @@ windows | Structures | gui:structures | IDA Structures
 windows | Enums | gui:structures | IDA Enums
 windows | Right-click menu in the bytes | gui:data |
 windows | Classes: every class from RTTI, its bases and its vtables' slots | gui:classes | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes
+windows | Exceptions: try blocks, landing pads, and what each catch catches | gui:exceptions | IDA exception handling
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.

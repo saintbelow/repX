@@ -730,3 +730,45 @@ pub fn run_classes(bytes: &[u8], args: &Args) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+/// `repx exceptions FILE`: C++ try blocks and their catches.
+pub fn run_exceptions(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    if a.tries.is_empty() {
+        println!("no C++ exception data: nothing in the file is inside a try");
+        return ExitCode::SUCCESS;
+    }
+    for t in &a.tries {
+        let name = a
+            .name_of(t.function)
+            .map_or_else(|| format!("0x{:x}", t.function), str::to_string);
+        let ranges: Vec<String> = t
+            .ranges
+            .iter()
+            .map(|(s, e)| format!("0x{s:x}-0x{e:x}"))
+            .collect();
+        println!(
+            "{} try {}",
+            design::paint_err("info", &name),
+            ranges.join(", ")
+        );
+        if t.landing != 0 {
+            println!("  landing pad 0x{:x}", t.landing);
+        }
+        if t.cleanup {
+            println!("  cleanup only");
+        }
+        for c in &t.catches {
+            let ty = c.ty.clone().unwrap_or_else(|| "...".into());
+            if c.handler != 0 {
+                println!("  catch ({ty}) at 0x{:x}", c.handler);
+            } else {
+                println!("  catch ({ty})");
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}

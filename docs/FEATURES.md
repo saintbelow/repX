@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**856 ready, 89 planned so far, toward 10,000.**
+**865 ready, 89 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 361 | 38 | 1800 |
-| Windows, columns and filters | 41 | 7 | 700 |
+| Commands and actions | 362 | 38 | 1800 |
+| Windows, columns and filters | 42 | 7 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 44 | 14 | 700 |
+| Analysis | 50 | 14 | 700 |
 | Decompiler | 8 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 0 | 3 | 800 |
-| Import and export | 8 | 5 | 250 |
+| Import and export | 9 | 5 | 250 |
 | Search and diff | 3 | 1 | 250 |
 | Interface | 46 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **856** | **89** | **10,000** |
+| **All** | **865** | **89** | **10,000** |
 
 ## Commands and actions
 
@@ -172,6 +172,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Locals | ready | IDA Debugger ▸ Locals |
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
+| View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
 | View ▸ Panels ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
 | View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
 | View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
@@ -480,6 +481,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Enums | ready | IDA Enums |
 | Right-click menu in the bytes | ready |  |
 | Classes: every class from RTTI, its bases and its vtables' slots | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Exceptions: try blocks, landing pads, and what each catch catches | ready | IDA exception handling |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
@@ -749,6 +751,12 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | A stripped library's typeinfo, vtables and virtual functions named from RTTI | ready | IDA ClassInformer |
 | Virtual functions found as functions, though nothing calls them | ready | IDA vtable analysis |
 | No classes made up where a file has no RTTI | ready |  |
+| Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64) | ready | IDA exception handling; Ghidra GCC exception analyzer |
+| Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets | ready | IDA exception handling |
+| Landing pads explored as part of their function, named for what they catch | ready |  |
+| Catch funclets found as functions and named for what they catch | ready |  |
+| Functions found from .eh_frame entries, with or without .eh_frame_hdr | ready |  |
+| No try blocks made up in C files | ready |  |
 | Rust v0 names demangled as LLVM does (646 of 646 real names) | ready | rustfilt |
 | Rust legacy names: escapes decoded, hash kept or dropped | ready | rustc-demangle |
 | Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | ready | IDA demangler; c++filt |
@@ -759,7 +767,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | A mangled name still finds its function | ready | IDA Jump to name |
 | Stack frame analysis | ready | IDA stack view |
 | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
-| C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |  |
+| Windows SEH scope tables (__try / __except) | phase 4 |  |
 | Go function names from pclntab | phase 4 | GoReSym |
 | Rust panic locations | phase 4 |  |
 | Swift demangling | phase 4 |  |
@@ -957,6 +965,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | JSON for every command | ready |  |
 | `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |
 | `repx classes`: classes from RTTI on the command line | ready |  |
+| `repx exceptions`: try blocks and catches on the command line | ready |  |
 | Call graphs as JSON, DOT and GraphML | ready |  |
 | File graphs exported well formed | ready |  |
 | Projects as folders | ready | Ghidra projects |

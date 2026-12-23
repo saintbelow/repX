@@ -95,4 +95,26 @@ mod tests {
         // Animal itself, and Bird and Dog, which derive from it.
         assert_eq!(r.get("rows").and_then(Json::as_array).unwrap().len(), 3);
     }
+
+    #[test]
+    fn exceptions_list_try_blocks_and_catches() {
+        let mut w = Workbench::open("libzoo_x86_64.so", LIB, None).unwrap();
+        let r = call(&mut w, r#"{"do":"exceptions"}"#);
+        assert_eq!(r.get("total").and_then(Json::as_u64), Some(2), "{r}");
+        let rows = r.get("rows").and_then(Json::as_array).unwrap();
+        assert_eq!(
+            rows[0].get("name").and_then(Json::as_str),
+            Some("zoo::safe_find")
+        );
+        let types: Vec<String> = rows[0]
+            .get("catches")
+            .and_then(Json::as_array)
+            .unwrap()
+            .iter()
+            .map(|c| c.get("type").unwrap().to_string())
+            .collect();
+        assert_eq!(types, ["\"zoo::NotFound\"", "\"zoo::Error\"", "null"]);
+        let r = call(&mut w, r#"{"do":"exceptions","filter":"notfound"}"#);
+        assert_eq!(r.get("rows").and_then(Json::as_array).unwrap().len(), 1);
+    }
 }

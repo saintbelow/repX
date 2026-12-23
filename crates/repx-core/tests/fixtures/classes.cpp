@@ -67,9 +67,11 @@ int find(int key) {
   if (key < 0) throw NotFound();
   return key * 2;
 }
-int safe_find(int key) {
+// Defined elsewhere, so it may throw anything: the handlers below stay.
+int lookup(int key);
+EXPORT int safe_find(int key) {
   try {
-    return find(key);
+    return lookup(key) + find(key);
   } catch (const NotFound& e) {
     return -1;
   } catch (const Error& e) {
@@ -86,6 +88,7 @@ int run() {
   try {
     c.add(&d);
     c.add(&k);
+    lookup(c.count);
   } catch (Error& e) {
     return e.code;
   }

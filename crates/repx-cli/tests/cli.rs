@@ -746,3 +746,16 @@ fn classes_lists_rtti_classes() {
     let o = repx(&["classes", &format!("{FIXTURES}/hello_x64.o")]);
     assert!(stdout(&o).contains("no C++ classes"));
 }
+
+#[test]
+fn exceptions_lists_try_blocks() {
+    let o = repx(&["exceptions", &format!("{FIXTURES}/zoo_x64.dll")]);
+    let t = stdout(&o);
+    assert!(t.contains("zoo::safe_find try 0x"), "{t}");
+    assert!(
+        t.contains("catch (zoo::NotFound) at 0x") && t.contains("catch (...) at 0x"),
+        "{t}"
+    );
+    let o = repx(&["exceptions", &format!("{FIXTURES}/hello_x64.o")]);
+    assert!(stdout(&o).contains("no C++ exception data"));
+}

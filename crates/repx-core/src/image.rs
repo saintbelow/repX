@@ -54,6 +54,9 @@ pub struct Image {
     /// `imports` show them demangled (see `demangle::show`).
     pub mangled: BTreeMap<u64, String>,
     pub mangled_imports: BTreeMap<u64, String>,
+    /// Each function's exception landing pads (C++ `catch` and cleanup
+    /// code), which only unwinding reaches: explored as part of it.
+    pub landing: BTreeMap<u64, Vec<u64>>,
 }
 
 /// Drop the C-symbol underscore Mach-O adds.
@@ -92,6 +95,7 @@ impl Image {
             seeds: Vec::new(),
             mangled: BTreeMap::new(),
             mangled_imports: BTreeMap::new(),
+            landing: BTreeMap::new(),
             program,
         };
         let end = im.program.endianness;
@@ -115,6 +119,12 @@ impl Image {
         im.regions.sort_by_key(|r| r.va);
         if im.program.format == Format::Elf && !object {
             im.apply_relative();
+        }
+        im.landing = crate::eh::landing_pads(&im);
+        // Unwind entries start functions, where .eh_frame_hdr didn't say.
+        if !object {
+            let starts = crate::eh::fde_starts(&im);
+            im.seeds.extend(starts);
         }
         im.arm_mode();
         im.seeds
@@ -314,6 +324,7 @@ impl Image {
             seeds: vec![base],
             mangled: BTreeMap::new(),
             mangled_imports: BTreeMap::new(),
+            landing: BTreeMap::new(),
             program,
         }
     }

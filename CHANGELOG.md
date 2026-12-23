@@ -18,6 +18,12 @@
     nothing calls them. `repx classes` and View ▸ Panels ▸ Classes.
   - ELF libraries and programs have their relative relocations (RELA, REL, RELR)
     applied, so pointers in data read as they will in memory.
+  - C++ exception data: try blocks from Itanium LSDAs and Microsoft x64 FuncInfo,
+    with the code each covers, its landing pad or catch funclets, and what each
+    catch catches, named from RTTI. Landing pads are explored as part of their
+    function and named for what they catch; catch funclets become functions.
+    `repx exceptions` and View ▸ Panels ▸ Exceptions.
+  - Functions are found from `.eh_frame` entries even without `.eh_frame_hdr`.
 
 - Settings, rebuilt: pages of cards under Look, Work and repX, a search that finds
   any setting on any page, settings saved to a file and read back, a reset that

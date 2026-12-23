@@ -826,7 +826,7 @@ const structure = new Structure((r, q) => ask(r, q));
 PANES.push(["structure", "File structure", "segments", () => structure.show($("pane-structure"))]);
 // Phase 4: what the analyzers found.
 const analyzers = new Analyzers({ ask: (r, q) => ask(r, q), pane: (n) => $("pane-" + n), jump: (a, t) => jump(a, t) });
-PANES.push(["classes", "Classes", "struct", () => analyzers.classes()]);
+PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -849,8 +849,8 @@ const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "det
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
-PANELS.push(["classes", "Classes", "struct", "pane-classes"]);
-HOMES.classes = "details";
+PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"]);
+HOMES.classes = HOMES.exceptions = "details";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
