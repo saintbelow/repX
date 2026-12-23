@@ -1,0 +1,40 @@
+boot magic: VNDRBOOT
+vendor boot image header version: 4
+page size: 0x00001000
+kernel load address: 0x10008000
+ramdisk load address: 0x11000000
+vendor ramdisk total size: 135
+vendor command line args: 
+kernel tags load address: 0x10000100
+product name: repx_vb4
+vendor boot image header size: 2128
+dtb size: 280
+dtb address: 0x0000000011f00000
+vendor ramdisk table size: 216
+vendor ramdisk table: [
+    vendor_ramdisk00: {
+        size: 122
+        offset: 0
+        type: 0x1
+        name: platform
+        board_id: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ]
+    }
+    vendor_ramdisk01: {
+        size: 13
+        offset: 122
+        type: 0x3
+        name: dlkm
+        board_id: [
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+            0x00000000, 0x00000000, 0x00000000, 0x00000000,
+        ]
+    }
+]
+vendor bootconfig size: 19

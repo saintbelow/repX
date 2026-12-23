@@ -13,6 +13,21 @@
     instruction's p-code as Ghidra translates it.
   - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
+  - File systems and images that Ghidra's FileFormats opens, for `repx
+    members`, `repx extract`, `outer!inner` paths and the File structure
+    panel: cpio in every form, ISO 9660 (Rock Ridge, Joliet, El Torito),
+    Android sparse, boot and vendor boot images, SquashFS with all six of
+    its compressors, ext2, ext3 and ext4, cramfs, LZ4 (frames and the legacy
+    format) and lzop, Apple's Image4 payloads, img3, 8900 (decrypted with
+    the 0x837 key), iBoot images (as PNG) and LZSS-packed kernelcaches,
+    xar archives, binary property lists, device tree blobs (shown as the
+    source dtc writes back), Android DTBO tables and CaRT files.
+    LZ4, LZO1X, LZSS and LZFSE (with LZVN) are new decompressors of
+    repX's own. Each is
+    checked against files made by the tools that make them
+    (`tools/make_fs_fixtures.sh`, `tools/make_apple_fixtures.py`); where
+    no Mac tool makes a format (cramfs, img3, 8900, iBootIm), a script
+    lays it out from its public description, checked by 7-Zip for cramfs.
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

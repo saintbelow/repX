@@ -5,7 +5,11 @@
 //! S-records, U-Boot images).
 
 pub mod bzip2;
+pub mod lz4;
+pub mod lzfse;
 pub mod lzma;
+pub mod lzo;
+pub mod lzss;
 pub mod sevenz;
 pub mod xz;
 pub mod zstd;
@@ -46,6 +50,16 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
         Some(Kind::Zstd)
     } else if is_lzma_alone(b) {
         Some(Kind::Lzma)
+    } else if lz4::is_frame(b) {
+        Some(Kind::Lz4)
+    } else if lz4::is_legacy(b) {
+        Some(Kind::Lz4Legacy)
+    } else if lzo::is_lzop(b) {
+        Some(Kind::Lzop)
+    } else if lzss::is_complzss(b) {
+        Some(Kind::CompLzss)
+    } else if lzfse::is_lzfse(b) {
+        Some(Kind::Lzfse)
     } else if firmware::is_ihex(b) {
         Some(Kind::IntelHex)
     } else if firmware::is_srec(b) {
@@ -63,6 +77,11 @@ fn stream(b: &[u8], k: Kind) -> Result<Vec<u8>, String> {
         Kind::Lzma => lzma::decompress_alone(b, MAX_OUTPUT),
         Kind::Bzip2 => bzip2::decompress(b, MAX_OUTPUT),
         Kind::Zstd => zstd::decompress(b, MAX_OUTPUT),
+        Kind::Lz4 => lz4::decompress_frames(b, MAX_OUTPUT).map(|f| f.0),
+        Kind::Lz4Legacy => lz4::decompress_legacy(b, MAX_OUTPUT),
+        Kind::Lzop => lzo::decompress_lzop(b, MAX_OUTPUT),
+        Kind::CompLzss => lzss::decompress_comp(b, MAX_OUTPUT),
+        Kind::Lzfse => lzfse::decompress(b, MAX_OUTPUT),
         _ => Err("not a compressed stream".into()),
     }
 }
@@ -113,6 +132,13 @@ fn stated_size(b: &[u8], k: Kind) -> u64 {
                 v
             }
         }
+        Kind::Lz4 => match b.get(4) {
+            Some(flg) if flg & 8 != 0 => b
+                .get(6..14)
+                .map_or(0, |s| u64::from_le_bytes(s.try_into().unwrap_or([0; 8]))),
+            _ => 0,
+        },
+        Kind::CompLzss => lzss::header(b).map_or(0, |h| u64::from(h.size)),
         Kind::Lzma => b
             .get(5..13)
             .map_or(0, |s| u64::from_le_bytes(s.try_into().unwrap_or([0; 8])))
@@ -142,9 +168,22 @@ pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
                 m
             })
             .collect()),
-        Kind::Xz | Kind::Lzma | Kind::Bzip2 | Kind::Zstd => {
-            // One stream, one member, its size as the stream states it.
-            let mut m = Member::plain("data".into(), 0, b.len());
+        Kind::Xz
+        | Kind::Lzma
+        | Kind::Bzip2
+        | Kind::Zstd
+        | Kind::Lz4
+        | Kind::Lz4Legacy
+        | Kind::Lzop
+        | Kind::CompLzss
+        | Kind::Lzfse => {
+            // One stream, one member, its size as the stream states it;
+            // lzop keeps the packed file's name.
+            let name = match lzo::header(b) {
+                Ok(h) if k == Kind::Lzop && !h.name.is_empty() => h.name,
+                _ => "data".into(),
+            };
+            let mut m = Member::plain(name, 0, b.len());
             m.size = stated_size(b, k);
             m.packing = Packing::Stream(k);
             Ok(vec![m])
@@ -227,6 +266,27 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
             format!("block size {}00 kB", b[3] as char),
         )),
         Kind::Zstd => Some(Node::field("Zstandard", "frames")),
+        Kind::Lz4 => Some(lz4_structure(b)),
+        Kind::Lz4Legacy => Some(Node::field("LZ4", "legacy format, blocks of up to 8 MiB")),
+        Kind::Lzop => Some(lzop_structure(b)),
+        Kind::Lzfse => Some(Node::field(
+            "LZFSE",
+            match b.get(..4) {
+                Some(b"bvx2") => "LZFSE blocks",
+                Some(b"bvxn") => "LZVN blocks",
+                _ => "stored blocks",
+            },
+        )),
+        Kind::CompLzss => Some(match lzss::header(b) {
+            Ok(h) => {
+                let mut n = Node::field("LZSS", "Apple's complzss header").at(0, lzss::HEADER);
+                n.add_at("Adler-32", format!("0x{:08x}", h.checksum), 8, 4);
+                n.add_at("Unpacked size", h.size.to_string(), 12, 4);
+                n.add_at("Packed size", h.packed.to_string(), 16, 4);
+                n
+            }
+            Err(e) => Node::problem("LZSS", e),
+        }),
         Kind::Lzma => Some(Node::field(
             "LZMA",
             format!(
@@ -235,5 +295,70 @@ pub fn header_structure(b: &[u8]) -> Option<Node> {
             ),
         )),
         _ => None,
+    }
+}
+
+fn lz4_structure(b: &[u8]) -> Node {
+    match lz4::decompress_frames(b, 1 << 26) {
+        Ok((out, frames)) => {
+            let mut n = Node::field(
+                "LZ4",
+                format!("{} frames, {} bytes unpacked", frames.len(), out.len()),
+            );
+            for (i, f) in frames.iter().enumerate().take(crate::structure::MAX_ITEMS) {
+                let mut x = Node::field(
+                    format!("Frame {}", i + 1),
+                    format!("{} blocks of up to {} KiB", f.blocks, f.block_max >> 10),
+                );
+                x.add(
+                    "Blocks",
+                    if f.independent {
+                        "independent"
+                    } else {
+                        "linked"
+                    },
+                );
+                x.add(
+                    "Checksums",
+                    match (f.block_checksums, f.content_checksum) {
+                        (true, true) => "blocks and content",
+                        (true, false) => "blocks",
+                        (false, true) => "content",
+                        (false, false) => "none",
+                    },
+                );
+                if let Some(s) = f.content_size {
+                    x.add("Content size", s.to_string());
+                }
+                n.push(x);
+            }
+            n
+        }
+        Err(e) => Node::problem("LZ4", e),
+    }
+}
+
+fn lzop_structure(b: &[u8]) -> Node {
+    match lzo::header(b) {
+        Ok(h) => {
+            let mut n = Node::field("lzop", h.name.clone()).at(0, h.data);
+            n.add("Version", format!("0x{:x}", h.version));
+            n.add(
+                "Method",
+                match h.method {
+                    1 => "LZO1X-1",
+                    2 => "LZO1X-1(15)",
+                    _ => "LZO1X-999",
+                },
+            );
+            if h.level != 0 {
+                n.add("Level", h.level.to_string());
+            }
+            n.add("Mode", crate::fs::mode_text(h.mode));
+            n.add("Modified", crate::structure::date(h.mtime));
+            n.add("Flags", format!("0x{:x}", h.flags));
+            n
+        }
+        Err(e) => Node::problem("lzop", e),
     }
 }

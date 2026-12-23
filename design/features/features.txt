@@ -696,3 +696,52 @@ analysis | Names taken from a compared build: a stripped file gets its symbols b
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.
+
+# Phase 6: file formats and file systems from Ghidra's FileFormats
+formats | cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved | test:cpio_new_portable_and_binary_forms | Ghidra CpioFileSystem; cpio -it
+formats | cpio checksums (070702) checked | test:cpio_checksums_are_checked | GNU cpio
+formats | ISO 9660 images with Rock Ridge, Joliet or plain names | test:iso9660_rock_ridge_joliet_and_plain_names | Ghidra ISO9660FileSystem; 7-Zip
+formats | ISO 9660 El Torito boot catalog and boot images | test:iso9660_el_torito_boot_entries | 7-Zip [BOOT]
+formats | Android sparse images expanded | test:android_sparse_image_expands_as_simg2img_does | Ghidra SparseImageFileSystem; simg2img
+formats | Android boot and vendor boot images: their parts as members | test:android_boot_and_vendor_boot_parts | Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg
+formats | cpio, ISO 9660, sparse and boot images: hostile input read safely | test:cpio_iso_sparse_and_boot_hostile_input_never_panics |
+formats | SquashFS 4 images with gzip, LZMA, LZO, xz (with branch filters), LZ4 or Zstandard | test:squashfs_with_every_compressor | Ghidra SquashFileSystem; unsquashfs
+formats | SquashFS stored blocks, fragments, sparse blocks and hard links | test:squashfs_stored_blocks_fragments_sparse_files_and_hard_links | unsquashfs
+formats | LZ4 decompression: frames, linked blocks, block and content checksums, legacy format | test:lz4_frames_linked_blocks_checksums_and_legacy | Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d
+formats | LZO1X decompression, and lzop files with their checksums | test:lzop_files_lzo1x_999_and_1_15 | lzop -d
+formats | SquashFS, LZ4 and lzop: hostile input read safely | test:squashfs_lz4_and_lzop_hostile_input_never_panics |
+formats | ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit | test:ext2_ext3_and_ext4_images | Ghidra Ext4FileSystem; debugfs
+formats | ext4 inline data | test:ext4_inline_data | debugfs
+formats | ext2/3/4: hostile input read safely | test:ext_hostile_input_never_panics |
+formats | Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn | test:image4_payloads_plain_and_lzss | Ghidra Img4FileSystem; pyimg4
+formats | LZSS decompression, and Apple's complzss kernelcache header with its Adler-32 | test:complzss_kernelcache_lzss | Ghidra CompLzssFileSystem, LzssCodec; pylzss
+formats | img3 files: tags, and the DATA tag as a member | test:img3_tags_and_data | Ghidra Img3FileSystem
+formats | Apple 8900 files, decrypted with the 0x837 key | test:apple_8900_plain_and_decrypted | Ghidra Apple8900FileSystem
+formats | iBoot images (iBootIm) shown and extracted as PNG | test:iboot_image_becomes_a_png | Ghidra iBootImFileSystem
+formats | Apple firmware containers: hostile input read safely | test:apple_firmware_hostile_input_never_panics |
+formats | xar archives (.pkg, .xip): zlib, bzip2 or stored files, hard links, TOC and file checksums checked | test:xar_archives_gzip_bzip2_and_stored | 7-Zip, as Ghidra opens xar; xar -t
+formats | Binary property lists decoded: every object type, as a tree and as text | test:binary_property_lists_read_as_plutil_wrote_them | Ghidra BinaryPropertyListAnalyzer; plutil
+formats | Device tree blobs shown as the source dtc writes back | test:device_trees_read_back_as_dtc_writes_them | Ghidra DtbAnalyzer; dtc -I dtb
+formats | Android DT and DTBO table images: their device trees as members | test:android_dtbo_tables_list_their_blobs | Ghidra DtTableHeader; mkdtboimg dump
+formats | xar, property lists and device trees: hostile input read safely | test:xar_plist_and_device_tree_hostile_input_never_panics |
+formats | CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | test:cart_files_unpack_with_their_hashes_checked | Ghidra CartFileSystem; cart
+commands | `repx members`, `extract` and every command open files inside file systems, through several layers | test:file_systems_list_extract_and_open_programs_inside |
+formats | LZFSE and LZVN decompression, as compression_tool writes them | test:lzfse_and_lzvn_as_compression_tool_writes_them | Ghidra LzfseFileSystem; compression_tool -decode
+formats | cramfs images, little- and big-endian, CRC checked | test:cramfs_little_and_big_endian | Ghidra CramFsFileSystem; 7-Zip
+formats | YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem
+formats | Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem
+formats | Android VDEX files: the DEX files inside | phase 6 | Ghidra VdexFileSystem
+formats | Android ODEX files | phase 6 | Ghidra OdexFileSystem
+formats | Android ART images: headers and sections | phase 6 | Ghidra ArtAnalyzer
+formats | Android bootloader images (BOOTLDR!, FBPK) | phase 6 | Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem
+formats | Android compressed kernels and profiles | phase 6 | Ghidra KernelFileSystem, ProfileFileSystem
+formats | Apple disk images (DMG/UDIF): partitions as members | phase 6 | Ghidra DmgClientFileSystem
+formats | HFS+ volumes | phase 6 | Ghidra HFSPlusFileSystem
+formats | Mach-O file sets (kernel collections): each kext a member | phase 6 | Ghidra MachoFileSetFileSystem
+formats | Prelinked kernelcaches: each kext a member | phase 6 | Ghidra MachoPrelinkFileSystem
+formats | img2 files | phase 6 | Ghidra Img2FileSystem
+formats | Crushed PNG (CgBI) to PNG | phase 6 | Ghidra CrushedPNGFileSystem
+formats | OMF and OMF-51 libraries: each module a member | phase 6 | Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem
+formats | ext images with meta_bg | phase 6 | Ghidra Ext4FileSystem
+formats | Encrypted Image4 payloads and img3 data, with a key given | phase 6 | Ghidra iOS_AesCrypto, CryptoKeyFactory
+formats | CaRT files with a private key given | phase 6 | Ghidra CartFileSystem

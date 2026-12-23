@@ -7319,6 +7319,288 @@ export const FEATURES = [
 "m": "BinDiff Import symbols; Ghidra Version Tracking"
 },
 {
+"area": "formats",
+"name": "cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved",
+"test": "cpio_new_portable_and_binary_forms",
+"m": "Ghidra CpioFileSystem; cpio -it"
+},
+{
+"area": "formats",
+"name": "cpio checksums (070702) checked",
+"test": "cpio_checksums_are_checked",
+"m": "GNU cpio"
+},
+{
+"area": "formats",
+"name": "ISO 9660 images with Rock Ridge, Joliet or plain names",
+"test": "iso9660_rock_ridge_joliet_and_plain_names",
+"m": "Ghidra ISO9660FileSystem; 7-Zip"
+},
+{
+"area": "formats",
+"name": "ISO 9660 El Torito boot catalog and boot images",
+"test": "iso9660_el_torito_boot_entries",
+"m": "7-Zip [BOOT]"
+},
+{
+"area": "formats",
+"name": "Android sparse images expanded",
+"test": "android_sparse_image_expands_as_simg2img_does",
+"m": "Ghidra SparseImageFileSystem; simg2img"
+},
+{
+"area": "formats",
+"name": "Android boot and vendor boot images: their parts as members",
+"test": "android_boot_and_vendor_boot_parts",
+"m": "Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg"
+},
+{
+"area": "formats",
+"name": "cpio, ISO 9660, sparse and boot images: hostile input read safely",
+"test": "cpio_iso_sparse_and_boot_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "SquashFS 4 images with gzip, LZMA, LZO, xz (with branch filters), LZ4 or Zstandard",
+"test": "squashfs_with_every_compressor",
+"m": "Ghidra SquashFileSystem; unsquashfs"
+},
+{
+"area": "formats",
+"name": "SquashFS stored blocks, fragments, sparse blocks and hard links",
+"test": "squashfs_stored_blocks_fragments_sparse_files_and_hard_links",
+"m": "unsquashfs"
+},
+{
+"area": "formats",
+"name": "LZ4 decompression: frames, linked blocks, block and content checksums, legacy format",
+"test": "lz4_frames_linked_blocks_checksums_and_legacy",
+"m": "Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d"
+},
+{
+"area": "formats",
+"name": "LZO1X decompression, and lzop files with their checksums",
+"test": "lzop_files_lzo1x_999_and_1_15",
+"m": "lzop -d"
+},
+{
+"area": "formats",
+"name": "SquashFS, LZ4 and lzop: hostile input read safely",
+"test": "squashfs_lz4_and_lzop_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit",
+"test": "ext2_ext3_and_ext4_images",
+"m": "Ghidra Ext4FileSystem; debugfs"
+},
+{
+"area": "formats",
+"name": "ext4 inline data",
+"test": "ext4_inline_data",
+"m": "debugfs"
+},
+{
+"area": "formats",
+"name": "ext2/3/4: hostile input read safely",
+"test": "ext_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn",
+"test": "image4_payloads_plain_and_lzss",
+"m": "Ghidra Img4FileSystem; pyimg4"
+},
+{
+"area": "formats",
+"name": "LZSS decompression, and Apple's complzss kernelcache header with its Adler-32",
+"test": "complzss_kernelcache_lzss",
+"m": "Ghidra CompLzssFileSystem, LzssCodec; pylzss"
+},
+{
+"area": "formats",
+"name": "img3 files: tags, and the DATA tag as a member",
+"test": "img3_tags_and_data",
+"m": "Ghidra Img3FileSystem"
+},
+{
+"area": "formats",
+"name": "Apple 8900 files, decrypted with the 0x837 key",
+"test": "apple_8900_plain_and_decrypted",
+"m": "Ghidra Apple8900FileSystem"
+},
+{
+"area": "formats",
+"name": "iBoot images (iBootIm) shown and extracted as PNG",
+"test": "iboot_image_becomes_a_png",
+"m": "Ghidra iBootImFileSystem"
+},
+{
+"area": "formats",
+"name": "Apple firmware containers: hostile input read safely",
+"test": "apple_firmware_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "xar archives (.pkg, .xip): zlib, bzip2 or stored files, hard links, TOC and file checksums checked",
+"test": "xar_archives_gzip_bzip2_and_stored",
+"m": "7-Zip, as Ghidra opens xar; xar -t"
+},
+{
+"area": "formats",
+"name": "Binary property lists decoded: every object type, as a tree and as text",
+"test": "binary_property_lists_read_as_plutil_wrote_them",
+"m": "Ghidra BinaryPropertyListAnalyzer; plutil"
+},
+{
+"area": "formats",
+"name": "Device tree blobs shown as the source dtc writes back",
+"test": "device_trees_read_back_as_dtc_writes_them",
+"m": "Ghidra DtbAnalyzer; dtc -I dtb"
+},
+{
+"area": "formats",
+"name": "Android DT and DTBO table images: their device trees as members",
+"test": "android_dtbo_tables_list_their_blobs",
+"m": "Ghidra DtTableHeader; mkdtboimg dump"
+},
+{
+"area": "formats",
+"name": "xar, property lists and device trees: hostile input read safely",
+"test": "xar_plist_and_device_tree_hostile_input_never_panics",
+"m": ""
+},
+{
+"area": "formats",
+"name": "CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted",
+"test": "cart_files_unpack_with_their_hashes_checked",
+"m": "Ghidra CartFileSystem; cart"
+},
+{
+"area": "commands",
+"name": "`repx members`, `extract` and every command open files inside file systems, through several layers",
+"test": "file_systems_list_extract_and_open_programs_inside",
+"m": ""
+},
+{
+"area": "formats",
+"name": "LZFSE and LZVN decompression, as compression_tool writes them",
+"test": "lzfse_and_lzvn_as_compression_tool_writes_them",
+"m": "Ghidra LzfseFileSystem; compression_tool -decode"
+},
+{
+"area": "formats",
+"name": "cramfs images, little- and big-endian, CRC checked",
+"test": "cramfs_little_and_big_endian",
+"m": "Ghidra CramFsFileSystem; 7-Zip"
+},
+{
+"area": "formats",
+"name": "YAFFS2 flash images",
+"phase": 6,
+"m": "Ghidra YAFFS2FileSystem"
+},
+{
+"area": "formats",
+"name": "Android OAT files: the DEX files inside",
+"phase": 6,
+"m": "Ghidra OatFileSystem"
+},
+{
+"area": "formats",
+"name": "Android VDEX files: the DEX files inside",
+"phase": 6,
+"m": "Ghidra VdexFileSystem"
+},
+{
+"area": "formats",
+"name": "Android ODEX files",
+"phase": 6,
+"m": "Ghidra OdexFileSystem"
+},
+{
+"area": "formats",
+"name": "Android ART images: headers and sections",
+"phase": 6,
+"m": "Ghidra ArtAnalyzer"
+},
+{
+"area": "formats",
+"name": "Android bootloader images (BOOTLDR!, FBPK)",
+"phase": 6,
+"m": "Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem"
+},
+{
+"area": "formats",
+"name": "Android compressed kernels and profiles",
+"phase": 6,
+"m": "Ghidra KernelFileSystem, ProfileFileSystem"
+},
+{
+"area": "formats",
+"name": "Apple disk images (DMG/UDIF): partitions as members",
+"phase": 6,
+"m": "Ghidra DmgClientFileSystem"
+},
+{
+"area": "formats",
+"name": "HFS+ volumes",
+"phase": 6,
+"m": "Ghidra HFSPlusFileSystem"
+},
+{
+"area": "formats",
+"name": "Mach-O file sets (kernel collections): each kext a member",
+"phase": 6,
+"m": "Ghidra MachoFileSetFileSystem"
+},
+{
+"area": "formats",
+"name": "Prelinked kernelcaches: each kext a member",
+"phase": 6,
+"m": "Ghidra MachoPrelinkFileSystem"
+},
+{
+"area": "formats",
+"name": "img2 files",
+"phase": 6,
+"m": "Ghidra Img2FileSystem"
+},
+{
+"area": "formats",
+"name": "Crushed PNG (CgBI) to PNG",
+"phase": 6,
+"m": "Ghidra CrushedPNGFileSystem"
+},
+{
+"area": "formats",
+"name": "OMF and OMF-51 libraries: each module a member",
+"phase": 6,
+"m": "Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem"
+},
+{
+"area": "formats",
+"name": "ext images with meta_bg",
+"phase": 6,
+"m": "Ghidra Ext4FileSystem"
+},
+{
+"area": "formats",
+"name": "Encrypted Image4 payloads and img3 data, with a key given",
+"phase": 6,
+"m": "Ghidra iOS_AesCrypto, CryptoKeyFactory"
+},
+{
+"area": "formats",
+"name": "CaRT files with a private key given",
+"phase": 6,
+"m": "Ghidra CartFileSystem"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,001 ready, 55 planned so far, toward 10,000.**
+**1,031 ready, 72 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 389 | 23 | 1800 |
+| Commands and actions | 390 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 145 | 1 | 1200 |
+| Formats and structures | 174 | 18 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
@@ -29,12 +29,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,001** | **55** | **10,000** |
+| **All** | **1,031** | **72** | **10,000** |
 
 ## Commands and actions
 
 | Feature | Status | Like |
 |---|---|---|
+| `repx members`, `extract` and every command open files inside file systems, through several layers | ready |  |
 | repX ▸ About repX | ready |  |
 | repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
@@ -663,7 +664,53 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decompressors hostile input read safely | ready |  |
 | Zstandard and 7z hostile input read safely | ready |  |
 | Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | ready | IDA ELF loader |
+| cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved | ready | Ghidra CpioFileSystem; cpio -it |
+| cpio checksums (070702) checked | ready | GNU cpio |
+| ISO 9660 images with Rock Ridge, Joliet or plain names | ready | Ghidra ISO9660FileSystem; 7-Zip |
+| ISO 9660 El Torito boot catalog and boot images | ready | 7-Zip [BOOT] |
+| Android sparse images expanded | ready | Ghidra SparseImageFileSystem; simg2img |
+| Android boot and vendor boot images: their parts as members | ready | Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg |
+| cpio, ISO 9660, sparse and boot images: hostile input read safely | ready |  |
+| SquashFS 4 images with gzip, LZMA, LZO, xz (with branch filters), LZ4 or Zstandard | ready | Ghidra SquashFileSystem; unsquashfs |
+| SquashFS stored blocks, fragments, sparse blocks and hard links | ready | unsquashfs |
+| LZ4 decompression: frames, linked blocks, block and content checksums, legacy format | ready | Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d |
+| LZO1X decompression, and lzop files with their checksums | ready | lzop -d |
+| SquashFS, LZ4 and lzop: hostile input read safely | ready |  |
+| ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit | ready | Ghidra Ext4FileSystem; debugfs |
+| ext4 inline data | ready | debugfs |
+| ext2/3/4: hostile input read safely | ready |  |
+| Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn | ready | Ghidra Img4FileSystem; pyimg4 |
+| LZSS decompression, and Apple's complzss kernelcache header with its Adler-32 | ready | Ghidra CompLzssFileSystem, LzssCodec; pylzss |
+| img3 files: tags, and the DATA tag as a member | ready | Ghidra Img3FileSystem |
+| Apple 8900 files, decrypted with the 0x837 key | ready | Ghidra Apple8900FileSystem |
+| iBoot images (iBootIm) shown and extracted as PNG | ready | Ghidra iBootImFileSystem |
+| Apple firmware containers: hostile input read safely | ready |  |
+| xar archives (.pkg, .xip): zlib, bzip2 or stored files, hard links, TOC and file checksums checked | ready | 7-Zip, as Ghidra opens xar; xar -t |
+| Binary property lists decoded: every object type, as a tree and as text | ready | Ghidra BinaryPropertyListAnalyzer; plutil |
+| Device tree blobs shown as the source dtc writes back | ready | Ghidra DtbAnalyzer; dtc -I dtb |
+| Android DT and DTBO table images: their device trees as members | ready | Ghidra DtTableHeader; mkdtboimg dump |
+| xar, property lists and device trees: hostile input read safely | ready |  |
+| CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | ready | Ghidra CartFileSystem; cart |
+| LZFSE and LZVN decompression, as compression_tool writes them | ready | Ghidra LzfseFileSystem; compression_tool -decode |
+| cramfs images, little- and big-endian, CRC checked | ready | Ghidra CramFsFileSystem; 7-Zip |
 | Raw firmware with a chosen base | phase 2 |  |
+| YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem |
+| Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem |
+| Android VDEX files: the DEX files inside | phase 6 | Ghidra VdexFileSystem |
+| Android ODEX files | phase 6 | Ghidra OdexFileSystem |
+| Android ART images: headers and sections | phase 6 | Ghidra ArtAnalyzer |
+| Android bootloader images (BOOTLDR!, FBPK) | phase 6 | Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem |
+| Android compressed kernels and profiles | phase 6 | Ghidra KernelFileSystem, ProfileFileSystem |
+| Apple disk images (DMG/UDIF): partitions as members | phase 6 | Ghidra DmgClientFileSystem |
+| HFS+ volumes | phase 6 | Ghidra HFSPlusFileSystem |
+| Mach-O file sets (kernel collections): each kext a member | phase 6 | Ghidra MachoFileSetFileSystem |
+| Prelinked kernelcaches: each kext a member | phase 6 | Ghidra MachoPrelinkFileSystem |
+| img2 files | phase 6 | Ghidra Img2FileSystem |
+| Crushed PNG (CgBI) to PNG | phase 6 | Ghidra CrushedPNGFileSystem |
+| OMF and OMF-51 libraries: each module a member | phase 6 | Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem |
+| ext images with meta_bg | phase 6 | Ghidra Ext4FileSystem |
+| Encrypted Image4 payloads and img3 data, with a key given | phase 6 | Ghidra iOS_AesCrypto, CryptoKeyFactory |
+| CaRT files with a private key given | phase 6 | Ghidra CartFileSystem |
 
 ## CPUs and instruction sets
 

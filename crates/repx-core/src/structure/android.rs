@@ -42,10 +42,8 @@ pub fn structure(b: &[u8]) -> Node {
     let mut root =
         Node::field("Android boot image", format!("header version {version}")).at(0, b.len());
     let mut h = Node::new("Header");
-    let align = |x: usize, p: usize| if p == 0 { x } else { x.div_ceil(p) * p };
     if version >= 3 {
         let (ks, rs, osv, hsize) = (g(8) as usize, g(12) as usize, g(16), g(20) as usize);
-        let page = 4096usize;
         h = h.at(0, hsize);
         h.add_at("Kernel size", ks.to_string(), 8, 4);
         h.add_at("Ramdisk size", rs.to_string(), 12, 4);
@@ -57,17 +55,8 @@ pub fn structure(b: &[u8]) -> Node {
             h.add_at("Signature size", g(1580).to_string(), 1580, 4);
         }
         root.push(h);
-        let k = align(hsize, page);
-        root.push(part(b, "Kernel", k, ks));
-        let r = align(k + ks, page);
-        root.push(part(b, "Ramdisk", r, rs));
-        if version >= 4 && g(1580) > 0 {
-            root.push(part(
-                b,
-                "Boot signature",
-                align(r + rs, page),
-                g(1580) as usize,
-            ));
+        for (name, off, size) in parts(b) {
+            root.push(part(b, name, off, size));
         }
         return root;
     }
@@ -131,21 +120,50 @@ pub fn structure(b: &[u8]) -> Node {
         root.warn("Page size", format!("{page} isn't one a bootloader reads"));
         return root;
     }
-    let k = page;
-    root.push(part(b, "Kernel", k, ks));
-    let r = align(k + ks, page);
-    root.push(part(b, "Ramdisk", r, rs));
-    let s = align(r + rs, page);
-    if ss > 0 {
-        root.push(part(b, "Second stage", s, ss));
-    }
-    let mut next = align(s + ss, page);
-    if version >= 1 && g(1632) > 0 {
-        root.push(part(b, "Recovery DTBO", next, g(1632) as usize));
-        next = align(next + g(1632) as usize, page);
-    }
-    if version >= 2 && g(1648) > 0 {
-        root.push(part(b, "DTB", next, g(1648) as usize));
+    for (name, off, size) in parts(b) {
+        root.push(part(b, name, off, size));
     }
     root
+}
+
+/// Where each part is: its name, offset and size. Kernel and ramdisk are
+/// always listed; the others when they are present. Empty for a page size
+/// no bootloader reads.
+pub fn parts(b: &[u8]) -> Vec<(&'static str, usize, usize)> {
+    let g = |o: usize| le32(b, o).unwrap_or(0) as usize;
+    let align = |x: usize, p: usize| x.saturating_add(p - 1) / p * p;
+    let version = g(40);
+    let mut out = Vec::new();
+    if version >= 3 {
+        let (ks, rs, page) = (g(8), g(12), 4096);
+        let k = align(g(20), page);
+        out.push(("Kernel", k, ks));
+        let r = align(k.saturating_add(ks), page);
+        out.push(("Ramdisk", r, rs));
+        if version >= 4 && g(1580) > 0 {
+            out.push(("Boot signature", align(r.saturating_add(rs), page), g(1580)));
+        }
+        return out;
+    }
+    let page = g(36);
+    if page == 0 || page > 1 << 20 || !page.is_power_of_two() {
+        return out;
+    }
+    let (ks, rs, ss) = (g(8), g(16), g(24));
+    out.push(("Kernel", page, ks));
+    let r = align(page.saturating_add(ks), page);
+    out.push(("Ramdisk", r, rs));
+    let s = align(r.saturating_add(rs), page);
+    if ss > 0 {
+        out.push(("Second stage", s, ss));
+    }
+    let mut next = align(s.saturating_add(ss), page);
+    if version >= 1 && g(1632) > 0 {
+        out.push(("Recovery DTBO", next, g(1632)));
+        next = align(next.saturating_add(g(1632)), page);
+    }
+    if version >= 2 && g(1648) > 0 {
+        out.push(("DTB", next, g(1648)));
+    }
+    out
 }

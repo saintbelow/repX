@@ -438,6 +438,7 @@ match, a table that runs past the end of the file.
 | Firmware | Intel HEX and S-records (checksums, regions, start address), U-Boot images (CRCs, parts), UEFI firmware volumes (FFS files and sections, nested volumes, LZMA sections unpacked), TE images. |
 | Windows minidumps | System, threads with registers, modules with versions and PDB records, memory ranges, the exception. |
 | Archives | xz streams with their blocks and checks, 7z folders and methods, and every member. |
+| File systems | cpio headers (mode, owner, time, checksums checked), ISO 9660 volume descriptors and the El Torito boot catalog, Android sparse chunks, vendor boot headers, the SquashFS superblock and each file's inode, blocks and fragment, the ext superblock with its features and each file's inode and extents, LZ4 frames and lzop headers, Image4 payloads, img3 tags, 8900 headers, iBoot images as pictures, xar tables of contents with their checksums, binary property lists, device trees as source, DTBO tables. |
 
 ## Types
 
@@ -488,6 +489,25 @@ bzip2 and Zstandard, a dyld shared cache's images, the memory regions of an
 Intel HEX or S-record file, and the parts of a U-Boot image. The decompressors
 are repX's own: xz's checks, 7z's and bzip2's CRCs and zstd's checksum are
 verified. Encrypted 7z archives, 7z's BCJ2 and zstd dictionaries aren't read.
+
+They also open the file systems and images Ghidra's FileFormats reads:
+
+- cpio (new, checksummed, portable and old binary forms), and ISO 9660 images
+  by their Rock Ridge, Joliet or plain names, El Torito boot images as
+  `[BOOT]/…`.
+- SquashFS (gzip, LZMA, LZO, xz, LZ4 or Zstandard), ext2, ext3 and ext4
+  (extents, hashed directories, inline data; not yet meta_bg), and cramfs.
+- Android sparse images (expanded to `image.raw`), the parts of boot and
+  vendor boot images, and DT/DTBO tables (`dt0.dtb`, …).
+- LZ4 frames and legacy streams, lzop files and LZFSE streams (`bvx2`, LZVN).
+- Apple firmware: Image4 payloads (`im4p_data`), LZSS kernelcaches
+  (`complzss`), img3 DATA tags, 8900 files (decrypted with the 0x837 key) and
+  iBoot images (as a PNG); and xar archives (`.pkg`, `.xip`).
+- CaRT files packed with the default key, their hashes checked.
+
+`repx structure` decodes binary property lists and shows a device tree blob as
+its source. `repx extract system.simg.gz!data!image.raw` follows each layer in
+turn.
 
 ## Where things are kept
 
