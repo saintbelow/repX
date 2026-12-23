@@ -275,6 +275,7 @@ impl Compiler {
         // `checkUniqueAllocation`
         if self.unique_mask != 0 {
             self.unique_mask = 0xff;
+            self.unique_base = (self.unique_base + (1 << 8)) << 8;
             for c in self.ctors.iter_mut() {
                 for tpl in c.tpl.iter_mut().chain(c.named.iter_mut().map(|n| &mut n.1)) {
                     shift_construct(tpl);

@@ -10,11 +10,15 @@
 //! doesn't match, or runs past the end, is `None`, never a panic.
 
 pub mod codec;
+mod context;
 mod decode;
 mod lz;
 pub mod model;
+mod pcode;
 
+pub use context::ContextDb;
 pub use decode::{Commit, Ctx};
+pub use pcode::Failure;
 
 use crate::disasm::Insn;
 use std::sync::OnceLock;
@@ -33,6 +37,9 @@ pub struct LangDef {
     pub big: bool,
     /// Initial context, from the `.pspec`.
     pub context: [u8; 32],
+    /// The `.pspec`'s context settings as ranges of byte addresses:
+    /// (first, last, bit start, bit end, value).
+    pub context_sets: &'static [(u64, u64, u16, u16, u64)],
 }
 
 mod generated {
@@ -176,5 +183,105 @@ impl Language {
     /// Instruction alignment, in bytes.
     pub fn alignment(&self) -> u64 {
         (self.l.sla.alignment as u64).max(1)
+    }
+
+    /// The address spaces, numbered as Ghidra numbers them: `const`,
+    /// `OTHER`, `unique`, then the specification's own in order.
+    pub fn spaces(&self) -> crate::pcode::Spaces {
+        let sla = &self.l.sla;
+        crate::pcode::Spaces(
+            sla.spaces
+                .iter()
+                .map(|s| crate::pcode::Space {
+                    name: s.name.clone(),
+                    kind: match s.kind {
+                        model::SpaceKind::Const => crate::pcode::SpaceKind::Constant,
+                        model::SpaceKind::Ram | model::SpaceKind::Register => {
+                            crate::pcode::SpaceKind::Processor
+                        }
+                        model::SpaceKind::Unique => crate::pcode::SpaceKind::Unique,
+                        model::SpaceKind::Other => crate::pcode::SpaceKind::Internal,
+                    },
+                    addr_size: s.size,
+                    word_size: s.wordsize.max(1),
+                    big_endian: sla.big_endian,
+                })
+                .collect(),
+        )
+    }
+
+    /// The name of the register at exactly this place, or failing that
+    /// the smallest one holding it.
+    pub fn register_name(&self, space: u16, offset: u64, size: u32) -> Option<&'static str> {
+        let vars = &self.l.sla.vars;
+        if let Some(v) = vars
+            .iter()
+            .find(|v| v.space == space && v.offset == offset && v.size == size)
+        {
+            return Some(&v.name);
+        }
+        vars.iter()
+            .filter(|v| {
+                v.space == space
+                    && v.offset <= offset
+                    && offset.saturating_add(size as u64) <= v.offset + v.size as u64
+            })
+            .min_by_key(|v| (v.size, v.offset))
+            .map(|v| v.name.as_str())
+    }
+
+    /// A context database holding the language's defaults.
+    pub fn context_db(&self) -> ContextDb {
+        ContextDb::new(self.def.context_sets)
+    }
+
+    /// One instruction's p-code, decoded in `ctx`; a delay slot is read
+    /// from the following bytes in the same context.
+    pub fn pcode(&self, bytes: &[u8], addr: u64, ctx: Ctx) -> Result<crate::pcode::Insn, Failure> {
+        pcode::translate(
+            &self.l.sla,
+            &self.l.trees,
+            bytes,
+            addr,
+            &mut |_| ctx,
+            &mut |_| {},
+            None,
+        )
+    }
+}
+
+/// Translates a run of instructions as Ghidra does, context flowing from
+/// one to the next through a [`ContextDb`]: each instruction is decoded in
+/// the context in force at its address, and its `globalset`s (an ARM `blx`
+/// switching to Thumb) take effect for the code they name.
+pub struct Translator {
+    pub lang: Language,
+    pub db: ContextDb,
+    cache: pcode::Cache,
+}
+
+impl Translator {
+    pub fn new(lang: Language) -> Translator {
+        Translator {
+            db: lang.context_db(),
+            cache: pcode::Cache::new(&lang.l.sla),
+            lang,
+        }
+    }
+
+    /// The instruction at byte address `addr`; `bytes` start there and
+    /// should hold any delay slot too.
+    pub fn translate(&mut self, bytes: &[u8], addr: u64) -> Result<crate::pcode::Insn, Failure> {
+        let word = self.lang.word();
+        let db = std::cell::RefCell::new(&mut self.db);
+        pcode::translate(
+            &self.lang.l.sla,
+            &self.lang.l.trees,
+            bytes,
+            addr,
+            &mut |a| db.borrow().get(a),
+            &mut |c| db.borrow_mut().commit(c, word),
+            Some(&mut self.cache),
+        )
     }
 }

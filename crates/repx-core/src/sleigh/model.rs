@@ -41,6 +41,9 @@ pub struct Sla {
     pub unique_mask: u32,
     /// The most bytes any `delayslot` takes.
     pub max_delay: u32,
+    /// Ghidra's unique base after compiling: temporaries made at run time
+    /// (an effective address, `RUNTIME_BITRANGE_EA`) go above it.
+    pub unique_base: u64,
     /// Source files, for diagnostics.
     pub files: Vec<String>,
 }

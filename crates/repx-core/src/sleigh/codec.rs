@@ -301,6 +301,7 @@ record!(Sla {
     root,
     unique_mask,
     max_delay,
+    unique_base,
     files
 });
 record!(Space {

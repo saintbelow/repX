@@ -153,27 +153,36 @@ fn read_ldefs(root: &Path) -> Vec<LangSpec> {
     out
 }
 
-/// `<context_set>` defaults from a `.pspec`.
-fn pspec_context(path: &Path) -> Vec<(String, u64)> {
+/// `<context_set>` defaults from a `.pspec`: each variable's value and the
+/// address range it is set over (`None`: the whole space).
+/// A `.pspec` context setting: variable, value, and address range.
+type CtxSet = (String, u64, Option<(u64, u64)>);
+
+fn pspec_context(path: &Path) -> Vec<CtxSet> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let mut out = Vec::new();
     let mut rest = text.as_str();
+    let num = |v: &str| match v.strip_prefix("0x").or_else(|| v.strip_prefix("0X")) {
+        Some(h) => u64::from_str_radix(h, 16).ok(),
+        None => v.parse().ok(),
+    };
     while let Some(p) = rest.find("<context_set") {
         let end = rest[p..]
             .find("</context_set>")
             .map_or(rest.len(), |e| e + p);
         let block = &rest[p..end];
+        let head = &block[..block.find('>').unwrap_or(block.len())];
+        let range = match (attr(head, "first"), attr(head, "last")) {
+            (Some(f), Some(l)) => num(&f).zip(num(&l)),
+            _ => None,
+        };
         let mut b = block;
         while let Some(s) = b.find("<set ") {
             let e = b[s..].find('>').map_or(b.len(), |e| e + s);
             let tag = &b[s..e];
             if let (Some(n), Some(v)) = (attr(tag, "name"), attr(tag, "val")) {
-                let v = match v.strip_prefix("0x") {
-                    Some(h) => u64::from_str_radix(h, 16).ok(),
-                    None => v.parse().ok(),
-                };
-                if let Some(v) = v {
-                    out.push((n, v));
+                if let Some(v) = num(&v) {
+                    out.push((n, v, range));
                 }
             }
             b = &b[e..];
@@ -183,9 +192,9 @@ fn pspec_context(path: &Path) -> Vec<(String, u64)> {
     out
 }
 
-fn context_bytes(sla: &model::Sla, sets: &[(String, u64)]) -> [u8; 32] {
+fn context_bytes(sla: &model::Sla, sets: &[CtxSet]) -> [u8; 32] {
     let mut ctx = [0u8; 32];
-    for (name, v) in sets {
+    for (name, v, _) in sets {
         if let Some(c) = sla.context.iter().find(|c| &c.name == name) {
             for k in c.start..=c.end {
                 let m = 0x80u8 >> (k % 8);
@@ -196,6 +205,25 @@ fn context_bytes(sla: &model::Sla, sets: &[(String, u64)]) -> [u8; 32] {
         }
     }
     ctx
+}
+
+/// The `.pspec` defaults as Ghidra's context database paints them:
+/// (first byte, last byte, bit start, bit end, value), in file order.
+fn context_sets(sla: &model::Sla, sets: &[CtxSet]) -> Vec<(u64, u64, u16, u16, u64)> {
+    let ws = sla
+        .spaces
+        .get(sla.default_space as usize)
+        .map_or(1, |s| s.wordsize.max(1) as u64);
+    sets.iter()
+        .filter_map(|(name, v, range)| {
+            let c = sla.context.iter().find(|c| &c.name == name)?;
+            let (first, last) = match range {
+                Some((f, l)) => (f * ws, l * ws + ws - 1),
+                None => (0, u64::MAX),
+            };
+            Some((first, last, c.start, c.end, *v))
+        })
+        .collect()
 }
 
 fn main() {
@@ -299,19 +327,18 @@ fn main() {
     for l in &wanted {
         let si = slas[&(l.processor.clone(), l.sla.clone())];
         let sla = compiled[si].as_ref().unwrap();
-        let ctx = context_bytes(
-            sla,
-            &pspec_context(
-                &root
-                    .join(&l.processor)
-                    .join("data/languages")
-                    .join(&l.pspec),
-            ),
+        let sets = pspec_context(
+            &root
+                .join(&l.processor)
+                .join("data/languages")
+                .join(&l.pspec),
         );
+        let ctx = context_bytes(sla, &sets);
+        let ranges = context_sets(sla, &sets);
         let _ = writeln!(
             gen,
-            "    LangDef {{ id: {:?}, desc: {:?}, sla: {si}, bits: {}, big: {}, context: {:?} }},",
-            l.id, l.desc, l.size, l.big, ctx
+            "    LangDef {{ id: {:?}, desc: {:?}, sla: {si}, bits: {}, big: {}, context: {:?}, context_sets: &{:?} }},",
+            l.id, l.desc, l.size, l.big, ctx, ranges
         );
     }
     gen.push_str("];\n");

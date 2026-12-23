@@ -216,6 +216,7 @@ impl Compiler {
             root,
             unique_mask: self.unique_mask,
             max_delay: self.max_delay,
+            unique_base: self.unique_base,
             files: self.files,
         })
     }

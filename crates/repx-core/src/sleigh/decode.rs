@@ -191,37 +191,37 @@ pub(crate) fn build_tree(t: &Table, list: Vec<u32>, depth: u32) -> Tree {
 }
 
 /// One matched constructor and where its operands landed.
-struct Node {
-    ctor: u32,
-    off: u16,
-    len: u16,
-    ops: Vec<OpState>,
+pub(crate) struct Node {
+    pub ctor: u32,
+    pub off: u16,
+    pub len: u16,
+    pub ops: Vec<OpState>,
 }
 
 #[derive(Clone, Copy)]
-struct OpState {
-    off: u16,
-    len: u16,
+pub(crate) struct OpState {
+    pub off: u16,
+    pub len: u16,
     /// Node of a subtable operand.
-    child: u32,
+    pub child: u32,
 }
 
-const NONE: u32 = u32::MAX;
+pub(crate) const NONE: u32 = u32::MAX;
 
 pub(crate) struct Parse<'a> {
-    sla: &'a Sla,
+    pub sla: &'a Sla,
     trees: &'a [Tree],
     bytes: &'a [u8],
     /// Byte address of the instruction.
-    addr: u64,
+    pub addr: u64,
     /// Bytes per address unit of the code space.
-    word: u64,
+    pub word: u64,
     /// Addresses wrap at the code space's size.
     amask: u64,
-    ctx: Ctx,
-    nodes: Vec<Node>,
+    pub ctx: Ctx,
+    pub nodes: Vec<Node>,
     pending: Vec<(u32, CommitAt, u16, u16, u64, bool)>,
-    len: u16,
+    pub len: u16,
 }
 
 impl<'a> Parse<'a> {
@@ -395,18 +395,18 @@ impl<'a> Parse<'a> {
         Some(id)
     }
 
-    fn unit(&self) -> u64 {
+    pub fn unit(&self) -> u64 {
         self.addr / self.word
     }
 
-    fn next_unit(&self) -> u64 {
+    pub fn next_unit(&self) -> u64 {
         (self.addr + self.len as u64) / self.word
     }
 
     /// Evaluate a pattern expression for node `node`, reading tokens at
     /// byte offset `off`. `early` is set while context is being applied,
     /// when the instruction's length isn't known yet.
-    fn eval(&self, e: u32, node: u32, off: u16, early: bool) -> Option<i64> {
+    pub fn eval(&self, e: u32, node: u32, off: u16, early: bool) -> Option<i64> {
         Some(match *self.sla.exprs.get(e as usize)? {
             Expr::Token {
                 token,
@@ -461,7 +461,7 @@ impl<'a> Parse<'a> {
         })
     }
 
-    fn next2_unit(&self) -> u64 {
+    pub fn next2_unit(&self) -> u64 {
         let start = self.len as usize;
         let mut p = Parse::new(
             self.sla,
@@ -753,6 +753,12 @@ impl<'a> Parse<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The `globalset`s met while decoding: node, where, variable bits,
+    /// value, and whether it flows.
+    pub(crate) fn pending(&self) -> &[(u32, CommitAt, u16, u16, u64, bool)] {
+        &self.pending
     }
 
     pub fn commits(&self) -> Vec<Commit> {

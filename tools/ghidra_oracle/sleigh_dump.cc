@@ -1,0 +1,135 @@
+// Prints each instruction's disassembly and raw p-code as Ghidra's own
+// SLEIGH translates it, for checking repX's SLEIGH port line for line.
+// A variant of pcode_dump.cc (same output) for whole corpora: Ghidra's own
+// "give up" errors become an "error" line instead of ending the run, and
+// code spaces addressed in words (AVR, PIC) are read a word per address.
+// Built by tools/sleigh_reference.sh against the C++ in a Ghidra release
+// (Apache-2.0); a development tool, not part of repX.
+//
+//     sleigh_dump <sleigh home> <language id> <raw file> <base>
+//
+// Output, one block per instruction from <base> on (addresses in the code
+// space's units):
+//     0x1000 5 MOV EAX,0x1
+//       (register,0x0,8) = COPY (const,0x1,8)
+// "bad", "unimpl" and "error" lines stand for bytes Ghidra can't translate.
+#include "libdecomp.hh"
+#include "sleigh_arch.hh"
+#include <cstdlib>
+
+using namespace ghidra;
+using namespace std;
+
+class AsmOut : public AssemblyEmit {
+public:
+  string text;
+  virtual void dump(const Address &addr, const string &mnem, const string &body) {
+    text = body.empty() ? mnem : mnem + " " + body;
+  }
+};
+
+static void vardata(ostream &s, const VarnodeData &v) {
+  s << '(' << v.space->getName() << ",0x" << hex << v.offset << ',' << dec << v.size << ')';
+}
+
+class PcodeOut : public PcodeEmit {
+public:
+  ostringstream s;
+  virtual void dump(const Address &addr, OpCode opc, VarnodeData *out, VarnodeData *vars, int4 n) {
+    s << "  ";
+    if (out != (VarnodeData *)0) { vardata(s, *out); s << " = "; }
+    s << get_opname(opc);
+    for (int4 i = 0; i < n; ++i) {
+      s << (i ? ", " : " ");
+      if (i == 0 && (opc == CPUI_LOAD || opc == CPUI_STORE))
+        s << '[' << vars[0].getSpaceFromConst()->getName() << ']';
+      else
+        vardata(s, vars[i]);
+    }
+    s << '\n';
+  }
+};
+
+// The file's bytes at <base>, one address unit (wordsize bytes) per
+// address; zeros past the end, as Ghidra's raw loader pads.
+class UnitImage : public LoadImage {
+public:
+  vector<uint1> bytes;
+  uintb base;
+  int4 wordsize;
+  UnitImage(const string &f) : LoadImage(f) { base = 0; wordsize = 1; }
+  virtual void loadFill(uint1 *ptr, int4 size, const Address &addr) {
+    uintb start = (addr.getOffset() - base) * wordsize;
+    for (int4 i = 0; i < size; ++i) {
+      uintb at = start + i;
+      ptr[i] = at < bytes.size() ? bytes[at] : 0;
+    }
+  }
+  virtual string getArchType(void) const { return "unit"; }
+  virtual void adjustVma(long adjust) {}
+};
+
+class DumpArchitecture : public SleighArchitecture {
+  UnitImage *img;
+  virtual void buildLoader(DocumentStorage &store) {
+    collectSpecFiles(*errorstream);
+    loader = img;
+  }
+  virtual void resolveArchitecture(void) {
+    archid = getTarget();
+    SleighArchitecture::resolveArchitecture();
+  }
+public:
+  DumpArchitecture(UnitImage *i, const string &targ, ostream *estream)
+    : SleighArchitecture(i->getFileName(), targ, estream) { img = i; }
+};
+
+int main(int argc, char **argv) {
+  if (argc < 5) {
+    cerr << "usage: sleigh_dump <sleigh home> <language id> <raw file> <base>" << endl;
+    return 2;
+  }
+  startDecompilerLibrary(argv[1]);
+  UnitImage *img = new UnitImage(argv[3]);
+  {
+    ifstream f(argv[3], ios::binary);
+    img->bytes.assign(istreambuf_iterator<char>(f), istreambuf_iterator<char>());
+  }
+  img->base = strtoull(argv[4], 0, 0);
+  DumpArchitecture *g = new DumpArchitecture(img, argv[2], &cerr);
+  DocumentStorage store;
+  try {
+    g->init(store);
+  } catch (LowlevelError &e) {
+    cerr << "init: " << e.explain << endl;
+    return 1;
+  }
+  AddrSpace *code = g->getDefaultCodeSpace();
+  int4 ws = code->getWordSize();
+  img->wordsize = ws;
+  int4 align = g->translate->getAlignment();
+  uintb at = img->base;
+  uintb end = img->base + (img->bytes.size() + ws - 1) / ws;
+  while (at < end) {
+    Address a(code, at);
+    AsmOut asmout;
+    PcodeOut pc;
+    int4 len = 0;
+    try {
+      g->translate->printAssembly(asmout, a);
+      len = g->translate->oneInstruction(pc, a);
+      cout << "0x" << hex << at << ' ' << dec << len << ' ' << asmout.text << '\n' << pc.s.str();
+    } catch (UnimplError &e) {
+      len = e.instruction_length > 0 ? e.instruction_length : align;
+      cout << "0x" << hex << at << ' ' << dec << len << " unimpl " << asmout.text << '\n';
+    } catch (BadDataError &e) {
+      len = align;
+      cout << "0x" << hex << at << ' ' << dec << len << " bad\n";
+    } catch (LowlevelError &e) {
+      len = align;
+      cout << "0x" << hex << at << ' ' << dec << len << " error\n";
+    }
+    at += (len + ws - 1) / ws;
+  }
+  return 0;
+}
