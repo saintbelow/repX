@@ -13,6 +13,28 @@
     instruction's p-code as Ghidra translates it.
   - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
+  - `repx_core::spec`: Ghidra's language specifications, vendored from Ghidra
+    12.0.3 where repX lacked them and bundled into the binary: all 188
+    language variants of the `.ldefs` read as Ghidra's own C++ reads them, and
+    for every one of the 223 language and compiler pairs Ghidra builds, the
+    `.pspec` and `.cspec` agree with it on the stack pointer, return address,
+    type sizes, every prototype model's parameter entries and effects, call
+    fixups and context defaults. `repx languages` lists them and shows one;
+    the workbench's `languages` and `language` requests do the same.
+  - The `.opinion` files pick a file's language and compiler as Ghidra's
+    loaders do: the same as Ghidra's for all 110 ELF, PE, Mach-O and COFF test
+    files.
+  - Ghidra's function-start patterns, on by default where Ghidra has them
+    (`--no-patterns` turns them off): in stripped programs whose functions
+    nothing calls, repX now finds all 12 of 12 on x86-64, MIPS and PowerPC and
+    11 on x86 and AArch64, where it found one, and every function Ghidra's
+    patterns find; on Thumb only the patterns that need nothing before them.
+  - Ghidra's lists of functions that never return, by name for each kind of
+    file and compiler: on ELF and PE fixtures repX now agrees with Ghidra on
+    every call.
+  - The decompiler's argument and preserved registers for x86-64, x86 and
+    AArch64 come from the target's `.cspec`, and 32-bit x86's fastcall and
+    thiscall registers from its models (the results are unchanged).
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

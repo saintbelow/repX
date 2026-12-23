@@ -696,3 +696,37 @@ analysis | Names taken from a compared build: a stripped file gets its symbols b
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.
+
+# Phase 6: language specifications and Ghidra's data-driven analysis, read
+# from the vendored Ghidra files and checked against Ghidra 12.0.3's own C++
+# (tools/make_spec_fixtures.sh) and headless analysis (tools/ghidra_headless/).
+formats | Language variants from Ghidra's .ldefs: all 188, with their compilers, read as Ghidra reads them | test:ldefs_read_as_ghidra_reads_them | Ghidra language definitions
+formats | Processor specifications (.pspec): context and tracked-register defaults as Ghidra sets them | test:pspec_and_cspec_read_as_ghidra_reads_them | Ghidra processor specifications
+types | Compiler specifications (.cspec): type sizes and alignment by size | test:pspec_and_cspec_read_as_ghidra_reads_them | Ghidra data organization
+decompiler | Prototype models from .cspec: where parameters and return values go, registers preserved, killed and likely trash | test:pspec_and_cspec_read_as_ghidra_reads_them | Ghidra prototype models
+formats | Stack pointer, return address, model aliases and prefer-split registers from .cspec | test:pspec_and_cspec_read_as_ghidra_reads_them | Ghidra compiler specifications
+formats | Call fixups and callother fixups from .cspec: names and the functions they stand for | test:pspec_and_cspec_read_as_ghidra_reads_them | Ghidra call fixups
+formats | The language and compiler Ghidra's loader picks for an ELF, PE, Mach-O or COFF file (.opinion) | test:opinions_choose_the_language_ghidras_loaders_do | Ghidra loader opinions
+formats | Damaged .ldefs, .pspec, .cspec, .opinion and pattern files are errors, not crashes | test:damaged_language_files_are_errors_not_panics |
+analysis | Function-start patterns find functions nothing calls: x86-64 | test:function_start_patterns_x86_64 | Ghidra Function Start Search
+analysis | Function-start patterns: 32-bit x86 | test:function_start_patterns_x86 | Ghidra Function Start Search
+analysis | Function-start patterns: AArch64 | test:function_start_patterns_aarch64 | Ghidra Function Start Search
+analysis | Function-start patterns: MIPS | test:function_start_patterns_mips | Ghidra Function Start Search
+analysis | Function-start patterns: PowerPC | test:function_start_patterns_powerpc | Ghidra Function Start Search
+analysis | Function-start patterns: Thumb, those that need nothing before them | test:function_start_patterns_thumb_in_part | Ghidra Function Start Search
+analysis | No function-start patterns where Ghidra has none for the compiler | test:function_start_patterns_where_ghidra_has_none | Ghidra Function Start Search
+analysis | Function-start patterns on by default, off with --no-patterns | test:funcs_uses_function_start_patterns_unless_told_not_to | Ghidra Analysis Options
+analysis | Functions that never return, by Ghidra's lists of names: ELF | test:ghidras_noreturn_names_elf | Ghidra Non-Returning Functions - Known
+analysis | Functions that never return, by Ghidra's lists of names: PE | test:ghidras_noreturn_names_pe | Ghidra Non-Returning Functions - Known
+decompiler | Argument and preserved registers from the target's .cspec: x86-64, x86 and AArch64 | test:decompiler_conventions_are_ghidras_default_models | Ghidra prototype models
+analysis | 32-bit x86 conventions by the registers of the .cspec's __fastcall and __thiscall | test:x86_conventions_registers_are_ghidras | Ghidra prototype models
+commands | repx languages: every language variant, one's specification, and a file's language | test:languages_lists_and_shows_ghidras_language_specs | Ghidra Language dialog
+scripting | Workbench requests languages and language: a file's or any language's specification | test:language_requests_read_ghidras_specs |
+analysis | Function-start patterns on Thumb that need a function before them | phase 6 | Ghidra Function Start Search After Code
+analysis | Function-start patterns on the other processors with pattern files (68000, AVR8, LoongArch, NDS32, PA-RISC, SPARC, SuperH4, V850, Xtensa, TriCore, 16-bit x86, ARM mode, Windows on AArch64) | phase 6 | Ghidra Function Start Search
+analysis | Pre-disassembly patterns (prepatternconstraints.xml) | phase 6 | Ghidra Function Start Pre Search
+analysis | Functions that never return, by Ghidra's lists: Mach-O, Go and Rust programs | phase 6 | Ghidra Non-Returning Functions - Known
+formats | Register groups, default symbols, memory blocks and volatile ranges checked against Ghidra's Java | phase 6 | Ghidra processor specifications
+formats | Call fixup p-code compiled and compared with Ghidra's | phase 6 | Ghidra call fixups
+types | Type layouts from the .cspec's data organization | phase 6 | Ghidra data organization
+decompiler | Prototype models of every other CPU in the decompiler | phase 6 | Ghidra prototype models

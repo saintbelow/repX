@@ -7319,6 +7319,186 @@ export const FEATURES = [
 "m": "BinDiff Import symbols; Ghidra Version Tracking"
 },
 {
+"area": "formats",
+"name": "Language variants from Ghidra's .ldefs: all 188, with their compilers, read as Ghidra reads them",
+"test": "ldefs_read_as_ghidra_reads_them",
+"m": "Ghidra language definitions"
+},
+{
+"area": "formats",
+"name": "Processor specifications (.pspec): context and tracked-register defaults as Ghidra sets them",
+"test": "pspec_and_cspec_read_as_ghidra_reads_them",
+"m": "Ghidra processor specifications"
+},
+{
+"area": "types",
+"name": "Compiler specifications (.cspec): type sizes and alignment by size",
+"test": "pspec_and_cspec_read_as_ghidra_reads_them",
+"m": "Ghidra data organization"
+},
+{
+"area": "decompiler",
+"name": "Prototype models from .cspec: where parameters and return values go, registers preserved, killed and likely trash",
+"test": "pspec_and_cspec_read_as_ghidra_reads_them",
+"m": "Ghidra prototype models"
+},
+{
+"area": "formats",
+"name": "Stack pointer, return address, model aliases and prefer-split registers from .cspec",
+"test": "pspec_and_cspec_read_as_ghidra_reads_them",
+"m": "Ghidra compiler specifications"
+},
+{
+"area": "formats",
+"name": "Call fixups and callother fixups from .cspec: names and the functions they stand for",
+"test": "pspec_and_cspec_read_as_ghidra_reads_them",
+"m": "Ghidra call fixups"
+},
+{
+"area": "formats",
+"name": "The language and compiler Ghidra's loader picks for an ELF, PE, Mach-O or COFF file (.opinion)",
+"test": "opinions_choose_the_language_ghidras_loaders_do",
+"m": "Ghidra loader opinions"
+},
+{
+"area": "formats",
+"name": "Damaged .ldefs, .pspec, .cspec, .opinion and pattern files are errors, not crashes",
+"test": "damaged_language_files_are_errors_not_panics",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Function-start patterns find functions nothing calls: x86-64",
+"test": "function_start_patterns_x86_64",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns: 32-bit x86",
+"test": "function_start_patterns_x86",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns: AArch64",
+"test": "function_start_patterns_aarch64",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns: MIPS",
+"test": "function_start_patterns_mips",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns: PowerPC",
+"test": "function_start_patterns_powerpc",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns: Thumb, those that need nothing before them",
+"test": "function_start_patterns_thumb_in_part",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "No function-start patterns where Ghidra has none for the compiler",
+"test": "function_start_patterns_where_ghidra_has_none",
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns on by default, off with --no-patterns",
+"test": "funcs_uses_function_start_patterns_unless_told_not_to",
+"m": "Ghidra Analysis Options"
+},
+{
+"area": "analysis",
+"name": "Functions that never return, by Ghidra's lists of names: ELF",
+"test": "ghidras_noreturn_names_elf",
+"m": "Ghidra Non-Returning Functions - Known"
+},
+{
+"area": "analysis",
+"name": "Functions that never return, by Ghidra's lists of names: PE",
+"test": "ghidras_noreturn_names_pe",
+"m": "Ghidra Non-Returning Functions - Known"
+},
+{
+"area": "decompiler",
+"name": "Argument and preserved registers from the target's .cspec: x86-64, x86 and AArch64",
+"test": "decompiler_conventions_are_ghidras_default_models",
+"m": "Ghidra prototype models"
+},
+{
+"area": "analysis",
+"name": "32-bit x86 conventions by the registers of the .cspec's __fastcall and __thiscall",
+"test": "x86_conventions_registers_are_ghidras",
+"m": "Ghidra prototype models"
+},
+{
+"area": "commands",
+"name": "repx languages: every language variant, one's specification, and a file's language",
+"test": "languages_lists_and_shows_ghidras_language_specs",
+"m": "Ghidra Language dialog"
+},
+{
+"area": "scripting",
+"name": "Workbench requests languages and language: a file's or any language's specification",
+"test": "language_requests_read_ghidras_specs",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Function-start patterns on Thumb that need a function before them",
+"phase": 6,
+"m": "Ghidra Function Start Search After Code"
+},
+{
+"area": "analysis",
+"name": "Function-start patterns on the other processors with pattern files (68000, AVR8, LoongArch, NDS32, PA-RISC, SPARC, SuperH4, V850, Xtensa, TriCore, 16-bit x86, ARM mode, Windows on AArch64)",
+"phase": 6,
+"m": "Ghidra Function Start Search"
+},
+{
+"area": "analysis",
+"name": "Pre-disassembly patterns (prepatternconstraints.xml)",
+"phase": 6,
+"m": "Ghidra Function Start Pre Search"
+},
+{
+"area": "analysis",
+"name": "Functions that never return, by Ghidra's lists: Mach-O, Go and Rust programs",
+"phase": 6,
+"m": "Ghidra Non-Returning Functions - Known"
+},
+{
+"area": "formats",
+"name": "Register groups, default symbols, memory blocks and volatile ranges checked against Ghidra's Java",
+"phase": 6,
+"m": "Ghidra processor specifications"
+},
+{
+"area": "formats",
+"name": "Call fixup p-code compiled and compared with Ghidra's",
+"phase": 6,
+"m": "Ghidra call fixups"
+},
+{
+"area": "types",
+"name": "Type layouts from the .cspec's data organization",
+"phase": 6,
+"m": "Ghidra data organization"
+},
+{
+"area": "decompiler",
+"name": "Prototype models of every other CPU in the decompiler",
+"phase": 6,
+"m": "Ghidra prototype models"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

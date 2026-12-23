@@ -12,29 +12,30 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,001 ready, 55 planned so far, toward 10,000.**
+**1,023 ready, 63 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 389 | 23 | 1800 |
+| Commands and actions | 390 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 145 | 1 | 1200 |
+| Formats and structures | 151 | 3 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 98 | 4 | 700 |
-| Decompiler | 11 | 8 | 500 |
+| Analysis | 109 | 8 | 700 |
+| Decompiler | 13 | 9 | 500 |
 | Debugger | 104 | 2 | 900 |
-| Types and data | 32 | 0 | 600 |
-| Scripting | 7 | 0 | 800 |
+| Types and data | 33 | 1 | 600 |
+| Scripting | 8 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,001** | **55** | **10,000** |
+| **All** | **1,023** | **63** | **10,000** |
 
 ## Commands and actions
 
 | Feature | Status | Like |
 |---|---|---|
+| repx languages: every language variant, one's specification, and a file's language | ready | Ghidra Language dialog |
 | repX ▸ About repX | ready |  |
 | repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
@@ -663,7 +664,15 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decompressors hostile input read safely | ready |  |
 | Zstandard and 7z hostile input read safely | ready |  |
 | Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | ready | IDA ELF loader |
+| Language variants from Ghidra's .ldefs: all 188, with their compilers, read as Ghidra reads them | ready | Ghidra language definitions |
+| Processor specifications (.pspec): context and tracked-register defaults as Ghidra sets them | ready | Ghidra processor specifications |
+| Stack pointer, return address, model aliases and prefer-split registers from .cspec | ready | Ghidra compiler specifications |
+| Call fixups and callother fixups from .cspec: names and the functions they stand for | ready | Ghidra call fixups |
+| The language and compiler Ghidra's loader picks for an ELF, PE, Mach-O or COFF file (.opinion) | ready | Ghidra loader opinions |
+| Damaged .ldefs, .pspec, .cspec, .opinion and pattern files are errors, not crashes | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
+| Register groups, default symbols, memory blocks and volatile ranges checked against Ghidra's Java | phase 6 | Ghidra processor specifications |
+| Call fixup p-code compiled and compared with Ghidra's | phase 6 | Ghidra call fixups |
 
 ## CPUs and instruction sets
 
@@ -838,10 +847,25 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
 | Compare with another build: functions paired by name, identical code, then likeness | ready | BinDiff |
 | Names taken from a compared build: a stripped file gets its symbols back | ready | BinDiff Import symbols; Ghidra Version Tracking |
+| Function-start patterns find functions nothing calls: x86-64 | ready | Ghidra Function Start Search |
+| Function-start patterns: 32-bit x86 | ready | Ghidra Function Start Search |
+| Function-start patterns: AArch64 | ready | Ghidra Function Start Search |
+| Function-start patterns: MIPS | ready | Ghidra Function Start Search |
+| Function-start patterns: PowerPC | ready | Ghidra Function Start Search |
+| Function-start patterns: Thumb, those that need nothing before them | ready | Ghidra Function Start Search |
+| No function-start patterns where Ghidra has none for the compiler | ready | Ghidra Function Start Search |
+| Function-start patterns on by default, off with --no-patterns | ready | Ghidra Analysis Options |
+| Functions that never return, by Ghidra's lists of names: ELF | ready | Ghidra Non-Returning Functions - Known |
+| Functions that never return, by Ghidra's lists of names: PE | ready | Ghidra Non-Returning Functions - Known |
+| 32-bit x86 conventions by the registers of the .cspec's __fastcall and __thiscall | ready | Ghidra prototype models |
 | Go function names from pclntab | phase 4 | GoReSym |
 | Swift demangling | phase 4 |  |
 | Delphi metadata | phase 4 | IDR |
 | Firmware base address discovery | phase 6 |  |
+| Function-start patterns on Thumb that need a function before them | phase 6 | Ghidra Function Start Search After Code |
+| Function-start patterns on the other processors with pattern files (68000, AVR8, LoongArch, NDS32, PA-RISC, SPARC, SuperH4, V850, Xtensa, TriCore, 16-bit x86, ARM mode, Windows on AArch64) | phase 6 | Ghidra Function Start Search |
+| Pre-disassembly patterns (prepatternconstraints.xml) | phase 6 | Ghidra Function Start Pre Search |
+| Functions that never return, by Ghidra's lists: Mach-O, Go and Rust programs | phase 6 | Ghidra Non-Returning Functions - Known |
 
 ## Decompiler
 
@@ -858,6 +882,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Prototypes from a PDB: parameter names and types in pseudo-C | ready | IDA PDB plugin |
 | Prototypes from DWARF: parameter names and types, members through them | ready | IDA DWARF plugin |
 | The analyst's prototype wins over the debug information's | ready |  |
+| Prototype models from .cspec: where parameters and return values go, registers preserved, killed and likely trash | ready | Ghidra prototype models |
+| Argument and preserved registers from the target's .cspec: x86-64, x86 and AArch64 | ready | Ghidra prototype models |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -866,6 +892,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Inline memcpy and memset as calls | phase 4 |  |
 | Ternary expressions | phase 4 |  |
 | Fewer gotos | phase 4 |  |
+| Prototype models of every other CPU in the decompiler | phase 6 | Ghidra prototype models |
 
 ## Debugger
 
@@ -1014,6 +1041,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | New structures and enums from the panels | ready |  |
 | Structure layouts: offset, size and type of every field, bit-fields too | ready |  |
 | An edit that wouldn't compile is refused and changes nothing | ready |  |
+| Compiler specifications (.cspec): type sizes and alignment by size | ready | Ghidra data organization |
+| Type layouts from the .cspec's data organization | phase 6 | Ghidra data organization |
 
 ## Scripting
 
@@ -1026,6 +1055,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Script file: a .js file run from the File menu | ready | IDA Script file |
 | A script's edits can be undone, as the analyst's | ready |  |
 | Python client, with no dependencies | ready | IDAPython; r2pipe |
+| Workbench requests languages and language: a file's or any language's specification | ready |  |
 
 ## Import and export
 
