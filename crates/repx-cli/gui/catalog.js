@@ -7367,6 +7367,12 @@ export const FEATURES = [
 "m": "Ghidra .ldefs"
 },
 {
+"area": "commands",
+"name": "repx pcode: each instruction's p-code as Ghidra's SLEIGH builds it, from an address or for a function, as text or JSON",
+"test": "pcode_prints_ghidras_pcode",
+"m": "Ghidra pcode_dump; Ghidra Display PCode"
+},
+{
 "area": "formats",
 "name": "ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4)",
 "test": "pcode_file_machines_name_their_languages",

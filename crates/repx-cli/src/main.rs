@@ -118,6 +118,7 @@ fn main() -> ExitCode {
         "xorsearch" => with_file(&args, 1, native_cmd::run_xorsearch),
         "pipe" => with_file(&args, 1, pipe::run),
         "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
+        "pcode" => with_file(&args, 1, native_cmd::run_pcode),
         "pdb" => with_file(&args, 1, native_cmd::run_pdb),
         "sigmake" => native_cmd::run_sigmake(&args),
         "callgraph" => with_file(&args, 1, |b, a| {
@@ -1464,6 +1465,7 @@ RUN IT
 READ CODE
   funcs <file> [filter]   functions
   disasm <file>           a function's instructions        --func NAME|0xADDR
+  pcode <file> [0xADDR]   each instruction's p-code, as Ghidra's SLEIGH builds it
   decompile <file>        a function as pseudo-C           --func NAME|0xADDR
   cfg <file>              its control flow                 --format dot|text
   callgraph <file>        who calls whom                   --func --depth N

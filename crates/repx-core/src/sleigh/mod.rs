@@ -373,3 +373,134 @@ pub fn pcode_listing(lang: Language, bytes: &[u8], base: u64, limit: usize) -> S
     }
     out
 }
+
+/// One instruction of a p-code listing over a loaded image.
+#[derive(Clone, Debug)]
+pub struct PcodeRow {
+    /// Byte address.
+    pub addr: u64,
+    /// Bytes, delay slot included.
+    pub len: u32,
+    /// Ghidra's disassembly (empty when there is none).
+    pub text: String,
+    pub ops: Vec<crate::pcode::Op>,
+    /// Why there is no p-code: `bad`, `unimpl` or `error`.
+    pub fail: Option<&'static str>,
+}
+
+/// The p-code of up to `count` instructions from `start` on, in order, as
+/// Ghidra translates them, with the language used. `None` when no embedded
+/// language describes the image's CPU.
+pub fn pcode_rows(
+    image: &crate::image::Image,
+    start: u64,
+    count: usize,
+) -> Option<(Language, Vec<PcodeRow>)> {
+    let lang = Language::for_pcode(image.arch())?;
+    let align = lang.alignment();
+    let mut t = Translator::new(lang);
+    let mut rows = Vec::new();
+    let mut at = start;
+    while rows.len() < count {
+        let b = image.bytes(at);
+        if b.is_empty() {
+            break;
+        }
+        // Zeros past the end of the region, as Ghidra's loader pads.
+        let mut buf = b[..b.len().min(64)].to_vec();
+        buf.resize(64, 0);
+        let (row, step) = match t.translate(&buf, at) {
+            Ok(i) => {
+                let n = i.len.max(1) as u64;
+                (
+                    PcodeRow {
+                        addr: at,
+                        len: i.len,
+                        text: i.text,
+                        ops: i.ops,
+                        fail: None,
+                    },
+                    n,
+                )
+            }
+            Err(f) => {
+                let (why, len, text) = match f {
+                    Failure::Bad => ("bad", align, String::new()),
+                    Failure::Unimpl { len, text } => {
+                        ("unimpl", if len > 0 { len as u64 } else { align }, text)
+                    }
+                    Failure::Error(_) => ("error", align, String::new()),
+                };
+                (
+                    PcodeRow {
+                        addr: at,
+                        len: len as u32,
+                        text,
+                        ops: Vec::new(),
+                        fail: Some(why),
+                    },
+                    len,
+                )
+            }
+        };
+        rows.push(row);
+        at = match at.checked_add(step) {
+            Some(a) => a,
+            None => break,
+        };
+    }
+    Some((lang, rows))
+}
+
+/// An op with registers named, as a listing shows p-code under an
+/// instruction: `RSP = INT_SUB RSP, 0x8:8`; constants as `value:size`,
+/// temporaries as `$U` and their offset, anything else as Ghidra's
+/// `(space,offset,size)`.
+pub fn show_named(lang: &Language, spaces: &crate::pcode::Spaces, op: &crate::pcode::Op) -> String {
+    let vn = |v: &crate::pcode::Varnode| -> String {
+        let space = spaces.get(v.space);
+        match space.map(|s| s.kind) {
+            Some(crate::pcode::SpaceKind::Constant) => format!("0x{:x}:{}", v.offset, v.size),
+            Some(crate::pcode::SpaceKind::Unique) => format!("$U{:x}:{}", v.offset, v.size),
+            _ => {
+                let exact = lang
+                    .sla()
+                    .vars
+                    .iter()
+                    .find(|r| r.space == v.space && r.offset == v.offset && r.size == v.size);
+                match exact {
+                    Some(r) => r.name.clone(),
+                    None => format!(
+                        "({},0x{:x},{})",
+                        space.map_or("?", |s| s.name.as_str()),
+                        v.offset,
+                        v.size
+                    ),
+                }
+            }
+        }
+    };
+    let mut s = String::new();
+    if let Some(o) = &op.out {
+        s.push_str(&vn(o));
+        s.push_str(" = ");
+    }
+    s.push_str(op.code.name());
+    for (k, i) in op.ins.iter().enumerate() {
+        s.push_str(if k == 0 { " " } else { ", " });
+        if k == 0
+            && matches!(
+                op.code,
+                crate::pcode::Opcode::Load | crate::pcode::Opcode::Store
+            )
+        {
+            s.push_str(&format!(
+                "[{}]",
+                spaces.get(i.offset as u16).map_or("?", |s| s.name.as_str())
+            ));
+        } else {
+            s.push_str(&vn(i));
+        }
+    }
+    s
+}

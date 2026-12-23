@@ -335,6 +335,7 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 |---|---|
 | `funcs <file> [filter]` | Lists functions with size, blocks, calls and references. |
 | `disasm <file> --func F` | One function's instructions. |
+| `pcode <file> [0xADDR\|F]` | Each instruction's p-code, as Ghidra's SLEIGH builds it, in the format of Ghidra's `pcode_dump`: from an address (`--len N` instructions, 40 by default), or a function's. `--json` too. Every CPU repX embeds a specification for has it, x86 and AArch64 included. |
 | `decompile <file> --func F` | One function as pseudo-C. |
 | `cfg <file> --func F` | Its control flow, as DOT or `--format text`. |
 | `callgraph <file>` | Who calls whom. `--func F --depth N` for a neighbourhood. |
