@@ -11,6 +11,8 @@
     release, without changing it: Ghidra's test runner (all 597 of its datatest
     checks pass), its console decompiler, and `pcode_dump`, which prints each
     instruction's p-code as Ghidra translates it.
+  - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
+    files and tests; it reads all 359 such files in Ghidra 12.0.3.
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

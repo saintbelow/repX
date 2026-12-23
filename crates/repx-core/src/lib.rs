@@ -64,6 +64,7 @@ pub mod strings;
 pub mod structure;
 pub mod types;
 pub mod wasm;
+pub mod xml;
 
 pub use arch::{Arch, Endianness, WordSize};
 pub use format::{detect, Detection, Format, ZipKind};
