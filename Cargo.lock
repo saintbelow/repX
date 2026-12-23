@@ -88,6 +88,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "repx-decomp"
+version = "0.2.0"
+dependencies = [
+ "repx-core",
+]
+
+[[package]]
 name = "repx-wasm"
 version = "0.2.0"
 dependencies = [

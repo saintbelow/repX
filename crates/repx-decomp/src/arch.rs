@@ -1,0 +1,848 @@
+// Ported from Ghidra 12.0.3's architecture.cc, sleigh_arch.cc, translate.cc
+// (AddrSpaceManager), loadimage_xml.cc and globalcontext.cc (Apache-2.0);
+// see third_party/ghidra/NOTICE.
+//! A program as the decompiler sees it: its language (spaces, registers,
+//! calling conventions, tracked context), its bytes, and its symbols.
+//!
+//! Language details come from Ghidra's `.ldefs`, `.pspec` and `.cspec`
+//! files, read here with `repx_core::xml` behind [`SpecFiles`]: a small seam
+//! that repX's full specification reader (`repx_core::spec`, another
+//! workstream) can replace.
+
+use crate::address::*;
+use crate::fspec::ProtoModel;
+use crate::translate::{RegisterMap, Translate};
+use repx_core::pcode;
+use repx_core::xml::Element;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+/// Where language specification files come from.
+pub trait SpecFiles {
+    /// The text of a file named in an `.ldefs` (a `.pspec` or `.cspec`), or
+    /// of every `.ldefs`.
+    fn read(&self, name: &str) -> Option<String>;
+    fn ldefs(&self) -> Vec<String>;
+}
+
+/// Specification files in a directory tree (one folder per processor), as
+/// vendored under third_party/ghidra/decompiler/languages.
+pub struct SpecDir(pub std::path::PathBuf);
+
+impl SpecFiles for SpecDir {
+    fn read(&self, name: &str) -> Option<String> {
+        let rd = std::fs::read_dir(&self.0).ok()?;
+        for proc in rd.flatten() {
+            let p = proc.path().join(name);
+            if let Ok(s) = std::fs::read_to_string(&p) {
+                return Some(s);
+            }
+        }
+        None
+    }
+    fn ldefs(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&self.0) {
+            let mut dirs: Vec<_> = rd.flatten().map(|d| d.path()).collect();
+            dirs.sort();
+            for d in dirs {
+                if let Ok(files) = std::fs::read_dir(&d) {
+                    let mut fs: Vec<_> = files.flatten().map(|f| f.path()).collect();
+                    fs.sort();
+                    for f in fs {
+                        if f.extension().and_then(|e| e.to_str()) == Some("ldefs") {
+                            if let Ok(s) = std::fs::read_to_string(&f) {
+                                out.push(s);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// The parts of a language definition the decompiler reads.
+#[derive(Clone, Debug)]
+pub struct LanguageSpec {
+    pub id: String,
+    pub pspec: Element,
+    pub cspec: Element,
+}
+
+/// Find `arch` ("x86:LE:64:default:gcc") in the `.ldefs` and read its
+/// processor and compiler specifications, as `SleighArchitecture` does
+/// (an unknown compiler falls back to "default", then the first).
+pub fn load_language(files: &dyn SpecFiles, arch: &str) -> Result<LanguageSpec, String> {
+    let parts: Vec<&str> = arch.split(':').collect();
+    if parts.len() < 4 {
+        return Err(format!("bad language id {arch}"));
+    }
+    let lang = parts[..4].join(":");
+    let compiler = parts.get(4).copied().unwrap_or("default");
+    for text in files.ldefs() {
+        let root = repx_core::xml::parse(&text)?;
+        for l in root.all("language") {
+            if l.attr("id") != Some(lang.as_str()) {
+                continue;
+            }
+            let pspec_name = l
+                .attr("processorspec")
+                .ok_or("language has no processorspec")?;
+            let comps: Vec<&Element> = l.all("compiler").collect();
+            if comps.is_empty() {
+                return Err(format!("{lang} has no compiler"));
+            }
+            let pick = comps
+                .iter()
+                .find(|c| c.attr("id") == Some(compiler))
+                .or_else(|| comps.iter().find(|c| c.attr("id") == Some("default")))
+                .unwrap_or(&comps[0]);
+            let cspec_name = pick.attr("spec").ok_or("compiler has no spec")?;
+            let ptext = files
+                .read(pspec_name)
+                .ok_or_else(|| format!("missing {pspec_name}"))?;
+            let ctext = files
+                .read(cspec_name)
+                .ok_or_else(|| format!("missing {cspec_name}"))?;
+            return Ok(LanguageSpec {
+                id: lang,
+                pspec: repx_core::xml::parse(&ptext)?,
+                cspec: repx_core::xml::parse(&ctext)?,
+            });
+        }
+    }
+    Err(format!("No sleigh specification for {lang}"))
+}
+
+/// One chunk of a program's bytes (`LoadImageXml`).
+#[derive(Clone, Debug)]
+pub struct Chunk {
+    pub addr: Address,
+    pub bytes: Vec<u8>,
+    pub readonly: bool,
+}
+
+/// A register tracked to a known value at function starts
+/// (`TrackedContext`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tracked {
+    pub loc: VarnodeData,
+    pub val: u64,
+    /// The addresses it applies to; empty for everywhere.
+    pub range: Option<(Address, Address)>,
+}
+
+/// Function symbols and other mapped names (a stand-in for Ghidra's
+/// `Database` and `ScopeInternal` until database.cc is ported).
+#[derive(Clone, Debug, Default)]
+pub struct Symbols {
+    /// Functions: entry point to name.
+    pub functions: BTreeMap<Address, String>,
+    /// Ranges owned by the global scope.
+    pub global_ranges: RangeList,
+    /// Property flags (readonly, volatile, incidental copy) by range.
+    pub properties: Vec<(Range, u32)>,
+}
+
+impl Symbols {
+    pub fn property(&self, a: &Address) -> u32 {
+        let mut fl = 0;
+        for (r, f) in &self.properties {
+            if r.contains(a) {
+                fl |= f;
+            }
+        }
+        fl
+    }
+    pub fn function_at(&self, a: &Address) -> Option<&str> {
+        self.functions.get(a).map(|s| s.as_str())
+    }
+    pub fn function_named(&self, name: &str) -> Option<Address> {
+        self.functions
+            .iter()
+            .find(|(_, n)| n.as_str() == name)
+            .map(|(a, _)| *a)
+    }
+}
+
+/// Global options (`Architecture`'s settings and `options.cc`).
+#[derive(Clone, Debug)]
+pub struct Options {
+    pub readonlypropagate: bool,
+    pub max_instructions: u32,
+    pub infer_pointers: bool,
+    pub analyze_for_loops: bool,
+    pub nan_ignore_all: bool,
+    pub nan_ignore_compare: bool,
+    pub max_implied_ref: i32,
+    pub max_term_duplication: i32,
+    pub trim_recurse_max: i32,
+    pub alias_block_level: i32,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options {
+            readonlypropagate: false,
+            max_instructions: 100000,
+            infer_pointers: true,
+            analyze_for_loops: true,
+            nan_ignore_all: false,
+            nan_ignore_compare: true,
+            max_implied_ref: 2,
+            max_term_duplication: 2,
+            trim_recurse_max: 5,
+            alias_block_level: 2,
+        }
+    }
+}
+
+/// Everything the decompiler knows about a program and its language.
+pub struct Architecture {
+    pub spaces: SpaceManager,
+    pub translate: Box<dyn Translate>,
+    /// The translator's space index for each of ours, and back.
+    pub to_ours: Vec<SpaceId>,
+    pub regs: RegisterMap,
+    pub default_size: i32,
+    pub chunks: Vec<Chunk>,
+    pub tracked: RefCell<Vec<Tracked>>,
+    pub models: Vec<ProtoModel>,
+    pub default_model: usize,
+    pub default_return_addr: Option<VarnodeData>,
+    pub symbols: RefCell<Symbols>,
+    pub options: RefCell<Options>,
+    pub userops: Vec<String>,
+    pub big_endian: bool,
+    pub pointer_size: i32,
+    pub alignment: u32,
+    /// Joins made while decompiling.
+    pub joins: RefCell<Vec<JoinRecord>>,
+}
+
+fn attr_u64(s: &str) -> Option<u64> {
+    let s = s.trim();
+    if let Some(h) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+        u64::from_str_radix(h, 16).ok()
+    } else if let Some(n) = s.strip_prefix('-') {
+        n.parse::<u64>().ok().map(|v| v.wrapping_neg())
+    } else {
+        s.parse().ok()
+    }
+}
+
+/// Read an integer attribute as Ghidra does (decimal or 0x hex).
+pub fn read_int(s: &str) -> Option<u64> {
+    attr_u64(s)
+}
+
+impl Architecture {
+    /// Build from a translator, a language's specifications and a datatest
+    /// `<binaryimage>`.
+    pub fn new(
+        translate: Box<dyn Translate>,
+        spec: &LanguageSpec,
+        image: Option<&Element>,
+    ) -> Result<Architecture, String> {
+        let big_endian = translate.big_endian();
+        let tspaces = translate.spaces().clone();
+        // Ghidra's order: const, OTHER, unique, then the language's.
+        let mut order: Vec<pcode::SpaceId> = vec![pcode::CONST];
+        let other = tspaces.by_name("OTHER");
+        if let Some(o) = other {
+            order.push(o);
+        }
+        order.push(pcode::UNIQUE);
+        for (k, _) in tspaces.0.iter().enumerate() {
+            let k = k as pcode::SpaceId;
+            if !order.contains(&k) {
+                order.push(k);
+            }
+        }
+        let mut spaces = SpaceManager {
+            big_endian,
+            ..SpaceManager::default()
+        };
+        let mut to_ours = vec![0 as SpaceId; tspaces.0.len()];
+        for (idx, &k) in order.iter().enumerate() {
+            let ts = &tspaces.0[k as usize];
+            let info = translate.space_info(k);
+            let kind = match ts.kind {
+                pcode::SpaceKind::Constant => SpaceType::Constant,
+                pcode::SpaceKind::Unique => SpaceType::Internal,
+                _ => SpaceType::Processor,
+            };
+            let mut s = AddrSpace::new(
+                &ts.name,
+                kind,
+                idx as SpaceId,
+                ts.big_endian,
+                ts.addr_size as u32,
+                ts.word_size.max(1) as u32,
+                0,
+                info.delay,
+                info.deadcode_delay,
+            );
+            match kind {
+                SpaceType::Constant => {
+                    s.flags &= !(HERITAGED | DOES_DEADCODE | BIG_ENDIAN);
+                    s.flags |= if big_endian { BIG_ENDIAN } else { 0 };
+                    s.addr_size = 8;
+                    s.calc_scale_mask();
+                }
+                SpaceType::Internal => {
+                    s.flags |= HASPHYSICAL;
+                }
+                _ => {
+                    if ts.name == "OTHER" {
+                        s.flags &= !(HERITAGED | DOES_DEADCODE);
+                        s.flags |= IS_OTHERSPACE;
+                        s.addr_size = 8;
+                        s.calc_scale_mask();
+                    } else {
+                        s.flags |= HASPHYSICAL;
+                    }
+                }
+            }
+            to_ours[k as usize] = idx as SpaceId;
+            spaces.spaces.push(s);
+        }
+        spaces.constant = 0;
+        spaces.unique = to_ours[pcode::UNIQUE as usize];
+        let code = tspaces
+            .by_name(translate.default_code_space())
+            .ok_or("no default code space")?;
+        let data = tspaces
+            .by_name(translate.default_data_space())
+            .ok_or("no default data space")?;
+        spaces.default_code = to_ours[code as usize];
+        spaces.default_data = to_ours[data as usize];
+        // The decompiler's own spaces.
+        let n = spaces.spaces.len() as SpaceId;
+        let mut fspec = AddrSpace::new("fspec", SpaceType::Fspec, n, big_endian, 8, 1, 0, 1, 1);
+        fspec.flags &= !(HERITAGED | DOES_DEADCODE);
+        let mut iop = AddrSpace::new("iop", SpaceType::Iop, n + 1, big_endian, 8, 1, 0, 1, 1);
+        iop.flags &= !(HERITAGED | DOES_DEADCODE);
+        let mut join = AddrSpace::new("join", SpaceType::Join, n + 2, big_endian, 4, 1, 0, 0, 0);
+        join.flags &= !HERITAGED;
+        spaces.fspec = n;
+        spaces.iop = n + 1;
+        spaces.join = n + 2;
+        spaces.join_alloc = 0x10;
+        spaces.spaces.push(fspec);
+        spaces.spaces.push(iop);
+        spaces.spaces.push(join);
+        // Registers.
+        let mut rl = Vec::new();
+        for (name, v) in translate.registers() {
+            rl.push((to_ours[v.space as usize], v.offset, v.size, name.clone()));
+        }
+        let regs = RegisterMap::new(rl);
+        let default_size = spaces.get(spaces.default_code).addr_size as i32;
+        let userops = translate.userop_names().to_vec();
+        let alignment = translate.alignment();
+        let mut arch = Architecture {
+            spaces,
+            translate,
+            to_ours,
+            regs,
+            default_size,
+            chunks: Vec::new(),
+            tracked: RefCell::new(Vec::new()),
+            models: Vec::new(),
+            default_model: 0,
+            default_return_addr: None,
+            symbols: RefCell::new(Symbols::default()),
+            options: RefCell::new(Options::default()),
+            userops,
+            big_endian,
+            pointer_size: default_size,
+            alignment,
+            joins: RefCell::new(Vec::new()),
+        };
+        arch.assign_shortcuts();
+        if let Some(img) = image {
+            arch.load_image(img)?;
+        }
+        arch.parse_processor_config(&spec.pspec)?;
+        arch.parse_compiler_config(&spec.cspec)?;
+        arch.fill_in_readonly_from_loader();
+        Ok(arch)
+    }
+
+    /// As `AddrSpaceManager::assignShortcut`, in space order.
+    fn assign_shortcuts(&mut self) {
+        let mut used: Vec<char> = Vec::new();
+        for s in self.spaces.spaces.iter_mut() {
+            let mut c = match s.kind {
+                SpaceType::Constant => '#',
+                SpaceType::Processor => {
+                    if s.name == "register" {
+                        '%'
+                    } else {
+                        s.name.chars().next().unwrap_or('x')
+                    }
+                }
+                SpaceType::Spacebase => 's',
+                SpaceType::Internal => 'u',
+                SpaceType::Fspec => 'f',
+                SpaceType::Join => 'j',
+                SpaceType::Iop => 'i',
+            };
+            if c.is_ascii_uppercase() {
+                c = c.to_ascii_lowercase();
+            }
+            let mut collisions = 0;
+            while used.contains(&c) {
+                collisions += 1;
+                if collisions > 26 {
+                    c = 'z';
+                    break;
+                }
+                c = if c.is_ascii_lowercase() {
+                    (((c as u8 - b'a' + 1) % 26) + b'a') as char
+                } else {
+                    'a'
+                };
+            }
+            used.push(c);
+            s.shortcut = c;
+        }
+    }
+
+    /// Our space for a translator varnode's space.
+    pub fn our_space(&self, t: pcode::SpaceId) -> SpaceId {
+        self.to_ours.get(t as usize).copied().unwrap_or(0)
+    }
+
+    pub fn stack_space(&self) -> Option<SpaceId> {
+        self.spaces.stack
+    }
+
+    /// The register called `name`, as `Translate::getRegister`.
+    pub fn register(&self, name: &str) -> Option<VarnodeData> {
+        self.regs
+            .by_name(name)
+            .map(|(space, offset, size)| VarnodeData {
+                space,
+                offset,
+                size,
+            })
+    }
+
+    /// As `Sleigh::getRegisterName`.
+    pub fn register_name(&self, space: SpaceId, off: u64, size: i32) -> Option<&str> {
+        self.regs.name(space, off, size as u32)
+    }
+
+    pub fn space_by_name(&self, name: &str) -> Option<SpaceId> {
+        self.spaces.by_name(name)
+    }
+
+    /// Decode a storage location from an element: `<register name>`,
+    /// `<varnode space offset size>` or `<addr space offset>`.
+    pub fn decode_varnode(&self, el: &Element) -> Result<VarnodeData, String> {
+        if let Some(name) = el.attr("name").filter(|_| el.name == "register") {
+            return self
+                .register(name)
+                .ok_or_else(|| format!("unknown register {name}"));
+        }
+        if let Some(name) = el.attr("name") {
+            if el.attr("space").is_none() {
+                return self
+                    .register(name)
+                    .ok_or_else(|| format!("unknown register {name}"));
+            }
+        }
+        let sname = el.attr("space").ok_or("storage without a space")?;
+        let space = self
+            .space_by_name(sname)
+            .ok_or_else(|| format!("unknown space {sname}"))?;
+        let offset = el.attr("offset").and_then(attr_u64).unwrap_or(0);
+        let size = el.attr("size").and_then(attr_u64).unwrap_or(0) as u32;
+        Ok(VarnodeData {
+            space,
+            offset,
+            size,
+        })
+    }
+
+    /// As `Range::decode`: `<range space first last>` or `<register name>`.
+    pub fn decode_range(&self, el: &Element) -> Result<Range, String> {
+        if el.name == "register" {
+            let v = self.decode_varnode(el)?;
+            return Ok(Range {
+                space: v.space,
+                first: v.offset,
+                last: v.offset + v.size as u64 - 1,
+            });
+        }
+        let sname = el.attr("space").ok_or("range without a space")?;
+        let space = self
+            .space_by_name(sname)
+            .ok_or_else(|| format!("unknown space {sname}"))?;
+        let first = el.attr("first").and_then(attr_u64).unwrap_or(0);
+        let last = el
+            .attr("last")
+            .and_then(attr_u64)
+            .unwrap_or(self.spaces.get(space).highest);
+        Ok(Range { space, first, last })
+    }
+
+    fn load_image(&mut self, img: &Element) -> Result<(), String> {
+        let mut chunks: BTreeMap<Address, (Vec<u8>, bool)> = BTreeMap::new();
+        for el in img.elements() {
+            let space_name = el.attr("space").unwrap_or("ram");
+            let space = self
+                .space_by_name(space_name)
+                .ok_or_else(|| format!("unknown space {space_name}"))?;
+            let off = el.attr("offset").and_then(attr_u64).unwrap_or(0);
+            let addr = Address::new(space, off);
+            match el.name.as_str() {
+                "symbol" => {
+                    let name = el.attr("name").unwrap_or("").to_string();
+                    self.symbols.get_mut().functions.insert(addr, name);
+                }
+                "bytechunk" => {
+                    let hex: String = el.text().chars().filter(|c| !c.is_whitespace()).collect();
+                    if hex.len() % 2 != 0 {
+                        return Err("odd number of hex digits in bytechunk".into());
+                    }
+                    let mut bytes = Vec::with_capacity(hex.len() / 2);
+                    for k in (0..hex.len()).step_by(2) {
+                        let b = hex
+                            .get(k..k + 2)
+                            .and_then(|h| u8::from_str_radix(h, 16).ok())
+                            .ok_or("bad hex in bytechunk")?;
+                        bytes.push(b);
+                    }
+                    let ro = el.attr("readonly") == Some("true");
+                    chunks.insert(addr, (bytes, ro));
+                }
+                _ => {}
+            }
+        }
+        self.chunks = chunks
+            .into_iter()
+            .map(|(addr, (bytes, readonly))| Chunk {
+                addr,
+                bytes,
+                readonly,
+            })
+            .collect();
+        Ok(())
+    }
+
+    /// Read `size` bytes at `addr` from the image (`LoadImageXml::loadFill`).
+    pub fn load_fill(&self, addr: Address, size: usize) -> Option<Vec<u8>> {
+        let mut out = Vec::with_capacity(size);
+        let mut cur = addr;
+        while out.len() < size {
+            let c = self.chunks.iter().rev().find(|c| {
+                c.addr.space == cur.space
+                    && c.addr.offset <= cur.offset
+                    && cur.offset - c.addr.offset < c.bytes.len() as u64
+            })?;
+            let k = (cur.offset - c.addr.offset) as usize;
+            let take = (c.bytes.len() - k).min(size - out.len());
+            out.extend_from_slice(&c.bytes[k..k + take]);
+            cur.offset += take as u64;
+        }
+        Some(out)
+    }
+
+    fn fill_in_readonly_from_loader(&mut self) {
+        let ro: Vec<Range> = self
+            .chunks
+            .iter()
+            .filter(|c| c.readonly && !c.bytes.is_empty())
+            .map(|c| Range {
+                space: c.addr.space,
+                first: c.addr.offset,
+                last: c.addr.offset + c.bytes.len() as u64 - 1,
+            })
+            .collect();
+        let s = self.symbols.get_mut();
+        for r in ro {
+            s.properties.push((r, crate::ir::vf::READONLY));
+        }
+    }
+
+    fn parse_context(&mut self, el: &Element) -> Result<(), String> {
+        for ts in el.all("tracked_set") {
+            let space = ts
+                .attr("space")
+                .and_then(|s| self.space_by_name(s))
+                .ok_or("tracked_set without a known space")?;
+            let range = match (ts.attr("first"), ts.attr("last")) {
+                (Some(f), Some(l)) => Some((
+                    Address::new(space, attr_u64(f).unwrap_or(0)),
+                    Address::new(space, attr_u64(l).unwrap_or(u64::MAX)),
+                )),
+                _ => None,
+            };
+            for s in ts.all("set") {
+                let name = s.attr("name").ok_or("set without a name")?;
+                let val = s.attr("val").and_then(attr_u64).unwrap_or(0);
+                let loc = self
+                    .register(name)
+                    .ok_or_else(|| format!("unknown tracked register {name}"))?;
+                self.tracked.get_mut().push(Tracked { loc, val, range });
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_processor_config(&mut self, pspec: &Element) -> Result<(), String> {
+        for el in pspec.elements() {
+            match el.name.as_str() {
+                "context_data" => self.parse_context(el)?,
+                "volatile" => {
+                    for r in el.elements() {
+                        let range = self.decode_range(r)?;
+                        self.symbols
+                            .get_mut()
+                            .properties
+                            .push((range, crate::ir::vf::VOLATIL));
+                    }
+                }
+                "incidentalcopy" => {
+                    for r in el.elements() {
+                        let v = self.decode_varnode(r)?;
+                        let range = Range {
+                            space: v.space,
+                            first: v.offset,
+                            last: v.offset + v.size as u64 - 1,
+                        };
+                        self.symbols
+                            .get_mut()
+                            .properties
+                            .push((range, crate::ir::vf::INCIDENTAL_COPY));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn parse_compiler_config(&mut self, cspec: &Element) -> Result<(), String> {
+        // The stack pointer and return address come first: models need them.
+        for el in cspec.elements() {
+            match el.name.as_str() {
+                "stackpointer" => self.decode_stack_pointer(el)?,
+                "data_organization" => {
+                    if let Some(p) = el.child("pointer_size") {
+                        if let Some(v) = p.attr("value").and_then(attr_u64) {
+                            self.pointer_size = v as i32;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        for el in cspec.elements() {
+            if el.name == "returnaddress" {
+                if let Some(v) = el.elements().next() {
+                    self.default_return_addr = Some(self.decode_varnode(v)?);
+                }
+            }
+        }
+        let mut default_name = None;
+        for el in cspec.elements() {
+            match el.name.as_str() {
+                "default_proto" => {
+                    for p in el.all("prototype") {
+                        let m = ProtoModel::decode(self, p)?;
+                        default_name = Some(m.name.clone());
+                        self.models.push(m);
+                    }
+                }
+                "prototype" | "resolveprototype" => {
+                    let m = ProtoModel::decode(self, el)?;
+                    self.models.push(m);
+                }
+                "global" => {
+                    for r in el.elements() {
+                        let range = self.decode_range(r)?;
+                        self.symbols.get_mut().global_ranges.insert(
+                            range.space,
+                            range.first,
+                            range.last,
+                        );
+                    }
+                }
+                "readonly" => {
+                    for r in el.elements() {
+                        let range = self.decode_range(r)?;
+                        self.symbols
+                            .get_mut()
+                            .properties
+                            .push((range, crate::ir::vf::READONLY));
+                    }
+                }
+                "context_data" => self.parse_context(el)?,
+                "deadcodedelay" => {
+                    let sp = el.attr("space").and_then(|s| self.space_by_name(s));
+                    let d = el.attr("delay").and_then(attr_u64);
+                    if let (Some(sp), Some(d)) = (sp, d) {
+                        self.spaces.get_mut(sp).deadcode_delay = d as i32;
+                    }
+                }
+                _ => {}
+            }
+        }
+        // The OTHER space belongs to the global scope too.
+        if let Some(o) = self.space_by_name("OTHER") {
+            let hi = self.spaces.get(o).highest;
+            self.symbols.get_mut().global_ranges.insert(o, 0, hi);
+        }
+        if let Some(n) = default_name {
+            self.default_model = self.models.iter().position(|m| m.name == n).unwrap_or(0);
+        }
+        if self.models.is_empty() {
+            return Err("compiler spec has no prototype".into());
+        }
+        Ok(())
+    }
+
+    fn decode_stack_pointer(&mut self, el: &Element) -> Result<(), String> {
+        let reg = el
+            .attr("register")
+            .ok_or("stackpointer without a register")?;
+        let base = el
+            .attr("space")
+            .and_then(|s| self.space_by_name(s))
+            .ok_or("stackpointer without a space")?;
+        let growth_neg = el.attr("growth").map_or(true, |g| g == "negative");
+        let reverse = el.attr("reversejustify") == Some("true");
+        let point = self
+            .register(reg)
+            .ok_or_else(|| format!("unknown stack pointer {reg}"))?;
+        let n = self.spaces.spaces.len() as SpaceId;
+        let b = self.spaces.get(base).clone();
+        let mut s = AddrSpace::new(
+            "stack",
+            SpaceType::Spacebase,
+            n,
+            b.is_big_endian(),
+            b.addr_size,
+            b.word_size,
+            0,
+            b.delay,
+            b.deadcode_delay,
+        );
+        s.flags |= FORMAL_STACKSPACE;
+        if reverse {
+            s.flags |= REVERSE_JUSTIFICATION;
+        }
+        s.contain = Some(base);
+        s.spacebase.push(point);
+        s.stack_grows_negative = growth_neg;
+        s.shortcut = ' ';
+        self.spaces.spaces.push(s);
+        self.spaces.stack = Some(n);
+        // Re-run shortcut assignment for the new space only.
+        let used: Vec<char> = self.spaces.spaces[..n as usize]
+            .iter()
+            .map(|s| s.shortcut)
+            .collect();
+        let mut c = 's';
+        while used.contains(&c) {
+            c = (((c as u8 - b'a' + 1) % 26) + b'a') as char;
+        }
+        self.spaces.get_mut(n).shortcut = c;
+        Ok(())
+    }
+
+    /// Tracked registers at `addr` (`ContextDatabase::getTrackedSet`).
+    pub fn tracked_set(&self, addr: &Address) -> Vec<Tracked> {
+        self.tracked
+            .borrow()
+            .iter()
+            .filter(|t| match t.range {
+                None => true,
+                Some((a, b)) => a.space == addr.space && a <= *addr && *addr <= b,
+            })
+            .cloned()
+            .collect()
+    }
+
+    pub fn default_model(&self) -> &ProtoModel {
+        &self.models[self.default_model]
+    }
+
+    pub fn model_by_name(&self, name: &str) -> Option<usize> {
+        self.models.iter().position(|m| m.name == name)
+    }
+
+    /// As `Architecture::highPtrPossible`.
+    pub fn high_ptr_possible(&self, addr: &Address, _size: i32) -> bool {
+        let sp = self.spaces.get(addr.space);
+        if sp.kind == SpaceType::Internal {
+            return false;
+        }
+        // No <nohighptr> ranges are read yet.
+        true
+    }
+
+    /// Find or make a join record, as `AddrSpaceManager::findAddJoin`.
+    pub fn find_add_join(&self, pieces: &[VarnodeData], logical: u32) -> Address {
+        let mut joins = self.joins.borrow_mut();
+        let total: u32 = if pieces.len() == 1 {
+            logical
+        } else {
+            pieces.iter().map(|p| p.size).sum()
+        };
+        for r in joins.iter() {
+            if r.pieces == pieces && r.unified.size == total {
+                return Address::new(self.spaces.join, r.unified.offset);
+            }
+        }
+        let off = 0x10
+            + joins
+                .iter()
+                .map(|r| round_up(r.unified.size as u64, 16))
+                .sum::<u64>();
+        joins.push(JoinRecord {
+            pieces: pieces.to_vec(),
+            unified: VarnodeData {
+                space: self.spaces.join,
+                offset: off,
+                size: total,
+            },
+        });
+        Address::new(self.spaces.join, off)
+    }
+
+    pub fn find_join(&self, offset: u64) -> Option<JoinRecord> {
+        self.joins
+            .borrow()
+            .iter()
+            .find(|r| r.unified.offset == offset)
+            .cloned()
+    }
+
+    /// As `Address::printRaw` (join addresses through the records).
+    pub fn print_raw_addr(&self, s: &mut String, a: &Address) {
+        if a.space == self.spaces.join {
+            if let Some(rec) = self.find_join(a.offset) {
+                s.push('{');
+                for (i, p) in rec.pieces.iter().enumerate() {
+                    if i != 0 {
+                        s.push(',');
+                    }
+                    self.spaces.get(p.space).print_raw(s, p.offset);
+                }
+                if rec.pieces.len() == 1 {
+                    s.push_str(&format!(":{}", rec.unified.size));
+                }
+                s.push('}');
+                return;
+            }
+        }
+        self.spaces.print_raw_addr(s, a)
+    }
+}

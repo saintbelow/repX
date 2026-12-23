@@ -1,0 +1,13 @@
+
+int4 array_access(int4 valin,int4 valout)
+
+{
+  int4 iStack_10;
+  int4 iStack_c;
+  
+  for (iStack_c = 0x14; iStack_c < 0x1e; iStack_c = iStack_c + 1) {
+    iStack_10 = myarray[globindex][iStack_c][valin];
+    myarray[globindex][iStack_c][valout] = iStack_10;
+  }
+  return iStack_10;
+}

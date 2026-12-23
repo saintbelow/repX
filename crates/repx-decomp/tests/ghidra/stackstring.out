@@ -1,0 +1,86 @@
+
+void nullbetween(void)
+
+{
+  char acStack_28 [40];
+  
+  builtin_strncpy(acStack_28 + 0xc,"goodbye all",0xb);
+  builtin_strncpy(acStack_28,"hello world",0xc);
+  customPrint(acStack_28);
+  customPrint(acStack_28 + 0xc);
+  return;
+}
+
+void twomessages(void)
+
+{
+  char acStack_15 [13];
+  
+  builtin_strncpy(acStack_15,"hello whirl",0xc);
+  acStack_15[0xc] = 0;
+  customPrint(acStack_15);
+  builtin_strncpy(acStack_15,"whirled peas",0xd);
+  customPrint(acStack_15);
+  return;
+}
+
+void utf32message(void)
+
+{
+  wchar4 awStack_38 [14];
+  
+  builtin_wcsncpy(awStack_38,L"HELLO WORLD",0xc);
+  customPrintWide(awStack_38);
+  return;
+}
+
+void stringInStruct(int4 param_1,int4 param_2)
+
+{
+  stringstruct sStack_38;
+  
+  builtin_strncpy(sStack_38.warning,"one two THREE!",0xf);
+  sStack_38.a = param_1;
+  sStack_38.b = param_2;
+  receiveStruct(&sStack_38);
+  return;
+}
+
+void alterString(xunknown1 param_1)
+
+{
+  char acStack_38 [40];
+  
+  builtin_strncpy(acStack_38,"sleeping dog lies",0x12);
+  customPrint(acStack_38);
+  acStack_38[9] = param_1;
+  customPrint(acStack_38);
+  return;
+}
+
+void conditionalString(int4 param_1)
+
+{
+  char acStack_28 [40];
+  
+  builtin_strncpy(acStack_28,"Message: ",9);
+  if (param_1 == 0) {
+    builtin_strncpy(acStack_28 + 9,"ZERO\n",6);
+    customPrint(acStack_28);
+    return;
+  }
+  builtin_strncpy(acStack_28 + 9,"POSITIVE\t",10);
+  customPrint(acStack_28);
+  return;
+}
+
+void globalString(int4 param_1)
+
+{
+  if (100 < param_1) {
+    builtin_strncpy(globstring,"Range exceeded",0xf);
+    return;
+  }
+  builtin_strncpy(globstring,"valid£",8);
+  return;
+}

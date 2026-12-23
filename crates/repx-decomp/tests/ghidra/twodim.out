@@ -1,0 +1,10 @@
+
+int4 array_access(int4 valin,int4 valout)
+
+{
+  int4 iVar1;
+  
+  iVar1 = myarray[globindex][valin];
+  myarray[globindex][valout] = iVar1 + 10;
+  return iVar1;
+}

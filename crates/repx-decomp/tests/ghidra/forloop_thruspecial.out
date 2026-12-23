@@ -1,0 +1,15 @@
+
+void forloop_thruspecial(int4 max,int4 *ptr)
+
+{
+  int4 iVar1;
+  int4 *piStack_28;
+  
+  piStack_28 = ptr;
+  for (iVar1 = 3; iVar1 < max; iVar1 = iVar1 + 1) {
+    *piStack_28 = 10;
+    piStack_28 = piStack_28 + 1;
+    puts("Make a call");
+  }
+  return;
+}

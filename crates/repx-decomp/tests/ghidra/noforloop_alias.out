@@ -1,0 +1,17 @@
+
+void noforloop_alias(int4 max)
+
+{
+  int4 i [4];
+  
+  i[0] = 1;
+  i[1] = 0;
+  i[2] = 2;
+  i[3] = 3;
+  while (i[1] < max) {
+    i[1] = i[1] + 1;
+    might_change(i);
+    printf("Val = %d\n",(uint8)(uint4)i[1]);
+  }
+  return;
+}

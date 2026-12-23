@@ -1,0 +1,40 @@
+
+float8 dldlll(float8 param_1,int4 param_2,float8 param_3,int4 param_4,int4 param_5,int4 param_6)
+
+{
+  return (float8)param_2 + param_1 + param_3 + (float8)param_4 + (float8)param_5 + (float8)param_6;
+}
+
+float4 fi(float4 param_1,int4 param_2)
+
+{
+  return (float4)param_2 + param_1;
+}
+
+int4 id(int4 param_1,float8 param_2)
+
+{
+  return (int4)((float8)param_1 + param_2);
+}
+
+int4 ldld(int4 param_1,float8 param_2,int4 param_3,float8 param_4)
+
+{
+  return (int4)((float8)param_1 + param_2 + (float8)param_3 + param_4);
+}
+
+int4 main(int4 param_1)
+
+{
+  uint4 uVar1;
+  uint4 uVar2;
+  float4 fVar3;
+  float8 fVar4;
+  
+  fVar3 = fi(3.0,param_1);
+  uVar1 = id(param_1,2.2);
+  uVar2 = ldld(param_1,3.0,param_1 + 1,5.0);
+  fVar4 = dldlll(7.0,param_1,8.0,param_1 + 1,param_1 + 2,param_1 + 3);
+  printf("a: %f b: %d c: %ld d: %g\n",(float8)fVar3,(uint8)uVar1,(uint8)uVar2,fVar4);
+  return (int4)((float8)((float4)(int4)uVar1 + fVar3 + (float4)(int4)uVar2) + fVar4);
+}

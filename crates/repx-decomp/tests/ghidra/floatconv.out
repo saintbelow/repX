@@ -1,0 +1,18 @@
+
+float4 rand_calc(uint4 fval)
+
+{
+  return (float4)(int4)(fval - 0x10) * -0.001;
+}
+
+float8 rand_ulong(uint8 lval)
+
+{
+  return (float8)(lval - 0x10) * -0.001;
+}
+
+float8 ulconv_win(uint8 llval)
+
+{
+  return (float8)(llval - 0x10) * -0.001;
+}

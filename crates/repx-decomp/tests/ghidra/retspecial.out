@@ -1,0 +1,18 @@
+
+void returnbig(mystruct *rethidden,int4 num)
+
+{
+  rethidden->a = 10;
+  rethidden->b = 100;
+  rethidden->c = (int8)num;
+  return;
+}
+
+int8 read_returnbig(int4 param_1)
+
+{
+  mystruct mStack_18;
+  
+  returnbig(&mStack_18,param_1);
+  return mStack_18.c;
+}

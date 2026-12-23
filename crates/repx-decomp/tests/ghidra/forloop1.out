@@ -1,0 +1,11 @@
+
+void forloop1(int4 max)
+
+{
+  int4 iVar1;
+  
+  for (iVar1 = 0; iVar1 < max; iVar1 = iVar1 + 1) {
+    func_0x00400430(0x400820);
+  }
+  return;
+}

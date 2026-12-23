@@ -1,0 +1,30 @@
+//! Ghidra's decompiler, ported to Rust from Ghidra 12.0.3's C++
+//! (`Ghidra/Features/Decompiler/src/decompile/cpp`, Apache-2.0; see
+//! third_party/ghidra/NOTICE). Each module names the Ghidra files it
+//! follows.
+//!
+//! The port is checked against Ghidra itself: Ghidra's own regression
+//! tests ([`datatest`]) run here as Ghidra's runner runs them, with p-code
+//! and language details Ghidra produced (`tools/decomp_fixtures.py`), and
+//! the state after each stage is compared with Ghidra's at the same stage.
+//!
+//! How far it has got is recorded in `design/features/features.txt` under
+//! "Phase 6: Ghidra's decompiler"; [`coreaction::not_ported`] lists the
+//! actions and rules a group runs that are not ported yet.
+
+pub mod action;
+pub mod address;
+pub mod arch;
+pub mod block;
+pub mod console;
+pub mod coreaction;
+pub mod datatest;
+pub mod fixtures;
+pub mod flow;
+pub mod fspec;
+pub mod funcdata;
+pub mod heritage;
+pub mod ir;
+pub mod ruleaction;
+pub mod translate;
+pub mod typeop;

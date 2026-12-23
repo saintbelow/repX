@@ -1,0 +1,12 @@
+
+uint1 boolless(void)
+
+{
+  uint1 uVar1;
+  
+  uVar1 = uINTMEM52;
+  if (uINTMEM52 < 0xb) {
+    uVar1 = 1;
+  }
+  return uVar1;
+}

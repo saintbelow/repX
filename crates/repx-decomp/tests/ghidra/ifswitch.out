@@ -1,0 +1,27 @@
+
+int4 testval(int4 param_1)
+
+{
+  if (99 < param_1) {
+    return param_1 * 1000;
+  }
+  switch(param_1) {
+  case 0:
+    return 10;
+  case 1:
+  case 10:
+  case 0x14:
+    return param_1 / 5;
+  case 2:
+  case 5:
+  case 0x13:
+    return 6;
+  case 3:
+  case 6:
+  case 7:
+  case 8:
+    return param_1 * 8;
+  default:
+    return param_1 + -0xd;
+  }
+}

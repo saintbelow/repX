@@ -1,0 +1,36 @@
+
+float4 prec_conditions(float4 a,float4 b,int4 cond1,int4 cond2)
+
+{
+  float8 fVar1;
+  float8 fVar2;
+  
+  fVar1 = 1.1234567812345;
+  if (cond1 != 10) {
+    fVar1 = (float8)a;
+  }
+  fVar2 = 1.12345678;
+  if (cond2 != 10) {
+    fVar2 = (float8)b;
+  }
+  return (float4)(fVar1 - fVar2);
+}
+
+int4 prec_comparison(float4 c,float4 d,int4 cond1,int4 cond2)
+
+{
+  float8 fVar1;
+  float8 fVar2;
+  
+  fVar2 = (float8)d;
+  if (cond1 == 0x14) {
+    fVar1 = 9.8765432198765;
+    if (cond2 == 0x14) {
+      fVar2 = 9.87654321;
+    }
+  }
+  else {
+    fVar1 = (float8)c;
+  }
+  return (int4)(-fVar1 < ABS(fVar2));
+}

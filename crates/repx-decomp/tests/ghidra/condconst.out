@@ -1,0 +1,45 @@
+
+void condconst1(int4 *ptr,int4 a,int4 b,int4 c)
+
+{
+  if (a == 0) {
+    *ptr = b;
+  }
+  ptr[1] = a;
+  if (a == 10) {
+    ptr[2] = 10;
+  }
+  if (c == 7) {
+    ptr[4] = 0x10;
+  }
+  else {
+    ptr[3] = c + 8;
+  }
+  return;
+}
+
+void condconst_copy(int4 d)
+
+{
+  if (d == 0) {
+    glob1 = 0;
+  }
+  glob2 = d;
+  if (d == 10) {
+    glob3 = 10;
+    glob4 = 10;
+  }
+  return;
+}
+
+int4 condconst_conn(int4 x,int4 y)
+
+{
+  int4 iStack_c;
+  
+  iStack_c = x;
+  if ((x == 0) && (y != 10)) {
+    iStack_c = 0x14;
+  }
+  return iStack_c;
+}

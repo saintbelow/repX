@@ -1,0 +1,21 @@
+
+void assign(int2 a,int2 b,char c,char d,char e,char f)
+
+{
+  int8 in_FS_OFFSET;
+  mypiece mStack_18;
+  int8 iStack_10;
+  
+  iStack_10 = *(int8 *)(in_FS_OFFSET + 0x28);
+  mStack_18.b = b;
+  mStack_18.a = a;
+  mStack_18.arr[3] = f;
+  mStack_18.arr[2] = e;
+  mStack_18.arr[1] = d;
+  mStack_18.arr[0] = c;
+  print(&mStack_18);
+  if (iStack_10 != *(int8 *)(in_FS_OFFSET + 0x28)) {
+    func_0x001005b0();
+  }
+  return;
+}

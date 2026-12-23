@@ -48,3 +48,17 @@ Paths are relative to `Ghidra/Processors/` in the Ghidra tree and to
 | `Xtensa` | `cust.sinc`, `flix.sinc`, `xtensa.cspec`, `xtensa.ldefs`, `xtensa.pspec`, `xtensaArch.sinc`, `xtensaInstructions.sinc`, `xtensaMain.sinc`, `xtensa_be.slaspec`, `xtensa_depbits.sinc`, `xtensa_le.slaspec` |
 | `Z80` | `z180.pspec`, `z180.slaspec`, `z182.pspec`, `z80.cspec`, `z80.ldefs`, `z80.pspec`, `z80.slaspec`, `z8401x.pspec` |
 | `eBPF` | `eBPF.cspec`, `eBPF.ldefs`, `eBPF.pspec`, `eBPF.sinc`, `eBPF_be.slaspec`, `eBPF_le.slaspec` |
+
+## Decompiler tests and language files (Ghidra 12.0.3)
+
+`decompiler/` holds files taken unchanged from the **Ghidra 12.0.3** release
+(`ghidra_12.0.3_PUBLIC`), for repX's port of Ghidra's decompiler
+(`crates/repx-decomp`), copied by `tools/decomp_fixtures.py`:
+
+- `decompiler/datatests/*.xml`: the decompiler's regression tests, from
+  `Ghidra/Features/Decompiler/src/decompile/datatests/`.
+- `decompiler/languages/<Processor>/`: the `.ldefs`, `.pspec` and `.cspec`
+  files of the languages those tests use, from
+  `Ghidra/Processors/<Processor>/data/languages/`.
+
+They are under the same Apache License, Version 2.0 (`LICENSE`, `NOTICE`).

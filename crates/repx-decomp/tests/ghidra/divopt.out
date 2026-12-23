@@ -1,0 +1,92 @@
+
+void divoptu(uint8 *divu)
+
+{
+  *divu = *divu / 81;
+  divu[1] = divu[1] / 89;
+  divu[2] = divu[2] / 91;
+  divu[3] = divu[3] / 93;
+  divu[4] = divu[4] / 95;
+  divu[5] = divu[5] / 97;
+  divu[6] = divu[6] / 99;
+  divu[7] = divu[7] / 101;
+  divu[8] = divu[8] / 103;
+  divu[9] = divu[9] / 107;
+  divu[10] = divu[10] / 111;
+  divu[11] = divu[11] / 112;
+  divu[12] = divu[12] / 115;
+  divu[13] = divu[13] / 119;
+  divu[14] = divu[14] / 121;
+  divu[15] = divu[15] / 123;
+  divu[16] = divu[16] / 125;
+  return;
+}
+
+void divopti(int8 *divi)
+
+{
+  *divi = *divi / 81;
+  divi[1] = divi[1] / 89;
+  divi[2] = divi[2] / 91;
+  divi[3] = divi[3] / 93;
+  divi[4] = divi[4] / 95;
+  divi[5] = divi[5] / 97;
+  divi[6] = divi[6] / 99;
+  divi[7] = divi[7] / 101;
+  divi[8] = divi[8] / 103;
+  divi[9] = divi[9] / 107;
+  divi[10] = divi[10] / 111;
+  divi[11] = divi[11] / 112;
+  divi[12] = divi[12] / 115;
+  divi[13] = divi[13] / 119;
+  divi[14] = divi[14] / 121;
+  divi[15] = divi[15] / 123;
+  divi[16] = divi[16] / 125;
+  return;
+}
+
+void modoptu(uint8 *modu)
+
+{
+  *modu = *modu % 81;
+  modu[1] = modu[1] % 89;
+  modu[2] = modu[2] % 91;
+  modu[3] = modu[3] % 93;
+  modu[4] = modu[4] % 95;
+  modu[5] = modu[5] % 97;
+  modu[6] = modu[6] % 99;
+  modu[7] = modu[7] % 101;
+  modu[8] = modu[8] % 103;
+  modu[9] = modu[9] % 107;
+  modu[10] = modu[10] % 111;
+  modu[11] = modu[11] % 112;
+  modu[12] = modu[12] % 115;
+  modu[13] = modu[13] % 119;
+  modu[14] = modu[14] % 121;
+  modu[15] = modu[15] % 123;
+  modu[16] = modu[16] % 125;
+  return;
+}
+
+void modopti(int8 *modi)
+
+{
+  *modi = *modi % 81;
+  modi[1] = modi[1] % 89;
+  modi[2] = modi[2] % 91;
+  modi[3] = modi[3] % 93;
+  modi[4] = modi[4] % 95;
+  modi[5] = modi[5] % 97;
+  modi[6] = modi[6] % 99;
+  modi[7] = modi[7] % 101;
+  modi[8] = modi[8] % 103;
+  modi[9] = modi[9] % 107;
+  modi[10] = modi[10] % 111;
+  modi[11] = modi[11] % 112;
+  modi[12] = modi[12] % 115;
+  modi[13] = modi[13] % 119;
+  modi[14] = modi[14] % 121;
+  modi[15] = modi[15] % 123;
+  modi[16] = modi[16] % 125;
+  return;
+}

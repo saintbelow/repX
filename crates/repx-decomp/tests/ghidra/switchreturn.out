@@ -1,0 +1,8 @@
+
+void switchreturn(void)
+
+{
+  testcall();
+                    /* WARNING: Treating indirect jump as return */
+  return;
+}

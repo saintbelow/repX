@@ -1,0 +1,14 @@
+
+void indproto(int4 a,int4 b,methods *ptr)
+
+{
+  if (b == 100) {
+    (*ptr->peek)(a);
+    puts(0x1008f6);
+  }
+  else {
+    (*ptr->get)(a);
+    puts(0x1008fb);
+  }
+  return;
+}

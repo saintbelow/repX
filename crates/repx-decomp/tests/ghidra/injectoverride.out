@@ -1,0 +1,20 @@
+
+/* WARNING: Function: _guard_dispatch_icall replaced with injection: guard_dispatch_icall */
+
+void callind_inject(int4 param_1,int4 param_2)
+
+{
+  code *in_RAX;
+  
+  (*in_RAX)(param_1,param_2);
+  return;
+}
+
+/* WARNING: Function: _guard_dispatch_icall replaced with injection: guard_dispatch_icall */
+
+void inject_collapse(int4 param_1)
+
+{
+  collapsed(param_1);
+  return;
+}

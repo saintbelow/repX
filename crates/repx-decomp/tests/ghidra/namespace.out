@@ -1,0 +1,8 @@
+
+int4 a::b::assign_vals(int4 spam)
+
+{
+  ::spam = spam + 1;
+  a::spam = spam * 10;
+  return spam + c::spam;
+}

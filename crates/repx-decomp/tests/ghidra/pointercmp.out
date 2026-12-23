@@ -1,0 +1,11 @@
+
+void myinit(mystruct *ptr)
+
+{
+  char *pchar;
+  
+  for (pchar = ptr->arr; pchar < &ptr->fval; pchar = pchar + 1) {
+    *pchar = 'a';
+  }
+  return;
+}

@@ -1,0 +1,14 @@
+
+void noforloop_iterused(int4 max)
+
+{
+  uint4 uVar1;
+  
+  uVar1 = 10;
+  while ((int4)uVar1 < max) {
+    printf("Before = %d\n",(uint8)uVar1);
+    uVar1 = uVar1 + 1;
+    globvar = uVar1 * 100;
+  }
+  return;
+}

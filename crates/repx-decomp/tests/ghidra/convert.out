@@ -1,0 +1,23 @@
+
+void convert_list(void)
+
+{
+  recv_signed(256);
+  recv_signed(-512);
+  recv_unsigned(768);
+  recv_unsigned(4294967040);
+  recv_signed(0x3e8);
+  recv_signed(-0xbb8);
+  recv_unsigned(0x1770);
+  recv_unsigned(0xfa56ea00);
+  recv_signed(0777);
+  recv_signed(-0333);
+  recv_unsigned(0555);
+  recv_unsigned(037777777776);
+  recv_signed(0b10001000);
+  recv_signed(-0b1100110011001100);
+  recv_unsigned(0b1110111011101110);
+  recv_unsigned(0b11111111111111111111011111011111);
+  recv_signed(L'a');
+  return;
+}

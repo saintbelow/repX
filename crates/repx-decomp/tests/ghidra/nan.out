@@ -1,0 +1,8 @@
+
+void nanops(float8 param_1,float8 param_2)
+
+{
+  read_nan(NAN(param_1));
+  read_compare(param_2 < 0.75);
+  return;
+}

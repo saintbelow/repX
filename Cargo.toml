@@ -8,6 +8,7 @@ members = [
     "crates/repx-assist",
     "crates/repx-cli",
     "crates/repx-wasm",
+    "crates/repx-decomp",
 ]
 # The native toolchain (asm/core/trnx/assist/cli) stays zero-dependency and builds
 # offline. repx-wasm is the only crate that pulls third-party deps
@@ -21,6 +22,7 @@ default-members = [
     "crates/repx-debug",
     "crates/repx-assist",
     "crates/repx-cli",
+    "crates/repx-decomp",
 ]
 
 [workspace.package]

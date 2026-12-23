@@ -1,0 +1,13 @@
+
+void forloop_withskip(int4 val)
+
+{
+  int4 iVar1;
+  
+  for (iVar1 = 0; iVar1 < globvar; iVar1 = iVar1 + 1) {
+    if (10 < val) {
+      iVar1 = iVar1 + 1;
+    }
+  }
+  return;
+}

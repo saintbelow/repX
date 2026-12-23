@@ -1,0 +1,49 @@
+
+void pass(float10 valpass)
+
+{
+  ldarr[0] = valpass + (float10)27.632;
+  ldarr[1] = valpass + (float10)27.632 + (float10)0.7;
+  return;
+}
+
+int4 passmany(int8 a,int8 b,int8 c,int8 d,int8 e,int8 f,int2 y,float10 x,int2 z,int2 w)
+
+{
+  writeLongDouble(ldarr,x);
+  return (int4)y + (int4)z + (int4)w;
+}
+
+int4 printstruct(ldstruct *ptrldstr)
+
+{
+  writeLongDouble(ldarr,ptrldstr->a);
+  writeLongDouble(ldarr,ptrldstr->b);
+  return (int4)ptrldstr->c + (int4)ptrldstr->d + (int4)ptrldstr->e + (int4)ptrldstr->f;
+}
+
+void printldfirst(int8 a,int8 b,int8 c,int8 d,int8 e,int8 f,int4 v1,ldfirst firstval,int4 v2)
+
+{
+  printf_chk(1,"%d\n",v1);
+  writeLongDouble(ldarr,firstval.a);
+  printf_chk(1,"%d\n",firstval.b);
+  printf_chk(1,"%d\n",v2);
+  return;
+}
+
+void arrayindex(int4 val,float10 *ptr)
+
+{
+  ldarr[val] = ldarr[7 - val] + ldarr[val + 7];
+  ptr[val & 0xfffe] = ptr[(int8)(val * 3) + 1];
+  return;
+}
+
+void writeLongDouble(float10 *ptrwrite,float10 valwrite)
+
+{
+  *ptrwrite = valwrite;
+  ptrwrite[1] = valwrite + (float10)0.7;
+  return;
+}

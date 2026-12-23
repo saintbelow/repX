@@ -1,0 +1,29 @@
+
+void func(void)
+
+{
+  foo *pfVar1;
+  
+  pfVar1 = other();
+  glob1->w = '\x01';
+  if (pfVar1 != (foo *)0x0) {
+    pfVar1->z = '\0';
+    pfVar1->y = '\0';
+    pfVar1->x = '\0';
+  }
+  return;
+}
+
+void iblockadd(int4 *iptr,int4 a,int4 b,int4 c)
+
+{
+  if (a < 10) {
+    *iptr = b;
+    iptr[2] = c;
+  }
+  else {
+    iptr[1] = c;
+    iptr[3] = b;
+  }
+  return;
+}

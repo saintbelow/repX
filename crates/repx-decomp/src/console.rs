@@ -1,0 +1,491 @@
+// Ported from Ghidra 12.0.3's interface.cc (IfaceStatus command matching
+// and mainloop) and ifacedecomp.cc (the decompiler's console commands)
+// (Apache-2.0); see third_party/ghidra/NOTICE.
+//! Ghidra's decompiler console: the commands its datatests script. A
+//! command matches as Ghidra's does (each word may be abbreviated), and a
+//! command that is not ported yet fails the way an unknown one does, so a
+//! script that needs it stops, as Ghidra's would on an error.
+
+use crate::address::*;
+use crate::arch::Architecture;
+use crate::coreaction::root_action;
+use crate::flow::ovr;
+use crate::funcdata::{Error, Funcdata};
+use std::rc::Rc;
+
+/// Every command Ghidra's console registers (`registerCommands`), sorted
+/// as `IfaceStatus` sorts them.
+const COMMANDS: &[&[&str]] = &[
+    &["//"],
+    &["#"],
+    &["%"],
+    &["quit"],
+    &["history"],
+    &["openfile", "write"],
+    &["openfile", "append"],
+    &["closefile"],
+    &["echo"],
+    &["source"],
+    &["option"],
+    &["parse", "file"],
+    &["parse", "line"],
+    &["adjust", "vma"],
+    &["load", "function"],
+    &["load", "addr"],
+    &["read", "symbols"],
+    &["clear", "architecture"],
+    &["map", "address"],
+    &["map", "hash"],
+    &["map", "param"],
+    &["map", "return"],
+    &["map", "function"],
+    &["map", "externalref"],
+    &["map", "label"],
+    &["map", "convert"],
+    &["map", "unionfacet"],
+    &["disassemble"],
+    &["decompile"],
+    &["dump"],
+    &["binary"],
+    &["force", "goto"],
+    &["force", "varnode"],
+    &["force", "datatype"],
+    &["override", "prototype"],
+    &["override", "jumptable"],
+    &["override", "flow"],
+    &["deadcode", "delay"],
+    &["global", "add"],
+    &["global", "remove"],
+    &["global", "spaces"],
+    &["global", "registers"],
+    &["graph", "dataflow"],
+    &["graph", "controlflow"],
+    &["graph", "dom"],
+    &["print", "language"],
+    &["print", "C"],
+    &["print", "C", "flat"],
+    &["print", "C", "globals"],
+    &["print", "C", "types"],
+    &["print", "C", "xml"],
+    &["print", "parammeasures"],
+    &["produce", "C"],
+    &["produce", "prototypes"],
+    &["print", "raw"],
+    &["print", "inputs"],
+    &["print", "inputs", "all"],
+    &["list", "action"],
+    &["list", "override"],
+    &["list", "prototypes"],
+    &["set", "context"],
+    &["set", "track"],
+    &["break", "start"],
+    &["break", "action"],
+    &["print", "spaces"],
+    &["print", "high"],
+    &["print", "tree", "varnode"],
+    &["print", "tree", "block"],
+    &["print", "localrange"],
+    &["print", "map"],
+    &["print", "varnode"],
+    &["print", "cover", "high"],
+    &["print", "cover", "varnode"],
+    &["print", "cover", "varnodehigh"],
+    &["print", "extrapop"],
+    &["print", "actionstats"],
+    &["reset", "actionstats"],
+    &["count", "pcode"],
+    &["type", "varnode"],
+    &["name", "varnode"],
+    &["rename"],
+    &["retype"],
+    &["remove"],
+    &["isolate"],
+    &["prototype", "lock"],
+    &["prototype", "unlock"],
+    &["comment", "instruction"],
+    &["duplicate", "hash"],
+    &["callgraph", "build"],
+    &["callgraph", "build", "quick"],
+    &["callgraph", "dump"],
+    &["callgraph", "load"],
+    &["callgraph", "list"],
+    &["fixup", "call"],
+    &["fixup", "callother"],
+    &["fixup", "apply"],
+    &["volatile"],
+    &["readonly"],
+    &["pointer", "setting"],
+];
+
+fn sorted_commands() -> Vec<&'static [&'static str]> {
+    let mut v: Vec<&'static [&'static str]> = COMMANDS.to_vec();
+    v.sort();
+    v
+}
+
+/// As `IfaceStatus::expandCom` and `runCommand`: the command a line names
+/// and the rest of the line, or the console's error message.
+pub fn match_command(line: &str) -> Result<Option<(Vec<&'static str>, String)>, String> {
+    let list = sorted_commands();
+    let (mut first, mut last) = (0usize, list.len());
+    let mut expand: Vec<String> = Vec::new();
+    let mut rest = line.trim_start();
+    let mut res = true;
+    let mut pos = 0usize;
+    let matched: i64 = loop {
+        rest = rest.trim_start();
+        if first + 1 == last {
+            if rest.is_empty() {
+                while pos < list[first].len() {
+                    expand.push(list[first][pos].to_string());
+                    pos += 1;
+                }
+            }
+            if list[first].len() == pos {
+                break 1;
+            }
+        }
+        if !res {
+            break if !rest.is_empty() {
+                (last - first) as i64
+            } else {
+                first as i64 - last as i64
+            };
+        }
+        if rest.is_empty() {
+            break if expand.is_empty() {
+                first as i64 - last as i64
+            } else {
+                (last - first) as i64
+            };
+        }
+        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        let tok = &rest[..end];
+        rest = &rest[end..];
+        expand.push(tok.to_string());
+        // restrictCom: commands whose words start with the typed ones.
+        let nf = (first..last)
+            .find(|&k| prefix_cmp(list[k], &expand) != std::cmp::Ordering::Less)
+            .unwrap_or(last);
+        let nl = (nf..last)
+            .find(|&k| prefix_cmp(list[k], &expand) == std::cmp::Ordering::Greater)
+            .unwrap_or(last);
+        first = nf;
+        last = nl;
+        if first == last {
+            break 0;
+        }
+        let a = list[first].get(pos).copied().unwrap_or("");
+        let b = list[last - 1].get(pos).copied().unwrap_or("");
+        let (m, ok) = maxmatch(a, b);
+        res = ok;
+        *expand.last_mut().unwrap() = m;
+        pos += 1;
+    };
+    if matched == 0 {
+        return Err("ERROR: Invalid command".into());
+    }
+    if expand.is_empty() {
+        return Ok(None);
+    }
+    if matched > 1 && list[first].len() != expand.len() {
+        return Err("ERROR: Incomplete command".into());
+    }
+    if matched < 0 {
+        return Err("ERROR: Incomplete command".into());
+    }
+    Ok(Some((list[first].to_vec(), rest.trim_start().to_string())))
+}
+
+/// Compare a command with typed words, each typed word standing for every
+/// word it begins (as `restrictCom`'s bounds do).
+fn prefix_cmp(cmd: &[&str], typed: &[String]) -> std::cmp::Ordering {
+    use std::cmp::Ordering::*;
+    for (i, t) in typed.iter().enumerate() {
+        let Some(w) = cmd.get(i) else { return Less };
+        if i + 1 == typed.len() {
+            if w.starts_with(t.as_str()) {
+                return Equal;
+            }
+            return w.cmp(&t.as_str());
+        }
+        match w.cmp(&t.as_str()) {
+            Equal => continue,
+            o => return o,
+        }
+    }
+    Equal
+}
+
+fn maxmatch(a: &str, b: &str) -> (String, bool) {
+    let mut res = String::new();
+    for (x, y) in a.chars().zip(b.chars()) {
+        if x == y {
+            res.push(x);
+        } else {
+            return (res, false);
+        }
+    }
+    (res, true)
+}
+
+/// The console's state (`IfaceDecompData` and `IfaceStatus`).
+pub struct Console {
+    pub glb: Rc<Architecture>,
+    pub fd: Option<Funcdata>,
+    /// Function bodies already followed, kept between commands.
+    pub functions: Vec<Funcdata>,
+    /// What commands print to the console (`optr`).
+    pub out: String,
+    /// What print commands write (`fileoptr`): what datatests match.
+    pub bulk: String,
+    pub done: bool,
+    pub in_error: bool,
+    /// The action group decompiling runs ("decompile" normally).
+    pub current: String,
+    pub flow_overrides: Vec<(Address, Address, u32)>,
+}
+
+/// Why a command failed, as the console reports it.
+enum CmdError {
+    Parse(String),
+    Exec(String),
+    Lowlevel(String),
+}
+
+impl From<Error> for CmdError {
+    fn from(e: Error) -> CmdError {
+        CmdError::Lowlevel(e.0)
+    }
+}
+
+impl Console {
+    pub fn new(glb: Rc<Architecture>) -> Console {
+        Console {
+            glb,
+            fd: None,
+            functions: Vec::new(),
+            out: String::new(),
+            bulk: String::new(),
+            done: false,
+            in_error: false,
+            current: "decompile".into(),
+            flow_overrides: Vec::new(),
+        }
+    }
+
+    /// As Ghidra's `mainloop` with errors ending the script
+    /// (`setErrorIsDone(true)`).
+    pub fn run(&mut self, commands: &[String]) {
+        for line in commands {
+            if self.done {
+                break;
+            }
+            self.out.push_str("> ");
+            match match_command(line) {
+                Err(msg) => {
+                    self.out.push_str(&msg);
+                    self.out.push('\n');
+                }
+                Ok(None) => {}
+                Ok(Some((cmd, args))) => {
+                    if let Err(e) = self.execute(&cmd, &args) {
+                        let msg = match e {
+                            CmdError::Parse(m) => format!("Command parsing error: {m}"),
+                            CmdError::Exec(m) => format!("Execution error: {m}"),
+                            CmdError::Lowlevel(m) => format!("Low-level ERROR: {m}"),
+                        };
+                        self.out.push_str(&msg);
+                        self.out.push('\n');
+                        self.done = true;
+                        self.in_error = true;
+                    }
+                }
+            }
+        }
+    }
+
+    fn not_ported(cmd: &[&str]) -> CmdError {
+        CmdError::Exec(format!("command not ported yet: {}", cmd.join(" ")))
+    }
+
+    fn parse_addr(&self, tok: &str) -> Result<Address, CmdError> {
+        // `r0x1000` or `[ram,0x1000]`: a shortcut character, then the offset.
+        let t = tok.trim();
+        if let Some(inner) = t.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+            let mut f = inner.split(',');
+            let sp = f.next().unwrap_or("");
+            let off = f.next().unwrap_or("");
+            let space = self
+                .glb
+                .space_by_name(sp)
+                .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
+            let o = crate::arch::read_int(off)
+                .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
+            return Ok(Address::new(space, o));
+        }
+        let mut ch = t.chars();
+        let c = ch
+            .next()
+            .ok_or_else(|| CmdError::Parse("Missing address".into()))?;
+        let space = self
+            .glb
+            .spaces
+            .by_shortcut(c)
+            .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
+        let o = crate::arch::read_int(ch.as_str())
+            .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
+        Ok(Address::new(space, o))
+    }
+
+    /// Put the current function back with the others.
+    fn stash_current(&mut self) {
+        if let Some(f) = self.fd.take() {
+            self.functions.retain(|g| g.baseaddr != f.baseaddr);
+            self.functions.push(f);
+        }
+    }
+
+    fn select_function(&mut self, addr: Address, name: &str) {
+        self.stash_current();
+        let fd = match self.functions.iter().position(|f| f.baseaddr == addr) {
+            Some(k) => self.functions.remove(k),
+            None => Funcdata::new(self.glb.clone(), name, addr),
+        };
+        self.fd = Some(fd);
+    }
+
+    fn execute(&mut self, cmd: &[&str], args: &str) -> Result<(), CmdError> {
+        let a: Vec<&str> = args.split_whitespace().collect();
+        match cmd {
+            ["quit"] => {
+                self.done = true;
+                Ok(())
+            }
+            ["//"] | ["#"] | ["%"] => Ok(()),
+            ["load", "function"] => {
+                let name = a.first().copied().unwrap_or("");
+                let addr = self.glb.symbols.borrow().function_named(name);
+                let Some(addr) = addr else {
+                    return Err(CmdError::Exec(format!("Unknown function name: {name}")));
+                };
+                self.select_function(addr, name);
+                self.follow_flow_current();
+                Ok(())
+            }
+            ["map", "function"] => {
+                let addr = self.parse_addr(a.first().copied().unwrap_or(""))?;
+                let name = a.get(1).copied().unwrap_or("").to_string();
+                // "nocode" marks a function with no body; nothing here
+                // follows a function's flow before it is decompiled.
+                self.glb
+                    .symbols
+                    .borrow_mut()
+                    .functions
+                    .insert(addr, name.clone());
+                self.select_function(addr, &name);
+                Ok(())
+            }
+            ["decompile"] => {
+                let Some(fd) = self.fd.as_mut() else {
+                    return Err(CmdError::Exec("No function selected".into()));
+                };
+                if fd.flags & crate::funcdata::ff::PROCESSING_STARTED != 0 {
+                    self.out.push_str("Clearing old decompilation\n");
+                    fd.clear_for_restart();
+                }
+                self.out.push_str(&format!("Decompiling {}\n", fd.name));
+                let mut root = root_action(&self.current).ok_or_else(|| {
+                    CmdError::Exec(format!("unknown action group {}", self.current))
+                })?;
+                root.reset(fd);
+                let res = root.perform(fd)?;
+                self.out.push_str("Decompilation complete");
+                if res == 0 {
+                    self.out.push_str(" (no change)");
+                }
+                self.out.push('\n');
+                Ok(())
+            }
+            ["print", "raw"] => {
+                let Some(fd) = self.fd.as_ref() else {
+                    return Err(CmdError::Exec("No function selected".into()));
+                };
+                let s = fd.print_raw()?;
+                self.bulk.push_str(&s);
+                Ok(())
+            }
+            ["option", ..] => {
+                let name = a.first().copied().unwrap_or("");
+                let val = a.get(1).copied().unwrap_or("");
+                match name {
+                    "readonly" => {
+                        self.glb.options.borrow_mut().readonlypropagate = val == "on";
+                        Ok(())
+                    }
+                    _ => Err(CmdError::Exec(format!("option not ported yet: {name}"))),
+                }
+            }
+            ["override", "flow"] => {
+                let addr = self.parse_addr(a.first().copied().unwrap_or(""))?;
+                let kind = match a.get(1).copied().unwrap_or("") {
+                    "branch" => ovr::BRANCH,
+                    "call" => ovr::CALL,
+                    "callreturn" => ovr::CALL_RETURN,
+                    "return" => ovr::RETURN,
+                    other => {
+                        return Err(CmdError::Parse(format!("Bad flow override type: {other}")))
+                    }
+                };
+                let Some(fd) = self.fd.as_mut() else {
+                    return Err(CmdError::Exec("No function selected".into()));
+                };
+                fd.flow_overrides.insert(addr, kind);
+                Ok(())
+            }
+            ["set", "context"] => {
+                // Context only changes how bytes decode; the p-code this
+                // port reads already reflects it.
+                Ok(())
+            }
+            _ => Err(Self::not_ported(cmd)),
+        }
+    }
+
+    /// As `IfaceDecompData::followFlow`.
+    fn follow_flow_current(&mut self) {
+        let fd = self.fd.as_mut().unwrap();
+        match fd.follow_flow() {
+            Ok(_) => {
+                let mut s = format!("Function {}: ", fd.name);
+                fd.glb.print_raw_addr(&mut s, &fd.baseaddr);
+                self.out.push_str(&s);
+                self.out.push('\n');
+            }
+            Err(e) => {
+                self.out
+                    .push_str(&format!("Function {}: {}\n", fd.name, e.0));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commands_abbreviate_as_ghidras_console() {
+        let m = |l: &str| match_command(l).unwrap().unwrap();
+        assert_eq!(
+            m("lo fu testval"),
+            (vec!["load", "function"], "testval".to_string())
+        );
+        assert_eq!(m("dec").0, vec!["decompile"]);
+        assert_eq!(m("print C").0, vec!["print", "C"]);
+        assert_eq!(m("print raw").0, vec!["print", "raw"]);
+        assert_eq!(m("map fun r0x1000 f").0, vec!["map", "function"]);
+        assert_eq!(m("quit").0, vec!["quit"]);
+        assert!(match_command("zzz").is_err());
+    }
+}

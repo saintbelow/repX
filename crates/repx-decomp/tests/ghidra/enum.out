@@ -1,0 +1,55 @@
+
+void stackenumlow(void)
+
+{
+  enumstruct eStack_18;
+  
+  setStruct(&eStack_18);
+  if (((xunknown1)eStack_18.flagfield & (FLAG_40|FLAG_1)) != 0) {
+    func_0x00101008(0);
+  }
+  return;
+}
+
+void stackenumhigh(void)
+
+{
+  enumstruct eStack_18;
+  
+  setStruct(&eStack_18);
+  if ((eStack_18.flagfield._4_4_ & (HIGH_200|HIGH_100) >> 0x20) != 0) {
+    func_0x00101008(0);
+  }
+  return;
+}
+
+void ptrenumlow(enumstruct *ptr)
+
+{
+  if ((ptr->flagfield & (FLAG_20|FLAG_8|FLAG_4)) == 0) {
+    return;
+  }
+  func_0x00101008(2);
+  return;
+}
+
+void ptrenumhigh(enumstruct *ptrhigh)
+
+{
+  if ((ptrhigh->flagfield & (HIGH_1000|HIGH_200|HIGH_100|HIGH_40|HIGH_10|HIGH_4|HIGH_2|HIGH_1)) == 0
+     ) {
+    return;
+  }
+  func_0x00101008(3);
+  return;
+}
+
+void ptrenumequal(enumstruct *ptrequal)
+
+{
+  if (ptrequal->flagfield != (FLAG_100000|FLAG_800)) {
+    return;
+  }
+  func_0x00101008(6);
+  return;
+}

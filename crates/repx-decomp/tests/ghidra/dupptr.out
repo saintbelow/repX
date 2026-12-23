@@ -1,0 +1,59 @@
+
+void argv_test(char **argv,int4 a)
+
+{
+  argv[(int8)a + 1] = "Hello";
+  argv[(int8)a + 2] = "Goodbye";
+  return;
+}
+
+void loadstore_fieldarray(int4 a)
+
+{
+  arraystruct aStack_a8;
+  
+  initstruct(&aStack_a8);
+  aStack_a8.arr1[a] = aStack_a8.arr1[a] >> 3 & 0xf;
+  return;
+}
+
+void loadstore_ptrfieldarray(arraystruct *ptr,int4 a)
+
+{
+  initstruct(ptr);
+  ptr->arr1[a] = ptr->arr1[a] >> 3 & 0xf;
+  return;
+}
+
+void doublearray_stack(int4 a)
+
+{
+  arraystruct aaStack_578 [10];
+  
+  initstruct(aaStack_578);
+  aaStack_578[(int8)a + 1].arr1[7] = aaStack_578[a].arr1[7] + 0x25;
+  return;
+}
+
+void sameindex(arraystruct *ptr,int4 a)
+
+{
+  ptr->arr1[a] = 7;
+  ptr->arr2[a] = 0x6f;
+  return;
+}
+
+void sameindex_samefield(hierarchy *ptr,int4 a)
+
+{
+  ptr->arr2[a].d = 0x14;
+  ptr->arr1[a].d = 0x1e;
+  return;
+}
+
+void twodim_array(arrayarray *ptr,int4 a)
+
+{
+  ptr->arr[a][7] = ptr->arr[a + 1][7] + -3;
+  return;
+}
