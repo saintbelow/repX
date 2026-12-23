@@ -242,3 +242,81 @@ fn opinions_choose_the_language_ghidras_loaders_do() {
     assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
     assert_eq!(same, LOADED.lines().count());
 }
+
+#[test]
+fn decompiler_conventions_are_ghidras_default_models() {
+    // The integer argument registers and preserved registers repX's
+    // decompiler uses, as Ghidra's own C++ reads the default model.
+    use crate::{format::Format, Arch};
+    for (arch, format) in [
+        (Arch::X86_64, Format::Elf),
+        (Arch::X86_64, Format::Pe),
+        (Arch::X86_64, Format::MachO),
+        (Arch::X86, Format::Elf),
+        (Arch::X86, Format::Pe),
+        (Arch::AArch64, Format::Elf),
+        (Arch::AArch64, Format::Pe),
+        (Arch::AArch64, Format::MachO),
+    ] {
+        let a = abi::of(arch, format).unwrap();
+        let head = format!("spec {} {}", a.language, a.compiler);
+        let (_, lines) = blocks().into_iter().find(|b| b.0 == head).unwrap();
+        let default = lines
+            .iter()
+            .find_map(|l| l.strip_prefix(" default "))
+            .unwrap();
+        assert_eq!(a.model, default);
+        let start = format!(" model {default} ");
+        let model: Vec<&str> = lines
+            .iter()
+            .skip_while(|l| !l.starts_with(&start))
+            .skip(1)
+            .take_while(|l| l.starts_with("  "))
+            .copied()
+            .collect();
+        let args: Vec<u8> = model
+            .iter()
+            .filter_map(|l| l.strip_prefix("  in general "))
+            .filter_map(|l| abi::gpr(arch, l.split(' ').next()?))
+            .collect();
+        let mut saved: Vec<u8> = model
+            .iter()
+            .filter_map(|l| l.strip_prefix("  effect unaffected "))
+            .filter_map(|r| abi::gpr(arch, r))
+            .filter(|r| arch == Arch::AArch64 || *r != 4)
+            .collect();
+        if arch == Arch::AArch64 {
+            saved.push(18);
+        }
+        saved.sort_unstable();
+        saved.dedup();
+        assert_eq!((&a.args, &a.saved), (&args, &saved), "{arch:?} {format:?}");
+    }
+}
+
+#[test]
+fn x86_conventions_registers_are_ghidras() {
+    // conv.rs names fastcall and thiscall by these models' registers.
+    use crate::Arch;
+    for compiler in ["windows", "gcc"] {
+        let c = abi::cspec("x86:LE:32:default", compiler).unwrap();
+        let head = format!("spec x86:LE:32:default {compiler}");
+        let (_, lines) = blocks().into_iter().find(|b| b.0 == head).unwrap();
+        for model in ["__fastcall", "__thiscall"] {
+            let Some(m) = c.model(model) else { continue };
+            let start = format!(" model {model} ");
+            let want: Vec<u8> = lines
+                .iter()
+                .skip_while(|l| !l.starts_with(&start))
+                .skip(1)
+                .take_while(|l| l.starts_with("  "))
+                .filter_map(|l| l.strip_prefix("  in general "))
+                .filter_map(|l| abi::gpr(Arch::X86, l.split(' ').next()?))
+                .collect();
+            assert_eq!(abi::int_args(Arch::X86, m), want, "{compiler} {model}");
+            // Microsoft's pass `this` (and fastcall's first two) in
+            // registers; gcc's __thiscall passes it on the stack.
+            assert_eq!(want.is_empty(), compiler == "gcc" && model == "__thiscall");
+        }
+    }
+}

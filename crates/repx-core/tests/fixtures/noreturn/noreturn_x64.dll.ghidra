@@ -1,0 +1,9 @@
+language x86:LE:64:default clangwindows
+imagebase 180000000
+function 180001000
+function 180001017
+function 180001033
+function 18000104b
+noreturn ExitProcess
+noreturn FreeLibraryAndExitThread
+noreturn RpcRaiseException

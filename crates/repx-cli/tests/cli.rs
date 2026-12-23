@@ -992,3 +992,23 @@ fn xorsearch_finds_text_hidden_by_a_key() {
         "not found under any one-byte XOR, ADD or rotation"
     );
 }
+
+#[test]
+fn funcs_uses_function_start_patterns_unless_told_not_to() {
+    // A stripped program whose functions nothing calls (tools/
+    // make_fstart_fixtures.sh): Ghidra's patterns find all twelve its symbol
+    // table had; without them, only the entry point.
+    let f = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../repx-core/tests/fixtures/fstart/fstart_x64"
+    );
+    let truth = std::fs::read_to_string(format!("{f}.syms")).unwrap();
+    let count = |o: &str| {
+        o.lines()
+            .find_map(|l| l.strip_prefix("total   : "))
+            .and_then(|l| l.split(' ').next()?.parse::<usize>().ok())
+            .unwrap()
+    };
+    assert_eq!(count(&stdout(&repx(&["funcs", f]))), truth.lines().count());
+    assert_eq!(count(&stdout(&repx(&["funcs", f, "--no-patterns"]))), 1);
+}

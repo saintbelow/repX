@@ -8,6 +8,10 @@
 //!   stack, popped by the function.
 //! - thiscall: `this` in ECX, the arguments on the stack, popped by the
 //!   function.
+//!
+//! The registers fastcall and thiscall pass arguments in are those of the
+//! `__fastcall` and `__thiscall` prototype models of Ghidra's `.cspec` for
+//! the program (x86win.cspec, x86gcc.cspec), where they are bundled.
 
 use crate::analysis::{Analysis, Function};
 use crate::disasm::{Flow, Insn, Operand, Reg, RegClass};
@@ -87,6 +91,21 @@ fn uses(i: &Insn) -> (Vec<u8>, Vec<u8>) {
     (reads, writes)
 }
 
+/// x86's 32-bit general registers by repX's number.
+const NAMES: [&str; 8] = ["eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"];
+
+/// The integer registers a prototype model of the program's `.cspec` passes
+/// arguments in; `fallback` where none is bundled, or where the model passes
+/// none in registers (gcc's `__thiscall`: repX still looks for Microsoft's).
+fn model_regs(a: &Analysis, model: &str, fallback: &[u8]) -> Vec<u8> {
+    let from_spec = crate::spec::abi::target(Arch::X86, a.image.program.format)
+        .and_then(|(l, c)| crate::spec::abi::cspec(l, c))
+        .and_then(|c| c.model(model))
+        .map(|m| crate::spec::abi::int_args(Arch::X86, m))
+        .filter(|r| !r.is_empty() && r.iter().all(|&x| x < 8));
+    from_spec.unwrap_or_else(|| fallback.to_vec())
+}
+
 /// The convention of a 32-bit x86 function; `None` elsewhere, or when its
 /// code doesn't say.
 pub fn detect(a: &Analysis, f: &Function) -> Option<Conv> {
@@ -95,7 +114,10 @@ pub fn detect(a: &Analysis, f: &Function) -> Option<Conv> {
     }
     // ECX and EDX read before written, along the code from the entry until
     // the first call (which clobbers them).
-    let (mut read_first, mut written) = ([false; 3], [false; 3]);
+    let fast = model_regs(a, "__fastcall", &[1, 2]);
+    let this = model_regs(a, "__thiscall", &[1]);
+    let tracked = |x: u8| fast.contains(&x) || this.contains(&x);
+    let (mut read_first, mut written) = ([false; 8], [false; 8]);
     let mut blocks: Vec<_> = f.blocks.iter().collect();
     blocks.sort_by_key(|b| b.start);
     'walk: for b in blocks.iter().filter(|b| b.start >= f.addr) {
@@ -104,12 +126,12 @@ pub fn detect(a: &Analysis, f: &Function) -> Option<Conv> {
                 break 'walk;
             }
             let (r, w) = uses(&i);
-            for x in r.into_iter().filter(|&x| x == 1 || x == 2) {
+            for x in r.into_iter().filter(|&x| x < 8 && tracked(x)) {
                 if !written[x as usize] {
                     read_first[x as usize] = true;
                 }
             }
-            for x in w.into_iter().filter(|&x| x == 1 || x == 2) {
+            for x in w.into_iter().filter(|&x| x < 8 && tracked(x)) {
                 written[x as usize] = true;
             }
         }
@@ -130,17 +152,20 @@ pub fn detect(a: &Analysis, f: &Function) -> Option<Conv> {
         }
     }
     let pops = pops?;
-    let (ecx, edx) = (read_first[1], read_first[2]);
+    // The first register both models use (ECX), and fastcall's second (EDX).
+    let ecx = this.first().is_some_and(|&r| read_first[r as usize]);
+    let edx = fast.get(1).is_some_and(|&r| read_first[r as usize]);
+    let names = |r: &[u8]| r.iter().map(|&x| NAMES[x as usize]).collect::<Vec<_>>();
     Some(match (ecx, edx, pops) {
         (true, true, n) => Conv {
             name: "__fastcall",
             stack: Some(n / 4),
-            regs: vec!["ecx", "edx"],
+            regs: names(&fast),
         },
         (true, false, n) if n > 0 => Conv {
             name: "__thiscall",
             stack: Some(n / 4),
-            regs: vec!["ecx"],
+            regs: names(&this),
         },
         (false, _, n) if n > 0 => Conv {
             name: "__stdcall",

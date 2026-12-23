@@ -9,6 +9,7 @@
 //   imagebase <hex address>
 //   function <hex address>
 //   pattern <hex address>      a "Function Start Search" bookmark
+//   noreturn <name>            a function (or import) that never returns
 //@category repX
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.listing.*;
@@ -28,6 +29,16 @@ public class PrintFunctions extends GhidraScript {
 				continue;
 			}
 			out.append("function " + Long.toHexString(f.getEntryPoint().getOffset()) + "\n");
+		}
+		for (Function f : currentProgram.getFunctionManager().getFunctions(true)) {
+			if (f.hasNoReturn()) {
+				out.append("noreturn " + f.getName() + "\n");
+			}
+		}
+		for (Function f : currentProgram.getFunctionManager().getExternalFunctions()) {
+			if (f.hasNoReturn()) {
+				out.append("noreturn " + f.getName() + "\n");
+			}
 		}
 		Iterator<Bookmark> it = currentProgram.getBookmarkManager().getBookmarksIterator();
 		while (it.hasNext()) {

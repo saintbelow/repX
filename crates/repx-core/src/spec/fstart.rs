@@ -371,20 +371,23 @@ pub fn search(a: &Analysis, pats: &[Pattern]) -> Found {
 
 /// Run the search and make what it finds: definite starts first, then the
 /// possible ones nothing has taken, then names and non-returning marks.
-/// Repeats while new code makes more patterns apply. The functions made.
+/// Repeats while new code makes more patterns apply (Ghidra's searches
+/// after code and after data), as long as each round adds functions. The
+/// functions made.
 pub fn apply(a: &mut Analysis) -> Vec<u64> {
     let (lang, pats) = patterns_for(&a.image);
     if lang.is_none() || pats.is_empty() {
         return Vec::new();
     }
     let mut made = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..256 {
         let f = search(a, &pats);
         let before = a.functions.len();
+        let mut cover = Cover::new(a);
         for s in f.starts.iter().chain(&f.possible) {
-            let cover = Cover::new(a);
             if cover.at(*s).is_none() && a.add_functions(&[*s]) > 0 {
                 made.push(*s);
+                cover = Cover::new(a);
             }
         }
         for (va, name) in &f.labels {

@@ -18,6 +18,7 @@
 //! Ported from Ghidra 12.0.3's sleigh_arch.cc, architecture.cc, fspec.cc,
 //! globalcontext.cc and type.cc (Apache-2.0); see third_party/ghidra/NOTICE.
 
+pub mod abi;
 pub mod cspec;
 pub mod dump;
 pub mod fstart;
