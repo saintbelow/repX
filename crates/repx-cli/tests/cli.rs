@@ -992,3 +992,38 @@ fn xorsearch_finds_text_hidden_by_a_key() {
         "not found under any one-byte XOR, ADD or rotation"
     );
 }
+
+/// Phase 6's file systems through the commands: members, extract, a
+/// program opened inside an image, and several layers in one path.
+#[test]
+fn file_systems_list_extract_and_open_programs_inside() {
+    let fs = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../repx-core/tests/fixtures/fs"
+    );
+    let o = repx(&["members", &format!("{fs}/tree_xz.sqfs")]);
+    assert!(o.status.success(), "{o:?}");
+    let list = stdout(&o);
+    assert!(list.contains("bin/libtest.so"), "{list}");
+    assert!(
+        list.contains("ELF x86_64") || list.contains("ELF x86-64"),
+        "{list}"
+    );
+    assert!(list.contains("members : 8 of 8"), "{list}");
+    // A program inside a cpio archive opens as if it were a file.
+    let o = repx(&["info", &format!("{fs}/tree_newc.cpio!bin/libtest.so")]);
+    assert!(o.status.success(), "{o:?}");
+    assert!(stdout(&o).contains("ELF"));
+    // Unpacked through a gzip'd sparse image, its ext4 image, then a file.
+    let dir = scratch("fs");
+    let out = dir.join("hello.txt");
+    let o = repx(&[
+        "extract",
+        &format!("{fs}/ext4.simg.gz!data!image.raw!hello.txt"),
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{o:?}");
+    assert_eq!(std::fs::read(&out).unwrap(), b"hello from repX\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}

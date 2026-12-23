@@ -7482,6 +7482,12 @@ export const FEATURES = [
 },
 {
 "area": "commands",
+"name": "`repx members`, `extract` and every command open files inside file systems, through several layers",
+"test": "file_systems_list_extract_and_open_programs_inside",
+"m": ""
+},
+{
+"area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
 "m": "Ghidra Relocation Table"
