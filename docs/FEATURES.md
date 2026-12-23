@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,030 ready, 62 planned so far, toward 10,000.**
+**1,031 ready, 62 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -22,14 +22,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | CPUs and instruction sets | 70 | 6 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
-| Debugger | 122 | 8 | 900 |
+| Debugger | 123 | 8 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 8 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,030** | **62** | **10,000** |
+| **All** | **1,031** | **62** | **10,000** |
 
 ## Commands and actions
 
@@ -1002,6 +1002,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Branches within an instruction's p-code, and user-defined operations run by hooks | ready | Ghidra EmulatePcodeCache |
 | P-code emulation with breakpoints, hooks that replace an instruction, single p-code steps and run limits | ready | Ghidra PcodeThread |
 | The same results as Ghidra's own emulator, call for call, on ten CPUs | ready | Ghidra EmulatePcodeCache |
+| P-code snippets that write only temporaries, as Ghidra evaluates executable p-code | ready | Ghidra EmulateSnippet |
 | Hostile p-code stops the machine with a reason, never a crash | ready |  |
 | Ghidra's p-code and language descriptions read, damaged ones refused | ready |  |
 | Patch memory, then the file | phase 2 | x64dbg Patches |

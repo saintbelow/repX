@@ -715,6 +715,7 @@ debugger | P-code machine state: memory, registers and temporaries as sparse pag
 debugger | Branches within an instruction's p-code, and user-defined operations run by hooks | test:intra_instruction_branches_and_userops | Ghidra EmulatePcodeCache
 debugger | P-code emulation with breakpoints, hooks that replace an instruction, single p-code steps and run limits | test:breakpoints_hooks_userops_and_steps | Ghidra PcodeThread
 debugger | The same results as Ghidra's own emulator, call for call, on ten CPUs | test:x86_64_programs_run_as_on_the_real_cpu | Ghidra EmulatePcodeCache
+debugger | P-code snippets that write only temporaries, as Ghidra evaluates executable p-code | test:snippets_run_as_emulatesnippet_does | Ghidra EmulateSnippet
 debugger | Hostile p-code stops the machine with a reason, never a crash | test:hostile_pcode_stops_the_machine_without_panicking |
 debugger | Ghidra's p-code and language descriptions read, damaged ones refused | test:pcode_and_language_text_is_read_without_panicking |
 cpus | Registers of repX's SLEIGH languages as Ghidra has them, for emulation | test:sleigh_languages_have_ghidras_registers_and_userops | Ghidra Translate

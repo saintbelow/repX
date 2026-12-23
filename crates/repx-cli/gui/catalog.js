@@ -7416,6 +7416,12 @@ export const FEATURES = [
 },
 {
 "area": "debugger",
+"name": "P-code snippets that write only temporaries, as Ghidra evaluates executable p-code",
+"test": "snippets_run_as_emulatesnippet_does",
+"m": "Ghidra EmulateSnippet"
+},
+{
+"area": "debugger",
 "name": "Hostile p-code stops the machine with a reason, never a crash",
 "test": "hostile_pcode_stops_the_machine_without_panicking",
 "m": ""

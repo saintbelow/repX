@@ -16,7 +16,7 @@
 //! - [`lang`]: registers and spaces of a language; [`call`]: calling a
 //!   function with arguments; [`procs`]: processor modules' operations.
 //! - [`run`]: emulating one function on either engine, for the CLI and the
-//!   workbench.
+//!   workbench; [`snippet`]: p-code snippets, as Ghidra evaluates injections.
 //!
 //! `tests/pemu.rs` holds all of it to Ghidra's own output.
 
@@ -31,6 +31,7 @@ pub mod machine;
 pub mod memstate;
 pub mod procs;
 pub mod run;
+pub mod snippet;
 pub mod source;
 pub mod wide;
 

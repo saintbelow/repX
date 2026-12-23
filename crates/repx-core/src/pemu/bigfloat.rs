@@ -7,8 +7,9 @@
 //! extended (10 bytes), quad (16) and octuple (32), and conversions between
 //! them and the small formats. Results follow the Java exactly, its quirks
 //! included (`+0` and `-0` compare unequal here; a NaN result is always
-//! positive; conversions from wide integers truncate), so that the emulator
-//! computes what Ghidra's does.
+//! positive; conversions from wide integers truncate; an x87 infinity comes
+//! out without its integer bit), so that the emulator computes what
+//! Ghidra's does.
 
 use super::bigint::Big;
 use super::float::FloatFormat;
