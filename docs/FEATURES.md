@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**865 ready, 89 planned so far, toward 10,000.**
+**874 ready, 84 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -20,7 +20,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Windows, columns and filters | 42 | 7 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 50 | 14 | 700 |
+| Analysis | 59 | 9 | 700 |
 | Decompiler | 8 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 3 | 1 | 250 |
 | Interface | 46 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **865** | **89** | **10,000** |
+| **All** | **874** | **84** | **10,000** |
 
 ## Commands and actions
 
@@ -766,6 +766,15 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Names shown short, in full, or as the file spells them | ready | IDA Options ▸ Demangled names |
 | A mangled name still finds its function | ready | IDA Jump to name |
 | Stack frame analysis | ready | IDA stack view |
+| Functions that never return found from what they call, through tail jumps too | ready | IDA no-return analysis |
+| Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64 | ready | IDA switch analysis |
+| Switch tables in MSVC code, 64- and 32-bit | ready | IDA switch analysis |
+| Switch tables on AArch64: offsets from an anchor | ready | Ghidra switch analysis |
+| Tail calls are calls, not jumps into another function | ready | IDA tail calls |
+| PLT stubs named after their imports, on x86-64 and AArch64 | ready | IDA thunks |
+| Import stubs that never return, as abort's and exit's | ready |  |
+| Functions found from tables of pointers in data | ready | IDA Create functions from pointers |
+| Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
 | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
 | Windows SEH scope tables (__try / __except) | phase 4 |  |
 | Go function names from pclntab | phase 4 | GoReSym |
@@ -773,12 +782,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Swift demangling | phase 4 |  |
 | Delphi metadata | phase 4 | IDR |
 | Calling convention detection | phase 4 |  |
-| No-return functions from callees | phase 4 |  |
-| Switch tables of every compiler | phase 4 |  |
-| Tail calls | phase 4 |  |
-| Thunks and trampolines | phase 4 |  |
 | Constants and magic numbers | phase 4 |  |
-| Pointer tables in data | phase 4 |  |
 | Firmware base address discovery | phase 6 |  |
 
 ## Decompiler

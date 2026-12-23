@@ -5121,26 +5121,44 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "No-return functions from callees",
-"phase": 4,
-"m": ""
+"name": "Functions that never return found from what they call, through tail jumps too",
+"test": "never_returning_functions_and_their_callers",
+"m": "IDA no-return analysis"
 },
 {
 "area": "analysis",
-"name": "Switch tables of every compiler",
-"phase": 4,
-"m": ""
+"name": "Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64",
+"test": "jump_tables_of_every_compiler_and_cpu",
+"m": "IDA switch analysis"
 },
 {
 "area": "analysis",
-"name": "Tail calls",
-"phase": 4,
-"m": ""
+"name": "Switch tables in MSVC code, 64- and 32-bit",
+"test": "jump_tables_of_every_compiler_and_cpu",
+"m": "IDA switch analysis"
 },
 {
 "area": "analysis",
-"name": "Thunks and trampolines",
-"phase": 4,
+"name": "Switch tables on AArch64: offsets from an anchor",
+"test": "jump_tables_of_every_compiler_and_cpu",
+"m": "Ghidra switch analysis"
+},
+{
+"area": "analysis",
+"name": "Tail calls are calls, not jumps into another function",
+"test": "tail_calls_are_calls_not_jumps",
+"m": "IDA tail calls"
+},
+{
+"area": "analysis",
+"name": "PLT stubs named after their imports, on x86-64 and AArch64",
+"test": "stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt",
+"m": "IDA thunks"
+},
+{
+"area": "analysis",
+"name": "Import stubs that never return, as abort's and exit's",
+"test": "stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt",
 "m": ""
 },
 {
@@ -5151,8 +5169,14 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Pointer tables in data",
-"phase": 4,
+"name": "Functions found from tables of pointers in data",
+"test": "functions_only_a_table_in_data_reaches",
+"m": "IDA Create functions from pointers"
+},
+{
+"area": "analysis",
+"name": "Lazy-binding GOT entries aren't taken for tables of functions",
+"test": "functions_only_a_table_in_data_reaches",
 "m": ""
 },
 {

@@ -229,9 +229,10 @@ impl Analysis {
                 let redo: Vec<u64> = functions
                     .values()
                     .filter(|f| {
-                        f.refs
-                            .iter()
-                            .any(|r| r.kind == RefKind::Call && hit.contains(&r.to))
+                        f.refs.iter().any(|r| {
+                            matches!(r.kind, RefKind::Call | RefKind::TailCall)
+                                && hit.contains(&r.to)
+                        })
                     })
                     .map(|f| f.addr)
                     .collect();
@@ -266,6 +267,9 @@ impl Analysis {
             classes: Vec::new(),
             tries: Vec::new(),
         };
+        // Functions only tables of pointers in data reach: callbacks, handlers.
+        let tabled = a.pointer_tables();
+        a.add_functions(&tabled);
         // C++ and Rust names read as their language writes them.
         crate::demangle::show(&mut a, crate::demangle::Style::Short);
         // Classes from RTTI, which names vtables and virtual functions.
@@ -363,6 +367,58 @@ impl Analysis {
             self.xrefs = xrefs;
         }
         added
+    }
+
+    /// Code addresses held in tables in data: runs of at least two aligned
+    /// pointers into code that each start something decodable and aren't
+    /// inside a known function. Tables of callbacks and handlers, which
+    /// nothing in the code calls by address.
+    pub fn pointer_tables(&self) -> Vec<u64> {
+        let im = &self.image;
+        let w = im.ptr_size() as u64;
+        // Lazy-binding GOT entries point into the PLT until they're bound:
+        // neither is a table of functions.
+        let stubs = |t: u64| {
+            im.region(t)
+                .is_some_and(|r| r.name.contains("plt") || r.name.starts_with("__stub"))
+        };
+        let fresh = |t: u64| -> bool {
+            im.is_code(t)
+                && !stubs(t)
+                && !self.functions.contains_key(&t)
+                && self.function_at(t).is_none()
+                && (im.arch() != crate::Arch::AArch64 || t % 4 == 0)
+                && disasm::decode(im.arch(), im.bytes(t), t).is_some()
+        };
+        let code = |t: u64| im.is_code(t) && (self.functions.contains_key(&t) || fresh(t));
+        let mut out = Vec::new();
+        for r in im.regions.iter().filter(|r| {
+            !r.code && r.len > 0 && !r.name.contains("got") && !r.name.contains("symbol_ptr")
+        }) {
+            let (lo, hi) = (r.va.next_multiple_of(w), r.va + r.len as u64);
+            let mut at = lo;
+            while at + w <= hi {
+                // A run of code pointers.
+                let mut run = Vec::new();
+                let mut k = at;
+                while k + w <= hi {
+                    match im.ptr(k) {
+                        Some(t) if code(t) => run.push(t),
+                        _ => break,
+                    }
+                    k += w;
+                }
+                if run.len() >= 2 {
+                    out.extend(run.into_iter().filter(|&t| fresh(t)));
+                    at = k;
+                } else {
+                    at += w;
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 
     /// The function whose blocks include `va`.
@@ -840,7 +896,13 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
                     None => {
                         let slot = match data {
                             Some((a, RefKind::Read)) => Some(a),
-                            _ => recent.last().and_then(|p| loaded_slot(p, &f.refs)),
+                            // The load may be a few instructions back, as in
+                            // AArch64's PLT: ldr x17, [x16, …]; add x16 …; br x17.
+                            _ => recent
+                                .iter()
+                                .rev()
+                                .take(3)
+                                .find_map(|p| loaded_slot(p, &f.refs)),
                         }
                         .filter(|a| image.imports.contains_key(a));
                         if let Some(a) = slot {
@@ -850,7 +912,8 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
                                 to: a,
                                 kind: RefKind::TailCall,
                             });
-                            returns = true;
+                            // A stub for abort or exit never returns either.
+                            returns |= !noreturn.never(image, a);
                         } else {
                             let targets = jump_table(image, &i, &recent, &consts);
                             if targets.is_empty() {

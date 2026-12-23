@@ -333,12 +333,16 @@ analysis | A mangled name still finds its function | test:a_mangled_name_finds_i
 analysis | Delphi metadata | phase 4 | IDR
 analysis | Calling convention detection | phase 4 |
 analysis | Stack frame analysis | test:stack_frames_and_the_stack_pointer | IDA stack view
-analysis | No-return functions from callees | phase 4 |
-analysis | Switch tables of every compiler | phase 4 |
-analysis | Tail calls | phase 4 |
-analysis | Thunks and trampolines | phase 4 |
+analysis | Functions that never return found from what they call, through tail jumps too | test:never_returning_functions_and_their_callers | IDA no-return analysis
+analysis | Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64 | test:jump_tables_of_every_compiler_and_cpu | IDA switch analysis
+analysis | Switch tables in MSVC code, 64- and 32-bit | test:jump_tables_of_every_compiler_and_cpu | IDA switch analysis
+analysis | Switch tables on AArch64: offsets from an anchor | test:jump_tables_of_every_compiler_and_cpu | Ghidra switch analysis
+analysis | Tail calls are calls, not jumps into another function | test:tail_calls_are_calls_not_jumps | IDA tail calls
+analysis | PLT stubs named after their imports, on x86-64 and AArch64 | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt | IDA thunks
+analysis | Import stubs that never return, as abort's and exit's | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt |
 analysis | Constants and magic numbers | phase 4 |
-analysis | Pointer tables in data | phase 4 |
+analysis | Functions found from tables of pointers in data | test:functions_only_a_table_in_data_reaches | IDA Create functions from pointers
+analysis | Lazy-binding GOT entries aren't taken for tables of functions | test:functions_only_a_table_in_data_reaches |
 analysis | Firmware base address discovery | phase 6 |
 
 # ---- decompiler ----

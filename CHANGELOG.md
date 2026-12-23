@@ -24,6 +24,11 @@
     function and named for what they catch; catch funclets become functions.
     `repx exceptions` and View ▸ Panels ▸ Exceptions.
   - Functions are found from `.eh_frame` entries even without `.eh_frame_hdr`.
+  - Control flow, checked on one C file built for x86-64, x86 and AArch64 with
+    clang and for Windows with clang-cl: switch tables of each compiler and CPU,
+    functions that never return found through tail jumps and import stubs, tail
+    calls, PLT stubs named after their imports on AArch64 too, and functions that
+    only a table of pointers in data reaches (GOT entries excluded).
 
 - Settings, rebuilt: pages of cards under Look, Work and repX, a search that finds
   any setting on any page, settings saved to a file and read back, a reset that
