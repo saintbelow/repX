@@ -495,6 +495,7 @@ impl Project {
                 .filter(|(_, n)| !**n)
                 .map(|(a, _)| *a)
                 .collect(),
+            ..Default::default()
         }
     }
 

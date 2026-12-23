@@ -1,0 +1,23 @@
+language MIPS:BE:32:default default
+imagebase 10000
+function 20170
+function 201a4
+function 201f4
+function 20284
+function 202dc
+function 2039c
+function 203d8
+function 20460
+function 20540
+function 205d4
+function 20614
+function 20684
+pattern 201f4 Function_Start_Search
+pattern 20284 Function_Start_Search
+pattern 202dc Function_Start_Search
+pattern 2039c Function_Start_Search
+pattern 203d8 Function_Start_Search
+pattern 20460 Function_Start_Search
+pattern 20540 Function_Start_Search
+pattern 205d4 Function_Start_Search
+pattern 20614 Function_Start_Search

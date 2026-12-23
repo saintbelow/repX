@@ -318,6 +318,7 @@ impl Args {
                 "--names" => a.names = value("--names"),
                 "--pdb" => a.pdb = value("--pdb"),
                 "--sig" => a.sig.extend(value("--sig")),
+                "--no-patterns" => repx_core::analysis::set_patterns(false),
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),

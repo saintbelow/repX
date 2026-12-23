@@ -219,3 +219,26 @@ fn damaged_language_files_are_errors_not_panics() {
     let bundle_split = split(&[5, 0, 0, 0, b'a']);
     assert!(bundle_split.is_empty());
 }
+
+/// The language and compiler Ghidra 12.0.3's loaders chose for each test
+/// fixture (tools/make_spec_fixtures.sh).
+const LOADED: &str = include_str!("../../tests/fixtures/spec/ghidra_languages.txt");
+
+#[test]
+fn opinions_choose_the_language_ghidras_loaders_do() {
+    let (mut same, mut bad) = (0, Vec::new());
+    for line in LOADED.lines() {
+        let f: Vec<&str> = line.split('\t').collect();
+        let path = format!("{}/tests/fixtures/{}", env!("CARGO_MANIFEST_DIR"), f[0]);
+        let bytes = std::fs::read(&path).unwrap();
+        let p = crate::parse::parse(&bytes).unwrap_or_else(|| panic!("{}", f[0]));
+        let got = for_file(&bytes, &p);
+        if got == Some((f[1], f[2])) {
+            same += 1;
+        } else {
+            bad.push(format!("{}: {got:?}, Ghidra {} {}", f[0], f[1], f[2]));
+        }
+    }
+    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n"));
+    assert_eq!(same, LOADED.lines().count());
+}

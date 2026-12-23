@@ -1,0 +1,12 @@
+00020170 mix
+000201a4 sum
+000201f4 fold
+00020284 classify
+000202dc walk
+0002039c count_bits
+000203d8 reverse
+00020460 deep
+00020540 parse
+000205d4 table_lookup
+00020614 chain
+00020684 main

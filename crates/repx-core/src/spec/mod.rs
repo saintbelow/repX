@@ -20,6 +20,7 @@
 
 pub mod cspec;
 pub mod dump;
+pub mod fstart;
 pub mod ldefs;
 pub mod noreturn;
 pub mod opinion;

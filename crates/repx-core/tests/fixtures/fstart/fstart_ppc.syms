@@ -1,0 +1,12 @@
+100100d4 mix
+100100f8 sum
+10010138 fold
+100101cc classify
+1001021c walk
+100102e0 count_bits
+10010320 reverse
+100103ac deep
+10010494 parse
+10010514 table_lookup
+10010540 chain
+100105a8 main

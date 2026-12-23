@@ -1,0 +1,14 @@
+language x86:LE:64:default clangwindows
+imagebase 140000000
+function 140001000
+function 140001011
+function 14000102c
+function 140001078
+function 1400010a3
+function 14000111c
+function 14000112e
+function 140001166
+function 1400011e8
+function 14000122d
+function 14000123e
+function 140001277

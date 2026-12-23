@@ -151,10 +151,46 @@ impl Names {
     }
 }
 
+/// Ghidra's names for a format and compiler, read once.
+pub fn known(format: Format, compiler: Compiler) -> &'static Names {
+    use std::sync::OnceLock;
+    static CACHE: [OnceLock<Names>; 12] = [const { OnceLock::new() }; 12];
+    let f = match format {
+        Format::Elf => 0,
+        Format::MachO | Format::MachOFat => 1,
+        Format::Pe => 2,
+        _ => 3,
+    };
+    let c = match compiler {
+        Compiler::Go => 0,
+        Compiler::Rust => 1,
+        Compiler::Other => 2,
+    };
+    CACHE[f * 3 + c].get_or_init(|| Names::for_program(format, compiler))
+}
+
+/// Ghidra's names for a file repX has parsed.
+pub fn known_for(bytes: &[u8], p: &crate::parse::Program) -> &'static Names {
+    known(p.format, compiler_of(bytes, p))
+}
+
 /// The compiler of a program, as the lists tell compilers apart: Go by its
 /// build information or `pclntab`, Rust by its runtime's strings.
 pub fn compiler_of(bytes: &[u8], p: &crate::parse::Program) -> Compiler {
-    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    let has = |needle: &[u8]| {
+        let mut at = 0;
+        while let Some(k) = bytes
+            .get(at..)
+            .and_then(|b| b.iter().position(|&x| x == needle[0]))
+        {
+            let i = at + k;
+            if bytes.get(i..i + needle.len()) == Some(needle) {
+                return true;
+            }
+            at = i + 1;
+        }
+        false
+    };
     let go_section = p
         .sections
         .iter()
