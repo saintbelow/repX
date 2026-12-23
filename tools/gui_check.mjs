@@ -152,6 +152,8 @@ scenario("commands", async (p) => {
   const skip = new Set(["open", "addFiles", "importNames", "save", "closeProject", "newProject", "openProject", "fullScreen", "end", "emulate", "startDebug", "go", "pause", "step", "over", "out", "stepBack", "rewind", "runTo", "fork", "rejoin", "debug", "makeFunc", "nop", "invert", "bytes", "undo", "editUndo", "editRedo", "maximize", "resetLayout", "quit"]);
   // Phase 1's commands that change what later scenarios see, or edit.
   for (const id of ["funcNoReturn", "deleteFunc", "hide", "unhide", "makeCode", "makePascal", "align", "splitVar", "resetPtr", "mapVar", "collapse", "expandAll", "optBytes", "optPrefix", "optSp", "optAuto", "optAtt", "optUpper", "optHighlight", "syncViews", "hexW8", "hexW16", "hexW32", "hexW64", "hexBytes", "hexWords", "hexDwords", "hexQwords", "hexFloats", "hexAscii", "hexLatin1", "hexUtf16", "hexEbcdic", "hexEdit", "graphOverview", "selectRange", "searchWithin", "selectAll", "selectFunc", "reanalyze", "reanalyzeFunc", "fill", "importDif", "secondListing", "jumpNewWindow", "graphImage", "exportDif", "saveLayout", "deleteLayout"]) skip.add(id);
+  // Phase 6: the listing's p-code lines, a listing option like those above.
+  skip.add("optPcode");
   let ran = 0;
   for (const id of ids) {
     if (skip.has(id) || id.startsWith("p.")) continue;
