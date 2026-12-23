@@ -19,5 +19,6 @@ done
 "$LLVM/clang-cl" --target=x86_64-pc-windows-msvc /c /O1 /GS- /Fo"$TMP/o.obj" obfus.c
 "$TMP/lld-link" /dll /nodefaultlib /noentry /noimplib /force:unresolved /Brepro /export:stack_url \
   /export:stack_command /export:stack_wide /export:stack_words /export:resolve /export:is_wpm \
-  /export:hash_name /out:obfus_x64.dll "$TMP/o.obj" >/dev/null 2>&1 || true
+  /export:hash_name /export:reveal_url /export:enc_url,DATA /export:enc_agent,DATA /export:enc_cmd,DATA \
+  /out:obfus_x64.dll "$TMP/o.obj" >/dev/null 2>&1 || true
 ls -l obfus_*.o obfus_x64.dll

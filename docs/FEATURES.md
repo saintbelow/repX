@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**990 ready, 56 planned so far, toward 10,000.**
+**1,000 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 387 | 24 | 1800 |
+| Commands and actions | 389 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 93 | 4 | 700 |
+| Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
-| Import and export | 41 | 1 | 250 |
-| Search and diff | 4 | 0 | 250 |
+| Import and export | 42 | 1 | 250 |
+| Search and diff | 6 | 0 | 250 |
 | Interface | 47 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **990** | **56** | **10,000** |
+| **All** | **1,000** | **55** | **10,000** |
 
 ## Commands and actions
 
@@ -298,6 +298,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Tools ▸ Entropy graph | ready | Ghidra Entropy |
 | Tools ▸ Compare with another file… | ready | Ghidra Version Tracking; BinDiff |
 | Tools ▸ Take names from the compared file | ready | Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols |
+| Tools ▸ Converter… | ready | x64dbg Calculator; CyberChef |
+| Search ▸ Text hidden by a key… | ready | XORSearch; FLOSS |
 | Search ▸ Search every file of the project… | ready | Ghidra Search all programs |
 | File ▸ Take a snapshot… | ready | IDA File ▸ Take database snapshot (Ctrl Shift W) |
 | View ▸ Panels ▸ Snapshots | ready | IDA View ▸ Database snapshot manager |
@@ -444,7 +446,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
-| Tools ▸ Hex converter | phase 5 | x64dbg Calculator |
 | View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
 
 ## Windows, columns and filters
@@ -823,6 +824,11 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | API hashes AArch64 builds in pieces | ready |  |
 | Stack strings and API hashes stay quiet in ordinary programs | ready |  |
 | Hidden strings and APIs in the workbench | ready |  |
+| Converter: bytes from hex (spaces, commas, 0x and \x allowed), text, C escapes or Base64 | ready | x64dbg Calculator; CyberChef |
+| Converter: bytes straight from the file at an address | ready | CyberChef |
+| Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps | ready | CyberChef |
+| Converter output as text, hex, UTF-16, Base64, a C array and Python bytes | ready | x64dbg Calculator |
+| Converter: mistakes in the input or a step are said, not guessed at | ready |  |
 | Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | ready | IDA FindCrypt; Ghidra FindCrypt |
 | AArch64 constants built 16 bits at a time (mov, movk) put back together | ready |  |
 | Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | ready | IDA FindCrypt |
@@ -1030,6 +1036,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | `repx exceptions` shows __except filters and __finally handlers | ready |  |
 | `repx panics`: Rust source lines with the functions at each | ready |  |
 | `repx stackstrings` and `repx apihashes` | ready | FLOSS |
+| `repx xorsearch`: text hidden by a one-byte key | ready | XORSearch |
 | `repx constants`: what each constant belongs to, and where | ready |  |
 | JSON for every command | ready |  |
 | `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |
@@ -1072,6 +1079,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
 | Feature | Status | Like |
 |---|---|---|
+| Text hidden by a one-byte XOR, ADD or rotation, found and decoded | ready | XORSearch |
+| Hidden text in the workbench, with file offsets and addresses | ready | XORSearch |
 | Byte patterns with wildcards | ready | IDA binary search; x64dbg find pattern |
 | Text in ASCII and UTF-16, and numbers in data | ready | IDA text search |
 | Bytes, text, numbers and instruction text by request | ready |  |

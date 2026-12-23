@@ -354,3 +354,91 @@ pub fn api_hashes(a: &Analysis) -> Vec<ApiHash> {
     out.dedup();
     out
 }
+
+/// How a byte was hidden: XOR with a key, ADD of a key, or rotated left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Encoding {
+    Xor(u8),
+    Add(u8),
+    Rol(u8),
+}
+
+impl Encoding {
+    pub fn encode(self, b: u8) -> u8 {
+        match self {
+            Encoding::Xor(k) => b ^ k,
+            Encoding::Add(k) => b.wrapping_add(k),
+            Encoding::Rol(n) => b.rotate_left(n as u32),
+        }
+    }
+
+    pub fn decode(self, b: u8) -> u8 {
+        match self {
+            Encoding::Xor(k) => b ^ k,
+            Encoding::Add(k) => b.wrapping_sub(k),
+            Encoding::Rol(n) => b.rotate_right(n as u32),
+        }
+    }
+
+    pub fn name(self) -> String {
+        match self {
+            Encoding::Xor(k) => format!("XOR 0x{k:02x}"),
+            Encoding::Add(k) => format!("ADD 0x{k:02x}"),
+            Encoding::Rol(n) => format!("ROL {n}"),
+        }
+    }
+
+    /// Every encoding XORSearch tries, but none that leaves bytes as they are.
+    pub fn all() -> impl Iterator<Item = Encoding> {
+        (1..=255u8)
+            .map(Encoding::Xor)
+            .chain((1..=255u8).map(Encoding::Add))
+            .chain((1..8u8).map(Encoding::Rol))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct XorHit {
+    /// Where the text starts in the file.
+    pub offset: usize,
+    pub encoding: Encoding,
+    /// The text around the match, decoded.
+    pub text: String,
+}
+
+/// Text hidden in a file by a one-byte key, as Didier Stevens' XORSearch
+/// finds it: `needle` encoded every way, searched for, and each hit decoded
+/// as far as it stays printable either side. At most `limit` hits.
+pub fn xor_search(data: &[u8], needle: &[u8], limit: usize) -> Vec<XorHit> {
+    let mut out = Vec::new();
+    if needle.len() < 3 {
+        return out;
+    }
+    for e in Encoding::all() {
+        let enc: Vec<u8> = needle.iter().map(|&b| e.encode(b)).collect();
+        let mut from = 0;
+        while let Some(k) = data[from..].windows(enc.len()).position(|w| w == enc) {
+            let at = from + k;
+            // Raw zeros are padding, whatever they decode to.
+            let ok = |b: u8| b != 0 && printable(e.decode(b));
+            let mut s = at;
+            while s > 0 && at - s < 256 && ok(data[s - 1]) {
+                s -= 1;
+            }
+            let mut t = at + enc.len();
+            while t < data.len() && t - at < 512 && ok(data[t]) {
+                t += 1;
+            }
+            out.push(XorHit {
+                offset: s,
+                encoding: e,
+                text: data[s..t].iter().map(|&b| e.decode(b) as char).collect(),
+            });
+            if out.len() >= limit {
+                return out;
+            }
+            from = t.max(at + 1);
+        }
+    }
+    out
+}

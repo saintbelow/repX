@@ -375,6 +375,14 @@ analysis | API hashes AArch64 builds in pieces | test:api_hashes_name_the_functi
 analysis | Stack strings and API hashes stay quiet in ordinary programs | test:ordinary_programs_hide_nothing |
 analysis | Hidden strings and APIs in the workbench | test:hidden_strings_and_hashed_apis |
 interop | `repx stackstrings` and `repx apihashes` | test:stackstrings_and_apihashes_show_what_code_hides | FLOSS
+search | Text hidden by a one-byte XOR, ADD or rotation, found and decoded | test:xor_search_finds_text_hidden_by_a_one_byte_key | XORSearch
+search | Hidden text in the workbench, with file offsets and addresses | test:xor_search_finds_hidden_text_in_the_file | XORSearch
+interop | `repx xorsearch`: text hidden by a one-byte key | test:xorsearch_finds_text_hidden_by_a_key | XORSearch
+analysis | Converter: bytes from hex (spaces, commas, 0x and \x allowed), text, C escapes or Base64 | test:the_converter_reads_changes_and_writes_bytes | x64dbg Calculator; CyberChef
+analysis | Converter: bytes straight from the file at an address | test:the_converter_reads_changes_and_writes_bytes | CyberChef
+analysis | Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps | test:the_converter_reads_changes_and_writes_bytes | CyberChef
+analysis | Converter output as text, hex, UTF-16, Base64, a C array and Python bytes | test:the_converter_reads_changes_and_writes_bytes | x64dbg Calculator
+analysis | Converter: mistakes in the input or a step are said, not guessed at | test:the_converter_reads_changes_and_writes_bytes |
 windows | Hidden strings and APIs: stack strings and functions found by hash | gui:hidden |
 analysis | Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | test:hash_and_checksum_constants_are_found_in_code | IDA FindCrypt; Ghidra FindCrypt
 analysis | AArch64 constants built 16 bits at a time (mov, movk) put back together | test:constants_built_in_pieces_and_tables_on_both_cpus |

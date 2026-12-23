@@ -2336,6 +2336,20 @@ export const COMMANDS = [
 "m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"
 },
 {
+"id": "converter",
+"name": "Converter…",
+"menu": "Tools",
+"icon": "hash",
+"m": "x64dbg Calculator; CyberChef"
+},
+{
+"id": "xorSearch",
+"name": "Text hidden by a key…",
+"menu": "Search",
+"icon": "key",
+"m": "XORSearch; FLOSS"
+},
+{
 "id": "searchProject",
 "name": "Search every file of the project…",
 "menu": "Search",
@@ -5547,6 +5561,54 @@ export const FEATURES = [
 "m": "FLOSS"
 },
 {
+"area": "search",
+"name": "Text hidden by a one-byte XOR, ADD or rotation, found and decoded",
+"test": "xor_search_finds_text_hidden_by_a_one_byte_key",
+"m": "XORSearch"
+},
+{
+"area": "search",
+"name": "Hidden text in the workbench, with file offsets and addresses",
+"test": "xor_search_finds_hidden_text_in_the_file",
+"m": "XORSearch"
+},
+{
+"area": "interop",
+"name": "`repx xorsearch`: text hidden by a one-byte key",
+"test": "xorsearch_finds_text_hidden_by_a_key",
+"m": "XORSearch"
+},
+{
+"area": "analysis",
+"name": "Converter: bytes from hex (spaces, commas, 0x and \\x allowed), text, C escapes or Base64",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "x64dbg Calculator; CyberChef"
+},
+{
+"area": "analysis",
+"name": "Converter: bytes straight from the file at an address",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "CyberChef"
+},
+{
+"area": "analysis",
+"name": "Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "CyberChef"
+},
+{
+"area": "analysis",
+"name": "Converter output as text, hex, UTF-16, Base64, a C array and Python bytes",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": "x64dbg Calculator"
+},
+{
+"area": "analysis",
+"name": "Converter: mistakes in the input or a step are said, not guessed at",
+"test": "the_converter_reads_changes_and_writes_bytes",
+"m": ""
+},
+{
 "area": "windows",
 "name": "Hidden strings and APIs: stack strings and functions found by hash",
 "test": "gui:hidden",
@@ -7324,12 +7386,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "Tools ▸ Hex converter",
-"phase": 5,
-"m": "x64dbg Calculator"
-},
-{
-"area": "commands",
 "name": "Debug/Trace ▸ Trace into beyond a module",
 "phase": 2,
 "m": "x64dbg Trace ▸ Trace into into"
@@ -8971,6 +9027,18 @@ export const FEATURES = [
 "name": "Tools ▸ Take names from the compared file",
 "test": "gui:compare",
 "m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Converter…",
+"test": "gui:converter",
+"m": "x64dbg Calculator; CyberChef"
+},
+{
+"area": "commands",
+"name": "Search ▸ Text hidden by a key…",
+"test": "gui:xorsearch",
+"m": "XORSearch; FLOSS"
 },
 {
 "area": "commands",

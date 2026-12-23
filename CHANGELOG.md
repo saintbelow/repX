@@ -86,6 +86,15 @@
     djb2, sdbm, FNV-1a or CRC-32, checked against an independent Python
     implementation. `repx stackstrings`, `repx apihashes`, and View ▸
     Panels ▸ Hidden strings and APIs.
+  - Text hidden by a one-byte key, as Didier Stevens' XORSearch finds it:
+    a string looked for under every XOR, ADD and rotation, each hit decoded
+    as far as it stays readable. `repx xorsearch` and Search ▸ Text hidden
+    by a key.
+  - A converter, as x64dbg's calculator and CyberChef (Tools ▸ Converter):
+    bytes from hex, text, C escapes, Base64 or the file itself, changed step
+    by step (XOR with a key of any length, add, subtract, rotate, NOT,
+    reverse, byte swaps) and written as text, hex, UTF-16, Base64, a C
+    array and Python bytes.
   - repX no longer finds a Base64 alphabet in its own release build: the
     script console's Base64 digits are worked out, not kept as a table.
   - Control flow, checked on one C file built for x86-64, x86 and AArch64 with

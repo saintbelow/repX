@@ -845,7 +845,7 @@ const tools = new Tools({
 });
 PANES.push(["calc", "Calculator", "hash", () => tools.calc()], ["checksums", "Checksums", "hash", () => tools.checksums()], ["entropy", "Entropy", "graph", () => tools.entropy()],
   ["snapshots", "Snapshots", "clock", () => tools.snapshots()], ["compare", "Compare", "compare", () => tools.showCompare()], ["projsearch", "Search the project", "search", () => tools.searchAll()],
-  ["sigs", "Signatures", "library", () => tools.signatures()]);
+  ["sigs", "Signatures", "library", () => tools.signatures()], ["convert", "Converter", "hash", () => tools.converter()], ["xorsearch", "XOR search", "key", () => tools.xorSearch()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -871,9 +871,9 @@ HOMES.structure = "details";
 PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["consts", "Constants", "key", "pane-consts"], ["panics", "Panic locations", "file", "pane-panics"], ["hidden", "Hidden strings and APIs", "eye", "pane-hidden"], ["script", "Script", "terminal", "pane-script"]);
 PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksums", "hash", "pane-checksums"], ["entropy", "Entropy", "graph", "pane-entropy"],
   ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"],
-  ["sigs", "Signatures", "library", "pane-sigs"]);
+  ["sigs", "Signatures", "library", "pane-sigs"], ["convert", "Converter", "hash", "pane-convert"], ["xorsearch", "XOR search", "key", "pane-xorsearch"]);
 // Beside Details, so pseudo-C and the listing stay in view.
-HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = "details";
+HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = HOMES.convert = HOMES.xorsearch = "details";
 HOMES.classes = HOMES.exceptions = HOMES.consts = HOMES.panics = HOMES.hidden = "details";
 HOMES.script = "pseudo";
 const dock = new Dock($("dockhost"), {
@@ -1298,6 +1298,8 @@ const C = {
   importScript: { off: noFile, act: () => work.importScript() },
   loadPdb: { off: () => !info?.format?.startsWith("PE"), act: () => work.loadPdb() },
   calculator: { off: noFile, act: () => { pane("calc"); tools.calc(); } },
+  converter: { off: noFile, act: () => { pane("convert"); tools.converter(); } },
+  xorSearch: { off: noFile, act: () => { pane("xorsearch"); tools.xorSearch(); } },
   checksums: { off: noFile, act: () => { pane("checksums"); quiet(tools.checksums()); } },
   entropyGraph: { off: noFile, act: () => { pane("entropy"); quiet(tools.entropy()); } },
   takeSnapshot: { off: noFile, act: () => prompt("A name for this snapshot", new Date().toLocaleString(), (n) => n.trim() && work.edit({ do: "snapshot", act: "take", name: n.trim() }, "Snapshot taken")) },

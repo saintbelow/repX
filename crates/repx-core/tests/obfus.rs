@@ -146,3 +146,43 @@ fn ordinary_programs_hide_nothing() {
         );
     }
 }
+
+#[test]
+fn xor_search_finds_text_hidden_by_a_one_byte_key() {
+    // "// xor-hidden 0x5a: TEXT", "// add-hidden 0x11: TEXT", "// rol-hidden 3: TEXT"
+    let src = source();
+    let want: Vec<(String, String)> = src
+        .lines()
+        .filter_map(|l| {
+            let (how, text) = l.strip_prefix("// ")?.split_once(": ")?;
+            let (op, key) = how.split_once("-hidden ")?;
+            let name = match op {
+                "xor" => format!("XOR {key}"),
+                "add" => format!("ADD {key}"),
+                "rol" => format!("ROL {key}"),
+                _ => return None,
+            };
+            Some((name, text.to_string()))
+        })
+        .collect();
+    assert_eq!(want.len(), 3);
+    for f in FILES {
+        let data = file(f);
+        for (enc, text) in &want {
+            let needle = &text.as_bytes()[..6];
+            let hits = repx_core::obfus::xor_search(&data, needle, 50);
+            // Where hidden text ends can't be known: other bytes may decode too.
+            assert!(
+                hits.iter()
+                    .any(|h| &h.encoding.name() == enc && h.text.contains(text.as_str())),
+                "{f}: {enc} {text}: {hits:?}"
+            );
+        }
+        // Text in plain sight isn't reported, nor anything in a C program.
+        assert!(
+            repx_core::obfus::xor_search(&data, b"stack_url", 50).is_empty() || f.ends_with(".o"),
+            "{f}"
+        );
+    }
+    assert!(repx_core::obfus::xor_search(&file("hello_x64.o"), b"http", 50).is_empty());
+}

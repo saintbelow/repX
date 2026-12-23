@@ -1896,6 +1896,33 @@ scenario("hidden", async (p) => {
   await p.wait("document.getElementById('name').textContent === 'stack_command'");
 });
 
+scenario("converter", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("converter");
+  await p.wait("!!document.querySelector('#pane-convert .cv-input')");
+  // enc_url, read from the file and XORed with 0x5a.
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'enc_url' })")).addr;
+  await p.js(`(() => {
+    const box = document.getElementById('pane-convert');
+    const from = box.querySelector('.cv-from'); from.value = 'file'; from.dispatchEvent(new Event('change'));
+    const len = box.querySelector('.cv-len'); len.value = '26';
+    const i = box.querySelector('.cv-input'); i.value = ${JSON.stringify(at)}; i.dispatchEvent(new Event('input'));
+    [...box.querySelectorAll('button')].find((b) => b.textContent.includes('Add a step')).click();
+    const k = box.querySelector('.cv-arg'); k.value = '5a'; k.dispatchEvent(new Event('input'));
+  })()`);
+  await p.wait("(document.querySelector('#pane-convert .cv-text')?.textContent || '') === 'http://c2.example/gate.php'");
+});
+
+scenario("xorsearch", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("xorSearch");
+  await p.wait("!!document.querySelector('#pane-xorsearch .xs-text')");
+  await p.js("(() => { const q = document.querySelector('#pane-xorsearch .xs-text'); q.value = 'powershell'; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); })()");
+  await p.wait("(document.querySelector('#pane-xorsearch .xs-out')?.innerText || '').includes('ROL 3')");
+  const t = await p.text("#pane-xorsearch .xs-out");
+  assert(t.includes("powershell -nop -w hidden"), `decoded: ${t}`);
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

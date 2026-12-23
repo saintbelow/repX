@@ -1097,3 +1097,29 @@ pub fn run_apihashes(bytes: &[u8], args: &Args) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+/// `repx xorsearch FILE TEXT`: TEXT hidden anywhere in the file by a
+/// one-byte XOR, ADD or rotation, as Didier Stevens' XORSearch finds it.
+pub fn run_xorsearch(bytes: &[u8], args: &Args) -> ExitCode {
+    let Some(needle) = args.at(2) else {
+        eprintln!("usage: repx xorsearch <file> <text>");
+        return ExitCode::from(2);
+    };
+    if needle.len() < 3 {
+        eprintln!("give at least 3 characters to look for");
+        return ExitCode::from(2);
+    }
+    let hits = repx_core::obfus::xor_search(bytes, needle.as_bytes(), 200);
+    if hits.is_empty() {
+        println!("not found under any one-byte XOR, ADD or rotation");
+    }
+    for h in hits {
+        println!(
+            "0x{:x}  {}  {:?}",
+            h.offset,
+            design::paint_err("info", &h.encoding.name()),
+            h.text
+        );
+    }
+    ExitCode::SUCCESS
+}

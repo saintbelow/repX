@@ -273,6 +273,8 @@
     {"id": "entropyGraph", "name": "Entropy graph", "menu": "Tools", "icon": "graph", "test": "gui:tools", "m": "Ghidra Entropy"},
     {"id": "compareFile", "name": "Compare with another file…", "menu": "Tools", "sep": true, "icon": "compare", "test": "gui:compare", "m": "Ghidra Version Tracking; BinDiff"},
     {"id": "takeMatchedNames", "name": "Take names from the compared file", "menu": "Tools", "icon": "rename", "test": "gui:compare", "m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"},
+    {"id": "converter", "name": "Converter…", "menu": "Tools", "icon": "hash", "test": "gui:converter", "m": "x64dbg Calculator; CyberChef"},
+    {"id": "xorSearch", "name": "Text hidden by a key…", "menu": "Search", "icon": "key", "test": "gui:xorsearch", "m": "XORSearch; FLOSS"},
     {"id": "searchProject", "name": "Search every file of the project…", "menu": "Search", "icon": "search", "test": "gui:projsearch", "m": "Ghidra Search all programs"},
     {"id": "takeSnapshot", "name": "Take a snapshot…", "menu": "File", "icon": "clock", "k": "Ctrl Shift W", "ida": "Ctrl Shift W", "test": "gui:tools", "m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"},
     {"id": "snapshotManager", "name": "Snapshots", "menu": "View/Panels", "icon": "clock", "test": "gui:tools", "m": "IDA View ▸ Database snapshot manager"},

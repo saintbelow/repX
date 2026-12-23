@@ -971,3 +971,24 @@ fn stackstrings_and_apihashes_show_what_code_hides() {
         "no API hashes"
     );
 }
+
+#[test]
+fn xorsearch_finds_text_hidden_by_a_key() {
+    let f = format!("{FIXTURES}/obfus_x64.dll");
+    let out = stdout(&repx(&["xorsearch", &f, "http"]));
+    assert!(
+        out.contains("XOR 0x5a  \"http://c2.example/gate.php\""),
+        "{out}"
+    );
+    let out = stdout(&repx(&["xorsearch", &f, "powershell"]));
+    assert!(out.contains("ROL 3  \"powershell -nop -w hidden"), "{out}");
+    let out = stdout(&repx(&[
+        "xorsearch",
+        &format!("{FIXTURES}/hello_x64.o"),
+        "http",
+    ]));
+    assert_eq!(
+        out.trim(),
+        "not found under any one-byte XOR, ADD or rotation"
+    );
+}

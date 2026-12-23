@@ -15,7 +15,6 @@
 2 | Debug | Debug a child process | x64dbg Options ▸ Debug child processes
 5 | File | Load a type library | IDA File ▸ Load file ▸ Parse C header (Ctrl F9)
 5 | File | Produce an executable | IDA File ▸ Produce file ▸ Create EXE file
-5 | Tools | Hex converter | x64dbg Calculator
 2 | Debug/Trace | Trace into beyond a module | x64dbg Trace ▸ Trace into into
 2 | Debug/Trace | Run trace with a log file | x64dbg Trace ▸ Log
 2 | Debug/Trace | Trace coverage of every module | x64dbg Trace ▸ Trace coverage

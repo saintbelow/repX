@@ -349,6 +349,7 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `exceptions <file>` | Try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches; for a Windows `__try`, its `__except` filter and block or its `__finally` handler. |
 | `stackstrings <file>` | Strings code writes into its stack a piece at a time (bytes, words or whole registers; ASCII or UTF-16), which `strings` can't see, with where each is built. |
 | `apihashes <file>` | Constants that are a hash of a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32): functions a program finds by hash rather than importing. |
+| `xorsearch <file> <text>` | Text hidden anywhere in the file by a one-byte XOR, ADD or rotation, as XORSearch finds it: each hit's file offset, the key, and the text decoded as far as it stays readable. |
 | `panics <file>` | Rust panic locations: each source file, line and column where code can panic, with the functions whose code is there, stripped or not. |
 | `sigmake <lib.a\|file.o>... [--name N]` | Signatures of a library's functions, printed to save as a `.sig` file; `--sig FILE` on any command names the library's functions in a stripped program linked with it. |
 | `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |

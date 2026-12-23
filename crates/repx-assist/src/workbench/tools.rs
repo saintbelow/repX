@@ -477,7 +477,201 @@ impl Workbench {
     }
 }
 
+// ---- the converter, as x64dbg's calculator and CyberChef ----
+
+/// Bytes written as hex: spaces, commas, 0x and \x are all allowed.
+fn unhex(t: &str) -> Result<Vec<u8>, String> {
+    let digits: String = t
+        .replace("0x", " ")
+        .replace("0X", " ")
+        .replace("\\x", " ")
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != ',')
+        .collect();
+    if let Some(c) = digits.chars().find(|c| !c.is_ascii_hexdigit()) {
+        return Err(format!("{c:?} isn't a hex digit"));
+    }
+    if digits.len() % 2 == 1 {
+        return Err("hex needs two digits a byte".into());
+    }
+    Ok((0..digits.len())
+        .step_by(2)
+        .map(|k| u8::from_str_radix(&digits[k..k + 2], 16).unwrap_or(0))
+        .collect())
+}
+
+/// Text with C escapes: \n \r \t \0 \\ \" \' and \xNN.
+fn unescape(t: &str) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    let b = t.as_bytes();
+    let mut k = 0;
+    while k < b.len() {
+        if b[k] != b'\\' {
+            out.push(b[k]);
+            k += 1;
+            continue;
+        }
+        let c = *b.get(k + 1).ok_or("a \\ ends the text")?;
+        k += 2;
+        out.push(match c {
+            b'n' => b'\n',
+            b'r' => b'\r',
+            b't' => b'\t',
+            b'0' => 0,
+            b'x' => {
+                let h = t.get(k..k + 2).ok_or("\\x needs two hex digits")?;
+                k += 2;
+                u8::from_str_radix(h, 16).map_err(|_| format!("\\x{h} isn't a byte"))?
+            }
+            b'\\' | b'"' | b'\'' => c,
+            _ => return Err(format!("\\{} isn't an escape", c as char)),
+        });
+    }
+    Ok(out)
+}
+
+/// The bytes as C writes text, with what isn't printable escaped.
+fn escaped(d: &[u8]) -> String {
+    let mut s = String::new();
+    for &b in d {
+        match b {
+            b'\n' => s.push_str("\\n"),
+            b'\r' => s.push_str("\\r"),
+            b'\t' => s.push_str("\\t"),
+            b'\\' => s.push_str("\\\\"),
+            0x20..=0x7e => s.push(b as char),
+            _ => s.push_str(&format!("\\x{b:02x}")),
+        }
+    }
+    s
+}
+
+/// One step of the converter on the bytes.
+fn step(d: &mut [u8], st: &Json) -> Result<(), String> {
+    let n = || st.get("n").and_then(Json::as_u64).unwrap_or(0);
+    match text(st, "op") {
+        "xor" => {
+            let key = match (
+                st.get("key").and_then(Json::as_str),
+                st.get("keyText").and_then(Json::as_str),
+            ) {
+                (Some(k), _) => unhex(k)?,
+                (None, Some(t)) => t.as_bytes().to_vec(),
+                _ => vec![n() as u8],
+            };
+            if key.is_empty() {
+                return Err("XOR needs a key".into());
+            }
+            d.iter_mut()
+                .zip(key.iter().cycle())
+                .for_each(|(b, k)| *b ^= k);
+        }
+        "add" => d.iter_mut().for_each(|b| *b = b.wrapping_add(n() as u8)),
+        "sub" => d.iter_mut().for_each(|b| *b = b.wrapping_sub(n() as u8)),
+        "rol" => d
+            .iter_mut()
+            .for_each(|b| *b = b.rotate_left(n() as u32 % 8)),
+        "ror" => d
+            .iter_mut()
+            .for_each(|b| *b = b.rotate_right(n() as u32 % 8)),
+        "not" => d.iter_mut().for_each(|b| *b = !*b),
+        "reverse" => d.reverse(),
+        "swap16" => d.chunks_exact_mut(2).for_each(|c| c.swap(0, 1)),
+        "swap32" => d.chunks_exact_mut(4).for_each(|c| c.reverse()),
+        o => return Err(format!("no step called {o:?}")),
+    }
+    Ok(())
+}
+
 impl Workbench {
+    /// `{"do":"convert","input":…,"from":"hex|base64|text|escaped|file",
+    /// "addr":…,"len":…,"steps":[{"op":"xor","key":"5a"},…]}`: bytes read
+    /// one way, changed step by step, and written every way.
+    pub(super) fn convert(&self, r: &Json) -> Reply {
+        let input = text(r, "input");
+        let mut d = match text(r, "from") {
+            "hex" | "" => unhex(input)?,
+            "base64" => super::interop::unbase64(input),
+            "text" => input.as_bytes().to_vec(),
+            "escaped" => unescape(input)?,
+            "file" => {
+                let at = addr(r, "addr")?;
+                let n = r.get("len").and_then(Json::as_u64).unwrap_or(16) as usize;
+                if n > 1 << 20 {
+                    return Err("at most 1 MB at a time".into());
+                }
+                self.a
+                    .image
+                    .bytes(at)
+                    .get(..n)
+                    .ok_or("the range runs past what the file holds there")?
+                    .to_vec()
+            }
+            f => return Err(format!("can't read bytes from {f:?}")),
+        };
+        if d.len() > 1 << 20 {
+            return Err("at most 1 MB at a time".into());
+        }
+        for st in r.get("steps").and_then(Json::as_array).unwrap_or(&[]) {
+            step(&mut d, st)?;
+        }
+        let utf16: String = d
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .map(|u| {
+                char::from_u32(u as u32)
+                    .filter(|c| !c.is_control())
+                    .unwrap_or('·')
+            })
+            .collect();
+        let hex: Vec<String> = d.iter().map(|b| format!("{b:02x}")).collect();
+        let c: Vec<String> = d.iter().map(|b| format!("0x{b:02x}")).collect();
+        let python: String = d
+            .iter()
+            .map(|&b| match b {
+                b'\'' => "\\'".to_string(),
+                b'\\' => "\\\\".to_string(),
+                0x20..=0x7e => (b as char).to_string(),
+                _ => format!("\\x{b:02x}"),
+            })
+            .collect();
+        Ok(obj(vec![
+            ("len", Json::U64(d.len() as u64)),
+            ("hex", Json::str(hex.join(" "))),
+            ("text", Json::str(escaped(&d))),
+            ("utf16", Json::str(utf16)),
+            ("base64", Json::str(super::interop::base64(&d))),
+            ("c", Json::str(format!("{{ {} }}", c.join(", ")))),
+            ("python", Json::str(format!("b'{python}'"))),
+        ]))
+    }
+
+    /// `{"do":"xor-search","text":…}`: the text hidden anywhere in the file
+    /// by a one-byte XOR, ADD or rotation, as XORSearch finds it.
+    pub(super) fn xor_search(&self, r: &Json) -> Reply {
+        let needle = text(r, "text");
+        if needle.len() < 3 {
+            return Err("give at least 3 characters to look for".into());
+        }
+        let hits = repx_core::obfus::xor_search(&self.file, needle.as_bytes(), 200);
+        Ok(Json::Array(
+            hits.into_iter()
+                .map(|h| {
+                    let at = self.a.image.va_of(h.offset);
+                    obj(vec![
+                        ("offset", Json::str(format!("0x{:x}", h.offset))),
+                        (
+                            "addr",
+                            at.map_or(Json::Null, |a| Json::str(format!("0x{a:x}"))),
+                        ),
+                        ("encoding", Json::str(h.encoding.name())),
+                        ("text", Json::str(h.text)),
+                    ])
+                })
+                .collect(),
+        ))
+    }
+
     /// `{"do":"apply-sigs","text":…}`: a library signature file (repx
     /// sigmake), naming the functions it matches, as one edit.
     pub(super) fn apply_sigs(&mut self, r: &Json) -> Reply {
@@ -542,6 +736,7 @@ impl Workbench {
 #[cfg(test)]
 mod tests {
     use super::super::Workbench;
+    const DLL: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/obfus_x64.dll");
     use repx_core::Json;
 
     const ELF: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/types_x64.o");
@@ -675,6 +870,80 @@ mod tests {
                 .get("error")
                 .is_some()
         );
+    }
+
+    #[test]
+    fn the_converter_reads_changes_and_writes_bytes() {
+        let mut w = Workbench::open("obfus_x64.dll", DLL, None).unwrap();
+        // XOR 0x5a hides the URL in enc_url; the file's own bytes, decoded.
+        let at = call(&mut w, r#"{"do":"locate","q":"enc_url"}"#);
+        let a = at.get("addr").and_then(Json::as_str).unwrap().to_string();
+        let r = call(
+            &mut w,
+            &format!(
+                r#"{{"do":"convert","from":"file","addr":"{a}","len":26,"steps":[{{"op":"xor","key":"5a"}}]}}"#
+            ),
+        );
+        assert_eq!(
+            r.get("text").and_then(Json::as_str),
+            Some("http://c2.example/gate.php"),
+            "{r}"
+        );
+        // Each way in, and each way out.
+        let r = call(
+            &mut w,
+            r#"{"do":"convert","from":"hex","input":"0x48, 0x69 \\x00"}"#,
+        );
+        assert_eq!(r.get("text").and_then(Json::as_str), Some("Hi\\x00"));
+        assert_eq!(
+            r.get("c").and_then(Json::as_str),
+            Some("{ 0x48, 0x69, 0x00 }")
+        );
+        assert_eq!(r.get("python").and_then(Json::as_str), Some("b'Hi\\x00'"));
+        assert_eq!(r.get("base64").and_then(Json::as_str), Some("SGkA"));
+        let r = call(&mut w, r#"{"do":"convert","from":"base64","input":"SGkA"}"#);
+        assert_eq!(r.get("hex").and_then(Json::as_str), Some("48 69 00"));
+        let r = call(
+            &mut w,
+            r#"{"do":"convert","from":"escaped","input":"a\\tb\\x41"}"#,
+        );
+        assert_eq!(r.get("hex").and_then(Json::as_str), Some("61 09 62 41"));
+        let r = call(
+            &mut w,
+            r#"{"do":"convert","from":"text","input":"ok","steps":[{"op":"reverse"},{"op":"add","n":1},{"op":"rol","n":4},{"op":"ror","n":4},{"op":"sub","n":1},{"op":"not"},{"op":"not"}]}"#,
+        );
+        assert_eq!(r.get("text").and_then(Json::as_str), Some("ko"));
+        let r = call(
+            &mut w,
+            r#"{"do":"convert","from":"text","input":"ok","steps":[{"op":"xor","keyText":"AB"}]}"#,
+        );
+        assert_eq!(r.get("hex").and_then(Json::as_str), Some("2e 29"));
+        let r = call(
+            &mut w,
+            r#"{"do":"convert","from":"hex","input":"6b00650072006e00"}"#,
+        );
+        assert_eq!(r.get("utf16").and_then(Json::as_str), Some("kern"));
+        // Mistakes are said, not guessed at.
+        for bad in [
+            r#"{"do":"convert","from":"hex","input":"4g"}"#,
+            r#"{"do":"convert","from":"hex","input":"414"}"#,
+            r#"{"do":"convert","from":"escaped","input":"\\q"}"#,
+            r#"{"do":"convert","from":"text","input":"x","steps":[{"op":"melt"}]}"#,
+        ] {
+            assert!(call(&mut w, bad).get("error").is_some(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn xor_search_finds_hidden_text_in_the_file() {
+        let mut w = Workbench::open("obfus_x64.dll", DLL, None).unwrap();
+        let r = call(&mut w, r#"{"do":"xor-search","text":"http"}"#).to_string();
+        assert!(
+            r.contains(r#""encoding":"XOR 0x5a","text":"http://c2.example/gate.php""#),
+            "{r}"
+        );
+        let r = call(&mut w, r#"{"do":"xor-search","text":"Mozilla"}"#).to_string();
+        assert!(r.contains(r#""encoding":"ADD 0x11""#), "{r}");
     }
 
     #[test]

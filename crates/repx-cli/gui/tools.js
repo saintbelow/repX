@@ -197,4 +197,72 @@ export class Tools {
     box.replaceChildren(this.head("library", `Signatures · ${r.length}`), el("p", "dim", "Library signatures name the functions of a library linked into a stripped program. Make them with repx sigmake lib.a > lib.sig."),
       el("div", "actions", load), libs.length ? el("div", "", ...libs) : el("p", "dim", "None applied yet."));
   }
+
+  // ---- the converter: bytes read one way, changed, written every way, as
+  // x64dbg's calculator and CyberChef ----
+  converter() {
+    const box = this.ui.pane("convert");
+    if (box.querySelector(".cv-input")) return box.querySelector(".cv-input").focus();
+    const from = el("select", "rx-field cv-from");
+    from.setAttribute("aria-label", "Read the input as");
+    for (const [v, t] of [["hex", "Hex"], ["text", "Text"], ["escaped", "Text with \\ escapes"], ["base64", "Base64"], ["file", "The file, from an address"]]) from.append(new Option(t, v));
+    const input = el("textarea", "rx-field cv-input mono");
+    input.setAttribute("aria-label", "Input");
+    input.placeholder = "48 65 6c 6c 6f, or an address with “The file”";
+    const len = field("cv-len mono", "Bytes", "32");
+    const steps = el("div", "cv-steps");
+    const addStep = (op = "xor", arg = "") => {
+      const s = el("div", "cv-step actions");
+      const o = el("select", "rx-field cv-op");
+      o.setAttribute("aria-label", "Step");
+      for (const [v, t] of [["xor", "XOR with hex key"], ["add", "Add"], ["sub", "Subtract"], ["rol", "Rotate left"], ["ror", "Rotate right"], ["not", "NOT"], ["reverse", "Reverse"], ["swap16", "Swap byte pairs"], ["swap32", "Swap in fours"]]) o.append(new Option(t, v));
+      o.value = op;
+      const a = field("cv-arg mono", "Key or count", arg);
+      s.append(o, a, btn("", "close", () => { s.remove(); run(); }, "rx-key icon-only"));
+      o.addEventListener("change", run);
+      a.addEventListener("input", run);
+      steps.append(s);
+    };
+    const out = el("table", "calc-out mono cv-out");
+    const run = async () => {
+      if (!input.value.trim()) return out.replaceChildren();
+      const st = [...steps.children].map((s) => {
+        const op = s.querySelector(".cv-op").value, a = s.querySelector(".cv-arg").value.trim();
+        return op === "xor" ? { op, key: a || "00" } : { op, n: Number(a) || 0 };
+      });
+      const req = { do: "convert", from: from.value, input: input.value, steps: st };
+      if (from.value === "file") Object.assign(req, { addr: input.value.trim(), len: Number(len.value) || 16 });
+      const r = await this.ui.ask(req, true).catch((e) => ({ error: e.message }));
+      if (r.error) return out.replaceChildren(el("tr", "", el("td", "dim", r.error)));
+      out.replaceChildren(...[["Text", "text"], ["Hex", "hex"], ["UTF-16", "utf16"], ["Base64", "base64"], ["C", "c"], ["Python", "python"]].map(([label, k]) =>
+        el("tr", "", el("th", "dim", label), el("td", "cv-" + k, clean(r[k])), el("td", "", btn("Copy", "copy", () => navigator.clipboard?.writeText(r[k]), "pv-link")))));
+    };
+    for (const e of [input, len]) e.addEventListener("input", () => { clearTimeout(this.ct); this.ct = setTimeout(run, 150); });
+    from.addEventListener("change", run);
+    box.replaceChildren(this.head("hash", "Converter"), el("p", "dim", "Bytes read one way, changed step by step (an XOR key, a rotation…), and written every way."),
+      el("div", "actions", from, len), input, steps, el("div", "actions", btn("Add a step", "plus", () => { addStep(); run(); })), out);
+    this.cvRun = run;
+    this.cvStep = addStep;
+    input.focus();
+  }
+
+  // ---- text hidden by a one-byte key, as XORSearch ----
+  xorSearch() {
+    const box = this.ui.pane("xorsearch");
+    if (box.querySelector(".xs-text")) return box.querySelector(".xs-text").focus();
+    const q = field("xs-text mono", "Text to look for: http, .exe, This program");
+    const out = el("ul", "cls-list xs-out");
+    const run = async () => {
+      if (q.value.length < 3) return out.replaceChildren(el("li", "dim", "Give at least 3 characters."));
+      const r = await this.ui.ask({ do: "xor-search", text: q.value }, true).catch((e) => ({ error: e.message }));
+      if (r.error) return out.replaceChildren(el("li", "dim", r.error));
+      out.replaceChildren(...(r.length ? r.map((h) => el("li", "cls-card xs-hit",
+        el("div", "cls-name", icon("key"), el("b", "", h.encoding), el("code", "mono xs-found", JSON.stringify(h.text))),
+        el("div", "cls-bases", el("span", "dim", `file offset ${h.offset}`), h.addr ? el("span", "", el("span", "dim", " · "), this.ui.jump(h.addr, h.addr.slice(2))) : null))) : [el("li", "dim", "Not found under any one-byte XOR, ADD or rotation.")]));
+    };
+    q.addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
+    box.replaceChildren(this.head("key", "XOR search"), el("p", "dim", "Text hidden anywhere in the file by a one-byte XOR, ADD or rotation, decoded as far as it stays readable."),
+      el("div", "actions", q, btn("Search", "search", run, "rx-key primary")), out);
+    q.focus();
+  }
 }

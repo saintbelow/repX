@@ -251,6 +251,8 @@ impl Workbench {
             "diff" => self.compare(r),
             "diff-apply" => self.compare_apply(r),
             "apply-sigs" => self.apply_sigs(r),
+            "convert" => self.convert(r),
+            "xor-search" => self.xor_search(r),
             "signatures" => Ok(self.signatures_applied()),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
