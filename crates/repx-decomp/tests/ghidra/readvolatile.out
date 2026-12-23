@@ -1,0 +1,14 @@
+
+void iofunc(void)
+
+{
+  int1 iVar1;
+  
+  iVar1 = NVRAM[30];
+  NVRAM[20] = 0;
+  NVRAM[10] = 0;
+  NVRAM[20] = 0;
+  NVRAM[10] = 0;
+  NVRAM[10] = 0;
+  return;
+}

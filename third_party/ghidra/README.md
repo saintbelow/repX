@@ -105,3 +105,16 @@ Paths are relative to `Ghidra/` in the release and to this folder.
 | `Processors/eBPF` | `data/languages/eBPF.opinion` |
 | `Processors/tricore` | `data/languages/tc172x.pspec`, `data/languages/tc176x.pspec`, `data/languages/tc29x.pspec`, `data/languages/tricore.cspec`, `data/languages/tricore.ldefs`, `data/languages/tricore.opinion`, `data/languages/tricore.pspec`, `data/patterns/patternconstraints.xml`, `data/patterns/tricore_patterns.xml` |
 | `Processors/x86` | `data/languages/x86-16-real.pspec`, `data/languages/x86-16.cspec`, `data/languages/x86-16.pspec`, `data/languages/x86-32-golang.cspec`, `data/languages/x86-64-compat32.pspec`, `data/languages/x86-64-gcc.cspec`, `data/languages/x86-64-golang.cspec`, `data/languages/x86-64-swift.cspec`, `data/languages/x86-64-win.cspec`, `data/languages/x86-64.pspec`, `data/languages/x86.ldefs`, `data/languages/x86.opinion`, `data/languages/x86.pspec`, `data/languages/x86borland.cspec`, `data/languages/x86delphi.cspec`, `data/languages/x86gcc.cspec`, `data/languages/x86win.cspec`, `data/patterns/patternconstraints.xml`, `data/patterns/prepatternconstraints.xml`, `data/patterns/x86-16_default_patterns.xml`, `data/patterns/x86-64gcc_patterns.xml`, `data/patterns/x86-64win_patterns.xml`, `data/patterns/x86delphi_patterns.xml`, `data/patterns/x86gcc_patterns.xml`, `data/patterns/x86gcc_prepatterns.xml`, `data/patterns/x86win_patterns.xml`, `data/patterns/x86win_prepatterns.xml` |
+## Decompiler tests and language files (Ghidra 12.0.3)
+
+`decompiler/` holds files taken unchanged from the **Ghidra 12.0.3** release
+(`ghidra_12.0.3_PUBLIC`), for repX's port of Ghidra's decompiler
+(`crates/repx-decomp`), copied by `tools/decomp_fixtures.py`:
+
+- `decompiler/datatests/*.xml`: the decompiler's regression tests, from
+  `Ghidra/Features/Decompiler/src/decompile/datatests/`.
+- `decompiler/languages/<Processor>/`: the `.ldefs`, `.pspec` and `.cspec`
+  files of the languages those tests use, from
+  `Ghidra/Processors/<Processor>/data/languages/`.
+
+They are under the same Apache License, Version 2.0 (`LICENSE`, `NOTICE`).

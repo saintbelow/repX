@@ -1,0 +1,103 @@
+
+int2 loadalone(myfoo *ptralone)
+
+{
+  int8 iVar1;
+  int8 in_FS_OFFSET;
+  int2 arr [32];
+  
+  iVar1 = *(int8 *)(in_FS_OFFSET + 0x28);
+  func_0x00101000(arr,0x20,(int4)(int2)ptralone->a);
+  arr[10] = ptralone->b;
+  arr[0xb] = ptralone->c;
+  if (iVar1 == *(int8 *)(in_FS_OFFSET + 0x28)) {
+    return arr[ptralone->d];
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail();
+}
+
+void storeconst(myfoo *ptr)
+
+{
+  ptr->d = 0;
+  ptr->a = 0x100;
+  ptr->b = 0x200;
+  ptr->c = -1;
+  return;
+}
+
+void copyloadstore(myfoo *ptrstore,otherfoo *ptrload)
+
+{
+  int2 iVar1;
+  uint4 uVar2;
+  
+  iVar1 = ptrload->B;
+  uVar2 = ptrload->C;
+  ptrstore->b = ptrload->A;
+  ptrstore->c = iVar1;
+  ptrstore->d = uVar2;
+  return;
+}
+
+void storealone(myfoo *point)
+
+{
+  int8 iVar1;
+  int8 in_FS_OFFSET;
+  myfoo stackfoo;
+  
+  iVar1 = *(int8 *)(in_FS_OFFSET + 0x28);
+  func_0x00101010(&stackfoo);
+  stackfoo.a = point->a;
+  stackfoo.b = point->b;
+  stackfoo.c = point->c;
+  func_0x00101018(&stackfoo);
+  if (iVar1 == *(int8 *)(in_FS_OFFSET + 0x28)) {
+    return;
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail();
+}
+
+void copy(void)
+
+{
+  int8 iVar1;
+  int8 in_FS_OFFSET;
+  otherfoo stackother;
+  myfoo stackmy;
+  
+  iVar1 = *(int8 *)(in_FS_OFFSET + 0x28);
+  func_0x00101010(&stackmy);
+  func_0x00101020(&stackother);
+  stackmy.b = stackother.A;
+  stackmy.c = stackother.B;
+  stackmy.d = stackother.C;
+  func_0x00101018(&stackmy);
+  if (iVar1 == *(int8 *)(in_FS_OFFSET + 0x28)) {
+    return;
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail();
+}
+
+void copyconst(void)
+
+{
+  int8 iVar1;
+  int8 in_FS_OFFSET;
+  myfoo stackconst;
+  
+  iVar1 = *(int8 *)(in_FS_OFFSET + 0x28);
+  func_0x00101010(&stackconst);
+  stackconst.b = 7;
+  stackconst.c = 7;
+  func_0x00101018(&stackconst);
+  if (iVar1 == *(int8 *)(in_FS_OFFSET + 0x28)) {
+    return;
+  }
+                    /* WARNING: Subroutine does not return */
+  __stack_chk_fail();
+}

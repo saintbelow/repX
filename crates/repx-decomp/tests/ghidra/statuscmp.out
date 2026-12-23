@@ -1,0 +1,13 @@
+
+void statuscmp(void)
+
+{
+  float4 val1;
+  float4 val2;
+  
+  if (val2 <= val1) {
+    xRam00015000 = 3;
+    func_0x0100140c();
+  }
+  return;
+}

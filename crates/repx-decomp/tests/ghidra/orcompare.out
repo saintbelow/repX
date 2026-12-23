@@ -1,0 +1,27 @@
+
+int4 comp2(int4 a,int4 b)
+
+{
+  int4 iVar1;
+  
+  iVar1 = 1;
+  if (a == 10 || b == 0x14) {
+    iVar1 = (uint4)(iRam0000000000101000 == 0) * 2;
+  }
+  return iVar1;
+}
+
+int4 comp3(int4 x,int4 y,int4 z)
+
+{
+  int4 iVar1;
+  
+  if ((y != 200 && x != 100) && z != 300) {
+    iVar1 = 0;
+    if (iRam0000000000101000 == 7) {
+      iVar1 = 2;
+    }
+    return iVar1;
+  }
+  return 1;
+}

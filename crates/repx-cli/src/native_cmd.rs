@@ -472,6 +472,11 @@ pub fn run_xrefs(bytes: &[u8], args: &Args) -> ExitCode {
 
 /// `repx decompile <file> [--func F]`: pseudo-C.
 pub fn run_decompile(bytes: &[u8], args: &Args) -> ExitCode {
+    match args.engine.as_deref() {
+        None | Some("repx") => {}
+        Some("ghidra") => return crate::ghidra_engine::decompile(bytes, args),
+        Some(other) => return fail(format!("unknown decompiler engine {other}: repx or ghidra")),
+    }
     let a = match open(bytes, args) {
         Ok(a) => a,
         Err(c) => return c,

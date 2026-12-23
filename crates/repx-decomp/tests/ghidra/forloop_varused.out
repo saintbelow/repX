@@ -1,0 +1,16 @@
+
+void forloop_loopvarused(int4 max)
+
+{
+  uint4 uVar1;
+  
+  for (uVar1 = 0; (int4)uVar1 < max; uVar1 = uVar1 + 1) {
+    if ((uVar1 & 3) == 0) {
+      printf("0 mod 4");
+    }
+    else {
+      printf("val = %d\n",(uint8)uVar1);
+    }
+  }
+  return;
+}

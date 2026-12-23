@@ -1,0 +1,29 @@
+
+char zeroprop(int4 *ptrint,int4 val)
+
+{
+  char cVar1;
+  
+  cVar1 = '\0';
+  if (ptrint != (int4 *)0x0) {
+    ptrint[2] = val;
+    cVar1 = 'a';
+  }
+  return cVar1;
+}
+
+void throughadd(int4 *tadd,int4 tval)
+
+{
+  if (tval != 0) {
+    tval = tval + 7;
+  }
+  *tadd = tval;
+  return;
+}
+
+bool condmove(int4 cval,char *cptr)
+
+{
+  return cptr[8] != 'a';
+}

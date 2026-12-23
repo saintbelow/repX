@@ -8,6 +8,7 @@ mod app;
 mod archive_cmd;
 mod debug_cmd;
 mod design;
+mod ghidra_engine;
 mod gui;
 mod native_cmd;
 mod palettes;
@@ -221,6 +222,8 @@ struct Args {
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
+    /// `decompile --engine repx|ghidra`.
+    engine: Option<String>,
     import: Option<String>,
     remove: Option<String>,
     show: Option<String>,
@@ -296,6 +299,7 @@ impl Args {
                 "--site" => a.site = value("--site"),
                 "--emulate" => a.emulate = value("--emulate"),
                 "--types" => a.types = value("--types"),
+                "--engine" => a.engine = value("--engine"),
                 "--import" => a.import = value("--import"),
                 "--show" => a.show = value("--show"),
                 "--c" => a.c = true,

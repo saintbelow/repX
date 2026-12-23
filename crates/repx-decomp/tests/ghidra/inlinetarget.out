@@ -1,0 +1,15 @@
+
+/* WARNING: Inlined function: prologue */
+/* WARNING: Inlined function: epilogue */
+
+void main(void)
+
+{
+  int4 iVar1;
+  int4 in_LR;
+  
+  for (iVar1 = 0; iVar1 < 10; iVar1 = iVar1 + 1) {
+    (*(code *)(iVar1 * 4 + in_LR))();
+  }
+  return;
+}

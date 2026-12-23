@@ -1,0 +1,60 @@
+
+uint4 switchloop(uint4 startval)
+
+{
+  bool bVar1;
+  uint4 uVar2;
+  int4 iVar3;
+  
+  iVar3 = 0;
+  while (iVar3 != 10) {
+    switch(iVar3) {
+    case 1:
+      iVar3 = 2;
+      startval = startval + 2;
+      break;
+    case 2:
+      startval = startval * 2;
+      if (10 < (int4)startval) {
+        iVar3 = 3;
+      }
+      break;
+    case 3:
+      iVar3 = 4;
+      startval = startval + 100;
+      break;
+    case 4:
+      uVar2 = (int4)startval / 10;
+      bVar1 = (int4)startval < 0x96;
+      startval = uVar2;
+      if (bVar1) {
+        iVar3 = 5;
+      }
+      break;
+    case 5:
+      iVar3 = 6;
+      startval = startval + 1000;
+      break;
+    case 6:
+      iVar3 = 7;
+      startval = startval + 10000;
+      break;
+    case 7:
+      iVar3 = 8 - ((startval ^ 0x87) & 1);
+      startval = startval ^ 0x87;
+      break;
+    case 8:
+      iVar3 = 9;
+      startval = startval + 8;
+      break;
+    case 9:
+      iVar3 = 10;
+      startval = startval + 0x10;
+      break;
+    default:
+      iVar3 = 1;
+      startval = startval + 1;
+    }
+  }
+  return startval;
+}

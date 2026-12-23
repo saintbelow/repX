@@ -1,0 +1,22 @@
+
+int4 process_array(mystruct *ptr,int4 count)
+
+{
+  int4 iSum;
+  float4 fSum;
+  int4 i;
+  myptroff ptrrel;
+  
+  iSum = 0;
+  fSum = 10.0;
+  ptrrel = &ptr->c;
+  for (i = 0; i < count; i = i + 1) {
+    iSum = iSum + ADJ(ptrrel)->c + ADJ(ptrrel)->d;
+    fSum = ADJ(ptrrel)->b + fSum;
+    ptrrel = ptrrel + 0x14;
+  }
+  if (21.0 < fSum) {
+    iSum = iSum + 5;
+  }
+  return iSum;
+}

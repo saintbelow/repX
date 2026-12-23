@@ -1,0 +1,27 @@
+
+int4 partialunion(float4 val)
+
+{
+  globvar.b.bval1 = val;
+  return globvar.a.aval2;
+}
+
+void partial1(int4 param_1,int4 param_2)
+
+{
+  int4 iVar1;
+  
+  iVar1 = param_2;
+  if (param_1 != 1) {
+    iVar1 = globvar.a.aval2;
+    if (param_1 == 2) {
+      globvar.a.aval1 = param_2 + 7;
+    }
+    else if (param_1 == 4) {
+      globvar.b.bval1 = 0.5;
+      iVar1 = param_2;
+    }
+  }
+  globvar.a.aval2 = iVar1;
+  return;
+}

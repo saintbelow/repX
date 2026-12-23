@@ -1,0 +1,36 @@
+
+int4 (*) [16] ptrToArray(int4 (*param_1) [16],int4 param_2)
+
+{
+  int4 (*paiStack_10) [16];
+  
+  display(param_1 + 1);
+  displayLow(param_1[2]);
+  paiStack_10 = param_1;
+  if (param_2 == 10) {
+    paiStack_10 = param_1 + 8;
+  }
+  display(paiStack_10);
+  displayLow(*paiStack_10);
+  return paiStack_10;
+}
+
+void passPtrToArray(void)
+
+{
+  int8 iVar1;
+  int8 in_FS_OFFSET;
+  float4 a [1];
+  mystruct myval;
+  int4 c [16];
+  
+  iVar1 = *(int8 *)(in_FS_OFFSET + 0x28);
+  paiGlob = &c;
+  floatarray(&a);
+  intarray(&myval.b);
+  floatarray(&globarray);
+  if (iVar1 != *(int8 *)(in_FS_OFFSET + 0x28)) {
+    func_0x00101070();
+  }
+  return;
+}

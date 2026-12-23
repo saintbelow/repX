@@ -1,0 +1,8 @@
+
+OuterStruct * getOuter(outer_rel ptr)
+
+{
+  ptr->b = 9.5;
+  ADJ(ptr)->outB = 10;
+  return ADJ(ptr);
+}

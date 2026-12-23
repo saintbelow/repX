@@ -1,0 +1,6 @@
+
+int4 readstruct(twostruct *ptr,int8 a,int8 b)
+
+{
+  return ptr->array[b + a];
+}

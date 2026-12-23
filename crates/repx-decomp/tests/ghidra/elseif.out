@@ -1,0 +1,77 @@
+
+void testElseIf(int4 a,int4 b)
+
+{
+  int4 iStack_c;
+  
+  if (a == 10) {
+    printf("Body %d\n",(uint8)(uint4)b);
+  }
+  else if (a == 1) {
+    printf("Else");
+  }
+  if (b == 1) {
+    printf("Body %d\n",(uint8)(uint4)a);
+  }
+  else if (b == 0xb) {
+    printf("Body %d\n",(uint8)(a + 100));
+  }
+  else if (b == 0x15) {
+    printf("Body %d\n",(uint8)(uint4)(a * 100));
+  }
+  else if (b == 0x1f) {
+    printf("Body %d\n",(uint8)(a + 0x1f));
+  }
+  else if (b == -7) {
+    printf("Body %d\n",(uint8)(a + 7));
+  }
+  else if (b == 0) {
+    printf("Body %d\n",(uint8)(a - 1));
+  }
+  else {
+    printf("Final");
+  }
+  if (a == b) {
+    printf("Body %d\n",(uint8)(a - 2));
+  }
+  else {
+    if (a == 0x25) {
+      printf("Not quite");
+    }
+    printf("Extra");
+  }
+  if (a < b) {
+    printf("Body %d\n",(uint8)(a - 3));
+  }
+  else {
+                    /* Comment */
+    if (b + a == 10) {
+      printf("Comment");
+    }
+  }
+  if (b == 200) {
+    printf("Body %d\n",(uint8)(a + 0x67));
+  }
+  else if ((b == 0xc9) && (a < 300)) {
+    printf("Else");
+  }
+  iStack_c = a;
+  if (b == 0x1b) {
+    printf("Body %d\n",(uint8)(a + 0x1b));
+  }
+  else if (b == 0x1d) goto code_r0x00100913;
+  for (; iStack_c < b; iStack_c = iStack_c + 1) {
+    func_0x00100580(0x100a50);
+    if (iStack_c == 100) {
+      printf("Body %d",(uint8)(b + 0x6f));
+    }
+    else {
+code_r0x00100913:
+      if (iStack_c == 0x67) {
+        printf("Label");
+      }
+    }
+    func_0x00100580(0x100a62);
+  }
+  return;
+}

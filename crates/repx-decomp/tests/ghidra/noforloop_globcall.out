@@ -1,0 +1,11 @@
+
+void noforloop_globcall(int4 *ptr)
+
+{
+  globvar = 0;
+  while (globvar < 10) {
+    globvar = globvar + 1;
+    func_0x0040067b(ptr);
+  }
+  return;
+}

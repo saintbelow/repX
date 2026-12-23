@@ -1,0 +1,6 @@
+
+bool cntlzwtest(int4 param_1)
+
+{
+  return param_1 == 3;
+}

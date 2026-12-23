@@ -1,0 +1,12 @@
+
+int4 foo(void *ptr)
+
+{
+  int4 iVar1;
+  
+  if (ptr != (void *)0x0) {
+    iVar1 = otherfunc();
+    return iVar1;
+  }
+  return 0;
+}

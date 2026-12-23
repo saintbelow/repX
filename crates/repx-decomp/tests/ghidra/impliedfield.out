@@ -1,0 +1,9 @@
+
+int4 getvalue(packstruct val,int4 sel)
+
+{
+  if (sel != 0) {
+    return (int4)(val.u.myfloat + 3.0) + val.a;
+  }
+  return val.u.myint * val.a;
+}

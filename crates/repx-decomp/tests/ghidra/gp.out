@@ -1,0 +1,11 @@
+
+xunknown4 test_gp(xunknown4 param_1)
+
+{
+  xunknown1 axStack_18 [4];
+  xunknown4 xStack_14;
+  
+  populate(axStack_18);
+  printf("Hello",param_1);
+  return xStack_14;
+}

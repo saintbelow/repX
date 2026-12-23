@@ -1,0 +1,50 @@
+
+uint8 switchmulti(xunknown8 param_1,int8 param_2)
+
+{
+  uint8 uVar1;
+  uint8 uVar2;
+  int8 iStack_28;
+  xunknown8 xStack_20;
+  int8 iStack_18;
+  xunknown8 xStack_10;
+  
+  iStack_28 = 0;
+  xStack_10 = 0;
+  xStack_20 = param_1;
+  iStack_18 = param_2;
+  func_0x00101000(&iStack_28);
+  uVar2 = 0;
+  do {
+    if (iStack_28 == 0) {
+      return 0xffffffffffffffff;
+    }
+    uVar1 = iStack_18 + uVar2;
+    switch(uVar2) {
+    case 0:
+      uVar2 = uVar1 + 10;
+      break;
+    case 1:
+      uVar2 = uVar1 - 10;
+      break;
+    case 2:
+      uVar2 = uVar1 * 7;
+      break;
+    case 3:
+      uVar2 = (int8)uVar1 / 3;
+      break;
+    case 4:
+      uVar2 = (int8)uVar1 % 0x65;
+      break;
+    case 5:
+      uVar2 = uVar1 ^ 0xaba;
+      break;
+    case 6:
+      uVar2 = uVar1 | 0x20;
+      break;
+    default:
+      return 0xfffffffffffffffe;
+    }
+  } while ((int8)uVar2 < 100);
+  return uVar1;
+}

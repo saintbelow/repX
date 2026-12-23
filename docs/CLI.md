@@ -336,6 +336,7 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `funcs <file> [filter]` | Lists functions with size, blocks, calls and references. |
 | `disasm <file> --func F` | One function's instructions. |
 | `decompile <file> --func F` | One function as pseudo-C. |
+| `decompile <file> --func F --engine ghidra` | Ghidra's decompiler, as repX's port of it, once repX's SLEIGH gives full p-code for the file's processor; until then it says so. |
 | `cfg <file> --func F` | Its control flow, as DOT or `--format text`. |
 | `callgraph <file>` | Who calls whom. `--func F --depth N` for a neighbourhood. |
 | `xrefs <file> <name>` | Everything that refers to a function, import or `0x` address. |
