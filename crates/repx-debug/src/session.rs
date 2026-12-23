@@ -7,7 +7,7 @@ use crate::points::{Kind, Point};
 use repx_core::analysis::Analysis;
 use repx_core::disasm::{self, Flow};
 use repx_core::emulate::{Machine, Stop, EXIT};
-use repx_core::{Arch, Format, Json};
+use repx_core::{Arch, Json};
 use std::collections::BTreeMap;
 use std::time::Duration;
 #[cfg(not(target_family = "wasm"))]
@@ -1650,12 +1650,15 @@ fn strip(v: u64) -> u64 {
 #[cfg(not(target_family = "wasm"))]
 fn find_slide(a: &Analysis, r: &mut dyn Target, modules: &[Module]) -> u64 {
     let p = &a.image.program;
-    if p.format == Format::Pe {
+    if p.format == repx_core::Format::Pe {
         if let (Some(real), Some(file)) = (r.program_base(), p.image_base) {
             return real.wrapping_sub(file);
         }
     }
-    if matches!(p.format, Format::MachO | Format::MachOFat) {
+    if matches!(
+        p.format,
+        repx_core::Format::MachO | repx_core::Format::MachOFat
+    ) {
         let Some(text) = p
             .segments
             .iter()
@@ -1692,7 +1695,7 @@ fn find_slide(a: &Analysis, r: &mut dyn Target, modules: &[Module]) -> u64 {
         }
         return 0;
     }
-    if p.format == Format::Elf {
+    if p.format == repx_core::Format::Elf {
         if let (Some(e), Some(real)) = (p.entry, r.auxv(9)) {
             return real.wrapping_sub(e);
         }
