@@ -264,6 +264,7 @@ impl Workbench {
             "exceptions" => self.exceptions(r),
             "constants" => self.constants(),
             "panics" => self.panics(r),
+            "hidden" => self.hidden(),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -1147,6 +1148,41 @@ impl Workbench {
         Ok(obj(vec![
             ("total", num(self.a.panics.len())),
             ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"hidden"}`: what code hides: strings it builds on the stack,
+    /// and functions it finds by a hash of their name.
+    fn hidden(&self) -> Reply {
+        let strings: Vec<Json> = repx_core::obfus::stack_strings(&self.a)
+            .into_iter()
+            .map(|x| {
+                obj(vec![
+                    ("addr", hex(x.addr)),
+                    ("function", hex(x.function)),
+                    ("name", Json::str(self.name(x.function))),
+                    ("text", Json::str(x.text)),
+                    ("wide", Json::Bool(x.wide)),
+                ])
+            })
+            .collect();
+        let hashes: Vec<Json> = repx_core::obfus::api_hashes(&self.a)
+            .into_iter()
+            .map(|h| {
+                let f = self.a.function_at(h.addr).map(|f| f.addr);
+                obj(vec![
+                    ("addr", hex(h.addr)),
+                    ("value", Json::str(format!("0x{:08x}", h.value))),
+                    ("algorithm", Json::str(h.algorithm)),
+                    ("api", Json::str(h.api)),
+                    ("function", f.map_or(Json::Null, hex)),
+                    ("name", f.map_or(Json::Null, |f| Json::str(self.name(f)))),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("strings", Json::Array(strings)),
+            ("hashes", Json::Array(hashes)),
         ]))
     }
 

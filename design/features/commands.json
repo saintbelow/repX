@@ -159,6 +159,7 @@
     {"id": "p.log", "name": "Log", "menu": "View/Panels", "icon": "terminal", "x64": "Alt L", "on": true, "tb": "debug", "test": "gui:debug.state", "m": "x64dbg Log"},
     {"id": "p.consts", "name": "Constants", "menu": "View/Panels", "icon": "key", "on": true, "test": "gui:constants", "m": "IDA FindCrypt plugin; Ghidra FindCrypt script"},
     {"id": "p.panics", "name": "Panic locations", "menu": "View/Panels", "icon": "file", "on": true, "test": "gui:panics", "m": "IDA Rust plugin; Ghidra RustStringAnalyzer"},
+    {"id": "p.hidden", "name": "Hidden strings and APIs", "menu": "View/Panels", "icon": "eye", "on": true, "test": "gui:hidden", "m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"},
     {"id": "p.exceptions", "name": "Exceptions", "menu": "View/Panels", "icon": "exception", "on": true, "test": "gui:exceptions", "m": "IDA exception handling; Ghidra Exception Handler analyzer"},
     {"id": "p.sigs", "name": "Signatures", "menu": "View/Panels", "icon": "library", "on": true, "test": "gui:signatures", "m": "IDA View ▸ Signatures (Shift F5)"},
     {"id": "p.script", "name": "Script", "menu": "View/Panels", "icon": "terminal", "on": true, "test": "gui:script", "m": "IDA Output window; Ghidra Console"},

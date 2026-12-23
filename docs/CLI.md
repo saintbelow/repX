@@ -347,6 +347,8 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 | `pdb <program> <pdb> [--c]` | A Windows program's PDB: whether it is the one the program names, then its functions, globals and types. Every command takes `--pdb FILE` to read a program with its PDB. |
 | `constants <file>` | Constants of hashes, checksums, ciphers and random number generators where code uses them, with the function each is in, and their tables in data with the functions that read them. |
 | `exceptions <file>` | Try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches; for a Windows `__try`, its `__except` filter and block or its `__finally` handler. |
+| `stackstrings <file>` | Strings code writes into its stack a piece at a time (bytes, words or whole registers; ASCII or UTF-16), which `strings` can't see, with where each is built. |
+| `apihashes <file>` | Constants that are a hash of a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32): functions a program finds by hash rather than importing. |
 | `panics <file>` | Rust panic locations: each source file, line and column where code can panic, with the functions whose code is there, stripped or not. |
 | `sigmake <lib.a\|file.o>... [--name N]` | Signatures of a library's functions, printed to save as a `.sig` file; `--sig FILE` on any command names the library's functions in a stripped program linked with it. |
 | `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |

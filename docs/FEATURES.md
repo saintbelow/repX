@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**979 ready, 56 planned so far, toward 10,000.**
+**990 ready, 56 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 386 | 24 | 1800 |
-| Windows, columns and filters | 54 | 6 | 700 |
+| Commands and actions | 387 | 24 | 1800 |
+| Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 85 | 4 | 700 |
+| Analysis | 93 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
-| Import and export | 40 | 1 | 250 |
+| Import and export | 41 | 1 | 250 |
 | Search and diff | 4 | 0 | 250 |
 | Interface | 47 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **979** | **56** | **10,000** |
+| **All** | **990** | **56** | **10,000** |
 
 ## Commands and actions
 
@@ -186,6 +186,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
 | View ▸ Panels ▸ Constants | ready | IDA FindCrypt plugin; Ghidra FindCrypt script |
 | View ▸ Panels ▸ Panic locations | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
+| View ▸ Panels ▸ Hidden strings and APIs | ready | FLARE FLOSS stack strings; FLARE shellcode_hashes |
 | View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
 | View ▸ Panels ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Panels ▸ Script | ready | IDA Output window; Ghidra Console |
@@ -491,6 +492,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Panic locations: Rust source files and where their code is | ready |  |
 | Details: a function's Rust source line | ready |  |
 | Details: a function's calling convention | ready | IDA function prototype |
+| Hidden strings and APIs: stack strings and functions found by hash | ready |  |
 | Constants: what code computes, with its tables and their readers | ready | IDA FindCrypt |
 | Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
 | Names: everything named, with its kind | ready | IDA Names |
@@ -813,6 +815,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Tail calls are calls, not jumps into another function | ready | IDA tail calls |
 | PLT stubs named after their imports, on x86-64 and AArch64 | ready | IDA thunks |
 | Import stubs that never return, as abort's and exit's | ready |  |
+| Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64 | ready | FLARE FLOSS |
+| Stack strings written a byte, a word or a whole register at a time | ready | FLARE FLOSS |
+| Stack strings in UTF-16 | ready | FLARE FLOSS |
+| Stack strings written through a register pointing into the stack | ready |  |
+| API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32) | ready | FLARE shellcode_hashes |
+| API hashes AArch64 builds in pieces | ready |  |
+| Stack strings and API hashes stay quiet in ordinary programs | ready |  |
+| Hidden strings and APIs in the workbench | ready |  |
 | Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | ready | IDA FindCrypt; Ghidra FindCrypt |
 | AArch64 constants built 16 bits at a time (mov, movk) put back together | ready |  |
 | Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | ready | IDA FindCrypt |
@@ -1019,6 +1029,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | `repx sigmake` from archives or objects, and --sig for every command | ready | IDA FLAIR sigmake |
 | `repx exceptions` shows __except filters and __finally handlers | ready |  |
 | `repx panics`: Rust source lines with the functions at each | ready |  |
+| `repx stackstrings` and `repx apihashes` | ready | FLOSS |
 | `repx constants`: what each constant belongs to, and where | ready |  |
 | JSON for every command | ready |  |
 | `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |

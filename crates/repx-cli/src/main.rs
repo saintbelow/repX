@@ -113,6 +113,8 @@ fn main() -> ExitCode {
         "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
         "constants" => with_file(&args, 1, native_cmd::run_constants),
         "panics" => with_file(&args, 1, native_cmd::run_panics),
+        "stackstrings" => with_file(&args, 1, native_cmd::run_stackstrings),
+        "apihashes" => with_file(&args, 1, native_cmd::run_apihashes),
         "pipe" => with_file(&args, 1, pipe::run),
         "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
         "pdb" => with_file(&args, 1, native_cmd::run_pdb),
@@ -1475,6 +1477,9 @@ READ CODE
                           in code, and their tables in data
   panics <file>           Rust panic locations: the source file and line of each
                           function that can panic, stripped or not
+  stackstrings <file>     strings code builds on its stack a piece at a time
+  apihashes <file>        constants that hash a Windows function's name (ror13,
+                          djb2, sdbm, FNV-1a, CRC-32): functions found by hash
   dwarf <file> [--c]      debug information: units, functions with prototypes and
                           source lines, globals; --c prints its types as C
   pdb <program> <pdb> [--c]   the same from a Windows program's PDB

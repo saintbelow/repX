@@ -1423,6 +1423,14 @@ export const COMMANDS = [
 "m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
 },
 {
+"id": "p.hidden",
+"name": "Hidden strings and APIs",
+"menu": "View/Panels",
+"icon": "eye",
+"on": true,
+"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
+},
+{
 "id": "p.exceptions",
 "name": "Exceptions",
 "menu": "View/Panels",
@@ -5486,6 +5494,66 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
+"name": "Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": "FLARE FLOSS"
+},
+{
+"area": "analysis",
+"name": "Stack strings written a byte, a word or a whole register at a time",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": "FLARE FLOSS"
+},
+{
+"area": "analysis",
+"name": "Stack strings in UTF-16",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": "FLARE FLOSS"
+},
+{
+"area": "analysis",
+"name": "Stack strings written through a register pointing into the stack",
+"test": "stack_strings_are_read_back_on_every_cpu",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32)",
+"test": "api_hashes_name_the_functions_they_stand_for",
+"m": "FLARE shellcode_hashes"
+},
+{
+"area": "analysis",
+"name": "API hashes AArch64 builds in pieces",
+"test": "api_hashes_name_the_functions_they_stand_for",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Stack strings and API hashes stay quiet in ordinary programs",
+"test": "ordinary_programs_hide_nothing",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Hidden strings and APIs in the workbench",
+"test": "hidden_strings_and_hashed_apis",
+"m": ""
+},
+{
+"area": "interop",
+"name": "`repx stackstrings` and `repx apihashes`",
+"test": "stackstrings_and_apihashes_show_what_code_hides",
+"m": "FLOSS"
+},
+{
+"area": "windows",
+"name": "Hidden strings and APIs: stack strings and functions found by hash",
+"test": "gui:hidden",
+"m": ""
+},
+{
+"area": "analysis",
 "name": "Known constants: hash, checksum, cipher and random-number magic numbers where code uses them",
 "test": "hash_and_checksum_constants_are_found_in_code",
 "m": "IDA FindCrypt; Ghidra FindCrypt"
@@ -8231,6 +8299,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Panic locations",
 "test": "gui:panics",
 "m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Hidden strings and APIs",
+"test": "gui:hidden",
+"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
 },
 {
 "area": "commands",

@@ -80,6 +80,27 @@ export class Analyzers {
     box.replaceChildren(this.head("exception", `Exceptions · ${r.rows.length}`), el("div", "actions", input), r.rows.length ? el("ul", "cls-list", ...r.rows.map(card)) : el("p", "dim", none));
   }
 
+  // ---- what code hides: stack strings and functions found by hash, as
+  // FLARE's FLOSS and shellcode_hashes ----
+  async hidden() {
+    const box = this.ui.pane("hidden");
+    const r = await this.ui.ask({ do: "hidden" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
+    const str = (x) => el("li", "cls-card hid-card",
+      el("div", "cls-name", icon("string"), el("code", "mono hid-text", JSON.stringify(x.text)), x.wide ? el("span", "dim", "UTF-16") : null),
+      el("div", "cls-bases", el("span", "dim", "built at "), this.ui.jump(x.addr, x.addr.slice(2)), el("span", "dim", " in "), this.ui.jump(x.function, clean(x.name))));
+    const hash = (h) => el("li", "cls-card hid-card",
+      el("div", "cls-name", icon("function"), el("b", "", clean(h.api)), el("span", "dim", ` · ${h.algorithm}`)),
+      el("div", "cls-bases", el("code", "mono", h.value), el("span", "dim", " at "), this.ui.jump(h.addr, h.addr.slice(2)),
+        h.name ? el("span", "", el("span", "dim", " in "), this.ui.jump(h.function, clean(h.name))) : null));
+    box.replaceChildren(this.head("eye", `Hidden · ${r.strings.length + r.hashes.length}`),
+      el("p", "dim", "Strings code builds on its stack a piece at a time, which a strings search can't see, and functions it finds by a hash of their name rather than importing them."),
+      el("h3", "rx-label", `Stack strings · ${r.strings.length}`),
+      r.strings.length ? el("ul", "cls-list", ...r.strings.map(str)) : el("p", "dim", "None."),
+      el("h3", "rx-label", `Functions found by hash · ${r.hashes.length}`),
+      r.hashes.length ? el("ul", "cls-list", ...r.hashes.map(hash)) : el("p", "dim", "None."));
+  }
+
   // ---- Rust panic locations: where each function is in the source ----
   async panics() {
     const box = this.ui.pane("panics");

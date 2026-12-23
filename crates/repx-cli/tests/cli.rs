@@ -945,3 +945,29 @@ fn panics_place_a_stripped_rust_library_in_its_source() {
         "no Rust panic locations"
     );
 }
+
+#[test]
+fn stackstrings_and_apihashes_show_what_code_hides() {
+    let f = format!("{FIXTURES}/obfus_x64.o");
+    let out = stdout(&repx(&["stackstrings", &f]));
+    assert!(
+        out.contains("\"cmd.exe /c whoami\"  in stack_command")
+            && out.contains("\"kernel32.dll\"  in stack_wide  (UTF-16)"),
+        "{out}"
+    );
+    let out = stdout(&repx(&["apihashes", &f]));
+    assert!(
+        out.contains("0xec0e4e8e  LoadLibraryA (ror13)  in resolve")
+            && out.contains("WriteProcessMemory (djb2)  in is_wpm"),
+        "{out}"
+    );
+    let plain = format!("{FIXTURES}/hello_x64.o");
+    assert_eq!(
+        stdout(&repx(&["stackstrings", &plain])).trim(),
+        "no stack strings"
+    );
+    assert_eq!(
+        stdout(&repx(&["apihashes", &plain])).trim(),
+        "no API hashes"
+    );
+}

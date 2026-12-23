@@ -1886,6 +1886,16 @@ scenario("panics", async (p) => {
   await p.wait("(document.getElementById('about')?.innerText || '').includes('panics.rs:15')");
 });
 
+scenario("hidden", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("p.hidden");
+  await p.wait("(document.querySelector('#pane-hidden')?.innerText || '').includes('cmd.exe /c whoami')");
+  const t = await p.text("#pane-hidden");
+  assert(t.includes("kernel32.dll") && t.includes("LoadLibraryA") && t.includes("ror13"), `what's hidden: ${t}`);
+  await p.js("[...document.querySelectorAll('#pane-hidden [data-go]')].find((b) => b.textContent === 'stack_command').click()");
+  await p.wait("document.getElementById('name').textContent === 'stack_command'");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

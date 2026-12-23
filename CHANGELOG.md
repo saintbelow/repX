@@ -78,6 +78,14 @@
     function is in the source. `repx panics`, View ▸ Panels ▸ Panic
     locations, a Source line in Details, and source lines in the listing
     when there is no debug information.
+  - What malware hides, as FLARE's FLOSS and shellcode_hashes find it:
+    stack strings (text written into a stack buffer a byte, a word or a
+    whole register at a time, in ASCII or UTF-16, also through a register
+    pointing into the stack) on x86-64, x86 and AArch64; and API hashing,
+    constants that hash a Windows function's name by ror13, ror13 with NUL,
+    djb2, sdbm, FNV-1a or CRC-32, checked against an independent Python
+    implementation. `repx stackstrings`, `repx apihashes`, and View ▸
+    Panels ▸ Hidden strings and APIs.
   - repX no longer finds a Base64 alphabet in its own release build: the
     script console's Base64 digits are worked out, not kept as a table.
   - Control flow, checked on one C file built for x86-64, x86 and AArch64 with

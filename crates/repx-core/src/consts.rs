@@ -3,7 +3,7 @@
 //! ciphers and random number generators, where code uses them as values.
 
 use crate::analysis::Analysis;
-use crate::disasm::{Operand, RegClass};
+use crate::disasm::{Flow, Insn, Operand, Reg, RegClass};
 
 /// The constants are kept XOR-masked, as ident.rs and hash.rs keep theirs,
 /// so `repx id` doesn't find them in repX itself.
@@ -85,69 +85,168 @@ const KNOWN: [(u64, &str); 47] = masked([
     (0x0001_0dcd, "Lehmer RNG multiplier (69069)"),
 ]);
 
-/// Where code uses a known constant: (instruction address, value, what).
-pub fn find(a: &Analysis) -> Vec<(u64, u64, &'static str)> {
-    let known = |v: u64| {
-        // An immediate may be sign-extended from 32 bits.
-        let narrow = v & 0xffff_ffff;
-        let mask = std::hint::black_box(MASK);
-        KNOWN
-            .iter()
-            .map(|&(k, what)| (k ^ mask, what))
-            .find(|(k, _)| *k == v || (v >> 32 == 0xffff_ffff && *k == narrow))
-    };
+/// What general registers hold where code puts a constant in them: x86
+/// `mov reg, imm` and `xor reg, reg`, AArch64 `mov` then `movk` 16 bits at
+/// a time. Each value is known in its low `width` bytes.
+#[derive(Default, Debug)]
+pub struct Regs {
+    known: Vec<(u8, u64, u8)>,
+}
+
+fn gp(r: &Reg) -> bool {
+    matches!(
+        r.class,
+        RegClass::Gp8
+            | RegClass::Gp16
+            | RegClass::Gp32
+            | RegClass::Gp64
+            | RegClass::X
+            | RegClass::W
+    )
+}
+
+fn shift(rest: &[Operand]) -> u32 {
+    match rest.first() {
+        Some(Operand::Shift(_, Some(n))) => *n as u32,
+        _ => 0,
+    }
+}
+
+impl Regs {
+    /// The low `size` bytes of what `r` holds, if known.
+    pub fn get(&self, r: &Reg, size: u8) -> Option<u64> {
+        // AArch64's zero register.
+        if matches!(r.class, RegClass::X | RegClass::W) && r.num == 31 {
+            return Some(0);
+        }
+        let &(_, v, w) = self.known.iter().find(|k| k.0 == r.num && gp(r))?;
+        (w >= size).then(|| {
+            if size >= 8 {
+                v
+            } else {
+                v & ((1u64 << (8 * size as u32)) - 1)
+            }
+        })
+    }
+
+    fn set(&mut self, num: u8, v: Option<(u64, u8)>) {
+        self.known.retain(|k| k.0 != num);
+        if let Some((v, w)) = v {
+            self.known.push((num, v, w));
+        }
+    }
+
+    /// Follow one instruction. Returns a constant it finishes building in a
+    /// register (`movk`), which no single operand shows.
+    pub fn step(&mut self, i: &Insn) -> Option<u64> {
+        let m = i.mnemonic.as_ref();
+        if i.flow == Flow::Call {
+            self.known.clear();
+            return None;
+        }
+        let Some(Operand::Reg(r)) = i.ops.first() else {
+            return None;
+        };
+        // Instructions whose first register is read, not written.
+        if m.starts_with("st")
+            || matches!(
+                m,
+                "cmp"
+                    | "cmn"
+                    | "tst"
+                    | "test"
+                    | "push"
+                    | "bt"
+                    | "cbz"
+                    | "cbnz"
+                    | "tbz"
+                    | "tbnz"
+                    | "prfm"
+            )
+            || !gp(r) && r.class != RegClass::Gp8High
+        {
+            return None;
+        }
+        if r.class == RegClass::Gp8High {
+            self.set(r.num, None);
+            return None;
+        }
+        let a64 = matches!(r.class, RegClass::X | RegClass::W);
+        // Writing a 32-bit register clears the rest (x86-64 and AArch64).
+        let full = matches!(
+            r.class,
+            RegClass::Gp32 | RegClass::Gp64 | RegClass::X | RegClass::W
+        );
+        let size = r.size();
+        let mask = |v: u64| {
+            if size >= 8 {
+                v
+            } else {
+                v & ((1u64 << (8 * size as u32)) - 1)
+            }
+        };
+        let had = self.known.iter().find(|k| k.0 == r.num).map(|k| k.1);
+        let width = if full { 8 } else { size };
+        match (m, &i.ops[1..]) {
+            ("mov" | "movabs" | "movz", [Operand::Imm(v), rest @ ..]) => {
+                self.set(r.num, Some((mask((*v as u64) << shift(rest)), width)));
+                None
+            }
+            ("xor" | "sub" | "eor", [Operand::Reg(b)]) if b == r && !a64 => {
+                self.set(r.num, Some((0, width)));
+                None
+            }
+            ("movk", [Operand::Imm(k), rest @ ..]) => {
+                let sh = shift(rest);
+                let v = had.map(|v| mask((v & !(0xffff << sh)) | ((*k as u64 & 0xffff) << sh)));
+                self.set(r.num, v.map(|v| (v, 8)));
+                v
+            }
+            _ => {
+                self.set(r.num, None);
+                None
+            }
+        }
+    }
+}
+
+/// Every constant code uses: each immediate, and each value AArch64 builds
+/// in pieces, with the instruction where it is complete.
+pub fn values(a: &Analysis) -> Vec<(u64, u64)> {
     let mut out = Vec::new();
     for f in a.functions.values() {
         for b in &f.blocks {
-            // AArch64 builds a wide constant 16 bits at a time: mov, then
-            // movk into the same register. What each register holds so far.
-            let mut built: Vec<(u8, u64)> = Vec::new();
+            let mut regs = Regs::default();
             for i in a.insns(b) {
                 for o in &i.ops {
-                    let Operand::Imm(v) = o else { continue };
-                    if let Some((k, what)) = known(*v as u64) {
-                        out.push((i.addr, k, what));
+                    if let Operand::Imm(v) = o {
+                        out.push((i.addr, *v as u64));
                     }
                 }
-                let dest = match i.ops.first() {
-                    Some(Operand::Reg(r)) if matches!(r.class, RegClass::X | RegClass::W) => {
-                        Some((r.num, r.class == RegClass::W))
-                    }
-                    _ => None,
-                };
-                let Some((reg, narrow)) = dest else { continue };
-                let had = built
-                    .iter()
-                    .position(|x| x.0 == reg)
-                    .map(|k| built.swap_remove(k).1);
-                let m = i.mnemonic.as_ref();
-                match (m, &i.ops[1..]) {
-                    ("mov" | "movz", [Operand::Imm(v), rest @ ..]) => {
-                        let sh = match rest.first() {
-                            Some(Operand::Shift(_, Some(n))) => *n as u32,
-                            _ => 0,
-                        };
-                        let v = (*v as u64) << sh;
-                        built.push((reg, if narrow { v & 0xffff_ffff } else { v }));
-                    }
-                    ("movk", [Operand::Imm(k), rest @ ..]) => {
-                        let sh = match rest.first() {
-                            Some(Operand::Shift(_, Some(n))) => *n as u32,
-                            _ => 0,
-                        };
-                        if let Some(v) = had {
-                            let v = (v & !(0xffff << sh)) | ((*k as u64 & 0xffff) << sh);
-                            built.push((reg, v));
-                            if let Some((k, what)) = known(v) {
-                                out.push((i.addr, k, what));
-                            }
-                        }
-                    }
-                    _ => {}
+                if let Some(v) = regs.step(&i) {
+                    out.push((i.addr, v));
                 }
             }
         }
     }
+    out
+}
+
+/// Where code uses a known constant: (instruction address, value, what).
+pub fn find(a: &Analysis) -> Vec<(u64, u64, &'static str)> {
+    let mask = std::hint::black_box(MASK);
+    let known: Vec<(u64, &str)> = KNOWN.iter().map(|&(k, what)| (k ^ mask, what)).collect();
+    let mut out: Vec<(u64, u64, &'static str)> = values(a)
+        .into_iter()
+        .filter_map(|(at, v)| {
+            // An immediate may be sign-extended from 32 bits.
+            let narrow = v & 0xffff_ffff;
+            known
+                .iter()
+                .find(|(k, _)| *k == v || (v >> 32 == 0xffff_ffff && *k == narrow))
+                .map(|&(k, what)| (at, k, what))
+        })
+        .collect();
     out.sort_unstable();
     out.dedup();
     out

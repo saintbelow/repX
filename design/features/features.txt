@@ -365,6 +365,17 @@ analysis | Switch tables on AArch64: offsets from an anchor | test:jump_tables_o
 analysis | Tail calls are calls, not jumps into another function | test:tail_calls_are_calls_not_jumps | IDA tail calls
 analysis | PLT stubs named after their imports, on x86-64 and AArch64 | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt | IDA thunks
 analysis | Import stubs that never return, as abort's and exit's | test:stubs_for_imports_are_thunks_and_never_return_where_their_import_doesnt |
+# Phase 4: what malware hides, checked on obfus.c built for three CPUs and as a Windows DLL.
+analysis | Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64 | test:stack_strings_are_read_back_on_every_cpu | FLARE FLOSS
+analysis | Stack strings written a byte, a word or a whole register at a time | test:stack_strings_are_read_back_on_every_cpu | FLARE FLOSS
+analysis | Stack strings in UTF-16 | test:stack_strings_are_read_back_on_every_cpu | FLARE FLOSS
+analysis | Stack strings written through a register pointing into the stack | test:stack_strings_are_read_back_on_every_cpu |
+analysis | API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32) | test:api_hashes_name_the_functions_they_stand_for | FLARE shellcode_hashes
+analysis | API hashes AArch64 builds in pieces | test:api_hashes_name_the_functions_they_stand_for |
+analysis | Stack strings and API hashes stay quiet in ordinary programs | test:ordinary_programs_hide_nothing |
+analysis | Hidden strings and APIs in the workbench | test:hidden_strings_and_hashed_apis |
+interop | `repx stackstrings` and `repx apihashes` | test:stackstrings_and_apihashes_show_what_code_hides | FLOSS
+windows | Hidden strings and APIs: stack strings and functions found by hash | gui:hidden |
 analysis | Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | test:hash_and_checksum_constants_are_found_in_code | IDA FindCrypt; Ghidra FindCrypt
 analysis | AArch64 constants built 16 bits at a time (mov, movk) put back together | test:constants_built_in_pieces_and_tables_on_both_cpus |
 analysis | Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | test:constants_built_in_pieces_and_tables_on_both_cpus | IDA FindCrypt

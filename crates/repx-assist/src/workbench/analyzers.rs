@@ -280,4 +280,19 @@ mod tests {
             "{r}"
         );
     }
+
+    #[test]
+    fn hidden_strings_and_hashed_apis() {
+        const DLL: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/obfus_x64.dll");
+        let mut w = Workbench::open("obfus_x64.dll", DLL, None).unwrap();
+        let r = call(&mut w, r#"{"do":"hidden"}"#).to_string();
+        for want in [
+            r#""name":"stack_command","text":"cmd.exe /c whoami","wide":false"#,
+            r#""name":"stack_wide","text":"kernel32.dll","wide":true"#,
+            r#""value":"0xec0e4e8e","algorithm":"ror13","api":"LoadLibraryA""#,
+            r#""api":"WriteProcessMemory","function":"#,
+        ] {
+            assert!(r.contains(want), "{want} in {r}");
+        }
+    }
 }

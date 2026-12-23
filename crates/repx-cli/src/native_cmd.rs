@@ -1046,3 +1046,54 @@ pub fn run_panics(bytes: &[u8], args: &Args) -> ExitCode {
     }
     ExitCode::SUCCESS
 }
+
+/// `repx stackstrings FILE`: strings code builds in its stack a piece at a
+/// time, which `repx strings` can't see.
+pub fn run_stackstrings(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let found = repx_core::obfus::stack_strings(&a);
+    if found.is_empty() {
+        println!("no stack strings");
+    }
+    for s in found {
+        let f = a
+            .name_of(s.function)
+            .map_or_else(|| format!("0x{:x}", s.function), str::to_string);
+        let wide = if s.wide { "  (UTF-16)" } else { "" };
+        println!(
+            "0x{:x}  {}  in {f}{wide}",
+            s.addr,
+            design::paint_err("info", &format!("{:?}", s.text))
+        );
+    }
+    ExitCode::SUCCESS
+}
+
+/// `repx apihashes FILE`: constants that are a hash of a Windows function's
+/// name, as code that finds functions without importing them uses.
+pub fn run_apihashes(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let found = repx_core::obfus::api_hashes(&a);
+    if found.is_empty() {
+        println!("no API hashes");
+    }
+    for h in found {
+        let f = a
+            .function_at(h.addr)
+            .map_or_else(String::new, |f| format!("  in {}", f.name));
+        println!(
+            "0x{:x}  0x{:08x}  {} ({}){f}",
+            h.addr,
+            h.value,
+            design::paint_err("info", h.api),
+            h.algorithm
+        );
+    }
+    ExitCode::SUCCESS
+}
