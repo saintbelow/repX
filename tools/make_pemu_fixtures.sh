@@ -37,6 +37,8 @@ xz -9e -c "$OUT/opbehavior_java.txt" > "$FIX/opbehavior_java.txt.xz"
 # Programs: lang_dump, then Ghidra's p-code for each CPU's program.
 clang++ -arch x86_64 -O2 -std=c++11 -I"$ORACLE/cpp" -o "$OUT/lang_dump" \
   "$HERE/tools/ghidra_oracle/lang_dump.cc" "$ORACLE/cpp/libdecomp.a" -lz
+clang++ -arch x86_64 -O2 -std=c++11 -I"$ORACLE/cpp" -o "$OUT/emulate_dump" \
+  "$HERE/tools/ghidra_oracle/emulate_dump.cc" "$ORACLE/cpp/libdecomp.a" -lz
 GHIDRA="$GHIDRA" ORACLE="$ORACLE" python3 "$HERE/tools/make_pemu_programs.py"
 
 ls -l "$FIX"

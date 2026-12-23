@@ -236,6 +236,70 @@ pub fn layout(pointer_size: usize) -> (u64, u64) {
     }
 }
 
+/// What calling a function sets: registers, bytes on the stack, and the
+/// address it returns to.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Setup {
+    pub entry: u64,
+    pub exit: u64,
+    pub regs: Vec<(&'static str, u64)>,
+    /// Bytes of the code space, in memory order.
+    pub mem: Vec<(u64, Vec<u8>)>,
+}
+
+/// How to call `entry` with `args` under `conv`, returning to a sentinel.
+pub fn setup(lang: &Lang, conv: &Convention, entry: u64, args: &[u64]) -> Setup {
+    let ptr = lang.pointer_size();
+    let (stack, exit) = layout(ptr);
+    let word = ptr as u64;
+    let bytes = |v: u64| {
+        let mut b = vec![0u8; ptr];
+        super::memstate::deconstruct(v, &mut b, lang.big_endian);
+        b
+    };
+    let mut s = Setup {
+        entry,
+        exit,
+        ..Setup::default()
+    };
+    // From the stack pointer up: the reserved area, then the arguments that
+    // don't fit in registers; 16-byte aligned before any return address is
+    // pushed, as every ABI here wants.
+    let on_stack = args.get(conv.args.len()..).unwrap_or(&[]);
+    let mut sp = (stack - conv.reserve - on_stack.len() as u64 * word) & !15;
+    for (k, v) in on_stack.iter().enumerate() {
+        s.mem.push((sp + conv.reserve + k as u64 * word, bytes(*v)));
+    }
+    s.regs
+        .extend(conv.args.iter().copied().zip(args.iter().copied()));
+    s.regs.extend(conv.entry_regs.iter().map(|r| (*r, entry)));
+    match conv.ra {
+        ReturnAddress::Stack => {
+            sp -= word;
+            s.mem.push((sp, bytes(exit)));
+        }
+        ReturnAddress::Register(r) => s.regs.push((r, exit)),
+    }
+    s.regs.push((conv.sp, sp));
+    s
+}
+
+/// Set the machine up as `setup` says; it stops with [`Stop::Reached`] when
+/// the function returns.
+pub fn apply(m: &mut Machine, s: &Setup) -> Result<(), String> {
+    for (at, b) in &s.mem {
+        m.poke(*at, b);
+    }
+    for (r, v) in &s.regs {
+        if !m.set_reg(r, *v) {
+            return Err(format!("no register {r}"));
+        }
+    }
+    m.stop_at(s.exit);
+    m.jump(s.entry);
+    Ok(())
+}
+
 /// Set the machine up to call `entry` with `args` and return to a sentinel
 /// address, where it stops with [`Stop::Reached`].
 pub fn prepare(
@@ -244,47 +308,9 @@ pub fn prepare(
     entry: u64,
     args: &[u64],
 ) -> Result<u64, String> {
-    let ptr = m.lang.pointer_size();
-    let (stack, exit) = layout(ptr);
-    let word = ptr as u64;
-    let big = m.lang.big_endian;
-    // From the stack pointer up: the reserved area, then the arguments that
-    // don't fit in registers; 16-byte aligned before any return address is
-    // pushed, as every ABI here wants.
-    let on_stack = args.get(conv.args.len()..).unwrap_or(&[]);
-    let mut sp = (stack - conv.reserve - on_stack.len() as u64 * word) & !15;
-    for (k, v) in on_stack.iter().enumerate() {
-        let mut b = vec![0u8; ptr];
-        super::memstate::deconstruct(*v, &mut b, big);
-        m.poke(sp + conv.reserve + k as u64 * word, &b);
-    }
-    for (r, v) in conv.args.iter().zip(args) {
-        if !m.set_reg(r, *v) {
-            return Err(format!("no register {r}"));
-        }
-    }
-    for r in conv.entry_regs {
-        m.set_reg(r, entry);
-    }
-    match conv.ra {
-        ReturnAddress::Stack => {
-            sp -= word;
-            let mut b = vec![0u8; ptr];
-            super::memstate::deconstruct(exit, &mut b, big);
-            m.poke(sp, &b);
-        }
-        ReturnAddress::Register(r) => {
-            if !m.set_reg(r, exit) {
-                return Err(format!("no register {r}"));
-            }
-        }
-    }
-    if !m.set_reg(conv.sp, sp) {
-        return Err(format!("no register {}", conv.sp));
-    }
-    m.stop_at(exit);
-    m.jump(entry);
-    Ok(exit)
+    let s = setup(&m.lang, conv, entry, args);
+    apply(m, &s)?;
+    Ok(s.exit)
 }
 
 /// Call a function and run it to its return: the return register's value,

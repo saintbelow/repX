@@ -179,8 +179,9 @@ struct Sig {
 }
 
 /// The functions' signatures and every case, computed on a real CPU.
-/// A call: function, arguments, and the real CPU's result.
-type Case = (String, Vec<i64>, i64);
+/// A call: function, arguments, the real CPU's result, and the call as
+/// the fixtures write it.
+type Case = (String, Vec<i64>, i64, String);
 
 fn cases() -> (BTreeMap<String, Sig>, Vec<Case>) {
     let text = fixture("cases.txt.xz");
@@ -203,7 +204,7 @@ fn cases() -> (BTreeMap<String, Sig>, Vec<Case>) {
         let name = w.next().unwrap().to_string();
         let args = w.map(|v| v.parse().unwrap()).collect();
         let want = want.split(" : ").next().unwrap().parse().unwrap();
-        out.push((name, args, want));
+        out.push((name, args, want, call.to_string()));
     }
     (sigs, out)
 }
@@ -236,7 +237,15 @@ fn program_except(prog: &str, lang_id: &str, ghidra_wrong: &[&str]) {
     let mut wrong: BTreeMap<String, (u64, String)> = BTreeMap::new();
     let mut functions = std::collections::BTreeSet::new();
     let t = std::time::Instant::now();
-    for (name, args, want) in &all {
+    // Each call's result in Ghidra's own C++ emulator, set up the same way.
+    let ghidra: BTreeMap<String, String> = fixture(&format!("{prog}.ghidra.xz"))
+        .lines()
+        .filter_map(|l| l.split_once(" = "))
+        .map(|(c, r)| (c.to_string(), r.to_string()))
+        .collect();
+    let (mut same, mut cpp_cannot) = (0u64, 0u64);
+    let mut differ: Vec<String> = Vec::new();
+    for (name, args, want, text) in &all {
         let sig = &sigs[name];
         if narrow && (sig.ret_bits == 64 || sig.params.iter().any(|p| p.0 == 64)) {
             continue;
@@ -256,6 +265,22 @@ fn program_except(prog: &str, lang_id: &str, ghidra_wrong: &[&str]) {
         let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
         m.load(image.clone());
         let r = call::call(&mut m, &conv, addr, &regs, 1_000_000);
+        let g = ghidra
+            .get(text)
+            .unwrap_or_else(|| panic!("{prog}: Ghidra didn't run {text}"));
+        let ours = r.as_ref().map(|v| format!("{v:x}"));
+        if g.starts_with("error") {
+            // The C++ holds values of at most 8 bytes; repX computes wider
+            // ones as Ghidra's Java does. Those calls are checked against
+            // the real CPU only.
+            cpp_cannot += 1;
+        } else if ours.as_deref() == Ok(g.as_str()) {
+            same += 1;
+        } else if differ.len() < 8 {
+            differ.push(format!("{text}: Ghidra's emulator {g}, repX {ours:?}"));
+        } else {
+            differ.push(String::new());
+        }
         insns += m.count;
         let mask = if sig.ret_bits == 64 {
             u64::MAX
@@ -285,6 +310,18 @@ fn program_except(prog: &str, lang_id: &str, ghidra_wrong: &[&str]) {
             }
         }
     }
+    eprintln!(
+        "{prog}: {same} calls give exactly Ghidra's emulator's result; {} don't; {cpp_cannot} it can't run",
+        differ.len()
+    );
+    for d in differ.iter().filter(|d| !d.is_empty()) {
+        eprintln!("  {d}");
+    }
+    assert!(
+        differ.is_empty(),
+        "{prog}: {} calls differ from Ghidra's emulator",
+        differ.len()
+    );
     let bad: u64 = wrong.values().map(|w| w.0).sum();
     eprintln!(
         "{prog} ({lang_id}): {} functions, {ok} calls agree with the real CPU, {bad} don't; {insns} instructions in {:.1}s",
@@ -419,5 +456,307 @@ fn sleigh_languages_have_ghidras_registers_and_userops() {
             ghidra.registers.len() - missing.len(),
             ghidra.registers.len(),
         );
+    }
+}
+
+// ---- the machine's controls, and hostile input ----
+
+use repx_core::pcode::{Insn, Op, Varnode};
+use repx_core::pemu::source::{CodeBytes, PcodeSource};
+use repx_core::pemu::{Hook, Userop};
+
+fn x64() -> (Arc<Image>, Arc<Lang>, Arc<DumpSource>) {
+    let dir = format!("{}/tests/fixtures/pemu", env!("CARGO_MANIFEST_DIR"));
+    let image =
+        Arc::new(Image::load(&std::fs::read(format!("{dir}/x64-O2.elf")).unwrap()).unwrap());
+    let lang = Arc::new(Lang::get("x86:LE:64:default").unwrap());
+    let src = Arc::new(DumpSource::parse(&fixture("x64-O2.pcode.xz"), &lang.spaces).unwrap());
+    (image, lang, src)
+}
+
+fn entry(image: &Image, name: &str) -> u64 {
+    *image.names.iter().find(|(_, n)| *n == name).unwrap().0
+}
+
+#[test]
+fn breakpoints_hooks_userops_and_steps() {
+    let (image, lang, src) = x64();
+    let conv = Convention::for_lang("x86:LE:64:default", false).unwrap();
+    let fib = entry(&image, "t_fib");
+    // A breakpoint stops before the instruction, every time it's reached;
+    // continuing runs it.
+    let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
+    m.load(image.clone());
+    let exit = call::prepare(&mut m, &conv, fib, &[6]).unwrap();
+    m.breakpoint(fib, true);
+    let mut hits = 0;
+    loop {
+        match m.run(1_000_000) {
+            Stop::Breakpoint(a) => {
+                assert_eq!(a, fib);
+                assert_eq!(m.pc, fib);
+                hits += 1;
+            }
+            Stop::Reached(a) => {
+                assert_eq!(a, exit);
+                break;
+            }
+            s => panic!("{s:?}"),
+        }
+    }
+    // As many arrivals as repX's native emulator makes (clang turned one
+    // of the two recursive calls into a loop).
+    let mut native = repx_core::emulate::Machine::call(&image, fib, &[6]);
+    let mut arrivals = 0;
+    loop {
+        if native.pc == fib {
+            arrivals += 1;
+        }
+        match native.step() {
+            repx_core::emulate::Stop::Step => {}
+            repx_core::emulate::Stop::Returned(v) => {
+                assert_eq!(v, 8);
+                break;
+            }
+            s => panic!("{s:?}"),
+        }
+    }
+    assert_eq!(hits, arrivals);
+    assert_eq!(m.reg("RAX"), Some(8));
+    // A hook that replaces the function: return 1234 at once.
+    let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
+    m.load(image.clone());
+    call::prepare(&mut m, &conv, fib, &[6]).unwrap();
+    m.hook(fib, move |m| {
+        let sp = m.reg("RSP").unwrap();
+        let mut b = [0u8; 8];
+        m.peek(sp, &mut b);
+        m.set_reg("RSP", sp + 8);
+        m.set_reg("RAX", 1234);
+        m.jump(u64::from_le_bytes(b));
+        Hook::Replace
+    });
+    assert!(matches!(m.run(100), Stop::Reached(_)));
+    assert_eq!(m.reg("RAX"), Some(1234));
+    // A hook that stops, then lets the instruction run when continued.
+    let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
+    m.load(image.clone());
+    call::prepare(&mut m, &conv, fib, &[1]).unwrap();
+    m.hook(fib, |_| Hook::Stop);
+    assert_eq!(m.run(100), Stop::Hook(fib));
+    assert!(matches!(m.run(100), Stop::Reached(_)));
+    assert_eq!(m.reg("RAX"), Some(1));
+    // Single p-code operations: an instruction's ops one at a time.
+    let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
+    m.load(image.clone());
+    call::prepare(&mut m, &conv, fib, &[3]).unwrap();
+    let first = m.current().unwrap();
+    for k in 0..first.ops.len() {
+        assert_eq!(m.op_index(), k);
+        assert_eq!(m.step_op(), Stop::Step);
+    }
+    assert_eq!(m.count, 1);
+    assert_ne!(m.pc, fib);
+    // Run limits: stop after the budget, then continue to the end.
+    let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
+    m.load(image.clone());
+    call::prepare(&mut m, &conv, fib, &[10]).unwrap();
+    assert_eq!(m.run(100), Stop::Limit);
+    assert_eq!(m.count, 100);
+    assert!(matches!(m.run(1_000_000), Stop::Reached(_)));
+    assert_eq!(m.reg("RAX"), Some(55));
+}
+
+/// A source of hand-made p-code, one instruction at 0x1000.
+struct One(Arc<Insn>);
+
+impl PcodeSource for One {
+    fn insn(&mut self, addr: u64, _: &dyn CodeBytes) -> Result<Arc<Insn>, String> {
+        if addr == self.0.addr {
+            Ok(self.0.clone())
+        } else {
+            Err(format!("no p-code for 0x{addr:x}"))
+        }
+    }
+}
+
+fn machine_with(lang: &Arc<Lang>, ops: Vec<Op>) -> Machine {
+    let insn = Insn {
+        addr: 0x1000,
+        len: 4,
+        text: "test".into(),
+        ops,
+    };
+    let mut m = Machine::new(lang.clone(), Box::new(One(Arc::new(insn))));
+    m.jump(0x1000);
+    m
+}
+
+#[test]
+fn intra_instruction_branches_and_userops() {
+    let lang = Arc::new(Lang::get("x86:LE:64:default").unwrap());
+    let rax = lang.register("RAX").unwrap();
+    let rcx = lang.register("RCX").unwrap();
+    let k = |v| Varnode::constant(v, 8);
+    let op = |code, out, ins| Op { code, out, ins };
+    // RAX = 0; loop: RAX += 3; RCX -= 1; if RCX != 0 goto loop (back 2).
+    let ops = vec![
+        op(Opcode::Copy, Some(rax), vec![k(0)]),
+        op(Opcode::IntAdd, Some(rax), vec![rax, k(3)]),
+        op(Opcode::IntSub, Some(rcx), vec![rcx, k(1)]),
+        op(
+            Opcode::CBranch,
+            None,
+            vec![Varnode::constant((-2i64) as u64, 4), rcx],
+        ),
+    ];
+    let mut m = machine_with(&lang, ops);
+    m.set_reg("RCX", 5);
+    assert_eq!(m.step(), Stop::Step);
+    assert_eq!((m.reg("RAX"), m.pc, m.count), (Some(15), 0x1004, 1));
+    // CALLOTHER runs its hook by name; an unhooked one stops the machine.
+    let segment = lang.userops.iter().position(|u| u == "segment").unwrap() as u64;
+    let ops = vec![op(Opcode::CallOther, Some(rax), vec![k(segment), rcx])];
+    let mut m = machine_with(&lang, ops.clone());
+    match m.step() {
+        Stop::Error(f) => assert!(f.what.contains("segment"), "{f}"),
+        s => panic!("{s:?}"),
+    }
+    let mut m = machine_with(&lang, ops);
+    m.set_reg("RCX", 7);
+    m.userop("segment", |m, op| {
+        let v = m.read(&op.ins[1]) * 2;
+        m.write(&op.out.unwrap(), v);
+        Ok(Userop::Continue)
+    });
+    assert_eq!(m.step(), Stop::Step);
+    assert_eq!(m.reg("RAX"), Some(14));
+    // emu_swi, from Java's PcodeEmulationLibrary, interrupts; continuing
+    // goes on after it.
+    let mut lang2 = (*lang).clone();
+    lang2.userops.push("emu_swi".into());
+    let swi = (lang2.userops.len() - 1) as u64;
+    let lang2 = Arc::new(lang2);
+    let mut m = machine_with(
+        &lang2,
+        vec![
+            op(Opcode::CallOther, None, vec![k(swi)]),
+            op(Opcode::Copy, Some(rax), vec![k(9)]),
+        ],
+    );
+    assert_eq!(m.step(), Stop::Hook(0x1000));
+    assert_eq!(m.step(), Stop::Step);
+    assert_eq!(m.reg("RAX"), Some(9));
+}
+
+#[test]
+fn hostile_pcode_stops_the_machine_without_panicking() {
+    let lang = Arc::new(Lang::get("x86:LE:64:default").unwrap());
+    let rax = lang.register("RAX").unwrap();
+    let k = |v, s| Varnode::constant(v, s);
+    let op = |code, out, ins| Op { code, out, ins };
+    let huge = Varnode {
+        space: 2,
+        offset: 0,
+        size: u32::MAX,
+    };
+    let cases: Vec<Vec<Op>> = vec![
+        vec![op(Opcode::Copy, Some(huge), vec![k(1, 8)])],
+        vec![op(Opcode::Branch, None, vec![k(99, 4)])],
+        vec![op(Opcode::Load, Some(rax), vec![k(77, 8), rax])],
+        vec![op(Opcode::Store, None, vec![k(0, 8), rax, rax])],
+        vec![op(Opcode::IntAdd, Some(rax), vec![rax])],
+        vec![op(Opcode::IntAdd, None, vec![rax, rax])],
+        vec![op(Opcode::IntDiv, Some(rax), vec![rax, k(0, 8)])],
+        vec![op(Opcode::MultiEqual, Some(rax), vec![rax, rax])],
+        vec![op(Opcode::CallOther, None, vec![])],
+        vec![op(
+            Opcode::Copy,
+            Some(Varnode {
+                space: 999,
+                offset: 0,
+                size: 8,
+            }),
+            vec![rax],
+        )],
+        // A loop within one instruction that never ends.
+        vec![op(Opcode::Branch, None, vec![k(0, 4)])],
+    ];
+    for ops in cases {
+        let mut m = machine_with(&lang, ops.clone());
+        match m.run(10) {
+            Stop::Error(_) => {}
+            s => panic!("{ops:?}: {s:?}"),
+        }
+    }
+    // Every opcode at odd sizes, with random inputs: results or errors.
+    let mut seed = 0x1234_5678_9abc_def0u64;
+    let mut rnd = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    for n in 1..=73u8 {
+        let Some(code) = Opcode::from_number(n) else {
+            continue;
+        };
+        for _ in 0..40 {
+            let size = [0u32, 1, 2, 3, 4, 7, 8, 9, 10, 16, 17, 32, 64][rnd() as usize % 13];
+            let v = |o: u64| Varnode {
+                space: lang.register("RAX").unwrap().space,
+                offset: o,
+                size,
+            };
+            let ins = (0..rnd() % 4)
+                .map(|_| {
+                    if rnd() & 1 == 0 {
+                        v(rnd() % 0x400)
+                    } else {
+                        k(rnd(), size)
+                    }
+                })
+                .collect();
+            let out = (rnd() & 3 != 0).then(|| v(rnd() % 0x400));
+            let mut m = machine_with(&lang, vec![op(code, out, ins)]);
+            m.set_reg("RAX", rnd());
+            let _ = m.run(4);
+        }
+    }
+}
+
+#[test]
+fn pcode_and_language_text_is_read_without_panicking() {
+    let lang = Lang::get("x86:LE:64:default").unwrap();
+    let dump = fixture("a64-O2.pcode.xz");
+    let desc = fixture("lang/ARM_LE_32_v8.txt.xz");
+    // Truncated anywhere: an error or a shorter result, never a panic.
+    for cut in (0..dump.len().min(20_000)).step_by(97) {
+        if dump.is_char_boundary(cut) {
+            let _ = DumpSource::parse(&dump[..cut], &lang.spaces);
+        }
+    }
+    for cut in (0..desc.len()).step_by(61) {
+        if desc.is_char_boundary(cut) {
+            let _ = Lang::parse(&desc[..cut]);
+        }
+    }
+    // Mutated: bytes replaced throughout.
+    let mut seed = 0xdead_beef_u64;
+    for _ in 0..300 {
+        let mut d: Vec<u8> = dump.as_bytes()[..dump.len().min(6000)].to_vec();
+        let mut l: Vec<u8> = desc.as_bytes()[..desc.len().min(6000)].to_vec();
+        for _ in 0..8 {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let (i, b) = ((seed >> 33) as usize, (seed >> 13) as u8);
+            let n = d.len();
+            d[i % n] = b" (,)=x0123456789abcdef[]LOADram\n"[b as usize % 32];
+            let n = l.len();
+            l[i % n] = b" 0x123 reg space userop pc\n"[b as usize % 27];
+        }
+        let _ = DumpSource::parse(&String::from_utf8_lossy(&d), &lang.spaces);
+        let _ = Lang::parse(&String::from_utf8_lossy(&l));
     }
 }

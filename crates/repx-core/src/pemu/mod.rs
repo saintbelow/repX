@@ -15,6 +15,8 @@
 //! - [`source`]: where p-code comes from (the seam repX's SLEIGH plugs into);
 //! - [`lang`]: registers and spaces of a language; [`call`]: calling a
 //!   function with arguments; [`procs`]: processor modules' operations.
+//! - [`run`]: emulating one function on either engine, for the CLI and the
+//!   workbench.
 //!
 //! `tests/pemu.rs` holds all of it to Ghidra's own output.
 
@@ -28,6 +30,7 @@ pub mod lang;
 pub mod machine;
 pub mod memstate;
 pub mod procs;
+pub mod run;
 pub mod source;
 pub mod wide;
 

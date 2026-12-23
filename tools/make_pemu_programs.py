@@ -13,6 +13,9 @@ Writes crates/repx-core/tests/fixtures/pemu/:
                              "name arg... = result : bits", from the real CPU
   <cpu>.elf                  the linked program (its code and data)
   <cpu>.pcode.xz             Ghidra's p-code for each of its functions
+  <cpu>.ghidra.xz            each call's result in Ghidra's own C++ emulator
+                             (tools/ghidra_oracle/emulate_dump.cc), set up as
+                             repX sets it up (examples/pemu_calls.rs)
   lang/<language>.txt.xz     the language as Ghidra loads it (lang_dump)
 and third_party/ghidra/pemu/<language>.lang.xz for languages repX has no
 SLEIGH tables for.
@@ -146,6 +149,28 @@ def main():
                 g.write(f.read())
             langs.add(lang)
             print(f"{name}: {dump.count(chr(10) + '0x') + 1} instructions at 0x{base:x}")
+        run("cargo", "build", "-q", "-p", "repx-core", "--example", "pemu_calls", cwd=ROOT)
+        calls_exe = os.path.join(ROOT, "target", "debug", "examples", "pemu_calls")
+        cases_text = lzma.decompress(open(os.path.join(FIX, "cases.txt.xz"), "rb").read()).decode()
+        for name, (target, lang, _) in CPUS.items():
+            elf = os.path.join(FIX, f"{name}.elf")
+            desc = os.path.join(tmp, "lang.txt")
+            open(desc, "w").write(run(os.path.join(OUT, "lang_dump"), ghidra, lang, d.SRC))
+            calls = run(calls_exe, elf, lang, desc, input=cases_text)
+            flat = os.path.join(tmp, name + ".flat")
+            subprocess.run([os.path.join(LLVM, "llvm-objcopy"), "-O", "binary", elf, flat], check=True)
+            heads = run(os.path.join(LLVM, "llvm-objdump"), "-h", elf)
+            low = min(int(m[1], 16) for m in re.finditer(r"^\s*\d+ \.\S+\s+[0-9a-f]+\s+([0-9a-f]+)", heads, re.M)
+                      if int(m[1], 16))
+            # Start the image on a page: Ghidra's MemoryImage reads whole
+            # words, and one straddling the image's start would read as zero.
+            page = low & ~0xfff
+            data = open(flat, "rb").read()
+            open(flat, "wb").write(bytes(low - page) + data)
+            out = run(os.path.join(OUT, "emulate_dump"), ghidra, lang, flat, hex(page), input=calls)
+            xz(os.path.join(FIX, f"{name}.ghidra.xz"), out)
+            errors = sum(1 for l in out.splitlines() if " = error" in l or l.endswith(" = limit"))
+            print(f"{name}: Ghidra's emulator ran {out.count(chr(10))} calls, {errors} failed")
         for lang in sorted(langs):
             desc = run(os.path.join(OUT, "lang_dump"), ghidra, lang, d.SRC)
             safe = lang.replace(":", "_")
