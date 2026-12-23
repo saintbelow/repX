@@ -1,0 +1,12 @@
+boot magic: VNDRBOOT
+vendor boot image header version: 3
+page size: 0x00000800
+kernel load address: 0x10008000
+ramdisk load address: 0x11000000
+vendor ramdisk size: 122
+vendor command line args: androidboot.repx=v3
+kernel tags load address: 0x10000100
+product name: repx_vb3
+vendor boot image header size: 2112
+dtb size: 280
+dtb address: 0x0000000011f00000

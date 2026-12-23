@@ -521,6 +521,7 @@ pub fn kind(b: &[u8]) -> Option<&'static str> {
             crate::container::Kind::IntelHex => "Intel HEX",
             crate::container::Kind::SRecord => "Motorola S-record",
             crate::container::Kind::UImage => "U-Boot image",
+            k => crate::fs::name(k),
         });
     }
     match crate::format::detect(b).format {

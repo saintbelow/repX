@@ -7319,6 +7319,48 @@ export const FEATURES = [
 "m": "BinDiff Import symbols; Ghidra Version Tracking"
 },
 {
+"area": "formats",
+"name": "cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved",
+"test": "cpio_new_portable_and_binary_forms",
+"m": "Ghidra CpioFileSystem; cpio -it"
+},
+{
+"area": "formats",
+"name": "cpio checksums (070702) checked",
+"test": "cpio_checksums_are_checked",
+"m": "GNU cpio"
+},
+{
+"area": "formats",
+"name": "ISO 9660 images with Rock Ridge, Joliet or plain names",
+"test": "iso9660_rock_ridge_joliet_and_plain_names",
+"m": "Ghidra ISO9660FileSystem; 7-Zip"
+},
+{
+"area": "formats",
+"name": "ISO 9660 El Torito boot catalog and boot images",
+"test": "iso9660_el_torito_boot_entries",
+"m": "7-Zip [BOOT]"
+},
+{
+"area": "formats",
+"name": "Android sparse images expanded",
+"test": "android_sparse_image_expands_as_simg2img_does",
+"m": "Ghidra SparseImageFileSystem; simg2img"
+},
+{
+"area": "formats",
+"name": "Android boot and vendor boot images: their parts as members",
+"test": "android_boot_and_vendor_boot_parts",
+"m": "Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg"
+},
+{
+"area": "formats",
+"name": "cpio, ISO 9660, sparse and boot images: hostile input read safely",
+"test": "cpio_iso_sparse_and_boot_hostile_input_never_panics",
+"m": ""
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

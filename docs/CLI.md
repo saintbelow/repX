@@ -438,6 +438,7 @@ match, a table that runs past the end of the file.
 | Firmware | Intel HEX and S-records (checksums, regions, start address), U-Boot images (CRCs, parts), UEFI firmware volumes (FFS files and sections, nested volumes, LZMA sections unpacked), TE images. |
 | Windows minidumps | System, threads with registers, modules with versions and PDB records, memory ranges, the exception. |
 | Archives | xz streams with their blocks and checks, 7z folders and methods, and every member. |
+| File systems | cpio headers (mode, owner, time, checksums checked), ISO 9660 volume descriptors and the El Torito boot catalog, Android sparse chunks, vendor boot headers. |
 
 ## Types
 
@@ -488,6 +489,13 @@ bzip2 and Zstandard, a dyld shared cache's images, the memory regions of an
 Intel HEX or S-record file, and the parts of a U-Boot image. The decompressors
 are repX's own: xz's checks, 7z's and bzip2's CRCs and zstd's checksum are
 verified. Encrypted 7z archives, 7z's BCJ2 and zstd dictionaries aren't read.
+
+They also open the file systems and images Ghidra's FileFormats reads: cpio
+(new, checksummed, portable and old binary forms), ISO 9660 images by their
+Rock Ridge, Joliet or plain names with El Torito boot images as `[BOOT]/…`,
+Android sparse images (expanded to `image.raw`), and the parts of Android boot
+and vendor boot images. `repx extract system.simg.gz!data!image.raw` follows
+each layer in turn.
 
 ## Where things are kept
 

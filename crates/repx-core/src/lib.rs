@@ -12,6 +12,8 @@
 //! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar, xz, 7z,
 //!   bzip2, Zstandard and the dyld shared cache.
 //! - [`compress`] — the decompressors those need: LZMA, LZMA2, bzip2, Zstandard.
+//! - [`fs`]      — file systems and images from Ghidra's FileFormats: cpio,
+//!   ISO 9660, Android sparse and boot images.
 //! - [`structure`] — every header and table of a file, as a tree with offsets.
 //! - [`image`]   — one virtual address space over any executable format.
 //! - [`analysis`] — functions, control flow, and cross-references.
@@ -42,6 +44,7 @@ pub mod eh;
 pub mod emulate;
 pub mod entropy;
 pub mod format;
+pub mod fs;
 pub mod graph;
 pub mod hash;
 pub mod ident;

@@ -696,3 +696,12 @@ analysis | Names taken from a compared build: a stripped file gets its symbols b
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.
+
+# Phase 6: file formats and file systems from Ghidra's FileFormats
+formats | cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved | test:cpio_new_portable_and_binary_forms | Ghidra CpioFileSystem; cpio -it
+formats | cpio checksums (070702) checked | test:cpio_checksums_are_checked | GNU cpio
+formats | ISO 9660 images with Rock Ridge, Joliet or plain names | test:iso9660_rock_ridge_joliet_and_plain_names | Ghidra ISO9660FileSystem; 7-Zip
+formats | ISO 9660 El Torito boot catalog and boot images | test:iso9660_el_torito_boot_entries | 7-Zip [BOOT]
+formats | Android sparse images expanded | test:android_sparse_image_expands_as_simg2img_does | Ghidra SparseImageFileSystem; simg2img
+formats | Android boot and vendor boot images: their parts as members | test:android_boot_and_vendor_boot_parts | Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg
+formats | cpio, ISO 9660, sparse and boot images: hostile input read safely | test:cpio_iso_sparse_and_boot_hostile_input_never_panics |

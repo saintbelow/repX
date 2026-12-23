@@ -13,6 +13,11 @@
     instruction's p-code as Ghidra translates it.
   - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
+  - File systems and images that Ghidra's FileFormats opens, for `repx
+    members`, `repx extract`, `outer!inner` paths and the File structure
+    panel: cpio in every form, ISO 9660 (Rock Ridge, Joliet, El Torito),
+    Android sparse, boot and vendor boot images. Each is checked against
+    images made by the tools that make them (`tools/make_fs_fixtures.sh`).
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

@@ -1,0 +1,20 @@
+boot magic: ANDROID!
+kernel_size: 48
+kernel load address: 0x10008000
+ramdisk size: 158
+ramdisk load address: 0x11000000
+second bootloader size: 0
+second bootloader load address: 0x00000000
+kernel tags load address: 0x10000100
+page size: 4096
+os version: 14.0.0
+os patch level: 2024-05
+boot image header version: 2
+product name: 
+command line args: console=ttyS0 androidboot.hardware=repx
+additional command line args: 
+recovery dtbo size: 280
+recovery dtbo offset: 0x0000000000003000
+boot header size: 1660
+dtb size: 280
+dtb address: 0x0000000011f00000

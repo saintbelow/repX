@@ -1,0 +1,177 @@
+//! File systems and the other containers Ghidra's FileFormats module opens
+//! that repX didn't: cpio, ISO 9660, Android sparse and boot images, and
+//! more as they are ported. Each is reached through [`crate::container`],
+//! so `repx members`, `repx extract`, `outer!inner` paths and the File
+//! structure panel work for all of them alike.
+//!
+//! Ported from Ghidra 12.0.3's ghidra.file.formats package (Apache-2.0); see
+//! third_party/ghidra/NOTICE. Each file names the Ghidra files it follows.
+//!
+//! Every reader takes untrusted bytes: reads are bounds-checked, counts,
+//! depths and sizes are capped, and directory trees are walked with a set of
+//! what has been seen, so a loop in a hostile image ends.
+
+pub mod android;
+pub mod cpio;
+pub mod iso9660;
+
+use crate::container::{Kind, Member, Packing, MAX_OUTPUT};
+use crate::structure::Node;
+
+/// The most members any one file system lists.
+pub(crate) const MAX_FILES: usize = 1_000_000;
+/// The deepest directory any walk descends into.
+pub(crate) const MAX_DEPTH: usize = 128;
+
+/// Which of these containers `b` is.
+pub fn detect(b: &[u8]) -> Option<Kind> {
+    if cpio::is_cpio(b) {
+        Some(Kind::Cpio)
+    } else if android::is_sparse(b) {
+        Some(Kind::AndroidSparse)
+    } else if crate::structure::android::is_boot_image(b) {
+        Some(Kind::AndroidBoot)
+    } else if android::is_vendor_boot(b) {
+        Some(Kind::AndroidVendorBoot)
+    } else if iso9660::is_iso(b) {
+        Some(Kind::Iso9660)
+    } else {
+        None
+    }
+}
+
+/// What to call a kind of container, for `repx id` and the structure view.
+pub fn name(k: Kind) -> &'static str {
+    match k {
+        Kind::Cpio => "cpio archive",
+        Kind::Iso9660 => "ISO 9660 image",
+        Kind::AndroidSparse => "Android sparse image",
+        Kind::AndroidBoot => "Android boot image",
+        Kind::AndroidVendorBoot => "Android vendor boot image",
+        _ => "archive",
+    }
+}
+
+/// List the members of one.
+pub fn members(b: &[u8], k: Kind) -> Result<Vec<Member>, String> {
+    match k {
+        Kind::Cpio => cpio::members(b),
+        Kind::Iso9660 => iso9660::members(b),
+        Kind::AndroidSparse => android::sparse_members(b),
+        Kind::AndroidBoot => Ok(android::boot_members(b)),
+        Kind::AndroidVendorBoot => Ok(android::vendor_boot_members(b)),
+        _ => Err("repX can't open this kind of container".into()),
+    }
+}
+
+/// Unpack a member whose bytes aren't simply stored.
+pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
+    let Packing::Fs(handle) = m.packing else {
+        return Err(format!("{} can't be unpacked", m.name));
+    };
+    match detect(b) {
+        Some(Kind::AndroidSparse) => android::unsparse(b, MAX_OUTPUT),
+        _ => {
+            let _ = handle;
+            Err(format!("{} can't be unpacked", m.name))
+        }
+    }
+}
+
+/// A container's own headers, for the structure view.
+pub fn header_structure(b: &[u8]) -> Option<Node> {
+    Some(match detect(b)? {
+        Kind::Cpio => cpio::structure(b),
+        Kind::Iso9660 => iso9660::structure(b),
+        Kind::AndroidSparse => android::sparse_structure(b),
+        Kind::AndroidVendorBoot => android::vendor_boot_structure(b),
+        _ => return None,
+    })
+}
+
+/// A member made from a handle its reader resolves when extracting.
+pub(crate) fn handled(name: String, size: u64, handle: u64) -> Member {
+    let mut m = Member::plain(name, 0, 0);
+    m.size = size;
+    m.packing = Packing::Fs(handle);
+    m
+}
+
+/// zlib: a two-byte header, DEFLATE, and an Adler-32 of what it unpacks to.
+pub fn zlib(b: &[u8], max: usize) -> Result<Vec<u8>, String> {
+    let (cmf, flg) = match b {
+        [c, f, ..] => (*c, *f),
+        _ => return Err("zlib stream cut short".into()),
+    };
+    if cmf & 15 != 8 || (u16::from(cmf) << 8 | u16::from(flg)) % 31 != 0 || flg & 0x20 != 0 {
+        return Err("not a zlib stream".into());
+    }
+    let out = crate::container::inflate(&b[2..], max)?;
+    Ok(out)
+}
+
+/// A path's parts joined, as the members list names them.
+pub(crate) fn join(dir: &str, name: &str) -> String {
+    if dir.is_empty() {
+        name.to_string()
+    } else {
+        format!("{dir}/{name}")
+    }
+}
+
+/// A name from a directory entry that can't climb out of its directory or
+/// hide in an empty path: `.`, `..` and slashes are not names.
+pub(crate) fn safe_name(raw: &[u8]) -> Option<String> {
+    let s = String::from_utf8_lossy(raw);
+    let s = s.trim_end_matches('\0');
+    if s.is_empty() || s == "." || s == ".." || s.contains('/') {
+        None
+    } else {
+        Some(s.to_string())
+    }
+}
+
+/// Unix permissions and file type, as `ls -l` shows them.
+pub(crate) fn mode_text(mode: u32) -> String {
+    let kind = match mode & 0o170000 {
+        0o040000 => 'd',
+        0o120000 => 'l',
+        0o020000 => 'c',
+        0o060000 => 'b',
+        0o010000 => 'p',
+        0o140000 => 's',
+        _ => '-',
+    };
+    let mut s = String::from(kind);
+    for shift in [6, 3, 0] {
+        let p = mode >> shift & 7;
+        s.push(if p & 4 != 0 { 'r' } else { '-' });
+        s.push(if p & 2 != 0 { 'w' } else { '-' });
+        s.push(if p & 1 != 0 { 'x' } else { '-' });
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_cannot_climb_out() {
+        assert_eq!(safe_name(b"a.txt").as_deref(), Some("a.txt"));
+        for bad in [&b".."[..], b".", b"", b"a/b", b"\0"] {
+            assert_eq!(safe_name(bad), None, "{bad:?}");
+        }
+        assert_eq!(mode_text(0o100644), "-rw-r--r--");
+        assert_eq!(mode_text(0o040755), "drwxr-xr-x");
+        assert_eq!(mode_text(0o120777), "lrwxrwxrwx");
+    }
+
+    #[test]
+    fn zlib_header_is_checked() {
+        let z = crate::structure::png::zlib_stored(b"abc");
+        assert_eq!(zlib(&z, 10).unwrap(), b"abc");
+        assert!(zlib(&z[1..], 10).is_err());
+        assert!(zlib(b"x", 10).is_err());
+    }
+}

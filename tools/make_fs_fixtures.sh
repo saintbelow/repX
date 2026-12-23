@@ -1,0 +1,155 @@
+#!/bin/sh
+# Rebuild the file-system fixtures in crates/repx-core/tests/fixtures/fs.
+#
+#     tools/make_fs_fixtures.sh [FAMILY...]    tree cpio iso sparse boot
+#
+# Each image is made by the tool that makes it in the wild, from the files in
+# fixtures/fs/tree (made here first), and each tool's own listing is kept
+# beside its image as NAME.list: those files and listings are what the tests
+# compare repX with. Needs: bsdcpio (macOS's cpio) and GNU cpio (Homebrew
+# cpio), xorriso and 7z, img2simg and simg2img (Homebrew simg2img), mke2fs
+# (Homebrew e2fsprogs), dtc, python3, and AOSP's mkbootimg.py and
+# unpack_bootimg.py (from platform/system/tools/mkbootimg; set MKBOOTIMG to
+# the folder holding them).
+set -eu
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+OUT="$ROOT/crates/repx-core/tests/fixtures/fs"
+TREE="$OUT/tree"
+GCPIO=${GCPIO:-/opt/homebrew/opt/cpio/bin/cpio}
+E2FS=${E2FS:-/opt/homebrew/opt/e2fsprogs/sbin}
+MKBOOTIMG=${MKBOOTIMG:-}
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$OUT"
+
+# Every listing as "SIZE PATH" lines, sorted by path, files only.
+list_7z() {
+  7z l -ba -slt "$1" | awk -F' = ' '
+    function out() { if (p != "" && d != "+" && m !~ /^l/) print s, p; p = ""; d = ""; m = "" }
+    /^Path = /{p = substr($0, 8)} /^Folder = /{d = $2} /^Size = /{s = $2} /^Mode = /{m = $2}
+    /^$/{out()} END{out()}' | sort -k2
+}
+
+tree() {
+  rm -rf "$TREE"
+  mkdir -p "$TREE/docs/deep/er/still" "$TREE/bin"
+  printf 'hello from repX\n' > "$TREE/hello.txt"
+  printf '# Notes\n\nA file a few directories down.\n' > "$TREE/docs/deep/er/still/notes.md"
+  printf 'Spaces and a long name, which ISO 9660 alone cannot spell.\n' \
+    > "$TREE/docs/A long file name with spaces.txt"
+  python3 -c '
+import sys
+lines = "".join("line %05d: the quick brown fox jumps over the lazy dog\n" % i for i in range(300))
+open(sys.argv[1], "w").write(lines)' "$TREE/lines.txt"
+  : > "$TREE/empty"
+  cp "$ROOT/crates/repx-core/tests/fixtures/formats/elf_lib_x86_64.so" "$TREE/bin/libtest.so"
+}
+
+# A copy of the tree with what git can't keep: a symbolic and a hard link.
+staged() {
+  rm -rf "$TMP/tree"
+  cp -R "$TREE" "$TMP/tree"
+  ln -s hello.txt "$TMP/tree/link"
+  ln "$TMP/tree/hello.txt" "$TMP/tree/docs/hard.txt"
+}
+
+cpio() {
+  staged
+  cd "$TMP"
+  find tree | LC_ALL=C sort > names
+  /usr/bin/cpio -o -H newc < names > "$OUT/tree_newc.cpio" 2>/dev/null
+  /usr/bin/cpio -o -H odc < names > "$OUT/tree_odc.cpio" 2>/dev/null
+  /usr/bin/cpio -o -H bin < names > "$OUT/tree_bin.cpio" 2>/dev/null
+  "$GCPIO" -o -H crc --quiet < names > "$OUT/tree_crc.cpio"
+  for f in newc odc bin crc; do
+    # GNU cpio's verbose listing: mode, links, owner, group, size, date, name.
+    "$GCPIO" -itv --quiet < "$OUT/tree_$f.cpio" \
+      | awk '$1 ~ /^-/ {s = $5; for (i = 1; i <= 8; i++) $i = ""; sub(/^ +/, ""); print s, $0}' | sort -k2 \
+      > "$OUT/tree_$f.cpio.list"
+  done
+}
+
+iso() {
+  staged
+  cd "$TMP"
+  # Rock Ridge and Joliet, with an El Torito entry for a small boot file.
+  mkdir -p boot && printf 'repX boot sector\n' > boot/boot.img
+  cp -R tree isotree && cp -R boot isotree/boot
+  rm -f "$OUT/tree_rr.iso"
+  xorriso -as mkisofs -quiet -R -J -V REPX_RR -no-pad -b boot/boot.img -c boot/boot.cat \
+    -no-emul-boot -boot-load-size 4 -o "$OUT/tree_rr.iso" isotree
+  # Joliet without Rock Ridge, as Windows tools write them.
+  rm -f "$OUT/tree_joliet.iso" "$OUT/tree_plain.iso"
+  xorriso -report_about SORRY -outdev "$OUT/tree_joliet.iso" -rockridge off -joliet on \
+    -volid REPX_JOLIET -map tree / > /dev/null 2>&1
+  # Plain ISO 9660: upper-case names, no Rock Ridge or Joliet.
+  xorriso -report_about SORRY -outdev "$OUT/tree_plain.iso" -rockridge off -joliet off \
+    -volid REPX_PLAIN -map tree / > /dev/null 2>&1
+  for f in rr joliet plain; do
+    list_7z "$OUT/tree_$f.iso" > "$OUT/tree_$f.iso.list"
+  done
+  for f in rr joliet plain; do
+    gzip -9 -n -f "$OUT/tree_$f.iso"
+  done
+}
+
+sparse() {
+  cd "$TMP"
+  # An ext4 image with some files on it, and gaps: img2simg writes the
+  # zeros as "don't care" chunks and uniform blocks as fill chunks.
+  dd if=/dev/zero of=raw.img bs=4096 count=256 2>/dev/null
+  "$E2FS/mke2fs" -q -F -t ext4 -b 4096 -L repx-sparse -U 6a1f3d4e-0b7c-4f2e-9a51-3c2b1d0e4f60 \
+    -E root_owner=0:0,lazy_itable_init=0 -d "$TREE" raw.img
+  python3 -c '
+import sys
+f = open(sys.argv[1], "r+b")
+f.seek(200 * 4096); f.write(b"\xa5\x5a\x01\x02" * 1024 * 8)
+' raw.img
+  img2simg raw.img "$OUT/ext4.simg" > /dev/null
+  simg2img "$OUT/ext4.simg" "$OUT/ext4.simg.raw" > /dev/null
+  cmp raw.img "$OUT/ext4.simg.raw"
+  gzip -9 -n -f "$OUT/ext4.simg.raw" "$OUT/ext4.simg"
+}
+
+boot() {
+  [ -n "$MKBOOTIMG" ] || { echo "set MKBOOTIMG to the folder with mkbootimg.py" >&2; exit 1; }
+  B="$OUT/boot"
+  mkdir -p "$B"
+  cd "$TMP"
+  printf 'repX test kernel\n' > kernel
+  for i in 1 2 3 4 5 6; do cat kernel kernel > k2 && mv k2 kernel; done
+  gzip -9 -n -c kernel > "$B/kernel.gz"
+  mkdir -p rd && printf '#!/bin/sh\necho repX\n' > rd/init && printf 'ro.repx=1\n' > rd/default.prop
+  (cd rd && printf 'init\ndefault.prop\n' | /usr/bin/cpio -o -H newc 2>/dev/null) | gzip -9 -n > "$B/ramdisk.cpio.gz"
+  mkdir -p vrd && printf 'vendor.repx=1\n' > vrd/vendor.prop
+  (cd vrd && printf 'vendor.prop\n' | /usr/bin/cpio -o -H newc 2>/dev/null) | gzip -9 -n > "$B/vendor_ramdisk.cpio.gz"
+  printf 'dlkm ramdisk\n' > "$B/dlkm.bin"
+  printf 'second stage loader\n' > "$B/second.bin"
+  printf '/dts-v1/;\n/ { model = "repX test board"; compatible = "repx,test"; #address-cells = <1>; #size-cells = <1>;\n  memory@80000000 { device_type = "memory"; reg = <0x80000000 0x20000000>; }; };\n' > board.dts
+  dtc -q -I dts -O dtb -o "$B/board.dtb" board.dts
+  printf 'androidboot.repx=1\n' > "$B/bootconfig.txt"
+  M="python3 $MKBOOTIMG/mkbootimg.py"
+  $M --header_version 0 --kernel "$B/kernel.gz" --ramdisk "$B/ramdisk.cpio.gz" --second "$B/second.bin" \
+    --cmdline "console=ttyS0" --board repx_v0 --pagesize 2048 -o "$B/boot_v0.img"
+  $M --header_version 2 --kernel "$B/kernel.gz" --ramdisk "$B/ramdisk.cpio.gz" --dtb "$B/board.dtb" \
+    --recovery_dtbo "$B/board.dtb" --cmdline "console=ttyS0 androidboot.hardware=repx" \
+    --os_version 14.0.0 --os_patch_level 2024-05 --pagesize 4096 -o "$B/boot_v2.img"
+  $M --header_version 4 --kernel "$B/kernel.gz" --ramdisk "$B/ramdisk.cpio.gz" \
+    --os_version 15.0.0 --os_patch_level 2025-01 -o "$B/boot_v4.img"
+  $M --header_version 3 --vendor_boot "$B/vendor_boot_v3.img" --vendor_ramdisk "$B/vendor_ramdisk.cpio.gz" \
+    --dtb "$B/board.dtb" --vendor_cmdline "androidboot.repx=v3" --board repx_vb3 --pagesize 2048
+  $M --header_version 4 --vendor_boot "$B/vendor_boot_v4.img" \
+    --ramdisk_type platform --ramdisk_name platform --vendor_ramdisk_fragment "$B/vendor_ramdisk.cpio.gz" \
+    --ramdisk_type dlkm --ramdisk_name dlkm --vendor_ramdisk_fragment "$B/dlkm.bin" \
+    --dtb "$B/board.dtb" --vendor_bootconfig "$B/bootconfig.txt" --board repx_vb4 --pagesize 4096
+  # What AOSP's own unpacker finds, as the tests' word on where parts are.
+  for f in boot_v0 boot_v2 boot_v4 vendor_boot_v3 vendor_boot_v4; do
+    rm -rf u && python3 "$MKBOOTIMG/unpack_bootimg.py" --boot_img "$B/$f.img" --out u > "$B/$f.unpack.txt"
+    (cd u && for p in $(ls | LC_ALL=C sort); do [ -f "$p" ] && echo "$(wc -c < "$p" | tr -d ' ') $p"; done) > "$B/$f.parts"
+  done
+}
+
+for family in ${@:-tree cpio iso sparse boot}; do
+  echo "== $family"
+  $family
+done

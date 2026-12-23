@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,001 ready, 55 planned so far, toward 10,000.**
+**1,008 ready, 55 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 389 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 145 | 1 | 1200 |
+| Formats and structures | 152 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,001** | **55** | **10,000** |
+| **All** | **1,008** | **55** | **10,000** |
 
 ## Commands and actions
 
@@ -663,6 +663,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Decompressors hostile input read safely | ready |  |
 | Zstandard and 7z hostile input read safely | ready |  |
 | Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | ready | IDA ELF loader |
+| cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved | ready | Ghidra CpioFileSystem; cpio -it |
+| cpio checksums (070702) checked | ready | GNU cpio |
+| ISO 9660 images with Rock Ridge, Joliet or plain names | ready | Ghidra ISO9660FileSystem; 7-Zip |
+| ISO 9660 El Torito boot catalog and boot images | ready | 7-Zip [BOOT] |
+| Android sparse images expanded | ready | Ghidra SparseImageFileSystem; simg2img |
+| Android boot and vendor boot images: their parts as members | ready | Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg |
+| cpio, ISO 9660, sparse and boot images: hostile input read safely | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
 
 ## CPUs and instruction sets

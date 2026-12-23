@@ -1,4 +1,5 @@
-//! Files that hold other files: static libraries, APK/JAR/ZIP, gzip, tar.
+//! Files that hold other files: static libraries, APK/JAR/ZIP, gzip, tar,
+//! and the file systems and images [`crate::fs`] reads.
 //!
 //! [`open_path`] resolves `outer!inner!…` so every command can reach a program
 //! inside an archive, e.g. `app.apk!lib/arm64-v8a/libfoo.so` or
@@ -34,6 +35,16 @@ pub enum Kind {
     SRecord,
     /// A U-Boot image: its parts.
     UImage,
+    /// cpio, in its newc, CRC, portable ASCII and old binary forms.
+    Cpio,
+    /// An ISO 9660 image, with Rock Ridge or Joliet names.
+    Iso9660,
+    /// An Android sparse image: the image it expands to.
+    AndroidSparse,
+    /// An Android boot image: kernel, ramdisk and the other parts.
+    AndroidBoot,
+    /// An Android vendor boot image: its ramdisks and device tree.
+    AndroidVendorBoot,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -54,6 +65,9 @@ pub(crate) enum Packing {
     DyldImage(usize),
     /// A memory region of a HEX or S-record file, by its index.
     Region(usize),
+    /// A file in one of the file systems [`crate::fs`] reads, by a handle
+    /// its reader gives it (an inode, for most).
+    Fs(u64),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -99,7 +113,7 @@ pub fn detect(b: &[u8]) -> Option<Kind> {
     } else if b.get(257..262) == Some(b"ustar") {
         Some(Kind::Tar)
     } else {
-        crate::compress::detect(b)
+        crate::compress::detect(b).or_else(|| crate::fs::detect(b))
     }
 }
 
@@ -110,9 +124,10 @@ pub fn members(b: &[u8]) -> Result<Vec<Member>, String> {
         Some(Kind::Zip) => zip(b),
         Some(Kind::Gzip) => gzip(b).map(|m| vec![m]),
         Some(Kind::Tar) => Ok(tar(b)),
+        Some(k) if crate::fs::detect(b) == Some(k) => crate::fs::members(b, k),
         Some(k) => crate::compress::members(b, k),
         None => Err(
-            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd or a dyld shared cache)"
+            "not an archive repX can open (ar, zip, gzip, tar, xz, lzma, 7z, bzip2, zstd, a dyld shared cache, cpio, ISO 9660, or an Android sparse or boot image)"
                 .into(),
         ),
     }
@@ -134,6 +149,7 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
         | Packing::SevenZip { .. }
         | Packing::DyldImage(_)
         | Packing::Region(_) => crate::compress::extract(b, m)?,
+        Packing::Fs(_) => crate::fs::extract(b, m)?,
         Packing::Other(n) => {
             return Err(format!(
                 "{} uses compression method {n}, which repX can't undo",
@@ -151,7 +167,7 @@ pub fn extract(b: &[u8], m: &Member) -> Result<Vec<u8>, String> {
 
 /// The container's own headers, for the structure view.
 pub fn header_structure(b: &[u8]) -> Option<crate::structure::Node> {
-    crate::compress::header_structure(b)
+    crate::compress::header_structure(b).or_else(|| crate::fs::header_structure(b))
 }
 
 /// Find a member by exact name, else by a unique trailing path.
