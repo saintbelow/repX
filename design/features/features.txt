@@ -728,3 +728,20 @@ formats | CaRT files: unpacked with the default key, hashes checked; private-key
 commands | `repx members`, `extract` and every command open files inside file systems, through several layers | test:file_systems_list_extract_and_open_programs_inside |
 formats | LZFSE and LZVN decompression, as compression_tool writes them | test:lzfse_and_lzvn_as_compression_tool_writes_them | Ghidra LzfseFileSystem; compression_tool -decode
 formats | cramfs images, little- and big-endian, CRC checked | test:cramfs_little_and_big_endian | Ghidra CramFsFileSystem; 7-Zip
+formats | YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem
+formats | Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem
+formats | Android VDEX files: the DEX files inside | phase 6 | Ghidra VdexFileSystem
+formats | Android ODEX files | phase 6 | Ghidra OdexFileSystem
+formats | Android ART images: headers and sections | phase 6 | Ghidra ArtAnalyzer
+formats | Android bootloader images (BOOTLDR!, FBPK) | phase 6 | Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem
+formats | Android compressed kernels and profiles | phase 6 | Ghidra KernelFileSystem, ProfileFileSystem
+formats | Apple disk images (DMG/UDIF): partitions as members | phase 6 | Ghidra DmgClientFileSystem
+formats | HFS+ volumes | phase 6 | Ghidra HFSPlusFileSystem
+formats | Mach-O file sets (kernel collections): each kext a member | phase 6 | Ghidra MachoFileSetFileSystem
+formats | Prelinked kernelcaches: each kext a member | phase 6 | Ghidra MachoPrelinkFileSystem
+formats | img2 files | phase 6 | Ghidra Img2FileSystem
+formats | Crushed PNG (CgBI) to PNG | phase 6 | Ghidra CrushedPNGFileSystem
+formats | OMF and OMF-51 libraries: each module a member | phase 6 | Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem
+formats | ext images with meta_bg | phase 6 | Ghidra Ext4FileSystem
+formats | Encrypted Image4 payloads and img3 data, with a key given | phase 6 | Ghidra iOS_AesCrypto, CryptoKeyFactory
+formats | CaRT files with a private key given | phase 6 | Ghidra CartFileSystem

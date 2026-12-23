@@ -12,13 +12,13 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,031 ready, 55 planned so far, toward 10,000.**
+**1,031 ready, 72 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 390 | 23 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 174 | 1 | 1200 |
+| Formats and structures | 174 | 18 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
 | Decompiler | 11 | 8 | 500 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,031** | **55** | **10,000** |
+| **All** | **1,031** | **72** | **10,000** |
 
 ## Commands and actions
 
@@ -694,6 +694,23 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | LZFSE and LZVN decompression, as compression_tool writes them | ready | Ghidra LzfseFileSystem; compression_tool -decode |
 | cramfs images, little- and big-endian, CRC checked | ready | Ghidra CramFsFileSystem; 7-Zip |
 | Raw firmware with a chosen base | phase 2 |  |
+| YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem |
+| Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem |
+| Android VDEX files: the DEX files inside | phase 6 | Ghidra VdexFileSystem |
+| Android ODEX files | phase 6 | Ghidra OdexFileSystem |
+| Android ART images: headers and sections | phase 6 | Ghidra ArtAnalyzer |
+| Android bootloader images (BOOTLDR!, FBPK) | phase 6 | Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem |
+| Android compressed kernels and profiles | phase 6 | Ghidra KernelFileSystem, ProfileFileSystem |
+| Apple disk images (DMG/UDIF): partitions as members | phase 6 | Ghidra DmgClientFileSystem |
+| HFS+ volumes | phase 6 | Ghidra HFSPlusFileSystem |
+| Mach-O file sets (kernel collections): each kext a member | phase 6 | Ghidra MachoFileSetFileSystem |
+| Prelinked kernelcaches: each kext a member | phase 6 | Ghidra MachoPrelinkFileSystem |
+| img2 files | phase 6 | Ghidra Img2FileSystem |
+| Crushed PNG (CgBI) to PNG | phase 6 | Ghidra CrushedPNGFileSystem |
+| OMF and OMF-51 libraries: each module a member | phase 6 | Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem |
+| ext images with meta_bg | phase 6 | Ghidra Ext4FileSystem |
+| Encrypted Image4 payloads and img3 data, with a key given | phase 6 | Ghidra iOS_AesCrypto, CryptoKeyFactory |
+| CaRT files with a private key given | phase 6 | Ghidra CartFileSystem |
 
 ## CPUs and instruction sets
 

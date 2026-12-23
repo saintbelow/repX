@@ -7499,6 +7499,108 @@ export const FEATURES = [
 "m": "Ghidra CramFsFileSystem; 7-Zip"
 },
 {
+"area": "formats",
+"name": "YAFFS2 flash images",
+"phase": 6,
+"m": "Ghidra YAFFS2FileSystem"
+},
+{
+"area": "formats",
+"name": "Android OAT files: the DEX files inside",
+"phase": 6,
+"m": "Ghidra OatFileSystem"
+},
+{
+"area": "formats",
+"name": "Android VDEX files: the DEX files inside",
+"phase": 6,
+"m": "Ghidra VdexFileSystem"
+},
+{
+"area": "formats",
+"name": "Android ODEX files",
+"phase": 6,
+"m": "Ghidra OdexFileSystem"
+},
+{
+"area": "formats",
+"name": "Android ART images: headers and sections",
+"phase": 6,
+"m": "Ghidra ArtAnalyzer"
+},
+{
+"area": "formats",
+"name": "Android bootloader images (BOOTLDR!, FBPK)",
+"phase": 6,
+"m": "Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem"
+},
+{
+"area": "formats",
+"name": "Android compressed kernels and profiles",
+"phase": 6,
+"m": "Ghidra KernelFileSystem, ProfileFileSystem"
+},
+{
+"area": "formats",
+"name": "Apple disk images (DMG/UDIF): partitions as members",
+"phase": 6,
+"m": "Ghidra DmgClientFileSystem"
+},
+{
+"area": "formats",
+"name": "HFS+ volumes",
+"phase": 6,
+"m": "Ghidra HFSPlusFileSystem"
+},
+{
+"area": "formats",
+"name": "Mach-O file sets (kernel collections): each kext a member",
+"phase": 6,
+"m": "Ghidra MachoFileSetFileSystem"
+},
+{
+"area": "formats",
+"name": "Prelinked kernelcaches: each kext a member",
+"phase": 6,
+"m": "Ghidra MachoPrelinkFileSystem"
+},
+{
+"area": "formats",
+"name": "img2 files",
+"phase": 6,
+"m": "Ghidra Img2FileSystem"
+},
+{
+"area": "formats",
+"name": "Crushed PNG (CgBI) to PNG",
+"phase": 6,
+"m": "Ghidra CrushedPNGFileSystem"
+},
+{
+"area": "formats",
+"name": "OMF and OMF-51 libraries: each module a member",
+"phase": 6,
+"m": "Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem"
+},
+{
+"area": "formats",
+"name": "ext images with meta_bg",
+"phase": 6,
+"m": "Ghidra Ext4FileSystem"
+},
+{
+"area": "formats",
+"name": "Encrypted Image4 payloads and img3 data, with a key given",
+"phase": 6,
+"m": "Ghidra iOS_AesCrypto, CryptoKeyFactory"
+},
+{
+"area": "formats",
+"name": "CaRT files with a private key given",
+"phase": 6,
+"m": "Ghidra CartFileSystem"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
