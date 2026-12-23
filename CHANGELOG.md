@@ -13,6 +13,18 @@
     instruction's p-code as Ghidra translates it.
   - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
+  - SLEIGH p-code for every language variant Ghidra has: all 181 of Ghidra
+    12.0.3 are embedded (x86, AArch64, PIC, Dalvik, JVM, TriCore, PA-RISC,
+    V850 and the other families repX lacked, vendored from 12.0.3), and 7 more
+    from 12.2. repX's SLEIGH compiler builds Ghidra's p-code templates as
+    Ghidra's compiler does, temporaries included, and `repx_core::sleigh`
+    builds each instruction's raw p-code from them (delay slots, crossbuild,
+    labels, context flowing between instructions). For 171 variants every
+    instruction and p-code op agrees with Ghidra 12.0.3's own SLEIGH on corpora
+    made from each language's patterns and LLVM-built code; the 17
+    word-addressed ones (AVR8, PIC, CP1600) wait for a reference.
+    `repx pcode FILE [ADDR]`, the workbench's `pcode` request, and View ▸
+    Listing ▸ P-code show it. The release binary grows from 7.4 MB to 10.1 MB.
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.

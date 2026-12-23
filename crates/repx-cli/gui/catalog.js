@@ -7358,6 +7358,12 @@ export const FEATURES = [
 },
 {
 "area": "cpus",
+"name": "SLEIGH tables compressed (LZ77, then Huffman); damaged streams refused",
+"test": "sleigh_tables_compress_and_refuse_damage",
+"m": ""
+},
+{
+"area": "cpus",
 "name": "P-code for random bytes in every language never panics",
 "test": "pcode_random_bytes_never_panic",
 "m": ""

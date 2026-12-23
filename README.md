@@ -263,6 +263,7 @@ and x64dbg were not measured.
 | AArch64 decoder | LLVM, on 853,000 instructions from real programs | every length agrees |
 | x86-64 decoder | LLVM, on 727,000 instructions from real programs | 99.99% of lengths agree; the rest are stray prefixes in data |
 | 48 SLEIGH CPU variants | LLVM's disassembly for 26, processor manuals for 22 | every length and mnemonic agrees |
+| SLEIGH p-code, 171 language variants | Ghidra 12.0.3's own SLEIGH, on corpora from each language's patterns and LLVM-built code | every instruction and p-code op agrees, temporaries included |
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
 | Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
 | C++, Microsoft and Rust names | llvm-cxxfilt and llvm-undname, on symbols of real programs and LLVM's own libraries | 5,748 Itanium names agree (7 left as they are, none wrong); 168 of 168 Microsoft; 646 of 646 Rust |

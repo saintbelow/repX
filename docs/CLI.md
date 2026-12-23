@@ -393,8 +393,10 @@ as they will in memory.
 
 x86, x86-64 and AArch64 have repX's own decoders, and only they have a lifter:
 `decompile` and the emulator say "not yet for this CPU" for anything else.
-Every other CPU decodes through Ghidra's SLEIGH processor specifications, which
-repX compiles into tables when it is built: 32-bit ARM and Thumb-2, MIPS32 and
+Every language variant Ghidra 12.0.3 has is embedded, with its p-code as
+Ghidra's SLEIGH builds it (`repx pcode`), x86 and AArch64 included; `cpus`
+lists them. Every other CPU decodes through Ghidra's SLEIGH processor
+specifications, which repX compiles into tables when it is built: 32-bit ARM and Thumb-2, MIPS32 and
 MIPS64, RISC-V RV32GC and RV64GC, PowerPC and Power ISA 64, SPARC V9, AVR8,
 MSP430 and MSP430X, Hexagon, Xtensa, SuperH (SH-1, SH-2, SH-2A, SH-4), the
 68000 family and ColdFire, 8051, 80390 and 80251, Z80 and Z180, 6502 and 65C02,
