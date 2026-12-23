@@ -86,6 +86,15 @@ pub struct Funcdata {
     /// Variables mapped in this function's scope (`map address` while it
     /// is current): where, name, type and flags.
     pub local_symbols: Vec<(Address, String, crate::types::TypeId, u32)>,
+    /// Symbols tied to a varnode by its hash at an instruction (`map hash`,
+    /// `map unionfacet`): pc, hash, type, name, union field.
+    pub dynamic_symbols: Vec<(Address, u64, crate::types::TypeId, String, Option<i32>)>,
+    /// Constants shown in a given format (`map convert`): format, value,
+    /// pc, hash.
+    pub equates: Vec<(String, u64, Address, u64)>,
+    /// Parameters and return storage set by hand (`map param`, `map
+    /// return`): slot (-1 for the return), storage, type, name.
+    pub proto_pieces: Vec<(i32, Address, i32, crate::types::TypeId, String)>,
     /// Varnodes this size or bigger may be laned registers.
     pub min_laned_size: i32,
     /// Storage that may be split into lanes (`lanedMap`).
@@ -124,6 +133,9 @@ impl Funcdata {
             flow_overrides: BTreeMap::new(),
             deadcode_delay_override: BTreeMap::new(),
             local_symbols: Vec::new(),
+            dynamic_symbols: Vec::new(),
+            equates: Vec::new(),
+            proto_pieces: Vec::new(),
             min_laned_size: min_laned,
             laned_map: BTreeMap::new(),
             clean_up_index: 0,

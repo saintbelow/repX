@@ -341,6 +341,21 @@ impl Console {
         Ok(Address::new(space, o))
     }
 
+    /// An address with an optional size, `[space,offset,size]`.
+    fn parse_addr_size(&self, tok: &str) -> Result<(Address, i32), CmdError> {
+        let t = tok.trim();
+        if let Some(inner) = t.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+            let parts: Vec<&str> = inner.split(',').collect();
+            if parts.len() == 3 {
+                let a = self.parse_addr(&format!("[{},{}]", parts[0], parts[1]))?;
+                let sz = crate::arch::read_int(parts[2])
+                    .ok_or_else(|| CmdError::Parse(format!("Bad address: {tok}")))?;
+                return Ok((a, sz as i32));
+            }
+        }
+        Ok((self.parse_addr(t)?, -1))
+    }
+
     /// Put the current function back with the others.
     fn stash_current(&mut self) {
         if let Some(f) = self.fd.take() {
@@ -622,6 +637,140 @@ impl Console {
                     .properties
                     .push((range, crate::ir::vf::VOLATIL));
                 self.out.push_str("Successfully marked range as volatile\n");
+                Ok(())
+            }
+            // These record what later actions read (dynamic symbols,
+            // equates, prototype pieces, display formats); none of those
+            // actions is ported yet, and nothing before them reads it.
+            ["map", "hash"]
+            | ["map", "unionfacet"]
+            | ["map", "convert"]
+            | ["map", "param"]
+            | ["map", "return"] => {
+                if self.fd.is_none() {
+                    return Err(CmdError::Exec("No function loaded".into()));
+                }
+                let hexv = |t: &str| u64::from_str_radix(t.trim_start_matches("0x"), 16).ok();
+                match cmd {
+                    ["map", "hash"] => {
+                        // addr hash type-and-name
+                        let mut it = args.split_whitespace();
+                        let addr = self.parse_addr(it.next().unwrap_or(""))?;
+                        let hash = it
+                            .next()
+                            .and_then(hexv)
+                            .ok_or_else(|| CmdError::Parse("Missing hash".into()))?;
+                        let rest: Vec<&str> = it.collect();
+                        let (name, ty) = {
+                            let mut types = self.glb.types.borrow_mut();
+                            crate::cparse::parse_type(&mut types, &rest.join(" "))
+                                .map_err(CmdError::Parse)?
+                        };
+                        self.fd
+                            .as_mut()
+                            .unwrap()
+                            .dynamic_symbols
+                            .push((addr, hash, ty, name, None));
+                    }
+                    ["map", "unionfacet"] => {
+                        // union field addr hash
+                        let uname = a.first().copied().unwrap_or("");
+                        let ty = self
+                            .glb
+                            .types
+                            .borrow()
+                            .find_by_name(uname)
+                            .filter(|t| {
+                                self.glb.types.borrow().get(*t).meta == crate::types::Meta::Union
+                            })
+                            .ok_or_else(|| {
+                                CmdError::Parse(format!("Bad union data-type: {uname}"))
+                            })?;
+                        let field: i32 = a
+                            .get(1)
+                            .and_then(|v| v.parse().ok())
+                            .ok_or_else(|| CmdError::Parse("Bad field index".into()))?;
+                        let addr = self.parse_addr(a.get(2).copied().unwrap_or(""))?;
+                        let hash = a
+                            .get(3)
+                            .and_then(|v| hexv(v))
+                            .ok_or_else(|| CmdError::Parse("Missing hash".into()))?;
+                        let name = format!("unionfacet{field}_{hash:x}");
+                        self.fd.as_mut().unwrap().dynamic_symbols.push((
+                            addr,
+                            hash,
+                            ty,
+                            name,
+                            Some(field),
+                        ));
+                    }
+                    ["map", "convert"] => {
+                        let fmt = a.first().copied().unwrap_or("");
+                        if !matches!(fmt, "hex" | "dec" | "oct" | "bin" | "char") {
+                            return Err(CmdError::Parse("Bad convert format".into()));
+                        }
+                        let value = a
+                            .get(1)
+                            .and_then(|v| hexv(v))
+                            .ok_or_else(|| CmdError::Parse("Bad value".into()))?;
+                        let addr = self.parse_addr(a.get(2).copied().unwrap_or(""))?;
+                        let hash = a
+                            .get(3)
+                            .and_then(|v| hexv(v))
+                            .ok_or_else(|| CmdError::Parse("Missing hash".into()))?;
+                        self.fd.as_mut().unwrap().equates.push((
+                            fmt.to_string(),
+                            value,
+                            addr,
+                            hash,
+                        ));
+                    }
+                    _ => {
+                        // map param N addr type-and-name / map return addr type
+                        let is_param = cmd[1] == "param";
+                        let mut it = args.split_whitespace();
+                        let slot: i32 = if is_param {
+                            it.next().and_then(|v| v.parse().ok()).ok_or_else(|| {
+                                CmdError::Parse("Missing parameter position".into())
+                            })?
+                        } else {
+                            -1
+                        };
+                        let atok = it.next().unwrap_or("");
+                        let (addr, size) = self.parse_addr_size(atok)?;
+                        let rest: Vec<&str> = it.collect();
+                        let (name, ty) = {
+                            let mut types = self.glb.types.borrow_mut();
+                            crate::cparse::parse_type(&mut types, &rest.join(" "))
+                                .map_err(CmdError::Parse)?
+                        };
+                        self.fd
+                            .as_mut()
+                            .unwrap()
+                            .proto_pieces
+                            .push((slot, addr, size, ty, name));
+                    }
+                }
+                Ok(())
+            }
+            ["force", "datatype"] => {
+                let tname = a.first().copied().unwrap_or("");
+                let ty = self
+                    .glb
+                    .types
+                    .borrow()
+                    .find_by_name(tname)
+                    .ok_or_else(|| CmdError::Exec(format!("Unknown data-type: {tname}")))?;
+                let fmt = a.get(1).copied().unwrap_or("");
+                if !matches!(fmt, "hex" | "dec" | "oct" | "bin" | "char") {
+                    return Err(CmdError::Exec(format!("Unknown format: {fmt}")));
+                }
+                self.glb
+                    .symbols
+                    .borrow_mut()
+                    .type_formats
+                    .insert(ty, fmt.to_string());
+                self.out.push_str("Successfully forced data-type display\n");
                 Ok(())
             }
             ["map", "label"] => {

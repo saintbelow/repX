@@ -261,8 +261,14 @@ impl Funcdata {
         let delays = std::mem::take(&mut self.deadcode_delay_override);
         let funcp = self.funcp.clone();
         let locals = std::mem::take(&mut self.local_symbols);
+        let dynamic = std::mem::take(&mut self.dynamic_symbols);
+        let equates = std::mem::take(&mut self.equates);
+        let pieces = std::mem::take(&mut self.proto_pieces);
         *self = Funcdata::new(glb, &name, addr);
         self.local_symbols = locals;
+        self.dynamic_symbols = dynamic;
+        self.equates = equates;
+        self.proto_pieces = pieces;
         self.flow_overrides = overrides;
         self.deadcode_delay_override = delays;
         self.funcp = funcp;

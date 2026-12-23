@@ -150,6 +150,8 @@ pub struct Symbols {
     pub globals: Vec<(Address, String, crate::types::TypeId, u32)>,
     /// Functions marked as not returning (`option noreturn`).
     pub noreturn: std::collections::BTreeSet<Address>,
+    /// Display formats forced on data types (`force datatype`).
+    pub type_formats: BTreeMap<crate::types::TypeId, String>,
     /// Code labels (`map label`).
     pub labels: BTreeMap<Address, String>,
     /// Instruction comments (`comment instruction`): function, address, text.

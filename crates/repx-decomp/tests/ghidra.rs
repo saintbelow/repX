@@ -34,10 +34,12 @@ fn datatest_harness_passes_ghidras_own_output() {
 const FIRSTPASS_IDENTICAL: &[&str] = &[
     "boolless",
     "ccmp",
+    "concat",
     "concatsplit",
     "condconst",
     "condconstsub",
     "condmulti",
+    "convert",
     "deadvolatile",
     "deindirect",
     "deindirect2",
@@ -47,6 +49,7 @@ const FIRSTPASS_IDENTICAL: &[&str] = &[
     "elseif",
     "enum",
     "floatcast",
+    "floatconv",
     "floatprint",
     "forloop1",
     "forloop_loaditer",
@@ -73,7 +76,9 @@ const FIRSTPASS_IDENTICAL: &[&str] = &[
     "offsetarray",
     "orcompare",
     "packstructaccess",
+    "partialmerge",
     "partialsplit",
+    "partialunion",
     "piecestruct",
     "pointercmp",
     "pointersub",
@@ -83,6 +88,7 @@ const FIRSTPASS_IDENTICAL: &[&str] = &[
     "retspecial",
     "revisit",
     "sbyte",
+    "stackreturn",
     "stackstring",
     "statuscmp",
     "threedim",
@@ -109,6 +115,11 @@ fn firstpass_flow_and_heritage_match_ghidra() {
     for n in FIRSTPASS_IDENTICAL {
         assert!(same.iter().any(|s| s == n), "{n} no longer matches Ghidra");
     }
+    assert_eq!(
+        same.len(),
+        FIRSTPASS_IDENTICAL.len(),
+        "update the list: {same:?}"
+    );
     eprintln!(
         "firstpass identical to Ghidra: {} of 78: {:?}",
         same.len(),
