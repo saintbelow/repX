@@ -215,6 +215,17 @@ impl Language {
         Some((p.insn(), p.commits()))
     }
 
+    /// The constructors (indices into the tables' `ctors`) an instruction
+    /// decodes through, root first; for measuring what a corpus covers.
+    #[doc(hidden)]
+    pub fn constructors(&self, bytes: &[u8], addr: u64, ctx: Ctx) -> Vec<u32> {
+        let mut p = decode::Parse::new(&self.l.sla, &self.l.trees, bytes, addr, ctx);
+        if p.run().is_none() {
+            return Vec::new();
+        }
+        p.nodes.iter().map(|n| n.ctor).collect()
+    }
+
     /// Bytes per address unit of the code space (2 for AVR and PIC).
     pub fn word(&self) -> u64 {
         self.l.sla.space_wordsize(self.l.sla.default_space)

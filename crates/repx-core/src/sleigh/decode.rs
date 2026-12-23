@@ -855,15 +855,10 @@ fn patop(op: PatOp, a: i64, b: i64) -> i64 {
                 a.wrapping_div(b)
             }
         }
-        PatOp::Shl => u32::try_from(b)
-            .ok()
-            .and_then(|b| a.checked_shl(b))
-            .unwrap_or(0),
-        PatOp::Shr => match u32::try_from(b).ok().and_then(|b| a.checked_shr(b)) {
-            Some(v) => v,
-            None if a < 0 => -1,
-            None => 0,
-        },
+        // As Ghidra computes it (C++ on x86-64, Java alike): the shift
+        // amount taken modulo 64, so `1 << 64` is 1.
+        PatOp::Shl => a.wrapping_shl(b as u32),
+        PatOp::Shr => a.wrapping_shr(b as u32),
         PatOp::And => a & b,
         PatOp::Or => a | b,
         PatOp::Xor => a ^ b,

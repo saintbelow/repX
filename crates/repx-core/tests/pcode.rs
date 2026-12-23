@@ -1,9 +1,10 @@
 //! SLEIGH p-code against Ghidra's own, one language variant at a time.
 //!
 //! `tools/make_pcode_fixtures.py` made each corpus in `fixtures/pcode`: a
-//! stream built from the language's own patterns (one instance per
-//! pattern of its instruction table, up to a few hundred) and, where LLVM
-//! targets the CPU, the code of the objects in `fixtures/cpus`. Ghidra
+//! stream built from the language's own patterns (instances kept when they
+//! reach a constructor no earlier one did; up to 1,500 for the first variant
+//! of a specification, 150 for the others) and, where LLVM targets the CPU,
+//! the code of the objects in `fixtures/cpus`. Ghidra
 //! 12.0.3's SLEIGH translated each one (`tools/ghidra_oracle/
 //! sleigh_dump.cc`, specifications compiled from the same vendored text
 //! repX compiles), and its output is the `.dump.xz` beside it.

@@ -5,17 +5,22 @@
 //!     cargo run -p repx-core --example sleigh_corpus -- <language id> <out> [count] [skip,...]
 //!     cargo run -p repx-core --example sleigh_corpus -- --list
 //!
-//! For each pattern of the instruction table (Ghidra's compiler expands a
-//! constructor's subtables into one pattern per combination it can tell
-//! apart), one instance: the pattern's fixed bits, the rest random. Context
-//! a pattern needs is usually set by the instruction's own first
-//! constructor, so patterns aren't filtered by the default context. `count` keeps an evenly spread
-//! subset, `skip` leaves patterns out. Each instance's random bits are
-//! seeded from the language id and the pattern's index, so the same tables
-//! always give the same stream. `<out>.map` lists each instance's offset
-//! and pattern.
+//! Candidates are instances of the instruction table's patterns (Ghidra's
+//! compiler expands a constructor's subtables into one pattern per
+//! combination it can tell apart): the pattern's fixed bits, the rest
+//! random, round after round over every pattern. A candidate is kept when,
+//! decoded in the default context, it reaches a constructor of any table no
+//! kept one reached, so the stream covers as many constructors as it can in
+//! few instructions; each is cut to its decoded length, so the stream reads
+//! one instruction after another. At most `count` are kept; `skip` leaves
+//! candidates out by number. Each candidate's random bits are seeded from
+//! the language id and its number, so the same tables always give the same
+//! stream. `<out>.map` lists each kept instance's offset and number.
 
 use repx_core::sleigh::Language;
+
+/// Rounds of candidates over the instruction table's patterns.
+const ROUNDS: u64 = 48;
 
 struct Rng(u64);
 
@@ -47,9 +52,12 @@ fn main() {
         eprintln!("{} isn't embedded", args[1]);
         std::process::exit(1);
     };
-    let count: Option<usize> = args.get(3).and_then(|c| c.parse().ok());
-    // Patterns whose instance Ghidra crashes on, left out.
-    let skip: Vec<usize> = args
+    let count: usize = args
+        .get(3)
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(usize::MAX);
+    // Candidates whose instance Ghidra crashes on, left out.
+    let skip: Vec<u64> = args
         .get(4)
         .map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect())
         .unwrap_or_default();
@@ -58,32 +66,61 @@ fn main() {
     });
     let sla = lang.sla();
     let align = lang.alignment() as usize;
+    let ctx = lang.default_context();
     let root = &sla.tables[sla.root as usize];
-    let n = root.patterns.len();
-    let keep: Vec<usize> = match count {
-        Some(c) if c < n => (0..c).map(|k| k * n / c).collect(),
-        _ => (0..n).collect(),
-    };
+    let n = root.patterns.len() as u64;
+    let mut covered = std::collections::HashSet::new();
     let mut out = Vec::new();
     let mut map = String::new();
-    for k in keep.into_iter().filter(|k| !skip.contains(k)) {
-        // Each instance from its own seed, so leaving one out changes no
-        // other.
-        let mut r = Rng((seed ^ (k as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)) | 1);
-        for _ in 0..4 {
-            r.next();
-        }
-        let d = &root.patterns[k];
-        let ct = &sla.ctors[d.ctor as usize];
-        let mut len = d.imask.len().max(ct.min_len as usize).max(1);
-        len = len.div_ceil(align) * align;
-        map.push_str(&format!("{} {k}\n", out.len()));
-        for j in 0..len {
-            let mut b = r.next() as u8;
-            if let (Some(m), Some(v)) = (d.imask.get(j), d.ival.get(j)) {
-                b = (b & !m) | (v & m);
+    let mut kept = 0usize;
+    // Rounds over every pattern; an instance is kept when it reaches a
+    // constructor (of any table) no instance kept before reached.
+    'rounds: for round in 0..ROUNDS {
+        for k in 0..n {
+            if kept >= count {
+                break 'rounds;
             }
-            out.push(b);
+            let id = round * n + k;
+            if skip.contains(&id) {
+                continue;
+            }
+            // Each candidate from its own seed, so leaving one out changes
+            // no other.
+            let mut r = Rng((seed ^ id.wrapping_mul(0x9e37_79b9_7f4a_7c15)) | 1);
+            for _ in 0..4 {
+                r.next();
+            }
+            let d = &root.patterns[k as usize];
+            let mut b: Vec<u8> = (0..d.imask.len() + 24).map(|_| r.next() as u8).collect();
+            for (j, (m, v)) in d.imask.iter().zip(&d.ival).enumerate() {
+                b[j] = (b[j] & !m) | (v & m);
+            }
+            let addr = 0x1000 + out.len() as u64;
+            if addr % lang.word() != 0 {
+                continue;
+            }
+            let Some((insn, _)) = lang.decode_in(&b, addr, ctx) else {
+                continue;
+            };
+            let len = (insn.len as usize).div_ceil(align) * align;
+            let ctors = lang.constructors(&b, addr, ctx);
+            if ctors.iter().all(|c| covered.contains(c)) {
+                continue;
+            }
+            covered.extend(ctors);
+            map.push_str(&format!("{} {id}\n", out.len()));
+            out.extend_from_slice(&b[..len.min(b.len())]);
+            kept += 1;
+        }
+    }
+    // A language that decodes next to nothing (Ghidra's DATA) still gets
+    // its patterns' instances, for Ghidra to call bad.
+    if kept == 0 {
+        for k in 0..n.min(count as u64) {
+            let d = &root.patterns[k as usize];
+            map.push_str(&format!("{} {k}\n", out.len()));
+            let len = d.imask.len().max(1).div_ceil(align) * align;
+            out.extend((0..len).map(|j| d.ival.get(j).copied().unwrap_or(0)));
         }
     }
     std::fs::write(&args[2], out).expect("write the corpus");

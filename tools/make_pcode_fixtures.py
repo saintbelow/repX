@@ -56,10 +56,11 @@ LLVM_OBJECTS = {
     "Loongarch:LE:64:lp64d": "la64",
 }
 
-# Instances per generated stream: one per pattern of the instruction table,
-# at most this many, so the fixtures stay small.
-COUNT = int(os.environ.get("COUNT", "400"))
-# Variants that share a specification with an earlier one get fewer.
+# Instances per generated stream: each reaches a constructor no earlier one
+# did, as many as there are for the first variant of a specification (at
+# most COUNT), fewer for the variants that share it, so the fixtures stay
+# small.
+COUNT = int(os.environ.get("COUNT", "1500"))
 SHARED_COUNT = int(os.environ.get("SHARED_COUNT", "150"))
 
 
