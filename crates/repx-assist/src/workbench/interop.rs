@@ -738,7 +738,7 @@ fn read_map(t: &str, base: u64, im: &repx_core::image::Image) -> Taken {
 
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-fn base64(b: &[u8]) -> String {
+pub(super) fn base64(b: &[u8]) -> String {
     let mut o = String::new();
     for c in b.chunks(3) {
         let n = (c[0] as u32) << 16

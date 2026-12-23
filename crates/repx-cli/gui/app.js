@@ -19,6 +19,7 @@ import { ProjectHome } from "./project.js";
 import { Views } from "./views.js";
 import { Structure } from "./structure.js"; // formats
 import { Analyzers } from "./analyzers.js"; // phase 4
+import { Tools } from "./tools.js"; // phase 5
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -833,6 +834,15 @@ const analyzers = new Analyzers({
   kept: () => kept.ui, keep: (patch) => ui(patch),
 });
 PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["script", "Script", "terminal", () => analyzers.script()]);
+// Phase 5: the tools.
+const tools = new Tools({
+  ask: (r, q) => ask(r, q), edit: (r, said) => work.edit(r, said), pane: (n) => $("pane-" + n), show: (n) => pane(n), jump: (a, t) => jump(a, t),
+  sel: () => sel, fn: () => fn, go: (a) => quiet(go(a)), status: (t) => status(t),
+  project: (r) => api.project(r),
+  openAt: async (hash, at) => { await work.switchTo?.(hash); quiet(go(at)); },
+});
+PANES.push(["calc", "Calculator", "hash", () => tools.calc()], ["checksums", "Checksums", "hash", () => tools.checksums()], ["entropy", "Entropy", "graph", () => tools.entropy()],
+  ["snapshots", "Snapshots", "clock", () => tools.snapshots()], ["compare", "Compare", "compare", () => tools.showCompare()], ["projsearch", "Search the project", "search", () => tools.searchAll()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -856,6 +866,10 @@ const HOMES = { pseudo: "listing", graph: "listing", hex: "listing", types: "det
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
 PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["script", "Script", "terminal", "pane-script"]);
+PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksums", "hash", "pane-checksums"], ["entropy", "Entropy", "graph", "pane-entropy"],
+  ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"]);
+// Beside Details, so pseudo-C and the listing stay in view.
+HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = "details";
 HOMES.classes = HOMES.exceptions = "details";
 HOMES.script = "pseudo";
 const dock = new Dock($("dockhost"), {
@@ -1279,6 +1293,14 @@ const C = {
   exportSarif: { off: noFile, act: () => quiet(work.export("sarif")) },
   importScript: { off: noFile, act: () => work.importScript() },
   loadPdb: { off: () => !info?.format?.startsWith("PE"), act: () => work.loadPdb() },
+  calculator: { off: noFile, act: () => { pane("calc"); tools.calc(); } },
+  checksums: { off: noFile, act: () => { pane("checksums"); quiet(tools.checksums()); } },
+  entropyGraph: { off: noFile, act: () => { pane("entropy"); quiet(tools.entropy()); } },
+  takeSnapshot: { off: noFile, act: () => prompt("A name for this snapshot", new Date().toLocaleString(), (n) => n.trim() && work.edit({ do: "snapshot", act: "take", name: n.trim() }, "Snapshot taken")) },
+  snapshotManager: { off: noFile, act: () => { pane("snapshots"); quiet(tools.snapshots()); } },
+  compareFile: { off: noFile, act: () => tools.compare() },
+  takeMatchedNames: { off: () => noFile() || !tools.other, act: () => { pane("compare"); quiet(tools.showCompare()); } },
+  searchProject: { off: () => !work.project, act: () => { pane("projsearch"); quiet(tools.searchAll()); } },
   scriptCommand: { off: noFile, act: () => { pane("script"); analyzers.script(); setTimeout(() => $("pane-script").querySelector(".sc-code")?.focus(), 50); } },
   scriptFile: { off: noFile, act: () => analyzers.scriptFile() },
   exportNames: { off: noFile, act: () => quiet(work.export("names")) },
@@ -1621,10 +1643,10 @@ const recentMenu = [{ name: "None yet", off: () => true }];
 const sectionsMenu = [];
 const toolbarMenu = TOOLBARS.map(([id, label]) => ({ name: label, on: () => toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) }));
 const SUBS = { themes: themeMenu, icons: iconMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
-const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Analysis", "Debug", "Help"];
+const TOP = ["repX", "File", "Edit", "Jump", "Search", "View", "Analysis", "Debug", "Tools", "Help"];
 function buildMenus() {
   const menus = TOP.map((name) => ({ name, items: [], ...(name === "repX" ? { app: true } : {}), ...(name === "Help" ? { search: true } : {}) }));
-  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Help: "info" };
+  const ICONS_ = { File: "file", Edit: "rename", Jump: "go", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Tools: "options", Help: "info" };
   for (const m of menus) m.icon = ICONS_[m.name];
   const subOf = (items, name, pic) => { let s = items.find((x) => x?.name === name && x.sub && !x.id); if (!s) { s = { name, icon: pic, sub: [] }; items.push(s); } return s.sub; };
   for (const c of COMMAND_LIST) {

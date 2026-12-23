@@ -24,6 +24,13 @@
     against the program's GUID and age. File ▸ Load a PDB file, `repx pdb`, and
     `--pdb` for every command; the prototypes agree with DWARF's for the same
     source.
+  - A Tools menu: a calculator that reads names and numbers at every width, as
+    floats, bytes and text; checksums of a range (CRC-32, Adler-32, MD5, SHA-1,
+    SHA-256, sums); the entropy graph over the file's sections; and Compare with
+    another file, which pairs functions by name, identical code and likeness and
+    can take the other build's names, so a stripped file gets its symbols back.
+  - Snapshots of the work (File ▸ Take a snapshot, View ▸ Panels ▸ Snapshots),
+    restored as an edit to undo; and Search ▸ Search every file of the project.
 
 - Phase 4 begins: names demangled everywhere, and classes from RTTI.
   - Demanglers for Itanium C++ (GCC, Clang), Microsoft C++ and Rust (v0 and

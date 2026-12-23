@@ -27,6 +27,8 @@ mod structure;
 mod analyzers;
 // Phase 5: other tools' files, written and read.
 mod interop;
+// Phase 5: the calculator, checksums, entropy, snapshots and comparing.
+mod tools;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -239,6 +241,12 @@ impl Workbench {
             "import-names" => self.import_names(r),
             "import-script" => self.import_script(r),
             "load-pdb" => self.load_pdb(r),
+            "calc" => self.calc(r),
+            "checksum" => self.checksum(r),
+            "entropy-map" => self.entropy_map(r),
+            "snapshot" => self.snapshot(r),
+            "diff" => self.compare(r),
+            "diff-apply" => self.compare_apply(r),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),

@@ -499,7 +499,7 @@ debugger | Windows: steps worked out here match the CPU | ci:live-debugging-wind
 search | Byte patterns with wildcards | test:patterns | IDA binary search; x64dbg find pattern
 search | Text in ASCII and UTF-16, and numbers in data | test:text_values_and_regions | IDA text search
 search | Bytes, text, numbers and instruction text by request | test:search_finds_bytes_text_values_and_instructions |
-search | Search all files of a project | phase 5 |
+search | Search every file of a project: text, bytes or a number | gui:projsearch | Ghidra Search all programs
 
 # ---- interop ----
 interop | JSON for every command | test:info_json_is_one_object_with_program |
@@ -635,6 +635,13 @@ windows | Enums | gui:structures | IDA Enums
 windows | Right-click menu in the bytes | gui:data |
 windows | Classes: every class from RTTI, its bases and its vtables' slots | gui:classes | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes
 windows | Exceptions: try blocks, landing pads, and what each catch catches | gui:exceptions | IDA exception handling
+windows | Calculator: names and numbers, read at every width, as floats, bytes and text | test:calculator_reads_numbers_names_and_operators | IDA Calculator; x64dbg Calculator
+windows | Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums | test:checksums_of_a_range | Ghidra Checksum Generator
+windows | Entropy graph along the file, over its sections | test:entropy_along_the_file | Ghidra Entropy
+windows | Compare: this file's functions beside another's, how alike | gui:compare | BinDiff; Ghidra Version Tracking
+ui | Snapshots of the work, restored as an edit to undo | test:snapshots_keep_and_bring_back_the_work | IDA database snapshots
+analysis | Compare with another build: functions paired by name, identical code, then likeness | test:comparing_takes_names_from_a_build_with_symbols | BinDiff
+analysis | Names taken from a compared build: a stripped file gets its symbols back | test:comparing_takes_names_from_a_build_with_symbols | BinDiff Import symbols; Ghidra Version Tracking
 
 # Phase 2, widened: the CPU agent adds one line per SLEIGH language variant
 # (from Ghidra's .ldefs) when it vendors the specs, ready when its check passes.

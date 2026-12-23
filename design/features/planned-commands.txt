@@ -16,13 +16,6 @@
 5 | File | Load a signature file | IDA File ▸ Load file ▸ FLIRT signature file
 5 | File | Load a type library | IDA File ▸ Load file ▸ Parse C header (Ctrl F9)
 5 | File | Produce an executable | IDA File ▸ Produce file ▸ Create EXE file
-5 | File | Take a database snapshot | IDA File ▸ Take database snapshot (Ctrl Shift W)
-5 | File | Snapshot manager | IDA View ▸ Database snapshot manager
-5 | File | Compare with another file | Ghidra Version Tracking; BinDiff
-5 | File | Apply names from a matched file | Ghidra Version Tracking ▸ Apply markup
-5 | Tools | Calculator | IDA View ▸ Calculator (?); Ghidra Hash Calculator
-5 | Tools | Checksums of a range | Ghidra Checksum Generator
-5 | Tools | Entropy graph | Ghidra Entropy
 5 | Tools | Hex converter | x64dbg Calculator
 2 | Debug/Trace | Trace into beyond a module | x64dbg Trace ▸ Trace into into
 2 | Debug/Trace | Run trace with a log file | x64dbg Trace ▸ Log

@@ -365,3 +365,14 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 
 /* Source lines from debug information, in the listing. */
 #listing .src, #listing2 .src { color: var(--second); opacity: .8; font-style: italic; }
+
+/* ---- Tools (tools.js) ---- */
+.calc-expr { width: 100%; margin: 6px 0 10px; font-family: var(--mono); }
+.calc-out { width: 100%; border-collapse: collapse; font-size: 12px; } .calc-out th { text-align: left; font: 500 11.5px var(--ui); padding: 3px 10px 3px 0; white-space: nowrap; } .calc-out td { padding: 3px 0; word-break: break-all; }
+.ck-start, .ck-len { width: 9em; font-family: var(--mono); }
+.ent-graph { width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-s); }
+.ent-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font: 11px var(--mono); color: var(--dim); }
+.snap-list, .cmp-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.snap-row { display: flex; align-items: center; gap: 8px; } .snap-row b { flex: 1; } .snap-row .ic { width: 14px; height: 14px; color: var(--dim); }
+.cmp-row { display: flex; align-items: baseline; gap: 6px; font-size: 12px; } .cmp-sim { min-width: 6.5em; font: 600 11px var(--mono); } .cmp-sim.same { color: var(--second); } .cmp-sim.near { color: var(--jump); } .cmp-sim.none { color: var(--dim); }
+.ps-q { flex: 1; } .ps-file { margin: 8px 0; } .ps-file ul { list-style: none; margin: 4px 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font: 12px var(--mono); }

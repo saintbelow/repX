@@ -2259,6 +2259,67 @@ export const COMMANDS = [
 "icon": "keyboard"
 },
 {
+"id": "calculator",
+"name": "Calculator…",
+"menu": "Tools",
+"icon": "hash",
+"k": "Ctrl Shift /",
+"ida": "?",
+"m": "IDA View ▸ Calculator (?); x64dbg Calculator"
+},
+{
+"id": "checksums",
+"name": "Checksums of a range…",
+"menu": "Tools",
+"icon": "hash",
+"m": "Ghidra Checksum Generator"
+},
+{
+"id": "entropyGraph",
+"name": "Entropy graph",
+"menu": "Tools",
+"icon": "graph",
+"m": "Ghidra Entropy"
+},
+{
+"id": "compareFile",
+"name": "Compare with another file…",
+"menu": "Tools",
+"sep": true,
+"icon": "compare",
+"m": "Ghidra Version Tracking; BinDiff"
+},
+{
+"id": "takeMatchedNames",
+"name": "Take names from the compared file",
+"menu": "Tools",
+"icon": "rename",
+"m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"
+},
+{
+"id": "searchProject",
+"name": "Search every file of the project…",
+"menu": "Search",
+"icon": "search",
+"m": "Ghidra Search all programs"
+},
+{
+"id": "takeSnapshot",
+"name": "Take a snapshot…",
+"menu": "File",
+"icon": "clock",
+"k": "Ctrl Shift W",
+"ida": "Ctrl Shift W",
+"m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
+},
+{
+"id": "snapshotManager",
+"name": "Snapshots",
+"menu": "View/Panels",
+"icon": "clock",
+"m": "IDA View ▸ Database snapshot manager"
+},
+{
 "id": "aboutHelp",
 "name": "About repX",
 "menu": "Help",
@@ -6126,9 +6187,9 @@ export const FEATURES = [
 },
 {
 "area": "search",
-"name": "Search all files of a project",
-"phase": 5,
-"m": ""
+"name": "Search every file of a project: text, bytes or a number",
+"test": "gui:projsearch",
+"m": "Ghidra Search all programs"
 },
 {
 "area": "interop",
@@ -6869,6 +6930,48 @@ export const FEATURES = [
 "m": "IDA exception handling"
 },
 {
+"area": "windows",
+"name": "Calculator: names and numbers, read at every width, as floats, bytes and text",
+"test": "calculator_reads_numbers_names_and_operators",
+"m": "IDA Calculator; x64dbg Calculator"
+},
+{
+"area": "windows",
+"name": "Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums",
+"test": "checksums_of_a_range",
+"m": "Ghidra Checksum Generator"
+},
+{
+"area": "windows",
+"name": "Entropy graph along the file, over its sections",
+"test": "entropy_along_the_file",
+"m": "Ghidra Entropy"
+},
+{
+"area": "windows",
+"name": "Compare: this file's functions beside another's, how alike",
+"test": "gui:compare",
+"m": "BinDiff; Ghidra Version Tracking"
+},
+{
+"area": "ui",
+"name": "Snapshots of the work, restored as an edit to undo",
+"test": "snapshots_keep_and_bring_back_the_work",
+"m": "IDA database snapshots"
+},
+{
+"area": "analysis",
+"name": "Compare with another build: functions paired by name, identical code, then likeness",
+"test": "comparing_takes_names_from_a_build_with_symbols",
+"m": "BinDiff"
+},
+{
+"area": "analysis",
+"name": "Names taken from a compared build: a stripped file gets its symbols back",
+"test": "comparing_takes_names_from_a_build_with_symbols",
+"m": "BinDiff Import symbols; Ghidra Version Tracking"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
@@ -6945,48 +7048,6 @@ export const FEATURES = [
 "name": "File ▸ Produce an executable",
 "phase": 5,
 "m": "IDA File ▸ Produce file ▸ Create EXE file"
-},
-{
-"area": "commands",
-"name": "File ▸ Take a database snapshot",
-"phase": 5,
-"m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
-},
-{
-"area": "commands",
-"name": "File ▸ Snapshot manager",
-"phase": 5,
-"m": "IDA View ▸ Database snapshot manager"
-},
-{
-"area": "commands",
-"name": "File ▸ Compare with another file",
-"phase": 5,
-"m": "Ghidra Version Tracking; BinDiff"
-},
-{
-"area": "commands",
-"name": "File ▸ Apply names from a matched file",
-"phase": 5,
-"m": "Ghidra Version Tracking ▸ Apply markup"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Calculator",
-"phase": 5,
-"m": "IDA View ▸ Calculator (?); Ghidra Hash Calculator"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Checksums of a range",
-"phase": 5,
-"m": "Ghidra Checksum Generator"
-},
-{
-"area": "commands",
-"name": "Tools ▸ Entropy graph",
-"phase": 5,
-"m": "Ghidra Entropy"
 },
 {
 "area": "commands",
@@ -8583,6 +8644,54 @@ export const FEATURES = [
 "name": "Help ▸ Keyboard shortcuts",
 "test": "gui:commands",
 "m": ""
+},
+{
+"area": "commands",
+"name": "Tools ▸ Calculator…",
+"test": "gui:tools",
+"m": "IDA View ▸ Calculator (?); x64dbg Calculator"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Checksums of a range…",
+"test": "gui:tools",
+"m": "Ghidra Checksum Generator"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Entropy graph",
+"test": "gui:tools",
+"m": "Ghidra Entropy"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Compare with another file…",
+"test": "gui:compare",
+"m": "Ghidra Version Tracking; BinDiff"
+},
+{
+"area": "commands",
+"name": "Tools ▸ Take names from the compared file",
+"test": "gui:compare",
+"m": "Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols"
+},
+{
+"area": "commands",
+"name": "Search ▸ Search every file of the project…",
+"test": "gui:projsearch",
+"m": "Ghidra Search all programs"
+},
+{
+"area": "commands",
+"name": "File ▸ Take a snapshot…",
+"test": "gui:tools",
+"m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Snapshots",
+"test": "gui:tools",
+"m": "IDA View ▸ Database snapshot manager"
 },
 {
 "area": "commands",

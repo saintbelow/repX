@@ -160,6 +160,9 @@ scenario("commands", async (p) => {
     await p.js(`window.repxCommand(${JSON.stringify(id)})`).catch(() => {});
     await sleep(120);
     await closeDialogs(p);
+    // A command may focus a field (the calculator's) or leave a file picker
+    // open: put both back, so later scenarios' keys reach the workspace.
+    await p.js("document.activeElement?.blur(); document.querySelectorAll('input[type=file][hidden]').forEach((i) => i.remove())");
     ran++;
   }
   assert(ran > 40, `ran ${ran} commands`);
@@ -1766,6 +1769,64 @@ scenario("pdb", async (p) => {
   // A file that isn't Windows can't take one.
   await openFile(p, "hello_x64.o");
   assert(await p.js("window.repxCommandList().loadPdb === true"), "Load a PDB file is off for an ELF file");
+});
+
+scenario("tools", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  // The calculator reads names and numbers, every way.
+  await p.command("calculator");
+  await p.wait("!!document.querySelector('#pane-calc .calc-expr')");
+  await p.js("(() => { const e = document.querySelector('#pane-calc .calc-expr'); e.value = 'count_busy + 0x4'; e.dispatchEvent(new Event('input')); })()");
+  await p.wait("(document.querySelector('#pane-calc .calc-hex')?.textContent || '') === '0x400044'");
+  await p.js("(() => { const e = document.querySelector('#pane-calc .calc-expr'); e.value = '0x44434241'; e.dispatchEvent(new Event('input')); })()");
+  await p.wait("(document.querySelector('#pane-calc .calc-text')?.textContent || '') === 'ABCD'");
+  // Checksums of the function in view.
+  await p.command("checksums");
+  await p.wait("(document.querySelector('#pane-checksums .ck-sum8')?.textContent || '') === '55'");
+  // The entropy graph draws, with the file's sections named under it.
+  await p.command("entropyGraph");
+  await p.wait("!!document.querySelector('#pane-entropy .ent-graph') && (document.querySelector('#pane-entropy .ent-legend')?.textContent || '').includes('.text')");
+  // Snapshots: taken, listed, restored.
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'snap_before' })");
+  await p.command("snapshotManager");
+  await p.wait("!!document.querySelector('#pane-snapshots .snap-name')");
+  await p.js("(() => { document.querySelector('#pane-snapshots .snap-name').value = 'first'; document.querySelector('#pane-snapshots .actions .primary').click(); })()");
+  await p.wait("[...document.querySelectorAll('#pane-snapshots .snap-row b')].some((b) => b.textContent === 'first')");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'snap_after' })");
+  await p.js("[...document.querySelectorAll('#pane-snapshots .snap-row')].find((r) => r.textContent.includes('first')).querySelector('button').click()");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('snap_before'))");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: '' })");
+});
+
+scenario("compare", async (p) => {
+  // A stripped library against the object it was built from.
+  await dropFixture(p, "libflow_x64.so", "libflow_x64.so");
+  await p.command("compareFile");
+  const b64 = readFileSync(join(FIX, "flow_x64.o")).toString("base64");
+  await p.js(`(() => {
+    const f = document.querySelector('input.tool-picker');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "flow_x64.o"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelectorAll('#pane-compare .cmp-row').length > 10");
+  assert((await p.text("#pane-compare")).includes("sub_1830") && (await p.text("#pane-compare")).includes("work"), "sub_1830 pairs with work");
+  await p.js("document.querySelector('#pane-compare .actions .primary').click()");
+  // The list draws only the rows in view: ask for the names themselves.
+  await p.wait("window.repxAsk({ do: 'list', what: 'functions' }).then((r) => ['work', 'die', 'fail', 'on_flush'].every((n) => r.rows.some((x) => x.name === n)))");
+  assert(await p.js("window.repxCommandList().takeMatchedNames === false"), "taking names again is on, with a file compared");
+});
+
+scenario("projsearch", async (p) => {
+  // The check project's three files, searched at once.
+  await p.command("searchProject");
+  await p.wait("!!document.querySelector('#pane-projsearch .ps-q')");
+  await p.js("(() => { document.querySelector('#pane-projsearch .ps-q').value = 'elf probe'; document.querySelector('#pane-projsearch .actions .primary').click(); })()");
+  await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('hello_x64.o')");
+  await p.js("(() => { document.querySelector('#pane-projsearch .ps-q').value = 'c3'; document.querySelector('#pane-projsearch .ps-kind').value = 'bytes'; document.querySelector('#pane-projsearch .actions .primary').click(); })()");
+  await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('types_x64.o')");
 });
 
 scenario("names", async (p) => {

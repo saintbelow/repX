@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**924 ready, 71 planned so far, toward 10,000.**
+**940 ready, 63 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 374 | 33 | 1800 |
-| Windows, columns and filters | 44 | 6 | 700 |
+| Commands and actions | 382 | 26 | 1800 |
+| Windows, columns and filters | 48 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 59 | 9 | 700 |
+| Analysis | 61 | 9 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
 | Import and export | 35 | 1 | 250 |
-| Search and diff | 3 | 1 | 250 |
-| Interface | 46 | 0 | 300 |
+| Search and diff | 4 | 0 | 250 |
+| Interface | 47 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **924** | **71** | **10,000** |
+| **All** | **940** | **63** | **10,000** |
 
 ## Commands and actions
 
@@ -288,6 +288,14 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Help ▸ Command palette… | ready | IDA Quick command palette (Ctrl Shift P) |
 | Help ▸ What repX can do | ready | IDA Help ▸ Contents; Ghidra Help ▸ Contents |
 | Help ▸ Keyboard shortcuts | ready |  |
+| Tools ▸ Calculator… | ready | IDA View ▸ Calculator (?); x64dbg Calculator |
+| Tools ▸ Checksums of a range… | ready | Ghidra Checksum Generator |
+| Tools ▸ Entropy graph | ready | Ghidra Entropy |
+| Tools ▸ Compare with another file… | ready | Ghidra Version Tracking; BinDiff |
+| Tools ▸ Take names from the compared file | ready | Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols |
+| Search ▸ Search every file of the project… | ready | Ghidra Search all programs |
+| File ▸ Take a snapshot… | ready | IDA File ▸ Take database snapshot (Ctrl Shift W) |
+| View ▸ Panels ▸ Snapshots | ready | IDA View ▸ Database snapshot manager |
 | Help ▸ About repX | ready |  |
 | Edit ▸ Comments ▸ Repeatable comment… | ready | IDA Edit ▸ Comments ▸ Enter repeatable comment (;) |
 | Edit ▸ Comments ▸ Comment before… | ready | IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment |
@@ -432,13 +440,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Load a signature file | phase 5 | IDA File ▸ Load file ▸ FLIRT signature file |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
-| File ▸ Take a database snapshot | phase 5 | IDA File ▸ Take database snapshot (Ctrl Shift W) |
-| File ▸ Snapshot manager | phase 5 | IDA View ▸ Database snapshot manager |
-| File ▸ Compare with another file | phase 5 | Ghidra Version Tracking; BinDiff |
-| File ▸ Apply names from a matched file | phase 5 | Ghidra Version Tracking ▸ Apply markup |
-| Tools ▸ Calculator | phase 5 | IDA View ▸ Calculator (?); Ghidra Hash Calculator |
-| Tools ▸ Checksums of a range | phase 5 | Ghidra Checksum Generator |
-| Tools ▸ Entropy graph | phase 5 | Ghidra Entropy |
 | Tools ▸ Hex converter | phase 5 | x64dbg Calculator |
 | View ▸ Signatures window | phase 5 | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
@@ -491,6 +492,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Right-click menu in the bytes | ready |  |
 | Classes: every class from RTTI, its bases and its vtables' slots | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
 | Exceptions: try blocks, landing pads, and what each catch catches | ready | IDA exception handling |
+| Calculator: names and numbers, read at every width, as floats, bytes and text | ready | IDA Calculator; x64dbg Calculator |
+| Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums | ready | Ghidra Checksum Generator |
+| Entropy graph along the file, over its sections | ready | Ghidra Entropy |
+| Compare: this file's functions beside another's, how alike | ready | BinDiff; Ghidra Version Tracking |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
@@ -783,6 +788,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Import stubs that never return, as abort's and exit's | ready |  |
 | Functions found from tables of pointers in data | ready | IDA Create functions from pointers |
 | Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
+| Compare with another build: functions paired by name, identical code, then likeness | ready | BinDiff |
+| Names taken from a compared build: a stripped file gets its symbols back | ready | BinDiff Import symbols; Ghidra Version Tracking |
 | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
 | Windows SEH scope tables (__try / __except) | phase 4 |  |
 | Go function names from pclntab | phase 4 | GoReSym |
@@ -1025,7 +1032,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Byte patterns with wildcards | ready | IDA binary search; x64dbg find pattern |
 | Text in ASCII and UTF-16, and numbers in data | ready | IDA text search |
 | Bytes, text, numbers and instruction text by request | ready |  |
-| Search all files of a project | phase 5 |  |
+| Search every file of a project: text, bytes or a number | ready | Ghidra Search all programs |
 
 ## Interface
 
@@ -1077,6 +1084,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Icon set: Hairline, fine strokes and nothing filled | ready |  |
 | Icons follow the theme: Outline, Pixel or Duotone | ready |  |
 | The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
+| Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
 
 ## repX's own
 
