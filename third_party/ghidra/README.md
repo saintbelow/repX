@@ -48,3 +48,60 @@ Paths are relative to `Ghidra/Processors/` in the Ghidra tree and to
 | `Xtensa` | `cust.sinc`, `flix.sinc`, `xtensa.cspec`, `xtensa.ldefs`, `xtensa.pspec`, `xtensaArch.sinc`, `xtensaInstructions.sinc`, `xtensaMain.sinc`, `xtensa_be.slaspec`, `xtensa_depbits.sinc`, `xtensa_le.slaspec` |
 | `Z80` | `z180.pspec`, `z180.slaspec`, `z182.pspec`, `z80.cspec`, `z80.ldefs`, `z80.pspec`, `z80.slaspec`, `z8401x.pspec` |
 | `eBPF` | `eBPF.cspec`, `eBPF.ldefs`, `eBPF.pspec`, `eBPF.sinc`, `eBPF_be.slaspec`, `eBPF_le.slaspec` |
+
+
+## Language descriptions from Ghidra 12.0.3
+
+`repx_core::spec` reads Ghidra's language descriptions, and its analysis
+applies Ghidra's function-start patterns and lists of functions that never
+return. The files it needed that weren't here were copied unchanged from the
+**Ghidra 12.0.3** release (`ghidra_12.0.3_PUBLIC`, build of 2026-02-10,
+revision `09f14c92d3da6e5d5f6b7dea115409719db3cce1`) by
+`tools/vendor_ghidra_specs.sh`, which only adds files: those above, from the
+later tag, are left as they are. `build.rs` bundles them, compressed, into the
+binary (`build_spec.rs`).
+
+They are: every `.ldefs`, `.pspec`, `.cspec` and `.opinion` of the processors
+above that wasn't already here (including AVR32's, left out before) and of
+every other processor; each processor's `data/patterns/` files; the
+`.opinion` files of `Features/FileFormats`; and from `Features/Base/data`,
+`noReturnFunctionConstraints.xml` and the `*FunctionsThatDoNotReturn` lists.
+Paths are relative to `Ghidra/` in the release and to this folder.
+
+| Folder | Files |
+|---|---|
+| `Features/Base/data` | `ElfFunctionsThatDoNotReturn`, `GolangFunctionsThatDoNotReturn`, `MachOFunctionsThatDoNotReturn`, `PEFunctionsThatDoNotReturn`, `RustFunctionsThatDoNotReturn`, `noReturnFunctionConstraints.xml` |
+| `Features/FileFormats/data/languages` | `apport.opinion`, `minidump.opinion`, `pagedump.opinion` |
+| `Processors/68000` | `data/languages/68000.opinion`, `data/patterns/68000_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/8048` | `data/languages/8048.cspec`, `data/languages/8048.ldefs`, `data/languages/8048.pspec` |
+| `Processors/8051` | `data/languages/8051.opinion` |
+| `Processors/8085` | `data/languages/8085.cspec`, `data/languages/8085.ldefs`, `data/languages/8085.pspec` |
+| `Processors/AARCH64` | `data/languages/AARCH64.cspec`, `data/languages/AARCH64.ldefs`, `data/languages/AARCH64.opinion`, `data/languages/AARCH64.pspec`, `data/languages/AARCH64_apple.cspec`, `data/languages/AARCH64_golang.cspec`, `data/languages/AARCH64_ilp32.cspec`, `data/languages/AARCH64_swift.cspec`, `data/languages/AARCH64_win.cspec`, `data/languages/AppleSilicon.ldefs`, `data/patterns/AARCH64_LE_patterns.xml`, `data/patterns/AARCH64_win_patterns.xml`, `data/patterns/patternconstraints.xml`, `data/patterns/prepatternconstraints.xml` |
+| `Processors/ARM` | `data/languages/ARM.opinion`, `data/patterns/ARM_BE_patterns.xml`, `data/patterns/ARM_LE_patterns.xml`, `data/patterns/ARM_switch_patterns.xml`, `data/patterns/patternconstraints.xml`, `data/patterns/prepatternconstraints.xml` |
+| `Processors/Atmel` | `data/languages/avr32.opinion`, `data/languages/avr32a.cspec`, `data/languages/avr32a.ldefs`, `data/languages/avr32a.pspec`, `data/languages/avr8.opinion`, `data/patterns/AVR8_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/CP1600` | `data/languages/CP1600.cspec`, `data/languages/CP1600.ldefs`, `data/languages/CP1600.opinion`, `data/languages/CP1600.pspec` |
+| `Processors/CR16` | `data/languages/CR16.cspec`, `data/languages/CR16.ldefs`, `data/languages/CR16.opinion`, `data/languages/CR16.pspec` |
+| `Processors/DATA` | `data/languages/data-ptr16.cspec`, `data/languages/data-ptr32.cspec`, `data/languages/data-ptr64.cspec`, `data/languages/data.ldefs`, `data/languages/data.pspec` |
+| `Processors/Dalvik` | `data/languages/Dalvik.ldefs`, `data/languages/Dalvik.opinion`, `data/languages/Dalvik_Base.cspec`, `data/languages/Dalvik_Base.pspec` |
+| `Processors/HCS08` | `data/languages/HC05-M68HC05TB.pspec`, `data/languages/HC05.cspec`, `data/languages/HC05.ldefs`, `data/languages/HC05.pspec`, `data/languages/HC08-MC68HC908QY4.pspec`, `data/languages/HC08.ldefs`, `data/languages/HC08.pspec`, `data/languages/HCS08-MC9S08GB60.pspec`, `data/languages/HCS08.cspec`, `data/languages/HCS08.ldefs`, `data/languages/HCS08.opinion`, `data/languages/HCS08.pspec` |
+| `Processors/HCS12` | `data/languages/HC12.cspec`, `data/languages/HC12.pspec`, `data/languages/HCS12.cspec`, `data/languages/HCS12.ldefs`, `data/languages/HCS12.opinion`, `data/languages/HCS12.pspec`, `data/languages/HCS12X.cspec`, `data/languages/HCS12X.pspec` |
+| `Processors/JVM` | `data/languages/JVM.cspec`, `data/languages/JVM.ldefs`, `data/languages/JVM.opinion`, `data/languages/JVM.pspec` |
+| `Processors/Loongarch` | `data/languages/loongarch.opinion`, `data/patterns/loongarch_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/M16C` | `data/languages/M16C_60.cspec`, `data/languages/M16C_60.ldefs`, `data/languages/M16C_60.pspec`, `data/languages/M16C_80.cspec`, `data/languages/M16C_80.ldefs`, `data/languages/M16C_80.pspec` |
+| `Processors/M8C` | `data/languages/m8c.cspec`, `data/languages/m8c.ldefs`, `data/languages/m8c.opinion`, `data/languages/m8c.pspec` |
+| `Processors/MC6800` | `data/languages/6800.ldefs`, `data/languages/6805.cspec`, `data/languages/6805.ldefs`, `data/languages/6805.pspec`, `data/languages/6809.cspec`, `data/languages/6809.pspec` |
+| `Processors/MCS96` | `data/languages/MCS96.cspec`, `data/languages/MCS96.ldefs`, `data/languages/MCS96.pspec` |
+| `Processors/MIPS` | `data/languages/MIPS.opinion`, `data/patterns/MIPS_BE_patterns.xml`, `data/patterns/MIPS_LE_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/NDS32` | `data/languages/nds32.cspec`, `data/languages/nds32.ldefs`, `data/languages/nds32.opinion`, `data/languages/nds32.pspec`, `data/patterns/nds32_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/PA-RISC` | `data/languages/pa-risc.ldefs`, `data/languages/pa-risc.opinion`, `data/languages/pa-risc32.cspec`, `data/languages/pa-risc32.pspec`, `data/patterns/pa-risc_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/PIC` | `data/languages/PIC24.cspec`, `data/languages/PIC24.ldefs`, `data/languages/PIC24.opinion`, `data/languages/PIC24.pspec`, `data/languages/pic12c5xx.cspec`, `data/languages/pic12c5xx.ldefs`, `data/languages/pic12c5xx.pspec`, `data/languages/pic16.cspec`, `data/languages/pic16.ldefs`, `data/languages/pic16.pspec`, `data/languages/pic16c5x.cspec`, `data/languages/pic16c5x.ldefs`, `data/languages/pic16c5x.pspec`, `data/languages/pic16f.cspec`, `data/languages/pic16f.pspec`, `data/languages/pic17c7xx.cspec`, `data/languages/pic17c7xx.ldefs`, `data/languages/pic17c7xx.pspec`, `data/languages/pic18.cspec`, `data/languages/pic18.ldefs`, `data/languages/pic18.pspec` |
+| `Processors/PowerPC` | `data/languages/PowerPC.opinion`, `data/patterns/PPC_BE_patterns.xml`, `data/patterns/PPC_BE_prepatterns.xml`, `data/patterns/PPC_LE_patterns.xml`, `data/patterns/PPC_LE_prepatterns.xml`, `data/patterns/patternconstraints.xml`, `data/patterns/prepatternconstraints.xml` |
+| `Processors/RISCV` | `data/languages/old/riscv_deprecated.ldefs`, `data/languages/riscv.opinion`, `data/patterns/patternconstraints.xml`, `data/patterns/riscv_gc_patterns.xml` |
+| `Processors/Sparc` | `data/languages/Sparc.opinion`, `data/patterns/SPARC_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/SuperH4` | `data/languages/SuperH4.opinion`, `data/patterns/SuperH4_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/TI_MSP430` | `data/languages/ti_msp430.opinion` |
+| `Processors/V850` | `data/languages/V850.cspec`, `data/languages/V850.ldefs`, `data/languages/V850.opinion`, `data/languages/V850.pspec`, `data/patterns/V850_patterns.xml`, `data/patterns/patternconstraints.xml` |
+| `Processors/Xtensa` | `data/languages/xtensa.opinion`, `data/patterns/patternconstraints.xml`, `data/patterns/xtensa_patterns.xml` |
+| `Processors/eBPF` | `data/languages/eBPF.opinion` |
+| `Processors/tricore` | `data/languages/tc172x.pspec`, `data/languages/tc176x.pspec`, `data/languages/tc29x.pspec`, `data/languages/tricore.cspec`, `data/languages/tricore.ldefs`, `data/languages/tricore.opinion`, `data/languages/tricore.pspec`, `data/patterns/patternconstraints.xml`, `data/patterns/tricore_patterns.xml` |
+| `Processors/x86` | `data/languages/x86-16-real.pspec`, `data/languages/x86-16.cspec`, `data/languages/x86-16.pspec`, `data/languages/x86-32-golang.cspec`, `data/languages/x86-64-compat32.pspec`, `data/languages/x86-64-gcc.cspec`, `data/languages/x86-64-golang.cspec`, `data/languages/x86-64-swift.cspec`, `data/languages/x86-64-win.cspec`, `data/languages/x86-64.pspec`, `data/languages/x86.ldefs`, `data/languages/x86.opinion`, `data/languages/x86.pspec`, `data/languages/x86borland.cspec`, `data/languages/x86delphi.cspec`, `data/languages/x86gcc.cspec`, `data/languages/x86win.cspec`, `data/patterns/patternconstraints.xml`, `data/patterns/prepatternconstraints.xml`, `data/patterns/x86-16_default_patterns.xml`, `data/patterns/x86-64gcc_patterns.xml`, `data/patterns/x86-64win_patterns.xml`, `data/patterns/x86delphi_patterns.xml`, `data/patterns/x86gcc_patterns.xml`, `data/patterns/x86gcc_prepatterns.xml`, `data/patterns/x86win_patterns.xml`, `data/patterns/x86win_prepatterns.xml` |

@@ -60,6 +60,7 @@ pub mod rtti;
 pub mod search;
 pub mod sigs;
 pub mod sleigh;
+pub mod spec;
 pub mod strings;
 pub mod structure;
 pub mod types;
