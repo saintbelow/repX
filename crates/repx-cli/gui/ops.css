@@ -51,13 +51,19 @@ body { grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto !importa
 @media (max-width: 1240px) { #ops-tele small, #ops-tele .ot-gauge { display: none; } }
 @media (max-width: 980px) { #ops-tele [data-k="xrefs"] { display: none; } }
 
+/* The listing fills its panel: an older rule sized it as a share of a row. */
+.dock-body > #listing { flex: 1 1 0; }
+
+/* A name from the program keeps its own letters inside a label. */
+.rx-label .exact { font-variant-caps: normal; }
+
 /* ---- toolbars: what applies here, grouped and labelled ---- */
 #toolbar .group.ctx-off { display: none; }
 .tb-cap { display: none; }
 #toolbar .tool:disabled { cursor: help; }
 
 /* ---- a pane with nothing to show says what it will show, and how ---- */
-.ops-idle { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 16px 24px; overflow: auto; background: var(--panel); color: var(--text); font: 12px/1.5 var(--ui); }
+.ops-idle { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; justify-content: safe center; gap: 12px; padding: 16px 24px; overflow: auto; background: var(--panel); color: var(--text); font: 12px/1.5 var(--ui); }
 .oi-head { display: flex; align-items: center; gap: 8px; font: 600 11px/1.2 var(--ui); letter-spacing: .08em; text-transform: uppercase; }
 .oi-head .ic { color: var(--dim); font-size: 14px; }
 .oi-id { color: var(--dim); font: 10px/1 var(--mono); letter-spacing: 0; }
@@ -88,7 +94,7 @@ body { grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto !importa
 .ob-kpi b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 19px/1.2 var(--mono); }
 .ob-kpi small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 10.5px; }
 .ob-kpi.caution b { color: var(--caution); } .ob-kpi.alert b { color: var(--alert); } .ob-kpi.nominal b { color: var(--nominal); }
-.ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px; min-width: 0; }
+.ob-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 252px), 1fr)); align-items: start; gap: 8px; min-width: 0; }
 .ob-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); background: var(--panel); }
 .ob-ch { display: flex; align-items: center; gap: 8px; flex: none; height: 28px; padding: 0 4px 0 8px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--raise) 55%, var(--panel)); }
 .ob-ch .ic { color: var(--dim); font-size: 13px; }
@@ -105,7 +111,7 @@ body { grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto !importa
 .ob-legend .caution { color: var(--caution); font: 600 9.5px var(--ui); letter-spacing: .08em; } .ob-legend .nominal { color: var(--dim); font: 600 9.5px var(--ui); letter-spacing: .08em; }
 .sw { display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: -1px; } .sw.neutral { background: var(--call); } .sw.caution { background: var(--caution); }
 .ob-table { display: grid; min-width: 0; overflow-x: auto; }
-.ob-sec { display: grid; grid-template-columns: minmax(70px, 1fr) minmax(96px, 1fr) 76px 48px 44px minmax(80px, 3fr) 48px; gap: 10px; align-items: center; min-height: 21px; padding: 0 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); font-size: 11.5px; }
+.ob-sec { display: grid; grid-template-columns: minmax(64px, 160px) minmax(96px, 148px) 76px 48px 44px minmax(80px, 1fr) 48px; gap: 10px; align-items: center; min-height: 21px; padding: 0 4px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); font-size: 11.5px; }
 .ob-sec > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ob-sec:last-child { border-bottom: 0; } .ob-sec:not(.ob-th):hover { background: var(--hover); }
 .ob-th > span { color: var(--dim); font: 600 9.5px/1 var(--ui); letter-spacing: .08em; }

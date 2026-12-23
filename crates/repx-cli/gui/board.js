@@ -121,14 +121,16 @@ export class Board {
   /** A card: a header with its ID and what it opens, and a body to fill. */
   card(name, title, pic, open, wide = "") {
     const n = el("b", "ob-n", "");
-    const go = el("button", "ob-open", "Open", el("span", "", "▸"));
+    const go = el("button", "ob-open", icon("external"));
     go.type = "button";
     const target = open[0] === "list" ? `the ${open[1]} list` : this.ui.dock().panels.get(open[0])?.title || open[0];
     go.title = `Open ${target}`;
     go.setAttribute("aria-label", `Open ${target}`);
     go.addEventListener("click", () => this.open(open));
     const id = el("span", "ob-id", `B${pad(++this.cards)}`);
-    const head = el("header", "ob-ch", icon(pic), el("h3", "", title), id, n, el("span", "ob-fill"), go);
+    const h = el("h3", "", title);
+    h.title = title;
+    const head = el("header", "ob-ch", icon(pic), h, id, n, el("span", "ob-fill"), go);
     const body = el("div", "ob-cb");
     const c = el("section", `ob-card ${wide}`, head, body);
     c.dataset.card = name;
