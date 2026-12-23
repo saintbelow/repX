@@ -3,8 +3,10 @@
 //! any CPU (`"engine":"pcode"`, with `"pcode"`: Ghidra's p-code for the file
 //! until repX's SLEIGH produces it), or repX's own (`"engine":"native"`).
 //!
-//!     {"do":"emulate-function","func":"t_fib","args":[10],"engine":"pcode",
-//!      "pcode":"0x1000 4 ...","lang":"x86:LE:64:default","limit":100000}
+//! ```text
+//! {"do":"emulate-function","func":"t_fib","args":[10],"engine":"pcode",
+//!  "pcode":"0x1000 4 ...","lang":"x86:LE:64:default","limit":100000}
+//! ```
 
 use super::{addr, text, Reply, Workbench};
 use repx_core::pemu::run::{self, Engine, Request};
