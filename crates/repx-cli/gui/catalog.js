@@ -7345,7 +7345,7 @@ export const FEATURES = [
 {
 "area": "decompiler",
 "name": "Vector registers split into lanes, as Ghidra's decompiler splits them",
-"test": "firstpass_flow_and_heritage_match_ghidra",
+"test": "vector_lanes_split_as_ghidra_splits_them",
 "m": "Ghidra decompiler"
 },
 {

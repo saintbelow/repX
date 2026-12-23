@@ -152,3 +152,28 @@ fn pcode_integer_semantics_match_ghidras_opbehavior() {
     }
     assert_eq!((n, bad), (43774, 0));
 }
+
+/// The datatests whose vector registers Ghidra splits into lanes
+/// (ActionLaneDivide) come out of the firstpass group exactly as Ghidra's.
+#[test]
+fn vector_lanes_split_as_ghidra_splits_them() {
+    let fx = Fixtures::load().unwrap();
+    let lanes = [
+        "concatsplit",
+        "floatcast",
+        "floatprint",
+        "heapstring",
+        "impliedfield",
+        "mixfloatint",
+        "modulo",
+        "stackstring",
+    ];
+    for (t, _) in fx
+        .tests
+        .iter()
+        .filter(|(t, _)| lanes.contains(&t.name.as_str()))
+    {
+        let out = run_test(t, fx.arch(t).unwrap(), "firstpass", true);
+        assert_eq!(Some(&out.output), fx.firstpass.get(&t.name), "{}", t.name);
+    }
+}
