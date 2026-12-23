@@ -70,6 +70,7 @@ dependencies = [
  "repx-assist",
  "repx-core",
  "repx-debug",
+ "repx-decomp",
  "trnx-node",
 ]
 

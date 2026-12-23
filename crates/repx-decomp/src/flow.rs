@@ -733,35 +733,13 @@ fn find_primary_branch(
     findcall: bool,
     findreturn: bool,
 ) -> Option<OpId> {
-    for &op in ops {
-        match fd.op(op).opcode {
-            Opcode::Branch | Opcode::CBranch => {
-                if findbranch {
-                    let in0 = fd.op(op).input(0);
-                    if !fd.vn(in0).is_constant() {
-                        return Some(op);
-                    }
-                }
-            }
-            Opcode::BranchInd => {
-                if findbranch {
-                    return Some(op);
-                }
-            }
-            Opcode::Call | Opcode::CallInd => {
-                if findcall {
-                    return Some(op);
-                }
-            }
-            Opcode::Return => {
-                if findreturn {
-                    return Some(op);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
+    ops.iter().copied().find(|&op| match fd.op(op).opcode {
+        Opcode::Branch | Opcode::CBranch => findbranch && !fd.vn(fd.op(op).input(0)).is_constant(),
+        Opcode::BranchInd => findbranch,
+        Opcode::Call | Opcode::CallInd => findcall,
+        Opcode::Return => findreturn,
+        _ => false,
+    })
 }
 
 /// As `Funcdata::overrideFlow`.

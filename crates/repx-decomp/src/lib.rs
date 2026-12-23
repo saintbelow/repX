@@ -28,3 +28,6 @@ pub mod ir;
 pub mod ruleaction;
 pub mod translate;
 pub mod typeop;
+
+/// How far the port has got, in a phrase the CLI shows.
+pub const STAGE: &str = "flow and heritage (Ghidra's firstpass group) are ported";

@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,001 ready, 55 planned so far, toward 10,000.**
+**1,004 ready, 143 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 389 | 23 | 1800 |
+| Commands and actions | 389 | 24 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
 | Analysis | 98 | 4 | 700 |
-| Decompiler | 11 | 8 | 500 |
+| Decompiler | 14 | 94 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
-| Interface | 48 | 0 | 300 |
+| Interface | 48 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,001** | **55** | **10,000** |
+| **All** | **1,004** | **143** | **10,000** |
 
 ## Commands and actions
 
@@ -447,6 +447,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
 | View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
+| decompile --engine ghidra: Ghidra's decompiler for any file, once SLEIGH gives full p-code | phase 6 | Ghidra decompiler |
 
 ## Windows, columns and filters
 
@@ -858,6 +859,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Prototypes from a PDB: parameter names and types in pseudo-C | ready | IDA PDB plugin |
 | Prototypes from DWARF: parameter names and types, members through them | ready | IDA DWARF plugin |
 | The analyst's prototype wins over the debug information's | ready |  |
+| Ghidra's own regression tests run as Ghidra's runner runs them, every check counted | ready | Ghidra decomp_test |
+| Ghidra's flow following, basic blocks and heritage (SSA), identical to Ghidra's after its firstpass group | ready | Ghidra decompiler |
+| Ghidra's decompiler console commands, abbreviated as Ghidra's console takes them | ready | Ghidra decomp_opt |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -866,6 +870,92 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Inline memcpy and memset as calls | phase 4 |  |
 | Ternary expressions | phase 4 |  |
 | Fewer gotos | phase 4 |  |
+| Ghidra's rules (ruleaction.cc), every one in Ghidra's pools | phase 6 | Ghidra decompiler |
+| Ghidra's data types and type propagation (type.cc, typeop.cc, coreaction ActionInferTypes) | phase 6 | Ghidra decompiler |
+| Ghidra's C declarations for prototypes and types (parse line) | phase 6 | Ghidra Parse C Source |
+| Ghidra's parameter and return recovery (fspec.cc ParamActive, modelrules.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's jump table recovery (jumptable.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's variable merging and naming (merge.cc, cover.cc, variable.cc, varmap.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's control-flow structuring (blockaction.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's C output (printc.cc, printlanguage.cc, prettyprint.cc, cast.cc) | phase 6 | Ghidra decompiler |
+| Booleans read through a status register's high bit (datatest boolless) | phase 6 | Ghidra datatest boolless |
+| AArch64 conditional compares become one condition (datatest ccmp) | phase 6 | Ghidra datatest ccmp |
+| Structures built from PIECE and ZEXT show as fields (datatest concat) | phase 6 | Ghidra datatest concat |
+| Fields packed in registers before a store show as fields (datatest concatsplit) | phase 6 | Ghidra datatest concatsplit |
+| Values known to be constant on a path become constants (datatest condconst) | phase 6 | Ghidra datatest condconst |
+| Conditional constants flowing into joins (datatest condconst2) | phase 6 | Ghidra datatest condconst2 |
+| Conditional constants changed before the branch (datatest condconstsub) | phase 6 | Ghidra datatest condconstsub |
+| Predicated code collapses to one if (datatest condexesub) | phase 6 | Ghidra datatest condexesub |
+| Conditional constants along several paths (datatest condmulti) | phase 6 | Ghidra datatest condmulti |
+| Signed and unsigned constants printed as their types say (datatest convert) | phase 6 | Ghidra datatest convert |
+| An unused volatile read still shows (datatest deadvolatile) | phase 6 | Ghidra datatest deadvolatile |
+| Indirect calls sharing parameter setup (datatest deindirect) | phase 6 | Ghidra datatest deindirect |
+| An indirect call that resolves to an 8-byte return (datatest deindirect2) | phase 6 | Ghidra datatest deindirect2 |
+| Constants in the display format their symbol or type asks for (datatest displayformat) | phase 6 | Ghidra datatest displayformat |
+| Division and modulo by constants, undone from multiplications (datatest divopt) | phase 6 | Ghidra datatest divopt |
+| Values loaded and stored in two halves, used whole (datatest doublemove) | phase 6 | Ghidra datatest doublemove |
+| Pointer arithmetic with shared intermediate results (datatest dupptr) | phase 6 | Ghidra datatest dupptr |
+| Nested if/else, as else-if where it should be (datatest elseif) | phase 6 | Ghidra datatest elseif |
+| Enum values compared and printed by name (datatest enum) | phase 6 | Ghidra datatest enum |
+| Floating-point casts (datatest floatcast) | phase 6 | Ghidra datatest floatcast |
+| Integer to floating-point conversions (datatest floatconv) | phase 6 | Ghidra datatest floatconv |
+| Float and double constants printed (datatest floatprint) | phase 6 | Ghidra datatest floatprint |
+| A basic for-loop (datatest forloop1) | phase 6 | Ghidra datatest forloop1 |
+| A for-loop whose iterator loads the next value (datatest forloop_loaditer) | phase 6 | Ghidra datatest forloop_loaditer |
+| A for-loop whose increment crosses special operations (datatest forloop_thruspecial) | phase 6 | Ghidra datatest forloop_thruspecial |
+| A for-loop whose variable is used in the body (datatest forloop_varused) | phase 6 | Ghidra datatest forloop_varused |
+| A for-loop whose variable also steps in the body (datatest forloop_withskip) | phase 6 | Ghidra datatest forloop_withskip |
+| MIPS gp kept on the stack, propagated as a constant (datatest gp) | phase 6 | Ghidra datatest gp |
+| Strings built on the heap (datatest heapstring) | phase 6 | Ghidra datatest heapstring |
+| A switch nested in an if on the same variable (datatest ifswitch) | phase 6 | Ghidra datatest ifswitch |
+| A union field read from a packed structure parameter (datatest impliedfield) | phase 6 | Ghidra datatest impliedfield |
+| Indirect calls' prototypes from their parameter setup (datatest indproto) | phase 6 | Ghidra datatest indproto |
+| Calls that collapse to injected p-code (datatest injectoverride) | phase 6 | Ghidra datatest injectoverride |
+| Functions inlined into their callers (datatest inline) | phase 6 | Ghidra datatest inline |
+| A branch overridden as a call to an inlined function (datatest inlinetarget) | phase 6 | Ghidra datatest inlinetarget |
+| Long double values (datatest longdouble) | phase 6 | Ghidra datatest longdouble |
+| Comments on loop conditions placed with the loop (datatest loopcomment) | phase 6 | Ghidra datatest loopcomment |
+| Count-leading-zeros used as a zero test (datatest lzcount) | phase 6 | Ghidra datatest lzcount |
+| Mixed float and integer comparisons (datatest mixfloatint) | phase 6 | Ghidra datatest mixfloatint |
+| Optimized modulo calculations (datatest modulo) | phase 6 | Ghidra datatest modulo |
+| More signed modulo forms (datatest modulo2) | phase 6 | Ghidra datatest modulo2 |
+| Several return sizes without looping forever (datatest multiret) | phase 6 | Ghidra datatest multiret |
+| Symbols with the same name told apart by namespace (datatest namespace) | phase 6 | Ghidra datatest namespace |
+| NaN tests, removed where they don't matter (datatest nan) | phase 6 | Ghidra datatest nan |
+| An array index that holds a structure offset (datatest nestedoffset) | phase 6 | Ghidra datatest nestedoffset |
+| No for-loop when the variable may be aliased (datatest noforloop_alias) | phase 6 | Ghidra datatest noforloop_alias |
+| No for-loop when the variable is a global a call may change (datatest noforloop_globcall) | phase 6 | Ghidra datatest noforloop_globcall |
+| No for-loop when the variable is used after the step (datatest noforloop_iterused) | phase 6 | Ghidra datatest noforloop_iterused |
+| An array in a structure indexed with a negative offset (datatest offsetarray) | phase 6 | Ghidra datatest offsetarray |
+| Comparisons joined by or (datatest orcompare) | phase 6 | Ghidra datatest orcompare |
+| Fields of a packed structure in a register (datatest packstructaccess) | phase 6 | Ghidra datatest packstructaccess |
+| A structure field changed while the whole structure is used (datatest partialmerge) | phase 6 | Ghidra datatest partialmerge |
+| Several fields or elements read and written at once (datatest partialsplit) | phase 6 | Ghidra datatest partialsplit |
+| Varnodes that are part of a union (datatest partialunion) | phase 6 | Ghidra datatest partialunion |
+| Independent values concatenated into a structure (datatest piecestruct) | phase 6 | Ghidra datatest piecestruct |
+| Pointer comparisons (datatest pointercmp) | phase 6 | Ghidra datatest pointercmp |
+| Relative pointers into a structure's interior (datatest pointerrel) | phase 6 | Ghidra datatest pointerrel |
+| Relative pointers reaching the parent with ADJ (datatest pointersub) | phase 6 | Ghidra datatest pointersub |
+| Promoted comparisons (datatest promotecompare) | phase 6 | Ghidra datatest promotecompare |
+| Pointers to arrays (datatest ptrtoarray) | phase 6 | Ghidra datatest ptrtoarray |
+| A volatile read with an unused value (datatest readvolatile) | phase 6 | Ghidra datatest readvolatile |
+| A special register holding the return value's address (datatest retspecial) | phase 6 | Ghidra datatest retspecial |
+| A structure returned across several registers (datatest retstruct) | phase 6 | Ghidra datatest retstruct |
+| One global written at two sizes, one through a late alias (datatest revisit) | phase 6 | Ghidra datatest revisit |
+| A signed byte compared, not printed as char (datatest sbyte) | phase 6 | Ghidra datatest sbyte |
+| Values returned in the caller's stack (datatest stackreturn) | phase 6 | Ghidra datatest stackreturn |
+| Strings built on the stack (datatest stackstring) | phase 6 | Ghidra datatest stackstring |
+| A float compare read from the status word (datatest statuscmp) | phase 6 | Ghidra datatest statuscmp |
+| A switch on a local constant changed indirectly (datatest switchhide) | phase 6 | Ghidra datatest switchhide |
+| Switches through indirect tables (datatest switchind) | phase 6 | Ghidra datatest switchind |
+| A switch variable that is also the loop variable (datatest switchloop) | phase 6 | Ghidra datatest switchloop |
+| A switch in a loop on a local constant (datatest switchmulti) | phase 6 | Ghidra datatest switchmulti |
+| An indirect jump that is really a return (datatest switchreturn) | phase 6 | Ghidra datatest switchreturn |
+| A three-dimensional array (datatest threedim) | phase 6 | Ghidra datatest threedim |
+| A two-dimensional array (datatest twodim) | phase 6 | Ghidra datatest twodim |
+| Union data types (datatest union_datatype) | phase 6 | Ghidra datatest union_datatype |
+| Address-tied values not merged across aliased accesses (datatest varcross) | phase 6 | Ghidra datatest varcross |
+| An array in a structure indexed far off its start (datatest wayoffarray) | phase 6 | Ghidra datatest wayoffarray |
 
 ## Debugger
 
@@ -1138,6 +1228,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Icons follow the theme: Outline, Pixel or Duotone | ready |  |
 | The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
 | Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
+| Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window |
 
 ## repX's own
 

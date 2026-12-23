@@ -7319,6 +7319,552 @@ export const FEATURES = [
 "m": "BinDiff Import symbols; Ghidra Version Tracking"
 },
 {
+"area": "decompiler",
+"name": "Ghidra's own regression tests run as Ghidra's runner runs them, every check counted",
+"test": "datatest_harness_passes_ghidras_own_output",
+"m": "Ghidra decomp_test"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's flow following, basic blocks and heritage (SSA), identical to Ghidra's after its firstpass group",
+"test": "firstpass_flow_and_heritage_match_ghidra",
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's decompiler console commands, abbreviated as Ghidra's console takes them",
+"test": "commands_abbreviate_as_ghidras_console",
+"m": "Ghidra decomp_opt"
+},
+{
+"area": "commands",
+"name": "decompile --engine ghidra: Ghidra's decompiler for any file, once SLEIGH gives full p-code",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "ui",
+"name": "Workbench setting to show Ghidra's decompiler beside repX's",
+"phase": 6,
+"m": "Ghidra Decompiler window"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's rules (ruleaction.cc), every one in Ghidra's pools",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's data types and type propagation (type.cc, typeop.cc, coreaction ActionInferTypes)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's C declarations for prototypes and types (parse line)",
+"phase": 6,
+"m": "Ghidra Parse C Source"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's parameter and return recovery (fspec.cc ParamActive, modelrules.cc)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's jump table recovery (jumptable.cc)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's variable merging and naming (merge.cc, cover.cc, variable.cc, varmap.cc)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's control-flow structuring (blockaction.cc)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's C output (printc.cc, printlanguage.cc, prettyprint.cc, cast.cc)",
+"phase": 6,
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Booleans read through a status register's high bit (datatest boolless)",
+"phase": 6,
+"m": "Ghidra datatest boolless"
+},
+{
+"area": "decompiler",
+"name": "AArch64 conditional compares become one condition (datatest ccmp)",
+"phase": 6,
+"m": "Ghidra datatest ccmp"
+},
+{
+"area": "decompiler",
+"name": "Structures built from PIECE and ZEXT show as fields (datatest concat)",
+"phase": 6,
+"m": "Ghidra datatest concat"
+},
+{
+"area": "decompiler",
+"name": "Fields packed in registers before a store show as fields (datatest concatsplit)",
+"phase": 6,
+"m": "Ghidra datatest concatsplit"
+},
+{
+"area": "decompiler",
+"name": "Values known to be constant on a path become constants (datatest condconst)",
+"phase": 6,
+"m": "Ghidra datatest condconst"
+},
+{
+"area": "decompiler",
+"name": "Conditional constants flowing into joins (datatest condconst2)",
+"phase": 6,
+"m": "Ghidra datatest condconst2"
+},
+{
+"area": "decompiler",
+"name": "Conditional constants changed before the branch (datatest condconstsub)",
+"phase": 6,
+"m": "Ghidra datatest condconstsub"
+},
+{
+"area": "decompiler",
+"name": "Predicated code collapses to one if (datatest condexesub)",
+"phase": 6,
+"m": "Ghidra datatest condexesub"
+},
+{
+"area": "decompiler",
+"name": "Conditional constants along several paths (datatest condmulti)",
+"phase": 6,
+"m": "Ghidra datatest condmulti"
+},
+{
+"area": "decompiler",
+"name": "Signed and unsigned constants printed as their types say (datatest convert)",
+"phase": 6,
+"m": "Ghidra datatest convert"
+},
+{
+"area": "decompiler",
+"name": "An unused volatile read still shows (datatest deadvolatile)",
+"phase": 6,
+"m": "Ghidra datatest deadvolatile"
+},
+{
+"area": "decompiler",
+"name": "Indirect calls sharing parameter setup (datatest deindirect)",
+"phase": 6,
+"m": "Ghidra datatest deindirect"
+},
+{
+"area": "decompiler",
+"name": "An indirect call that resolves to an 8-byte return (datatest deindirect2)",
+"phase": 6,
+"m": "Ghidra datatest deindirect2"
+},
+{
+"area": "decompiler",
+"name": "Constants in the display format their symbol or type asks for (datatest displayformat)",
+"phase": 6,
+"m": "Ghidra datatest displayformat"
+},
+{
+"area": "decompiler",
+"name": "Division and modulo by constants, undone from multiplications (datatest divopt)",
+"phase": 6,
+"m": "Ghidra datatest divopt"
+},
+{
+"area": "decompiler",
+"name": "Values loaded and stored in two halves, used whole (datatest doublemove)",
+"phase": 6,
+"m": "Ghidra datatest doublemove"
+},
+{
+"area": "decompiler",
+"name": "Pointer arithmetic with shared intermediate results (datatest dupptr)",
+"phase": 6,
+"m": "Ghidra datatest dupptr"
+},
+{
+"area": "decompiler",
+"name": "Nested if/else, as else-if where it should be (datatest elseif)",
+"phase": 6,
+"m": "Ghidra datatest elseif"
+},
+{
+"area": "decompiler",
+"name": "Enum values compared and printed by name (datatest enum)",
+"phase": 6,
+"m": "Ghidra datatest enum"
+},
+{
+"area": "decompiler",
+"name": "Floating-point casts (datatest floatcast)",
+"phase": 6,
+"m": "Ghidra datatest floatcast"
+},
+{
+"area": "decompiler",
+"name": "Integer to floating-point conversions (datatest floatconv)",
+"phase": 6,
+"m": "Ghidra datatest floatconv"
+},
+{
+"area": "decompiler",
+"name": "Float and double constants printed (datatest floatprint)",
+"phase": 6,
+"m": "Ghidra datatest floatprint"
+},
+{
+"area": "decompiler",
+"name": "A basic for-loop (datatest forloop1)",
+"phase": 6,
+"m": "Ghidra datatest forloop1"
+},
+{
+"area": "decompiler",
+"name": "A for-loop whose iterator loads the next value (datatest forloop_loaditer)",
+"phase": 6,
+"m": "Ghidra datatest forloop_loaditer"
+},
+{
+"area": "decompiler",
+"name": "A for-loop whose increment crosses special operations (datatest forloop_thruspecial)",
+"phase": 6,
+"m": "Ghidra datatest forloop_thruspecial"
+},
+{
+"area": "decompiler",
+"name": "A for-loop whose variable is used in the body (datatest forloop_varused)",
+"phase": 6,
+"m": "Ghidra datatest forloop_varused"
+},
+{
+"area": "decompiler",
+"name": "A for-loop whose variable also steps in the body (datatest forloop_withskip)",
+"phase": 6,
+"m": "Ghidra datatest forloop_withskip"
+},
+{
+"area": "decompiler",
+"name": "MIPS gp kept on the stack, propagated as a constant (datatest gp)",
+"phase": 6,
+"m": "Ghidra datatest gp"
+},
+{
+"area": "decompiler",
+"name": "Strings built on the heap (datatest heapstring)",
+"phase": 6,
+"m": "Ghidra datatest heapstring"
+},
+{
+"area": "decompiler",
+"name": "A switch nested in an if on the same variable (datatest ifswitch)",
+"phase": 6,
+"m": "Ghidra datatest ifswitch"
+},
+{
+"area": "decompiler",
+"name": "A union field read from a packed structure parameter (datatest impliedfield)",
+"phase": 6,
+"m": "Ghidra datatest impliedfield"
+},
+{
+"area": "decompiler",
+"name": "Indirect calls' prototypes from their parameter setup (datatest indproto)",
+"phase": 6,
+"m": "Ghidra datatest indproto"
+},
+{
+"area": "decompiler",
+"name": "Calls that collapse to injected p-code (datatest injectoverride)",
+"phase": 6,
+"m": "Ghidra datatest injectoverride"
+},
+{
+"area": "decompiler",
+"name": "Functions inlined into their callers (datatest inline)",
+"phase": 6,
+"m": "Ghidra datatest inline"
+},
+{
+"area": "decompiler",
+"name": "A branch overridden as a call to an inlined function (datatest inlinetarget)",
+"phase": 6,
+"m": "Ghidra datatest inlinetarget"
+},
+{
+"area": "decompiler",
+"name": "Long double values (datatest longdouble)",
+"phase": 6,
+"m": "Ghidra datatest longdouble"
+},
+{
+"area": "decompiler",
+"name": "Comments on loop conditions placed with the loop (datatest loopcomment)",
+"phase": 6,
+"m": "Ghidra datatest loopcomment"
+},
+{
+"area": "decompiler",
+"name": "Count-leading-zeros used as a zero test (datatest lzcount)",
+"phase": 6,
+"m": "Ghidra datatest lzcount"
+},
+{
+"area": "decompiler",
+"name": "Mixed float and integer comparisons (datatest mixfloatint)",
+"phase": 6,
+"m": "Ghidra datatest mixfloatint"
+},
+{
+"area": "decompiler",
+"name": "Optimized modulo calculations (datatest modulo)",
+"phase": 6,
+"m": "Ghidra datatest modulo"
+},
+{
+"area": "decompiler",
+"name": "More signed modulo forms (datatest modulo2)",
+"phase": 6,
+"m": "Ghidra datatest modulo2"
+},
+{
+"area": "decompiler",
+"name": "Several return sizes without looping forever (datatest multiret)",
+"phase": 6,
+"m": "Ghidra datatest multiret"
+},
+{
+"area": "decompiler",
+"name": "Symbols with the same name told apart by namespace (datatest namespace)",
+"phase": 6,
+"m": "Ghidra datatest namespace"
+},
+{
+"area": "decompiler",
+"name": "NaN tests, removed where they don't matter (datatest nan)",
+"phase": 6,
+"m": "Ghidra datatest nan"
+},
+{
+"area": "decompiler",
+"name": "An array index that holds a structure offset (datatest nestedoffset)",
+"phase": 6,
+"m": "Ghidra datatest nestedoffset"
+},
+{
+"area": "decompiler",
+"name": "No for-loop when the variable may be aliased (datatest noforloop_alias)",
+"phase": 6,
+"m": "Ghidra datatest noforloop_alias"
+},
+{
+"area": "decompiler",
+"name": "No for-loop when the variable is a global a call may change (datatest noforloop_globcall)",
+"phase": 6,
+"m": "Ghidra datatest noforloop_globcall"
+},
+{
+"area": "decompiler",
+"name": "No for-loop when the variable is used after the step (datatest noforloop_iterused)",
+"phase": 6,
+"m": "Ghidra datatest noforloop_iterused"
+},
+{
+"area": "decompiler",
+"name": "An array in a structure indexed with a negative offset (datatest offsetarray)",
+"phase": 6,
+"m": "Ghidra datatest offsetarray"
+},
+{
+"area": "decompiler",
+"name": "Comparisons joined by or (datatest orcompare)",
+"phase": 6,
+"m": "Ghidra datatest orcompare"
+},
+{
+"area": "decompiler",
+"name": "Fields of a packed structure in a register (datatest packstructaccess)",
+"phase": 6,
+"m": "Ghidra datatest packstructaccess"
+},
+{
+"area": "decompiler",
+"name": "A structure field changed while the whole structure is used (datatest partialmerge)",
+"phase": 6,
+"m": "Ghidra datatest partialmerge"
+},
+{
+"area": "decompiler",
+"name": "Several fields or elements read and written at once (datatest partialsplit)",
+"phase": 6,
+"m": "Ghidra datatest partialsplit"
+},
+{
+"area": "decompiler",
+"name": "Varnodes that are part of a union (datatest partialunion)",
+"phase": 6,
+"m": "Ghidra datatest partialunion"
+},
+{
+"area": "decompiler",
+"name": "Independent values concatenated into a structure (datatest piecestruct)",
+"phase": 6,
+"m": "Ghidra datatest piecestruct"
+},
+{
+"area": "decompiler",
+"name": "Pointer comparisons (datatest pointercmp)",
+"phase": 6,
+"m": "Ghidra datatest pointercmp"
+},
+{
+"area": "decompiler",
+"name": "Relative pointers into a structure's interior (datatest pointerrel)",
+"phase": 6,
+"m": "Ghidra datatest pointerrel"
+},
+{
+"area": "decompiler",
+"name": "Relative pointers reaching the parent with ADJ (datatest pointersub)",
+"phase": 6,
+"m": "Ghidra datatest pointersub"
+},
+{
+"area": "decompiler",
+"name": "Promoted comparisons (datatest promotecompare)",
+"phase": 6,
+"m": "Ghidra datatest promotecompare"
+},
+{
+"area": "decompiler",
+"name": "Pointers to arrays (datatest ptrtoarray)",
+"phase": 6,
+"m": "Ghidra datatest ptrtoarray"
+},
+{
+"area": "decompiler",
+"name": "A volatile read with an unused value (datatest readvolatile)",
+"phase": 6,
+"m": "Ghidra datatest readvolatile"
+},
+{
+"area": "decompiler",
+"name": "A special register holding the return value's address (datatest retspecial)",
+"phase": 6,
+"m": "Ghidra datatest retspecial"
+},
+{
+"area": "decompiler",
+"name": "A structure returned across several registers (datatest retstruct)",
+"phase": 6,
+"m": "Ghidra datatest retstruct"
+},
+{
+"area": "decompiler",
+"name": "One global written at two sizes, one through a late alias (datatest revisit)",
+"phase": 6,
+"m": "Ghidra datatest revisit"
+},
+{
+"area": "decompiler",
+"name": "A signed byte compared, not printed as char (datatest sbyte)",
+"phase": 6,
+"m": "Ghidra datatest sbyte"
+},
+{
+"area": "decompiler",
+"name": "Values returned in the caller's stack (datatest stackreturn)",
+"phase": 6,
+"m": "Ghidra datatest stackreturn"
+},
+{
+"area": "decompiler",
+"name": "Strings built on the stack (datatest stackstring)",
+"phase": 6,
+"m": "Ghidra datatest stackstring"
+},
+{
+"area": "decompiler",
+"name": "A float compare read from the status word (datatest statuscmp)",
+"phase": 6,
+"m": "Ghidra datatest statuscmp"
+},
+{
+"area": "decompiler",
+"name": "A switch on a local constant changed indirectly (datatest switchhide)",
+"phase": 6,
+"m": "Ghidra datatest switchhide"
+},
+{
+"area": "decompiler",
+"name": "Switches through indirect tables (datatest switchind)",
+"phase": 6,
+"m": "Ghidra datatest switchind"
+},
+{
+"area": "decompiler",
+"name": "A switch variable that is also the loop variable (datatest switchloop)",
+"phase": 6,
+"m": "Ghidra datatest switchloop"
+},
+{
+"area": "decompiler",
+"name": "A switch in a loop on a local constant (datatest switchmulti)",
+"phase": 6,
+"m": "Ghidra datatest switchmulti"
+},
+{
+"area": "decompiler",
+"name": "An indirect jump that is really a return (datatest switchreturn)",
+"phase": 6,
+"m": "Ghidra datatest switchreturn"
+},
+{
+"area": "decompiler",
+"name": "A three-dimensional array (datatest threedim)",
+"phase": 6,
+"m": "Ghidra datatest threedim"
+},
+{
+"area": "decompiler",
+"name": "A two-dimensional array (datatest twodim)",
+"phase": 6,
+"m": "Ghidra datatest twodim"
+},
+{
+"area": "decompiler",
+"name": "Union data types (datatest union_datatype)",
+"phase": 6,
+"m": "Ghidra datatest union_datatype"
+},
+{
+"area": "decompiler",
+"name": "Address-tied values not merged across aliased accesses (datatest varcross)",
+"phase": 6,
+"m": "Ghidra datatest varcross"
+},
+{
+"area": "decompiler",
+"name": "An array in a structure indexed far off its start (datatest wayoffarray)",
+"phase": 6,
+"m": "Ghidra datatest wayoffarray"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

@@ -192,10 +192,8 @@ fn varnode_props(fd: &mut Funcdata, count: &mut i32) {
                 *count += 1;
             }
         } else if v.flags & (vf::READONLY | vf::VOLATIL) != 0 {
-            if cachereadonly && v.is_readonly() {
-                if fd.fillin_read_only(vn) {
-                    *count += 1;
-                }
+            if cachereadonly && v.is_readonly() && fd.fillin_read_only(vn) {
+                *count += 1;
             }
             // replaceVolatile is not ported yet.
         } else if v.nzm & v.consumed == 0 && v.size <= 8 {

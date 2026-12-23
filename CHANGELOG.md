@@ -13,6 +13,13 @@
     instruction's p-code as Ghidra translates it.
   - `repx_core::xml`: a small, bounds-checked XML reader for Ghidra's language
     files and tests; it reads all 359 such files in Ghidra 12.0.3.
+  - `repx-decomp`: Ghidra's decompiler, being ported file by file. So far its
+    flow following, basic blocks, call sites and prototype models, and heritage
+    (SSA); after Ghidra's firstpass group 7 of Ghidra's 78 regression tests
+    give p-code identical to Ghidra's. Ghidra's datatests run as Ghidra's runner
+    runs them (all 597 of its checks pass on Ghidra's own output), with p-code
+    and language details made by `tools/decomp_fixtures.py`. `repx decompile
+    --engine ghidra` chooses it once repX's SLEIGH gives full p-code.
 - Phase 5 begins: scripting, and other tools' files.
   - `repx pipe FILE`: every workbench request as JSON lines or JSON-RPC 2.0 on
     standard input and output, with edits kept with the file.
