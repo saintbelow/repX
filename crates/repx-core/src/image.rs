@@ -57,6 +57,9 @@ pub struct Image {
     /// Each function's exception landing pads (C++ `catch` and cleanup
     /// code), which only unwinding reaches: explored as part of it.
     pub landing: BTreeMap<u64, Vec<u64>>,
+    /// In an object file: where the linker would write (address, bytes),
+    /// which a library signature leaves open.
+    pub relocated: Vec<(u64, u8)>,
 }
 
 /// Drop the C-symbol underscore Mach-O adds.
@@ -96,6 +99,7 @@ impl Image {
             mangled: BTreeMap::new(),
             mangled_imports: BTreeMap::new(),
             landing: BTreeMap::new(),
+            relocated: Vec::new(),
             program,
         };
         let end = im.program.endianness;
@@ -325,6 +329,7 @@ impl Image {
             mangled: BTreeMap::new(),
             mangled_imports: BTreeMap::new(),
             landing: BTreeMap::new(),
+            relocated: Vec::new(),
             program,
         }
     }
@@ -760,6 +765,8 @@ impl Image {
             }
         }
         patches.iter().for_each(|p| p.apply(&mut self.data));
+        self.relocated
+            .extend(patches.iter().map(|p| (p.place, p.width())));
         for (n, va, f) in named {
             self.name_object_symbol(&n, va, f);
         }
@@ -823,6 +830,8 @@ impl Image {
             });
         }
         patches.iter().for_each(|p| p.apply(&mut self.data));
+        self.relocated
+            .extend(patches.iter().map(|p| (p.place, p.width())));
         if !is64 {
             self.program
                 .notes
@@ -949,6 +958,8 @@ impl Image {
             }
         }
         patches.iter().for_each(|p| p.apply(&mut self.data));
+        self.relocated
+            .extend(patches.iter().map(|p| (p.place, p.width())));
         // Symbols were parsed without their section, so look them up again.
         let places = symtab
             .map(|t| object_symbols(&b, &p, t, &at, is64))
@@ -1069,6 +1080,14 @@ fn elf_fix(arch: Arch, ty: u32) -> Option<Fix> {
 }
 
 impl Patch {
+    /// How many bytes the relocation writes.
+    fn width(&self) -> u8 {
+        match self.fix {
+            Fix::Abs64 => 8,
+            _ => 4,
+        }
+    }
+
     fn apply(&self, d: &mut [u8]) {
         let s = self.value.wrapping_add(self.addend as u64);
         let pc = s.wrapping_sub(self.place);

@@ -52,6 +52,11 @@
     function and named for what they catch; catch funclets become functions.
     `repx exceptions` and View ▸ Panels ▸ Exceptions.
   - Functions are found from `.eh_frame` entries even without `.eh_frame_hdr`.
+  - Library signatures, as IDA's FLIRT and Ghidra's Function ID: `repx sigmake
+    lib.a > lib.sig` signs a library's functions, leaving open the bytes a
+    linker fills in, and `--sig`, File ▸ Load a signature file and View ▸ Panels
+    ▸ Signatures name them in a stripped program linked with it — every one of
+    libsig's ten, and nothing in unrelated programs.
   - Control flow, checked on one C file built for x86-64, x86 and AArch64 with
     clang and for Windows with clang-cl: switch tables of each compiler and CPU,
     functions that never return found through tail jumps and import stubs, tail

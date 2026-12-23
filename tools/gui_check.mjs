@@ -1829,6 +1829,24 @@ scenario("projsearch", async (p) => {
   await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('types_x64.o')");
 });
 
+scenario("signatures", async (p) => {
+  await dropFixture(p, "sigprog_x64.so", "sigprog_x64.so");
+  // repx sigmake libsig.a, as a file to load.
+  const sigs = execFileSync(REPX, ["sigmake", join(FIX, "libsig.a")], { stdio: ["ignore", "pipe", "ignore"] }).toString();
+  await p.command("loadSigs");
+  await p.js(`(() => {
+    const f = document.querySelector('input.tool-picker');
+    const dt = new DataTransfer();
+    dt.items.add(new File([${JSON.stringify(sigs)}], "libsig.sig"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("(document.querySelector('#pane-sigs .sig-lib summary')?.textContent || '').includes('libsig · 10 named')");
+  await p.js("document.querySelector('#pane-sigs .sig-lib').open = true");
+  await p.js("[...document.querySelectorAll('#pane-sigs .cls-slots [data-go]')].find((b) => b.textContent === 'sig_crc32').click()");
+  await p.wait("document.getElementById('name').textContent === 'sig_crc32'");
+});
+
 scenario("names", async (p) => {
   // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
   await dropFixture(p, "cxx_x64.o", "cxx_x64.o");

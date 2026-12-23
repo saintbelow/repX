@@ -299,7 +299,14 @@ analysis | Identify WebAssembly producers | test:wasm_producers_and_abi |
 analysis | File graph: links across files | test:real_objects_resolve_across_files |
 analysis | File graph: two-level namespace bindings | test:two_level_bindings_beat_name_matches |
 analysis | Function diff between builds | test:a_build_matches_itself_function_for_function | BinDiff; Ghidra Version Tracking
-analysis | Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID
+# Phase 4: library signatures, checked on a stripped program linked with the library.
+analysis | Library signatures: a static library's functions named in a stripped program | test:signatures_name_a_statically_linked_library_in_a_stripped_program | IDA FLIRT; Ghidra Function ID
+analysis | Signatures leave the bytes a linker fills open, so calls still match | test:signatures_name_a_statically_linked_library_in_a_stripped_program | IDA FLIRT
+analysis | Signatures name nothing in unrelated programs | test:signatures_leave_other_code_alone |
+analysis | Applying signatures is one edit to undo | test:signature_files_name_a_stripped_program |
+interop | Signature files written and read back; damaged ones refused | test:signature_files_round_trip_and_refuse_damage | IDA sigmake
+interop | `repx sigmake` from archives or objects, and --sig for every command | test:sigmake_and_sig_name_a_stripped_program | IDA FLAIR sigmake
+windows | Signatures: the libraries applied and what each named | gui:signatures | IDA Signatures window
 # Phase 4: classes from RTTI, in stripped files too.
 analysis | Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit | test:microsoft_classes_from_rtti | IDA ClassInformer
 analysis | Microsoft RTTI names vftables, type descriptors and virtual functions | test:microsoft_rtti_names_vftables_and_their_functions | IDA ClassInformer

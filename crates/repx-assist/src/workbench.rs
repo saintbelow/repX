@@ -58,6 +58,8 @@ pub struct Workbench {
     edited: bool,
     /// Function starts the file itself records.
     seeds: Vec<u64>,
+    /// Signature files applied this session: library, and what each named.
+    sigs_applied: Vec<(String, Vec<(u64, String)>)>,
 }
 
 type Reply = Result<Json, String>;
@@ -167,6 +169,7 @@ impl Workbench {
             past: Vec::new(),
             future: Vec::new(),
             edited: false,
+            sigs_applied: Vec::new(),
         })
     }
 
@@ -247,6 +250,8 @@ impl Workbench {
             "snapshot" => self.snapshot(r),
             "diff" => self.compare(r),
             "diff-apply" => self.compare_apply(r),
+            "apply-sigs" => self.apply_sigs(r),
+            "signatures" => Ok(self.signatures_applied()),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),

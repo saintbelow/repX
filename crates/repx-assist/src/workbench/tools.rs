@@ -477,6 +477,68 @@ impl Workbench {
     }
 }
 
+impl Workbench {
+    /// `{"do":"apply-sigs","text":…}`: a library signature file (repx
+    /// sigmake), naming the functions it matches, as one edit.
+    pub(super) fn apply_sigs(&mut self, r: &Json) -> Reply {
+        let lib = repx_core::sigs::from_text(text(r, "text"))?;
+        let found = repx_core::sigs::apply(&self.a, std::slice::from_ref(&lib));
+        let mut named = Vec::new();
+        self.edit(|w| {
+            for (a, n) in &found {
+                let n: String = n
+                    .chars()
+                    .map(|c| {
+                        if c.is_ascii_alphanumeric() || "_:.$~<>".contains(c) {
+                            c
+                        } else {
+                            '_'
+                        }
+                    })
+                    .collect();
+                if w.project.rename(&mut w.a, *a, &n).is_ok() {
+                    named.push((*a, n));
+                }
+            }
+            Ok(obj(vec![
+                ("library", Json::str(lib.name.clone())),
+                ("signatures", Json::U64(lib.sigs.len() as u64)),
+                ("named", Json::U64(named.len() as u64)),
+            ]))
+        })
+        .inspect(|_| self.sigs_applied.push((lib.name.clone(), named.clone())))
+    }
+
+    /// What signature files named this session, as IDA's Signatures window.
+    pub(super) fn signatures_applied(&self) -> Json {
+        Json::Array(
+            self.sigs_applied
+                .iter()
+                .map(|(lib, named)| {
+                    obj(vec![
+                        ("library", Json::str(lib.clone())),
+                        ("count", Json::U64(named.len() as u64)),
+                        (
+                            "named",
+                            Json::Array(
+                                named
+                                    .iter()
+                                    .map(|(a, n)| {
+                                        obj(vec![
+                                            ("addr", Json::str(format!("0x{a:x}"))),
+                                            ("name", Json::str(n.clone())),
+                                        ])
+                                    })
+                                    .collect(),
+                            ),
+                        ),
+                    ])
+                })
+                .collect(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::Workbench;
@@ -613,6 +675,39 @@ mod tests {
                 .get("error")
                 .is_some()
         );
+    }
+
+    #[test]
+    fn signature_files_name_a_stripped_program() {
+        const AR: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/libsig.a");
+        const PROG: &[u8] = include_bytes!("../../../repx-core/tests/fixtures/sigprog_x64.so");
+        let members: Vec<(String, Vec<u8>)> = repx_core::container::members(AR)
+            .unwrap()
+            .iter()
+            .map(|m| {
+                (
+                    m.name.clone(),
+                    repx_core::container::extract(AR, m).unwrap(),
+                )
+            })
+            .collect();
+        let text = repx_core::sigs::to_text(&repx_core::sigs::make("libsig", &members));
+        let mut w = Workbench::open("sigprog_x64.so", PROG, None).unwrap();
+        let r = call(
+            &mut w,
+            &format!(r#"{{"do":"apply-sigs","text":{}}}"#, Json::str(text)),
+        );
+        assert_eq!(r.get("named").and_then(Json::as_u64), Some(10), "{r}");
+        let applied = call(&mut w, r#"{"do":"signatures"}"#);
+        assert!(
+            applied
+                .to_string()
+                .contains("\"library\":\"libsig\",\"count\":10"),
+            "{applied}"
+        );
+        call(&mut w, r#"{"do":"edit-undo"}"#);
+        let names = call(&mut w, r#"{"do":"list","what":"functions"}"#).to_string();
+        assert!(!names.contains("sig_crc32"), "one edit, undone");
     }
 
     #[test]

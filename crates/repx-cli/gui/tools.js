@@ -176,4 +176,25 @@ export class Tools {
     box.replaceChildren(this.head("search", "Search the project"), el("p", "dim", "Every file of the project, at once."), el("div", "actions", q, kind, btn("Search", "search", run, "rx-key primary")), out);
     q.focus();
   }
+
+  // ---- library signatures, as IDA's FLIRT ----
+  loadSigs() {
+    pick(".sig,.txt", async (file) => {
+      const r = await this.ui.edit({ do: "apply-sigs", text: await file.text() }, "Signatures applied");
+      this.ui.status(`${file.name}: ${r.named} functions named from ${r.signatures} signatures`);
+      this.ui.show("sigs");
+      await this.signatures();
+    });
+  }
+
+  async signatures() {
+    const box = this.ui.pane("sigs");
+    const r = await this.ui.ask({ do: "signatures" }, true).catch(() => null);
+    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
+    const load = btn("Load a signature file…", "open", () => this.loadSigs(), "rx-key primary");
+    const libs = r.map((l) => el("details", "cls-vt sig-lib", el("summary", "", icon("library"), " ", el("b", "", clean(l.library)), el("span", "dim", ` · ${l.count} named`)),
+      el("ul", "cls-slots", ...l.named.map((n) => el("li", "", this.ui.jump(n.addr, clean(n.name)))))));
+    box.replaceChildren(this.head("library", `Signatures · ${r.length}`), el("p", "dim", "Library signatures name the functions of a library linked into a stripped program. Make them with repx sigmake lib.a > lib.sig."),
+      el("div", "actions", load), libs.length ? el("div", "", ...libs) : el("p", "dim", "None applied yet."));
+  }
 }

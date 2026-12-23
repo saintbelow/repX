@@ -842,7 +842,8 @@ const tools = new Tools({
   openAt: async (hash, at) => { await work.switchTo?.(hash); quiet(go(at)); },
 });
 PANES.push(["calc", "Calculator", "hash", () => tools.calc()], ["checksums", "Checksums", "hash", () => tools.checksums()], ["entropy", "Entropy", "graph", () => tools.entropy()],
-  ["snapshots", "Snapshots", "clock", () => tools.snapshots()], ["compare", "Compare", "compare", () => tools.showCompare()], ["projsearch", "Search the project", "search", () => tools.searchAll()]);
+  ["snapshots", "Snapshots", "clock", () => tools.snapshots()], ["compare", "Compare", "compare", () => tools.showCompare()], ["projsearch", "Search the project", "search", () => tools.searchAll()],
+  ["sigs", "Signatures", "library", () => tools.signatures()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -867,9 +868,10 @@ PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
 PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["script", "Script", "terminal", "pane-script"]);
 PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksums", "hash", "pane-checksums"], ["entropy", "Entropy", "graph", "pane-entropy"],
-  ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"]);
+  ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"],
+  ["sigs", "Signatures", "library", "pane-sigs"]);
 // Beside Details, so pseudo-C and the listing stay in view.
-HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = "details";
+HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = "details";
 HOMES.classes = HOMES.exceptions = "details";
 HOMES.script = "pseudo";
 const dock = new Dock($("dockhost"), {
@@ -1301,6 +1303,7 @@ const C = {
   compareFile: { off: noFile, act: () => tools.compare() },
   takeMatchedNames: { off: () => noFile() || !tools.other, act: () => { pane("compare"); quiet(tools.showCompare()); } },
   searchProject: { off: () => !work.project, act: () => { pane("projsearch"); quiet(tools.searchAll()); } },
+  loadSigs: { off: noFile, act: () => tools.loadSigs() },
   scriptCommand: { off: noFile, act: () => { pane("script"); analyzers.script(); setTimeout(() => $("pane-script").querySelector(".sc-code")?.focus(), 50); } },
   scriptFile: { off: noFile, act: () => analyzers.scriptFile() },
   exportNames: { off: noFile, act: () => quiet(work.export("names")) },

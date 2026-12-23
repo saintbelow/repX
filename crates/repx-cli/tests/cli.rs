@@ -879,3 +879,25 @@ fn pdb_reads_a_programs_database() {
         "{d}"
     );
 }
+
+#[test]
+fn sigmake_and_sig_name_a_stripped_program() {
+    let lib = format!("{FIXTURES}/libsig.a");
+    let o = repx(&["sigmake", &lib]);
+    assert!(o.status.success());
+    let sigs = stdout(&o);
+    assert!(
+        sigs.starts_with("repX signatures 1\nlibrary libsig\n"),
+        "{sigs}"
+    );
+    let path = std::env::temp_dir().join(format!("repx-sig-{}.sig", std::process::id()));
+    std::fs::write(&path, &sigs).unwrap();
+    let prog = format!("{FIXTURES}/sigprog_x64.so");
+    let before = stdout(&repx(&["funcs", &prog]));
+    assert!(!before.contains("sig_crc32"));
+    let after = stdout(&repx(&["funcs", &prog, "--sig", path.to_str().unwrap()]));
+    for n in ["sig_crc32", "sig_sort", "sig_check", "sig_strlen"] {
+        assert!(after.contains(n), "{n} in {after}");
+    }
+    let _ = std::fs::remove_file(path);
+}

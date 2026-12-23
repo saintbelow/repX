@@ -53,6 +53,7 @@ pub mod read;
 pub mod regex;
 pub mod rtti;
 pub mod search;
+pub mod sigs;
 pub mod sleigh;
 pub mod strings;
 pub mod structure;

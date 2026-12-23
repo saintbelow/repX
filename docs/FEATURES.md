@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**940 ready, 63 planned so far, toward 10,000.**
+**949 ready, 60 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 382 | 26 | 1800 |
-| Windows, columns and filters | 48 | 6 | 700 |
+| Commands and actions | 384 | 24 | 1800 |
+| Windows, columns and filters | 49 | 6 | 700 |
 | Formats and structures | 145 | 1 | 1200 |
 | CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 61 | 9 | 700 |
+| Analysis | 65 | 8 | 700 |
 | Decompiler | 11 | 8 | 500 |
 | Debugger | 104 | 2 | 900 |
 | Types and data | 32 | 0 | 600 |
 | Scripting | 7 | 0 | 800 |
-| Import and export | 35 | 1 | 250 |
+| Import and export | 37 | 1 | 250 |
 | Search and diff | 4 | 0 | 250 |
 | Interface | 47 | 0 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **940** | **63** | **10,000** |
+| **All** | **949** | **60** | **10,000** |
 
 ## Commands and actions
 
@@ -74,6 +74,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Export ▸ This function's flow graph (.dot) | ready | IDA File ▸ Produce file ▸ Create flow chart GDL |
 | File ▸ Script command… | ready | IDA File ▸ Script command (Shift F2); Ghidra Python console |
 | File ▸ Script file… | ready | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
+| File ▸ Load a signature file… | ready | IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID |
 | File ▸ Load a PDB file… | ready | IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File |
 | File ▸ Take names and comments from IDA, x64dbg or radare2… | ready | IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database |
 | File ▸ Take names and types from a file… | ready | IDA File ▸ Script file (IDC) |
@@ -184,6 +185,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
 | View ▸ Panels ▸ Log | ready | x64dbg Log |
 | View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| View ▸ Panels ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Panels ▸ Script | ready | IDA Output window; Ghidra Console |
 | View ▸ Panels ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
 | View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
@@ -437,11 +439,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit/Patch ▸ Assemble an instruction | phase 2 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
 | View ▸ Graph: group nodes | phase 4 | IDA Graph ▸ Group nodes |
 | Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
-| File ▸ Load a signature file | phase 5 | IDA File ▸ Load file ▸ FLIRT signature file |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
 | Tools ▸ Hex converter | phase 5 | x64dbg Calculator |
-| View ▸ Signatures window | phase 5 | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
 
 ## Windows, columns and filters
@@ -484,6 +484,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Sort any list by any column | ready |  |
 | Script console | ready | IDA Output window; Ghidra Console |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
+| Signatures: the libraries applied and what each named | ready | IDA Signatures window |
 | Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
@@ -756,6 +757,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File graph: links across files | ready |  |
 | File graph: two-level namespace bindings | ready |  |
 | Function diff between builds | ready | BinDiff; Ghidra Version Tracking |
+| Library signatures: a static library's functions named in a stripped program | ready | IDA FLIRT; Ghidra Function ID |
+| Signatures leave the bytes a linker fills open, so calls still match | ready | IDA FLIRT |
+| Signatures name nothing in unrelated programs | ready |  |
+| Applying signatures is one edit to undo | ready |  |
 | Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit | ready | IDA ClassInformer |
 | Microsoft RTTI names vftables, type descriptors and virtual functions | ready | IDA ClassInformer |
 | Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64 | ready | Ghidra RTTI analyzer |
@@ -790,7 +795,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
 | Compare with another build: functions paired by name, identical code, then likeness | ready | BinDiff |
 | Names taken from a compared build: a stripped file gets its symbols back | ready | BinDiff Import symbols; Ghidra Version Tracking |
-| Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
 | Windows SEH scope tables (__try / __except) | phase 4 |  |
 | Go function names from pclntab | phase 4 | GoReSym |
 | Rust panic locations | phase 4 |  |
@@ -988,6 +992,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
 | Feature | Status | Like |
 |---|---|---|
+| Signature files written and read back; damaged ones refused | ready | IDA sigmake |
+| `repx sigmake` from archives or objects, and --sig for every command | ready | IDA FLAIR sigmake |
 | JSON for every command | ready |  |
 | `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |
 | `repx classes`: classes from RTTI on the command line | ready |  |

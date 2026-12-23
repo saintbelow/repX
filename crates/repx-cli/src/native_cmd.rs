@@ -125,6 +125,16 @@ pub fn open(bytes: &[u8], args: &Args) -> Result<Analysis, ExitCode> {
         let d = repx_core::pdb::read(&pdb, &a.image).map_err(|e| fail(format!("{path}: {e}")))?;
         a.use_debug(d);
     }
+    for path in &args.sig {
+        let t = std::fs::read_to_string(path).map_err(|e| fail(format!("{path}: {e}")))?;
+        let lib = repx_core::sigs::from_text(&t).map_err(|e| fail(format!("{path}: {e}")))?;
+        for (at, name) in repx_core::sigs::apply(&a, &[lib]) {
+            if let Some(f) = a.functions.get_mut(&at) {
+                (f.name, f.named) = (name.clone(), true);
+            }
+            a.image.names.insert(at, name);
+        }
+    }
     repx_assist::project::Project::open(hash).apply(&mut a);
     if let Some(path) = &args.types {
         let text = std::fs::read(path).map_err(|e| fail(format!("{path}: {e}")))?;
@@ -889,6 +899,53 @@ fn show_debug(d: &repx_core::dwarf::Debug, args: &Args) -> ExitCode {
         d.types.len(),
         d.lines.len(),
         d.files.len()
+    );
+    ExitCode::SUCCESS
+}
+
+/// `repx sigmake LIB.a|FILE.o... [--name N]`: a signature file on stdout.
+pub fn run_sigmake(args: &Args) -> ExitCode {
+    let paths: Vec<&str> = args.positional.iter().skip(1).map(String::as_str).collect();
+    if paths.is_empty() {
+        eprintln!("usage: repx sigmake <lib.a|file.o>... [--name NAME] > lib.sig");
+        return ExitCode::from(2);
+    }
+    let mut objects = Vec::new();
+    for p in &paths {
+        let b = match std::fs::read(p) {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("{p}: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        match repx_core::container::members(&b) {
+            Ok(ms) => {
+                for m in &ms {
+                    if let Ok(x) = repx_core::container::extract(&b, m) {
+                        objects.push((m.name.clone(), x));
+                    }
+                }
+            }
+            Err(_) => objects.push((p.to_string(), b)),
+        }
+    }
+    let name = args.name.clone().unwrap_or_else(|| {
+        let stem = paths[0].rsplit(['/', '\\']).next().unwrap_or("library");
+        stem.split('.').next().unwrap_or(stem).to_string()
+    });
+    let lib = repx_core::sigs::make(&name, &objects);
+    if lib.sigs.is_empty() {
+        eprintln!(
+            "no functions to sign: give object files or an archive of them, with their symbols"
+        );
+        return ExitCode::from(1);
+    }
+    print!("{}", repx_core::sigs::to_text(&lib));
+    eprintln!(
+        "{} signatures from {} object files",
+        lib.sigs.len(),
+        objects.len()
     );
     ExitCode::SUCCESS
 }

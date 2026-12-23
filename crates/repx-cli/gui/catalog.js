@@ -304,6 +304,13 @@ export const COMMANDS = [
 "m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
 },
 {
+"id": "loadSigs",
+"name": "Load a signature file…",
+"menu": "File",
+"icon": "library",
+"m": "IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID"
+},
+{
 "id": "loadPdb",
 "name": "Load a PDB file…",
 "menu": "File",
@@ -1406,6 +1413,14 @@ export const COMMANDS = [
 "icon": "exception",
 "on": true,
 "m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"id": "p.sigs",
+"name": "Signatures",
+"menu": "View/Panels",
+"icon": "library",
+"on": true,
+"m": "IDA View ▸ Signatures (Shift F5)"
 },
 {
 "id": "p.script",
@@ -5083,9 +5098,45 @@ export const FEATURES = [
 },
 {
 "area": "analysis",
-"name": "Library function signatures",
-"phase": 4,
+"name": "Library signatures: a static library's functions named in a stripped program",
+"test": "signatures_name_a_statically_linked_library_in_a_stripped_program",
 "m": "IDA FLIRT; Ghidra Function ID"
+},
+{
+"area": "analysis",
+"name": "Signatures leave the bytes a linker fills open, so calls still match",
+"test": "signatures_name_a_statically_linked_library_in_a_stripped_program",
+"m": "IDA FLIRT"
+},
+{
+"area": "analysis",
+"name": "Signatures name nothing in unrelated programs",
+"test": "signatures_leave_other_code_alone",
+"m": ""
+},
+{
+"area": "analysis",
+"name": "Applying signatures is one edit to undo",
+"test": "signature_files_name_a_stripped_program",
+"m": ""
+},
+{
+"area": "interop",
+"name": "Signature files written and read back; damaged ones refused",
+"test": "signature_files_round_trip_and_refuse_damage",
+"m": "IDA sigmake"
+},
+{
+"area": "interop",
+"name": "`repx sigmake` from archives or objects, and --sig for every command",
+"test": "sigmake_and_sig_name_a_stripped_program",
+"m": "IDA FLAIR sigmake"
+},
+{
+"area": "windows",
+"name": "Signatures: the libraries applied and what each named",
+"test": "gui:signatures",
+"m": "IDA Signatures window"
 },
 {
 "area": "analysis",
@@ -7033,12 +7084,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "File ▸ Load a signature file",
-"phase": 5,
-"m": "IDA File ▸ Load file ▸ FLIRT signature file"
-},
-{
-"area": "commands",
 "name": "File ▸ Load a type library",
 "phase": 5,
 "m": "IDA File ▸ Load file ▸ Parse C header (Ctrl F9)"
@@ -7108,12 +7153,6 @@ export const FEATURES = [
 "name": "View ▸ Graph: group nodes",
 "phase": 4,
 "m": "IDA Graph ▸ Group nodes"
-},
-{
-"area": "commands",
-"name": "View ▸ Signatures window",
-"phase": 5,
-"m": "IDA View ▸ Signatures (Shift F5)"
 },
 {
 "area": "commands",
@@ -7360,6 +7399,12 @@ export const FEATURES = [
 "name": "File ▸ Script file…",
 "test": "gui:script",
 "m": "IDA File ▸ Script file (Alt F7); Ghidra Script Manager"
+},
+{
+"area": "commands",
+"name": "File ▸ Load a signature file…",
+"test": "gui:signatures",
+"m": "IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID"
 },
 {
 "area": "commands",
@@ -8020,6 +8065,12 @@ export const FEATURES = [
 "name": "View ▸ Panels ▸ Exceptions",
 "test": "gui:exceptions",
 "m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"area": "commands",
+"name": "View ▸ Panels ▸ Signatures",
+"test": "gui:signatures",
+"m": "IDA View ▸ Signatures (Shift F5)"
 },
 {
 "area": "commands",
