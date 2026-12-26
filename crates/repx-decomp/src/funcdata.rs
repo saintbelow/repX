@@ -102,10 +102,108 @@ pub struct Funcdata {
     pub clean_up_index: u32,
     pub high_level_index: u32,
     pub cast_phase_index: u32,
+    /// The function's local scope (`localmap`).
+    pub localmap: crate::database::ScopeId,
+    /// The function's symbol, if it has one (`functionSymbol`).
+    pub function_symbol: Option<crate::database::SymbolId>,
+    /// Return values being recovered (`activeoutput`).
+    pub activeoutput: Option<crate::fspec::ParamActive>,
 }
 
 impl Funcdata {
+    /// As `Funcdata::Funcdata`: a function, with a new local scope under
+    /// its symbol's scope.
     pub fn new(glb: Rc<Architecture>, name: &str, addr: Address) -> Funcdata {
+        let sym = {
+            let db = glb.symboltab.borrow();
+            let g = db.global_scope();
+            db.query_function_at(&glb, g, &addr)
+        };
+        Self::new_with_symbol(glb, name, addr, sym)
+    }
+
+    /// As `Funcdata::Funcdata` given the function's symbol.
+    pub fn new_with_symbol(
+        glb: Rc<Architecture>,
+        name: &str,
+        addr: Address,
+        sym: Option<crate::database::SymbolId>,
+    ) -> Funcdata {
+        let (localmap, funcp) = Self::function_proto(&glb, name, addr, sym);
+        let mut fd = Self::new_bare(glb, name, addr);
+        fd.localmap = localmap;
+        fd.function_symbol = sym;
+        fd.funcp = funcp;
+        fd.reset_local_window();
+        fd
+    }
+
+    /// The local scope and prototype a function's `Funcdata` starts with
+    /// (the constructor's `ScopeLocal`, `funcp.setScope` and
+    /// `resetLocalWindow`), made once and kept in the architecture's
+    /// `funcprotos` so callers can copy the prototype as
+    /// `ActionDefaultParams` does.
+    pub fn function_proto(
+        glb: &Rc<Architecture>,
+        name: &str,
+        addr: Address,
+        sym: Option<crate::database::SymbolId>,
+    ) -> (crate::database::ScopeId, FuncProto) {
+        let localmap = {
+            let mut db = glb.symboltab.borrow_mut();
+            let (id, parent) = match sym {
+                Some(s) => (db.sym(s).symbol_id, db.sym(s).scope),
+                None => (
+                    (0x57AB12CDu64 << 32) | (addr.offset & 0xffffffff),
+                    db.global_scope(),
+                ),
+            };
+            match db.resolve_scope_id(id) {
+                Some(existing) => existing,
+                None => db
+                    .new_scope_local(id, name, glb.spaces.stack, addr, parent)
+                    .unwrap_or(parent),
+            }
+        };
+        if let Some(p) = glb.symbols.borrow().funcprotos.get(&addr) {
+            return (localmap, p.clone());
+        }
+        let mut funcp = FuncProto {
+            injectid: -1,
+            ..FuncProto::default()
+        };
+        let usepoint = glb.spaces.add(&addr, -1);
+        funcp.set_scope(glb, localmap, usepoint);
+        {
+            let m = &glb.models[funcp.model.unwrap_or(glb.default_model)];
+            let mut db = glb.symboltab.borrow_mut();
+            if db.scope(localmap).local.is_some() {
+                db.reset_local_window(localmap, m.stackgrowsnegative, &m.localrange, &m.paramrange);
+            }
+        }
+        glb.symbols
+            .borrow_mut()
+            .funcprotos
+            .insert(addr, funcp.clone());
+        (localmap, funcp)
+    }
+
+    /// As `ScopeLocal::resetLocalWindow`, with this function's prototype.
+    pub fn reset_local_window(&mut self) {
+        let glb = self.glb.clone();
+        let m = &glb.models[self.funcp.model.unwrap_or(glb.default_model)];
+        let mut db = glb.symboltab.borrow_mut();
+        if db.scope(self.localmap).local.is_some() {
+            db.reset_local_window(
+                self.localmap,
+                m.stackgrowsnegative,
+                &m.localrange,
+                &m.paramrange,
+            );
+        }
+    }
+
+    pub(crate) fn new_bare(glb: Rc<Architecture>, name: &str, addr: Address) -> Funcdata {
         // Translate::getUniqueStart(ANALYSIS): the decompiler's own
         // temporaries start here, clear of SLEIGH's.
         let uniqbase = 0x10000000;
@@ -141,6 +239,9 @@ impl Funcdata {
             clean_up_index: 0,
             high_level_index: 0,
             cast_phase_index: 0,
+            localmap: 0,
+            function_symbol: None,
+            activeoutput: None,
         };
         fd.min_laned_size = min_laned;
         fd
@@ -426,6 +527,11 @@ impl Funcdata {
         self.vn_mut(new).flags |= vf::COVERDIRTY;
     }
 
+    /// As `VarnodeBank::makeFree`.
+    pub fn make_free(&mut self, v: VarnodeId) {
+        self.vb_make_free(v)
+    }
+
     fn vb_make_free(&mut self, v: VarnodeId) {
         self.vb_remove_trees(v);
         {
@@ -708,44 +814,69 @@ impl Funcdata {
 
     pub fn new_constant(&mut self, size: i32, val: u64) -> VarnodeId {
         let a = Address::new(self.glb.spaces.constant, val);
-        self.vb_create(size, a)
+        let ct = self.unknown_type(size);
+        let v = self.vb_create(size, a);
+        self.vn_mut(v).ty = Some(ct);
+        v
     }
 
     /// As `Funcdata::newVarnode`, with properties from the symbol scopes.
     pub fn new_varnode(&mut self, size: i32, addr: Address) -> VarnodeId {
+        let ct = self.unknown_type(size);
+        self.new_varnode_typed(size, addr, ct)
+    }
+
+    /// As `Funcdata::newVarnode(size, addr, type)`.
+    pub fn new_varnode_typed(
+        &mut self,
+        size: i32,
+        addr: Address,
+        ct: crate::types::TypeId,
+    ) -> VarnodeId {
         let v = self.vb_create(size, addr);
+        self.vn_mut(v).ty = Some(ct);
         self.check_for_laned_register(size, addr);
-        let fl = self.query_properties(&addr, size);
-        self.vn_mut(v).flags |= fl & !vf::TYPELOCK;
+        self.apply_scope_properties(v, Address::invalid());
         v
     }
 
     pub fn new_unique(&mut self, size: i32) -> VarnodeId {
+        let ct = self.unknown_type(size);
+        self.new_unique_typed(size, ct)
+    }
+
+    /// As `Funcdata::newUnique(size, type)`.
+    pub fn new_unique_typed(&mut self, size: i32, ct: crate::types::TypeId) -> VarnodeId {
         let a = Address::new(self.glb.spaces.unique, self.vbank.uniqid);
         self.vbank.uniqid += size as u64;
         let v = self.vb_create(size, a);
+        self.vn_mut(v).ty = Some(ct);
         self.check_for_laned_register(size, a);
         v
     }
 
     /// As `Funcdata::newVarnodeOut`.
     pub fn new_varnode_out(&mut self, size: i32, addr: Address, op: OpId) -> VarnodeId {
+        let ct = self.unknown_type(size);
         let v = self.vb_alloc(size, addr);
+        self.vn_mut(v).ty = Some(ct);
         self.vn_mut(v).def = Some(op);
         self.vn_mut(v).flags |= vf::WRITTEN | vf::COVERDIRTY;
         let v = self.vb_xref(v);
         self.op_mut(op).output = Some(v);
         self.check_for_laned_register(size, addr);
-        let fl = self.query_properties(&addr, size);
-        self.vn_mut(v).flags |= fl & !vf::TYPELOCK;
+        let pc = self.op(op).addr();
+        self.apply_scope_properties(v, pc);
         v
     }
 
     /// As `Funcdata::newUniqueOut`.
     pub fn new_unique_out(&mut self, size: i32, op: OpId) -> VarnodeId {
+        let ct = self.unknown_type(size);
         let a = Address::new(self.glb.spaces.unique, self.vbank.uniqid);
         self.vbank.uniqid += size as u64;
         let v = self.vb_alloc(size, a);
+        self.vn_mut(v).ty = Some(ct);
         self.vn_mut(v).def = Some(op);
         self.vn_mut(v).flags |= vf::WRITTEN | vf::COVERDIRTY;
         let v = self.vb_xref(v);
@@ -755,7 +886,9 @@ impl Funcdata {
     }
 
     pub fn new_code_ref(&mut self, addr: Address) -> VarnodeId {
+        let ct = self.glb.types.borrow_mut().get_type_code();
         let v = self.vb_create(1, addr);
+        self.vn_mut(v).ty = Some(ct);
         self.vn_mut(v).flags |= vf::ANNOTATION;
         v
     }
@@ -763,19 +896,28 @@ impl Funcdata {
     /// An annotation pointing at an op (`newVarnodeIop`).
     pub fn new_varnode_iop(&mut self, op: OpId) -> VarnodeId {
         let a = Address::new(self.glb.spaces.iop, op as u64);
-        self.vb_create(8, a)
+        let ct = self.unknown_type(8);
+        let v = self.vb_create(8, a);
+        self.vn_mut(v).ty = Some(ct);
+        v
     }
 
     /// A constant naming a space (`newVarnodeSpace`).
     pub fn new_varnode_space(&mut self, spc: SpaceId) -> VarnodeId {
         let a = Address::new(self.glb.spaces.constant, spc as u64);
-        self.vb_create(8, a)
+        let ct = self.unknown_type(8);
+        let v = self.vb_create(8, a);
+        self.vn_mut(v).ty = Some(ct);
+        v
     }
 
     /// An annotation pointing at a call spec (`newVarnodeCallSpecs`).
     pub fn new_varnode_call_specs(&mut self, idx: usize) -> VarnodeId {
         let a = Address::new(self.glb.spaces.fspec, idx as u64);
-        self.vb_create(8, a)
+        let ct = self.unknown_type(8);
+        let v = self.vb_create(8, a);
+        self.vn_mut(v).ty = Some(ct);
+        v
     }
 
     /// As `Funcdata::destroyVarnode`.
@@ -832,80 +974,114 @@ impl Funcdata {
         Ok(v)
     }
 
+    /// As `Funcdata::setVarnodeProperties` (covers come with merging).
     fn set_varnode_properties(&mut self, v: VarnodeId) {
         if !self.vn(v).is_mapped() {
-            let (a, s) = (self.vn(v).loc, self.vn(v).size);
-            let fl = self.query_properties(&a, s);
-            self.vn_mut(v).flags |= fl & !vf::TYPELOCK;
+            let up = self.get_use_point(v);
+            self.apply_scope_properties(v, up);
         }
     }
 
-    /// As `Varnode::overlap(const Varnode &)`: where `a` starts within `b`.
-    pub fn vn_overlap(&self, a: VarnodeId, b: VarnodeId) -> i32 {
-        let (va, vb) = (self.vn(a), self.vn(b));
-        if !va.loc.is_invalid() && va.loc.space == vb.loc.space {
-            let sp = self.space(va.loc.space);
-            if sp.kind != SpaceType::Constant {
-                let off = va.loc.offset;
-                if off >= vb.loc.offset {
-                    let diff = off - vb.loc.offset;
-                    if diff < vb.size as u64 {
-                        return if sp.is_big_endian() {
-                            (vb.size as u64 - va.size as u64 - diff) as i32
-                        } else {
-                            diff as i32
-                        };
-                    }
-                }
-            }
-        }
-        -1
-    }
-
-    /// As `Varnode::overlap(const Address &, int4)`: where the varnode sits
-    /// within the range, or -1.
-    pub fn vn_overlap_addr(&self, a: VarnodeId, addr: &Address, size: i32) -> i32 {
-        let va = self.vn(a);
-        if va.loc.space == addr.space {
-            let sp = self.space(addr.space);
-            if sp.kind != SpaceType::Constant {
-                let off = va.loc.offset;
-                if off >= addr.offset {
-                    let diff = off - addr.offset;
-                    if diff < size as u64 {
-                        return if sp.is_big_endian() {
-                            (size as u64 - va.size as u64 - diff) as i32
-                        } else {
-                            diff as i32
-                        };
-                    }
-                }
-            }
-        }
-        -1
-    }
-
-    /// As `ScopeLocal::queryProperties` without symbols yet: address-tied
-    /// flags from which scope owns the address, and property ranges.
+    /// The flags the local scope gives storage (`queryProperties` with no
+    /// use point).
     pub fn query_properties(&self, addr: &Address, size: i32) -> u32 {
-        let sp = self.space(addr.space);
-        let syms = self.glb.symbols.borrow();
-        let props = syms.property(addr);
-        match sp.kind {
-            SpaceType::Constant | SpaceType::Internal | SpaceType::Fspec | SpaceType::Iop => {
-                return props
-            }
-            _ => {}
-        }
-        if Some(addr.space) == self.glb.spaces.stack {
-            // The local scope owns the stack.
-            return vf::MAPPED | vf::ADDRTIED | props;
-        }
-        if syms.global_ranges.in_range(addr, size.max(1)) {
-            return vf::MAPPED | vf::ADDRTIED | vf::PERSIST | props;
-        }
-        props
+        let db = self.glb.symboltab.borrow();
+        db.query_properties(&self.glb, self.localmap, addr, size, &Address::invalid())
+            .1
     }
+
+    /// The type of `size` unknown bytes (`getBase(size, TYPE_UNKNOWN)`).
+    pub fn unknown_type(&self, size: i32) -> crate::types::TypeId {
+        self.glb
+            .types
+            .borrow_mut()
+            .get_base(size, crate::types::Meta::Unknown)
+    }
+
+    /// Look `vn` up in the local scope and take a symbol's properties or
+    /// the scope's flags (the tail of `newVarnode` and
+    /// `setVarnodeProperties`).
+    fn apply_scope_properties(&mut self, v: VarnodeId, usepoint: Address) {
+        let (addr, size) = (self.vn(v).loc, self.vn(v).size);
+        let (entry, flags) = {
+            let db = self.glb.symboltab.borrow();
+            db.query_properties(&self.glb, self.localmap, &addr, size, &usepoint)
+        };
+        match entry {
+            Some(e) => {
+                self.set_symbol_properties(v, e);
+            }
+            None => self.vn_mut(v).flags |= flags & !vf::TYPELOCK,
+        }
+    }
+
+    /// As `Varnode::setSymbolProperties`.
+    pub fn set_symbol_properties(&mut self, v: VarnodeId, e: crate::database::EntryId) -> bool {
+        let mut res = self.entry_update_type(e, v);
+        let (locked, all) = {
+            let db = self.glb.symboltab.borrow();
+            let sym = db.entry(e).symbol;
+            (db.sym(sym).is_type_locked(), db.entry_all_flags(e))
+        };
+        if locked && self.vn(v).mapentry != Some(e) {
+            self.vn_mut(v).mapentry = Some(e);
+            self.high_set_symbol(v);
+            res = true;
+        }
+        self.vn_mut(v).flags |= all & !vf::TYPELOCK;
+        res
+    }
+
+    /// As `SymbolEntry::updateType`.
+    pub fn entry_update_type(&mut self, e: crate::database::EntryId, v: VarnodeId) -> bool {
+        let dt = {
+            let db = self.glb.symboltab.borrow();
+            let sym = db.entry(e).symbol;
+            if !db.sym(sym).is_type_locked() {
+                return false;
+            }
+            let (a, s) = (self.vn(v).loc, self.vn(v).size);
+            db.entry_sized_type(&self.glb, e, &a, s)
+        };
+        match dt {
+            Some(dt) => self.vn_update_type(v, dt, true, true),
+            None => false,
+        }
+    }
+
+    /// As `Varnode::updateType(ct, lock, override)`.
+    pub fn vn_update_type(
+        &mut self,
+        v: VarnodeId,
+        ct: crate::types::TypeId,
+        mut lock: bool,
+        over: bool,
+    ) -> bool {
+        if self.glb.types.borrow().meta(ct) == crate::types::Meta::Unknown {
+            lock = false;
+        }
+        let vn = self.vn(v);
+        if vn.is_type_lock() && !over {
+            return false;
+        }
+        if vn.ty == Some(ct) && vn.is_type_lock() == lock {
+            return false;
+        }
+        let vn = self.vn_mut(v);
+        vn.flags &= !vf::TYPELOCK;
+        if lock {
+            vn.flags |= vf::TYPELOCK;
+        }
+        vn.ty = Some(ct);
+        self.high_type_dirty(v);
+        true
+    }
+
+    /// `HighVariable::setSymbol` for a varnode's high, once highs exist.
+    pub fn high_set_symbol(&mut self, _v: VarnodeId) {}
+
+    /// `HighVariable::typeDirty` for a varnode's high, once highs exist.
+    pub fn high_type_dirty(&mut self, _v: VarnodeId) {}
 
     // --- Operations (funcdata_op.cc) ---
 
@@ -1069,6 +1245,11 @@ impl Funcdata {
         if self.op(op).is_branch() && self.op(op).opcode == Opcode::BranchInd {
             self.bl_mut(bl).flags |= F_SWITCH_OUT;
         }
+    }
+
+    /// As `BlockBasic::setOrder`.
+    pub fn block_set_order_pub(&mut self, bl: BlockId) {
+        self.block_set_order(bl)
     }
 
     fn block_set_order(&mut self, bl: BlockId) {
@@ -1340,58 +1521,6 @@ impl Funcdata {
         }
     }
 
-    fn branch_remove_internal(&mut self, bb: BlockId, num: usize) {
-        if self.bl(bb).size_out() == 2 {
-            if let Some(l) = self.last_op(bb) {
-                self.op_destroy(l);
-            }
-        }
-        let bbout = self.bl(bb).get_out(num);
-        let blocknum = self.bl(bbout).get_in_index(bb);
-        self.blocks.remove_edge(bb, bbout);
-        for op in self.block_ops(bbout) {
-            if self.op(op).opcode != Opcode::MultiEqual {
-                continue;
-            }
-            self.op_remove_input(op, blocknum as usize);
-            self.op_zero_multi(op);
-        }
-    }
-
-    fn block_remove_internal(&mut self, bb: BlockId, unreachable: bool) {
-        if !unreachable {
-            // pushMultiequals and MULTIEQUAL patching come with
-            // removeDoNothingBlock; only unreachable removal is used so far.
-        }
-        for op in self.block_ops(bb) {
-            // Ops may refer to each other; unlink everything first.
-            let _ = op;
-        }
-        let ops = self.block_ops(bb);
-        for &op in &ops {
-            if let Some(out) = self.op(op).output {
-                let desc = self.vn(out).descend.clone();
-                for d in desc {
-                    let p = self.op(d).parent;
-                    let outside = p.is_some_and(|p| !self.bl(p).is_dead());
-                    if outside {
-                        // Replace readers outside with a free varnode.
-                        let (s, a) = (self.vn(out).size, self.vn(out).loc);
-                        let nv = self.new_varnode(s, a);
-                        if let Some(slot) = self.op(d).slot(out) {
-                            self.op_set_input(d, nv, slot);
-                        }
-                    }
-                }
-            }
-        }
-        for &op in &ops {
-            self.op_destroy(op);
-        }
-        let g = self.bblocks;
-        self.blocks.remove_block(g, bb);
-    }
-
     /// As `Funcdata::removeUnreachableBlocks`.
     pub fn remove_unreachable_blocks(&mut self, issuewarning: bool, checkexistence: bool) -> bool {
         let list = self.basic_blocks().to_vec();
@@ -1433,7 +1562,9 @@ impl Funcdata {
             }
         }
         for &b in &unreach {
-            self.block_remove_internal(b, true);
+            if self.block_remove_internal(b, true).is_err() {
+                return true;
+            }
         }
         let _ = self.structure_reset();
         true

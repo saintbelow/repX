@@ -388,14 +388,27 @@ impl Parser<'_> {
     fn modify(&mut self, base: TypeId, m: &Modifier) -> Result<TypeId, String> {
         Ok(match m {
             Modifier::Pointer => {
-                let (sz, ws) = (self.types.pointer_size, self.types.pointer_wordsize);
-                self.types.get_pointer(sz, base, ws)
+                // PointerModifier::modType: the default data space's sizes.
+                let (sz, ws) = (
+                    self.types.config.data_addr_size,
+                    self.types.config.data_wordsize,
+                );
+                self.types.get_type_pointer(sz, base, ws)
             }
             Modifier::Array(n) => self.types.get_array(*n, base),
             Modifier::Function(params) => {
                 let mut pieces = self.pieces(params)?;
                 pieces.outtype = Some(base);
-                self.types.get_code(pieces)
+                // TypeDeclarator::getModel: the default model.
+                let (model, name) = self
+                    .types
+                    .config
+                    .default_model
+                    .clone()
+                    .map(|(k, n)| (Some(k), n))
+                    .unwrap_or((None, String::new()));
+                pieces.model = model;
+                self.types.get_code(pieces, &name)
             }
         })
     }
@@ -551,7 +564,7 @@ mod tests {
         ));
         let (name, ty) = parse_type(&mut t, "int4 (*paiGlob)[16]").unwrap();
         assert_eq!(name, "paiGlob");
-        let Kind::Pointer { to, .. } = t.get(ty).kind else {
+        let Kind::Pointer { ptrto: to, .. } = t.get(ty).kind else {
             panic!()
         };
         assert!(matches!(t.get(to).kind, Kind::Array { count: 16, .. }));

@@ -11,7 +11,7 @@
 
 use crate::address::*;
 use crate::arch::Architecture;
-use crate::fspec::{effect, OFFSET_UNKNOWN};
+use crate::fspec::{contain, effect, OFFSET_UNKNOWN};
 use crate::funcdata::{Funcdata, Result};
 use crate::ir::*;
 use repx_core::pcode::Opcode;
@@ -162,6 +162,23 @@ impl Heritage {
 
     // --- LocationMap ---
 
+    /// As `LocationMap::findPass` (`Heritage::heritagePass` of an
+    /// address): the pass that heritaged it, or -1.
+    pub fn find_pass(&self, glb: &Architecture, addr: &Address) -> i32 {
+        use std::ops::Bound::{Included, Unbounded};
+        let Some((a, sp)) = self
+            .globaldisjoint
+            .range((Unbounded, Included(*addr)))
+            .next_back()
+        else {
+            return -1;
+        };
+        if glb.spaces.overlap(addr, 0, a, sp.size) != -1 {
+            return sp.pass;
+        }
+        -1
+    }
+
     /// As `LocationMap::add`; returns the merged range's start and the
     /// intersect code.
     fn gd_add(
@@ -286,6 +303,10 @@ impl Heritage {
         self.curdepth == -1
     }
 }
+
+/// The flags `PcodeOp::getHaltType` reads.
+const HALT_FLAGS: u32 =
+    of::HALT | of::BADINSTRUCTION | of::UNIMPLEMENTED | of::NORETURN | of::MISSING;
 
 impl Funcdata {
     /// As `Funcdata::opHeritage`.
@@ -687,9 +708,11 @@ impl Funcdata {
         Ok(())
     }
 
-    /// As `Heritage::guardCalls`.
+    /// As `Heritage::guardCalls`: INDIRECTs for calls' effects, and
+    /// trials for parameters and return values being recovered.
     fn guard_calls(&mut self, fl: u32, addr: Address, size: i32, write: &mut Vec<VarnodeId>) {
         let holdind = fl & vf::ADDRTIED != 0;
+        let glb = self.glb.clone();
         for i in 0..self.num_calls() {
             let fcop = self.qlst[i].op;
             if let Some(out) = self.op(fcop).output {
@@ -707,12 +730,56 @@ impl Funcdata {
                     tryregister = false;
                 }
             }
-            let _ = tryregister;
             let trans = Address::new(addr.space, off);
-            let effecttype = self.qlst[i].has_effect(&self.glb, &trans, size);
-            let possibleoutput = false;
-            // Active output and input parameter trials come with
-            // ActionFuncLink (protorecovery).
+            let mut effecttype = self.qlst[i].has_effect(&glb, &trans, size);
+            let mut possibleoutput = false;
+            if self.qlst[i].is_output_active && tryregister {
+                let oc = self.qlst[i]
+                    .proto
+                    .characterize_as_output(&glb, &trans, size);
+                if oc != contain::NO_CONTAINMENT {
+                    if effecttype != effect::KILLEDBYCALL
+                        && self.qlst[i].proto.is_auto_killed_by_call()
+                    {
+                        effecttype = effect::KILLEDBYCALL;
+                    }
+                    if oc == contain::CONTAINED_BY {
+                        if self.try_output_overlap_guard(i, addr, trans, size, write) {
+                            effecttype = effect::UNAFFECTED;
+                        }
+                    } else if self.qlst[i].activeoutput.which_trial(&glb, &trans, size) < 0 {
+                        self.qlst[i].activeoutput.register_trial(&glb, trans, size);
+                        possibleoutput = true;
+                    }
+                }
+            } else if self.qlst[i].is_stack_output_lock && tryregister {
+                let oc = self.qlst[i]
+                    .proto
+                    .characterize_as_output(&glb, &trans, size);
+                if oc != contain::NO_CONTAINMENT {
+                    effecttype = effect::UNKNOWN_EFFECT;
+                    if self.try_output_stack_guard(i, addr, trans, size, oc, write) {
+                        effecttype = effect::UNAFFECTED;
+                    }
+                }
+            }
+            if self.qlst[i].is_input_active && tryregister {
+                let ic = self.qlst[i]
+                    .proto
+                    .characterize_as_input_param(&glb, &trans, size);
+                if ic == contain::CONTAINS_JUSTIFIED {
+                    if self.qlst[i].activeinput.which_trial(&glb, &trans, size) < 0 {
+                        let op = self.qlst[i].op;
+                        self.qlst[i].activeinput.register_trial(&glb, trans, size);
+                        let vn = self.new_varnode(size, addr);
+                        self.vn_mut(vn).addlflags |= vaf::ACTIVEHERITAGE;
+                        let n = self.op(op).num_input();
+                        self.op_insert_input(op, vn, n);
+                    }
+                } else if ic == contain::CONTAINED_BY {
+                    self.guard_call_overlapping_input(i, addr, trans, size);
+                }
+            }
             if effecttype == effect::UNKNOWN_EFFECT || effecttype == effect::RETURN_ADDRESS {
                 let indop = self.new_indirect_op(fcop, addr, size, 0);
                 let in0 = self.op(indop).input(0);
@@ -732,6 +799,176 @@ impl Funcdata {
                 self.vn_mut(out).addlflags |= vaf::ACTIVEHERITAGE;
                 write.push(out);
             }
+        }
+    }
+
+    /// As `Heritage::guardCallOverlappingInput`.
+    fn guard_call_overlapping_input(&mut self, k: usize, addr: Address, trans: Address, size: i32) {
+        let glb = self.glb.clone();
+        let Some(vdata) = self.qlst[k]
+            .proto
+            .get_biggest_contained_input_param(&glb, &trans, size)
+        else {
+            return;
+        };
+        let diff = vdata.offset.wrapping_sub(trans.offset) as i32 as i64;
+        let trunc = glb.spaces.add(&addr, diff);
+        if self.qlst[k].activeinput.which_trial(&glb, &trunc, size) >= 0 {
+            return;
+        }
+        let amount = glb
+            .spaces
+            .justified_contain(&addr, size, &trunc, vdata.size as i32, false);
+        let op = self.qlst[k].op;
+        let pc = self.op(op).addr();
+        let sub = self.new_op(2, pc);
+        self.op_set_opcode(sub, Opcode::SubPiece);
+        let whole = self.new_varnode(size, addr);
+        self.vn_mut(whole).addlflags |= vaf::ACTIVEHERITAGE;
+        self.op_set_input(sub, whole, 0);
+        let c = self.new_constant(4, amount as i64 as u64);
+        self.op_set_input(sub, c, 1);
+        let vn = self.new_varnode_out(vdata.size as i32, trunc, sub);
+        self.op_insert_before(sub, op);
+        self.qlst[k]
+            .activeinput
+            .register_trial(&glb, trunc, vdata.size as i32);
+        let n = self.op(op).num_input();
+        self.op_insert_input(op, vn, n);
+    }
+
+    /// As `Heritage::guardOutputOverlap`.
+    fn guard_output_overlap(
+        &mut self,
+        callop: OpId,
+        addr: Address,
+        size: i32,
+        ret_addr: Address,
+        ret_size: i32,
+        write: &mut Vec<VarnodeId>,
+    ) {
+        let glb = self.glb.clone();
+        let size_front = ret_addr.offset.wrapping_sub(addr.offset) as i32;
+        let size_back = size - ret_size - size_front;
+        let indop = self.new_indirect_creation(callop, ret_addr, ret_size, true);
+        let mut collect = self.op(indop).output.unwrap();
+        let mut insert_point = callop;
+        let be = self.space(ret_addr.space).is_big_endian();
+        if size_front != 0 {
+            let front_op = self.new_indirect_creation(indop, addr, size_front, false);
+            let new_front = self.op(front_op).output.unwrap();
+            let pc = self.op(indop).addr();
+            let concat = self.new_op(2, pc);
+            let slot_new = if be { 0 } else { 1 };
+            self.op_set_opcode(concat, Opcode::Piece);
+            self.op_set_input(concat, new_front, slot_new);
+            self.op_set_input(concat, collect, 1 - slot_new);
+            collect = self.new_varnode_out(size_front + ret_size, addr, concat);
+            self.op_insert_after(concat, insert_point);
+            insert_point = concat;
+        }
+        if size_back != 0 {
+            let addr_back = glb.spaces.add(&ret_addr, ret_size as i64);
+            let back_op = self.new_indirect_creation(callop, addr_back, size_back, false);
+            let new_back = self.op(back_op).output.unwrap();
+            let pc = self.op(indop).addr();
+            let concat = self.new_op(2, pc);
+            let slot_new = if be { 1 } else { 0 };
+            self.op_set_opcode(concat, Opcode::Piece);
+            self.op_set_input(concat, new_back, slot_new);
+            self.op_set_input(concat, collect, 1 - slot_new);
+            collect = self.new_varnode_out(size, addr, concat);
+            self.op_insert_after(concat, insert_point);
+        }
+        self.vn_mut(collect).addlflags |= vaf::ACTIVEHERITAGE;
+        write.push(collect);
+    }
+
+    /// As `Heritage::tryOutputOverlapGuard`.
+    fn try_output_overlap_guard(
+        &mut self,
+        k: usize,
+        addr: Address,
+        trans: Address,
+        size: i32,
+        write: &mut Vec<VarnodeId>,
+    ) -> bool {
+        let glb = self.glb.clone();
+        let Some(vdata) = self.qlst[k]
+            .proto
+            .get_biggest_contained_output(&glb, &trans, size)
+        else {
+            return false;
+        };
+        let diff = vdata.offset.wrapping_sub(trans.offset) as i32 as i64;
+        let trunc = glb.spaces.add(&addr, diff);
+        if self.qlst[k].activeoutput.which_trial(&glb, &trunc, size) >= 0 {
+            return false;
+        }
+        let op = self.qlst[k].op;
+        self.guard_output_overlap(op, addr, size, trunc, vdata.size as i32, write);
+        self.qlst[k]
+            .activeoutput
+            .register_trial(&glb, trunc, vdata.size as i32);
+        true
+    }
+
+    /// As `Heritage::tryOutputStackGuard`.
+    fn try_output_stack_guard(
+        &mut self,
+        k: usize,
+        addr: Address,
+        trans: Address,
+        size: i32,
+        output_character: i32,
+        write: &mut Vec<VarnodeId>,
+    ) -> bool {
+        let glb = self.glb.clone();
+        let callop = self.qlst[k].op;
+        if output_character == contain::CONTAINED_BY {
+            // guardOutputOverlapStack is reached only with stack-locked
+            // outputs, which the console cannot declare yet.
+            return false;
+        }
+        let Some(o) = self.qlst[k].proto.get_output(&glb) else {
+            return false;
+        };
+        let diff = addr.offset.wrapping_sub(trans.offset) as i64;
+        let ret_addr = glb.spaces.add(&o.addr, diff);
+        let ret_size = o.size;
+        let mut final_vn = None;
+        let outvn = match self.op(callop).output {
+            Some(v) => v,
+            None => {
+                let v = self.new_varnode_out(ret_size, ret_addr, callop);
+                final_vn = Some(v);
+                v
+            }
+        };
+        if size < ret_size {
+            let pc = self.op(callop).addr();
+            let sub = self.new_op(2, pc);
+            self.op_set_opcode(sub, Opcode::SubPiece);
+            let amount = glb
+                .spaces
+                .justified_contain(&ret_addr, ret_size, &addr, size, false);
+            let c = self.new_constant(4, amount as i64 as u64);
+            self.op_set_input(sub, c, 1);
+            self.op_set_input(sub, outvn, 0);
+            final_vn = Some(self.new_varnode_out(size, addr, sub));
+            self.op_insert_after(sub, callop);
+        }
+        if let Some(f) = final_vn {
+            self.vn_mut(f).addlflags |= vaf::ACTIVEHERITAGE;
+            write.push(f);
+        }
+        true
+    }
+
+    /// As `Heritage::clearStackPlaceholders`.
+    fn clear_stack_placeholders(&mut self) {
+        for k in 0..self.num_calls() {
+            self.abort_spacebase_relative(k);
         }
     }
 
@@ -758,8 +995,64 @@ impl Funcdata {
         }
     }
 
-    /// As `Heritage::guardReturns` (no active output yet).
+    /// As `Heritage::guardReturnsOverlapping`.
+    fn guard_returns_overlapping(&mut self, addr: Address, size: i32) {
+        let glb = self.glb.clone();
+        let Some(vdata) = self.funcp.get_biggest_contained_output(&glb, &addr, size) else {
+            return;
+        };
+        let trunc = Address::new(vdata.space, vdata.offset);
+        if let Some(a) = self.activeoutput.as_mut() {
+            a.register_trial(&glb, trunc, vdata.size as i32);
+        }
+        let mut offset = vdata.offset.wrapping_sub(addr.offset) as i32;
+        if self.space(vdata.space).is_big_endian() {
+            offset = (size - vdata.size as i32) - offset;
+        }
+        let rets = self.obank.returnlist.clone();
+        for op in rets {
+            if self.op(op).is_dead() || self.op(op).flags & HALT_FLAGS != 0 {
+                continue;
+            }
+            let invn = self.new_varnode(size, addr);
+            let pc = self.op(op).addr();
+            let sub = self.new_op(2, pc);
+            self.op_set_opcode(sub, Opcode::SubPiece);
+            self.op_set_input(sub, invn, 0);
+            let c = self.new_constant(4, offset as i64 as u64);
+            self.op_set_input(sub, c, 1);
+            self.op_insert_before(sub, op);
+            let ret = self.new_varnode_out(vdata.size as i32, trunc, sub);
+            self.vn_mut(invn).addlflags |= vaf::ACTIVEHERITAGE;
+            let n = self.op(op).num_input();
+            self.op_insert_input(op, ret, n);
+        }
+    }
+
+    /// As `Heritage::guardReturns`.
     fn guard_returns(&mut self, fl: u32, addr: Address, size: i32) {
+        let glb = self.glb.clone();
+        if self.activeoutput.is_some() {
+            let oc = self.funcp.characterize_as_output(&glb, &addr, size);
+            if oc == contain::CONTAINED_BY {
+                self.guard_returns_overlapping(addr, size);
+            } else if oc != contain::NO_CONTAINMENT {
+                self.activeoutput
+                    .as_mut()
+                    .unwrap()
+                    .register_trial(&glb, addr, size);
+                let rets = self.obank.returnlist.clone();
+                for op in rets {
+                    if self.op(op).is_dead() || self.op(op).flags & HALT_FLAGS != 0 {
+                        continue;
+                    }
+                    let invn = self.new_varnode(size, addr);
+                    self.vn_mut(invn).addlflags |= vaf::ACTIVEHERITAGE;
+                    let n = self.op(op).num_input();
+                    self.op_insert_input(op, invn, n);
+                }
+            }
+        }
         if fl & vf::PERSIST == 0 {
             return;
         }
@@ -1337,6 +1630,7 @@ impl Funcdata {
                 continue;
             }
             if info.has_call_placeholders {
+                self.clear_stack_placeholders();
                 self.heritage.infolist[i].has_call_placeholders = false;
             }
             if !info.load_guard_search {

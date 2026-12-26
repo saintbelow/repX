@@ -302,11 +302,22 @@ impl FlowInfo {
         let target = fd.vn(in0).loc;
         fc.entryaddress = target;
         // queryCall: a known callee lends its flow effects.
-        if let Some(name) = fd.glb.symbols.borrow().function_at(&target) {
-            fc.name = name.to_string();
+        let callee = {
+            let db = fd.glb.symboltab.borrow();
+            let parent = db.scope(fd.localmap).parent.unwrap_or(db.global_scope());
+            db.query_function_at(&fd.glb, parent, &target)
+                .map(|s| (s, db.sym(s).name.clone(), db.sym(s).display_name.clone()))
+        };
+        if let Some((sym, name, display)) = callee {
+            // queryFunction makes the callee's Funcdata (and its prototype).
+            let glb = fd.glb.clone();
+            let (_, proto) = Funcdata::function_proto(&glb, &name, target, Some(sym));
             fc.fd = Some(target);
-            if fd.glb.symbols.borrow().noreturn.contains(&target) {
-                fc.proto.flags |= crate::fspec::fp::NO_RETURN;
+            if fc.name.is_empty() {
+                fc.name = display;
+            }
+            if !fc.proto.has_model() || proto.is_inline() {
+                fc.proto.copy_flow_effects(&proto);
             }
         }
         let idx = fd.qlst.len();

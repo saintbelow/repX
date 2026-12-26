@@ -6,7 +6,7 @@
 //! `<stringmatch>` pattern line by line against what the script printed,
 //! counting how many times it matched.
 
-use crate::arch::{load_language, Architecture, SpecFiles};
+use crate::arch::{load_language, Architecture, SpecDir};
 use crate::console::Console;
 use crate::translate::{DumpTranslate, LangDump};
 use repx_core::regex::Regex;
@@ -157,11 +157,11 @@ pub struct Outcome {
 /// Build the program a test describes, with p-code from Ghidra's dumps.
 pub fn build_arch(
     test: &DataTest,
-    files: &dyn SpecFiles,
+    files: &SpecDir,
     lang: &LangDump,
     pcode: &str,
 ) -> Result<Architecture, String> {
-    let spec = load_language(files, &test.arch)?;
+    let spec = load_language(&test.arch, Some(files))?;
     let translate = DumpTranslate::new(lang, pcode)?;
     Architecture::new(Box::new(translate), &spec, Some(&test.image))
 }
@@ -170,9 +170,22 @@ pub fn build_arch(
 /// root action, as `decomp_ref raw` does; `raw` replaces each `print C`
 /// with `print raw`.
 pub fn run_test(test: &DataTest, arch: Architecture, group: &str, raw: bool) -> Outcome {
+    run_test_until(test, arch, group, raw, None)
+}
+
+/// As [`run_test`], with the root action cut off after its member
+/// `stop_after` (compare `tools/ghidra_oracle/decomp_stage.cc`).
+pub fn run_test_until(
+    test: &DataTest,
+    arch: Architecture,
+    group: &str,
+    raw: bool,
+    stop_after: Option<&str>,
+) -> Outcome {
     let mut out = Outcome::default();
     let mut con = Console::new(Rc::new(arch));
     con.current = group.to_string();
+    con.stop_after = stop_after.map(str::to_string);
     let commands: Vec<String> = test
         .commands
         .iter()

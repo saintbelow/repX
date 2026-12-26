@@ -18,7 +18,11 @@ It writes, all from Ghidra itself:
       spaces, registers and user operations of each language, as the
       decompiler sees them; and "== firstpass <test>": the test's script run
       with only Ghidra's "firstpass" action group (flow and heritage) and
-      each "print C" replaced by "print raw", the p-code at that stage.
+      each "print C" replaced by "print raw", the p-code at that stage; and
+      "== stage <action>@<n> <test>": the same with Ghidra's whole
+      "decompile" action tree broken off the n-th time it gets past the
+      named action (tools/ghidra_oracle/decomp_stage.cc), for each of
+      STAGES.
       (Flag computations make x86 p-code long, and it compresses about 90
       times.)
   crates/repx-decomp/tests/ghidra/opbehavior.xz  what Ghidra's integer
@@ -54,6 +58,30 @@ def build():
         "-o", exe, os.path.join(HERE, "tools/ghidra_oracle/decomp_ref.cc"),
         "-Wl,-force_load," + os.path.join(CPP, "libdecomp.a"), "-lz"])
     return exe
+
+
+# Points inside the main loop the port is compared with Ghidra at.
+STAGES = ["activeparam@1", "oppool1@1"]
+
+
+def build_stage():
+    exe = os.path.join(BUILD, "decomp_stage")
+    subprocess.check_call([
+        "clang++", "-arch", "x86_64", "-O2", "-std=c++11", "-w", "-I" + CPP,
+        "-o", exe, os.path.join(HERE, "tools/ghidra_oracle/decomp_stage.cc"),
+        "-Wl,-force_load," + os.path.join(CPP, "libdecomp.a"), "-lz"])
+    return exe
+
+
+def stage(exe, test, action):
+    r = subprocess.run([exe, GHIDRA, test, action], capture_output=True, timeout=600)
+    if r.returncode != 0:
+        sys.exit("decomp_stage %s %s failed" % (test, action))
+    out = r.stdout.decode("utf-8", errors="replace")
+    out = out.split("\n", 1)[1] if "\n" in out else ""   # drop "# members:"
+    if out and not out.endswith("\n"):
+        out += "\n"
+    return out
 
 
 def build_behave():
@@ -112,6 +140,7 @@ def language_files(arch):
 
 def main():
     exe = build()
+    stage_exe = build_stage()
     for d in (os.path.join(VENDOR, "datatests"), OUT):
         os.makedirs(d, exist_ok=True)
     langs = {}
@@ -130,6 +159,8 @@ def main():
             o.write(out)
         packed.append("== pcode %s\n%s" % (base, ref(exe, "pcode", src)))
         packed.append("== firstpass %s\n%s" % (base, ref(exe, "raw", src, "firstpass")))
+        for st in STAGES:
+            packed.append("== stage %s %s\n%s" % (st, base, stage(stage_exe, src, st)))
         arch = re.search(r'<binaryimage\s+arch="([^"]+)"', open(src).read()).group(1)
         lang = ref(exe, "lang", src)
         if arch in langs and langs[arch] != lang:

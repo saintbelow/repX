@@ -5,9 +5,9 @@
 //! calling conventions, tracked context), its bytes, and its symbols.
 //!
 //! Language details come from Ghidra's `.ldefs`, `.pspec` and `.cspec`
-//! files, read here with `repx_core::xml` behind [`SpecFiles`]: a small seam
-//! that repX's full specification reader (`repx_core::spec`, another
-//! workstream) can replace.
+//! files as `repx_core::spec` bundles and reads them; a folder of
+//! replacement files can stand in for bundled ones (the datatests use
+//! Ghidra 12.0.3's own copies where repX's bundle differs).
 
 use crate::address::*;
 use crate::fspec::ProtoModel;
@@ -17,49 +17,13 @@ use repx_core::xml::Element;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-/// Where language specification files come from.
-pub trait SpecFiles {
-    /// The text of a file named in an `.ldefs` (a `.pspec` or `.cspec`), or
-    /// of every `.ldefs`.
-    fn read(&self, name: &str) -> Option<String>;
-    fn ldefs(&self) -> Vec<String>;
-}
-
-/// Specification files in a directory tree (one folder per processor), as
-/// vendored under third_party/ghidra/decompiler/languages.
+/// Language files that replace bundled ones: a folder per processor
+/// family, holding `.pspec` and `.cspec` files by name.
 pub struct SpecDir(pub std::path::PathBuf);
 
-impl SpecFiles for SpecDir {
-    fn read(&self, name: &str) -> Option<String> {
-        let rd = std::fs::read_dir(&self.0).ok()?;
-        for proc in rd.flatten() {
-            let p = proc.path().join(name);
-            if let Ok(s) = std::fs::read_to_string(&p) {
-                return Some(s);
-            }
-        }
-        None
-    }
-    fn ldefs(&self) -> Vec<String> {
-        let mut out = Vec::new();
-        if let Ok(rd) = std::fs::read_dir(&self.0) {
-            let mut dirs: Vec<_> = rd.flatten().map(|d| d.path()).collect();
-            dirs.sort();
-            for d in dirs {
-                if let Ok(files) = std::fs::read_dir(&d) {
-                    let mut fs: Vec<_> = files.flatten().map(|f| f.path()).collect();
-                    fs.sort();
-                    for f in fs {
-                        if f.extension().and_then(|e| e.to_str()) == Some("ldefs") {
-                            if let Ok(s) = std::fs::read_to_string(&f) {
-                                out.push(s);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        out
+impl SpecDir {
+    fn read(&self, family: &str, name: &str) -> Option<String> {
+        std::fs::read_to_string(self.0.join(family).join(name)).ok()
     }
 }
 
@@ -71,49 +35,44 @@ pub struct LanguageSpec {
     pub cspec: Element,
 }
 
-/// Find `arch` ("x86:LE:64:default:gcc") in the `.ldefs` and read its
-/// processor and compiler specifications, as `SleighArchitecture` does
-/// (an unknown compiler falls back to "default", then the first).
-pub fn load_language(files: &dyn SpecFiles, arch: &str) -> Result<LanguageSpec, String> {
+/// Find `arch` ("x86:LE:64:default:gcc") among the languages
+/// `repx_core::spec` reads from the `.ldefs`, and read its processor and
+/// compiler specifications, as `SleighArchitecture` does (an unknown
+/// compiler falls back to "default", then the first). Files in
+/// `overrides` replace the bundled ones of the same name.
+pub fn load_language(arch: &str, overrides: Option<&SpecDir>) -> Result<LanguageSpec, String> {
     let parts: Vec<&str> = arch.split(':').collect();
     if parts.len() < 4 {
         return Err(format!("bad language id {arch}"));
     }
     let lang = parts[..4].join(":");
     let compiler = parts.get(4).copied().unwrap_or("default");
-    for text in files.ldefs() {
-        let root = repx_core::xml::parse(&text)?;
-        for l in root.all("language") {
-            if l.attr("id") != Some(lang.as_str()) {
-                continue;
-            }
-            let pspec_name = l
-                .attr("processorspec")
-                .ok_or("language has no processorspec")?;
-            let comps: Vec<&Element> = l.all("compiler").collect();
-            if comps.is_empty() {
-                return Err(format!("{lang} has no compiler"));
-            }
-            let pick = comps
-                .iter()
-                .find(|c| c.attr("id") == Some(compiler))
-                .or_else(|| comps.iter().find(|c| c.attr("id") == Some("default")))
-                .unwrap_or(&comps[0]);
-            let cspec_name = pick.attr("spec").ok_or("compiler has no spec")?;
-            let ptext = files
-                .read(pspec_name)
-                .ok_or_else(|| format!("missing {pspec_name}"))?;
-            let ctext = files
-                .read(cspec_name)
-                .ok_or_else(|| format!("missing {cspec_name}"))?;
-            return Ok(LanguageSpec {
-                id: lang,
-                pspec: repx_core::xml::parse(&ptext)?,
-                cspec: repx_core::xml::parse(&ctext)?,
-            });
-        }
+    let l = repx_core::spec::language(&lang)
+        .ok_or_else(|| format!("No sleigh specification for {lang}"))?;
+    let comps = &l.compilers;
+    if comps.is_empty() {
+        return Err(format!("{lang} has no compiler"));
     }
-    Err(format!("No sleigh specification for {lang}"))
+    let pick = comps
+        .iter()
+        .find(|c| c.id == compiler)
+        .or_else(|| comps.iter().find(|c| c.id == "default"))
+        .unwrap_or(&comps[0]);
+    let read = |name: &str| -> Result<String, String> {
+        if let Some(t) = overrides.and_then(|o| o.read(&l.family, name)) {
+            return Ok(t);
+        }
+        repx_core::spec::language_file(&l.family, name)
+            .map(str::to_string)
+            .ok_or_else(|| format!("missing {name}"))
+    };
+    let ptext = read(&l.processorspec)?;
+    let ctext = read(&pick.spec)?;
+    Ok(LanguageSpec {
+        id: lang,
+        pspec: repx_core::xml::parse(&ptext)?,
+        cspec: repx_core::xml::parse(&ctext)?,
+    })
 }
 
 /// One chunk of a program's bytes (`LoadImageXml`).
@@ -134,49 +93,20 @@ pub struct Tracked {
     pub range: Option<(Address, Address)>,
 }
 
-/// Function symbols and other mapped names (a stand-in for Ghidra's
-/// `Database` and `ScopeInternal` until database.cc is ported).
+/// What console commands record for analyses not ported yet: declared
+/// prototypes, non-returning functions, forced display formats and
+/// instruction comments. Names and storage live in the symbol database
+/// (`symboltab`).
 #[derive(Clone, Debug, Default)]
 pub struct Symbols {
-    /// Functions: entry point to name.
-    pub functions: BTreeMap<Address, String>,
-    /// Ranges owned by the global scope.
-    pub global_ranges: RangeList,
-    /// Property flags (readonly, volatile, incidental copy) by range.
-    pub properties: Vec<(Range, u32)>,
-    /// Prototypes declared for functions (`parse line extern …`), by entry.
-    pub protos: BTreeMap<Address, crate::types::ProtoPieces>,
-    /// Global variables (`map address`): where, name, type and flags.
-    pub globals: Vec<(Address, String, crate::types::TypeId, u32)>,
-    /// Functions marked as not returning (`option noreturn`).
-    pub noreturn: std::collections::BTreeSet<Address>,
+    /// The prototype of each function whose `Funcdata` exists, by entry
+    /// (`FunctionSymbol::getFunction()->getFuncProto()`), as callers see
+    /// it.
+    pub funcprotos: BTreeMap<Address, crate::fspec::FuncProto>,
     /// Display formats forced on data types (`force datatype`).
     pub type_formats: BTreeMap<crate::types::TypeId, String>,
-    /// Code labels (`map label`).
-    pub labels: BTreeMap<Address, String>,
     /// Instruction comments (`comment instruction`): function, address, text.
     pub comments: Vec<(Address, Address, String)>,
-}
-
-impl Symbols {
-    pub fn property(&self, a: &Address) -> u32 {
-        let mut fl = 0;
-        for (r, f) in &self.properties {
-            if r.contains(a) {
-                fl |= f;
-            }
-        }
-        fl
-    }
-    pub fn function_at(&self, a: &Address) -> Option<&str> {
-        self.functions.get(a).map(|s| s.as_str())
-    }
-    pub fn function_named(&self, name: &str) -> Option<Address> {
-        self.functions
-            .iter()
-            .find(|(_, n)| n.as_str() == name)
-            .map(|(a, _)| *a)
-    }
 }
 
 /// Global options (`Architecture`'s settings and `options.cc`).
@@ -226,8 +156,16 @@ pub struct Architecture {
     /// Models for evaluating the current function and called ones.
     pub evalfp_current: Option<usize>,
     pub evalfp_called: Option<usize>,
+    /// Low bits of function pointers that carry no address
+    /// (`funcptr_align`, from a `<funcptr>` element).
+    pub funcptr_align: i32,
     pub default_return_addr: Option<VarnodeData>,
     pub symbols: RefCell<Symbols>,
+    /// Every scope and symbol (`symboltab`).
+    pub symboltab: RefCell<crate::database::Database>,
+    /// Functions the loader names (`LoadImageXml`'s symbols), read into
+    /// the database after the specs (`readLoaderSymbols`).
+    loader_symbols: Vec<(Address, String)>,
     pub options: RefCell<Options>,
     pub userops: Vec<String>,
     pub big_endian: bool,
@@ -252,6 +190,11 @@ fn attr_u64(s: &str) -> Option<u64> {
 }
 
 /// Read an integer attribute as Ghidra does (decimal or 0x hex).
+/// A boolean as Ghidra's decoder reads one.
+pub fn read_bool(s: &str) -> bool {
+    repx_core::spec::ldefs::boolean(s)
+}
+
 pub fn read_int(s: &str) -> Option<u64> {
     attr_u64(s)
 }
@@ -373,25 +316,63 @@ impl Architecture {
             default_model: 0,
             evalfp_current: None,
             evalfp_called: None,
+            funcptr_align: 0,
             default_return_addr: None,
             symbols: RefCell::new(Symbols::default()),
+            symboltab: RefCell::new(crate::database::Database::new(true)),
+            loader_symbols: Vec::new(),
             options: RefCell::new(Options::default()),
             userops,
             big_endian,
-            types: RefCell::new(crate::types::TypeFactory::new(default_size, 1)),
+            types: RefCell::new(crate::types::TypeFactory::empty(Default::default())),
             pointer_size: default_size,
             alignment,
             joins: RefCell::new(Vec::new()),
             lanerecords: Vec::new(),
         };
         arch.assign_shortcuts();
+        // Architecture::buildDatabase: the global scope.
+        {
+            let db = arch.symboltab.get_mut();
+            let g = db.new_scope(0, "", None);
+            db.attach_scope(g, None)?;
+        }
         if let Some(img) = image {
             arch.load_image(img)?;
         }
         arch.parse_processor_config(&spec.pspec)?;
         arch.parse_compiler_config(&spec.cspec)?;
+        arch.build_types();
         arch.fill_in_readonly_from_loader();
+        arch.read_loader_symbols()?;
         Ok(arch)
+    }
+
+    /// `TypeFactory::setupSizes` and `buildCoreTypes`, once the compiler
+    /// spec has given the data organization.
+    fn build_types(&mut self) {
+        let sp = self
+            .spaces
+            .stack
+            .and_then(|s| self.spaces.get(s).spacebase.first().map(|p| p.size as i32));
+        let dd = self.spaces.get(self.spaces.default_data);
+        let model = self
+            .models
+            .get(self.default_model)
+            .map(|m| (self.default_model, m.name.clone()));
+        let cfg = crate::types::TypeConfig {
+            stack_pointer_size: sp,
+            data_addr_size: dd.addr_size as i32,
+            data_wordsize: dd.word_size,
+            data_big_endian: dd.is_big_endian(),
+            default_model: model,
+            default_size: self.default_size,
+            max_basetype_size: 10,
+        };
+        let t = self.types.get_mut();
+        t.config = cfg;
+        t.setup_sizes();
+        t.build_core_types();
     }
 
     /// As `AddrSpaceManager::assignShortcut`, in space order.
@@ -482,11 +463,69 @@ impl Architecture {
         let space = self
             .space_by_name(sname)
             .ok_or_else(|| format!("unknown space {sname}"))?;
+        if space == self.spaces.join {
+            return self.decode_join(el);
+        }
         let offset = el.attr("offset").and_then(attr_u64).unwrap_or(0);
         let size = el.attr("size").and_then(attr_u64).unwrap_or(0) as u32;
         Ok(VarnodeData {
             space,
             offset,
+            size,
+        })
+    }
+
+    /// As `JoinSpace::decodeAttributes`: `piece1`, `piece2`, ... (most
+    /// significant first, a register name or `space:offset:size`) and an
+    /// optional `logicalsize`.
+    fn decode_join(&self, el: &Element) -> Result<VarnodeData, String> {
+        let mut pieces: Vec<Option<VarnodeData>> = Vec::new();
+        let mut logical = 0u32;
+        for (k, v) in &el.attrs {
+            if k == "logicalsize" {
+                logical = attr_u64(v).unwrap_or(0) as u32;
+                continue;
+            }
+            let Some(n) = k.strip_prefix("piece") else {
+                continue;
+            };
+            let Ok(pos) = n.parse::<usize>() else {
+                continue;
+            };
+            if pos == 0 || pos > 64 {
+                continue;
+            }
+            let vd = match v.split_once(':') {
+                None => self
+                    .register(v)
+                    .ok_or_else(|| format!("unknown register {v}"))?,
+                Some((sp, rest)) => {
+                    let (off, sz) = rest
+                        .split_once(':')
+                        .ok_or("join address piece attribute is malformed")?;
+                    VarnodeData {
+                        space: self
+                            .space_by_name(sp)
+                            .ok_or_else(|| format!("unknown space {sp}"))?,
+                        offset: attr_u64(off).unwrap_or(0),
+                        size: attr_u64(sz).unwrap_or(0) as u32,
+                    }
+                }
+            };
+            while pieces.len() < pos {
+                pieces.push(None);
+            }
+            pieces[pos - 1] = Some(vd);
+        }
+        let pieces: Vec<VarnodeData> = pieces.into_iter().flatten().collect();
+        if pieces.is_empty() {
+            return Err("join address without pieces".into());
+        }
+        let a = self.find_add_join(&pieces, logical);
+        let size = self.find_join(a.offset).map_or(0, |r| r.unified.size);
+        Ok(VarnodeData {
+            space: a.space,
+            offset: a.offset,
             size,
         })
     }
@@ -525,7 +564,7 @@ impl Architecture {
             match el.name.as_str() {
                 "symbol" => {
                     let name = el.attr("name").unwrap_or("").to_string();
-                    self.symbols.get_mut().functions.insert(addr, name);
+                    self.loader_symbols.push((addr, name));
                 }
                 "bytechunk" => {
                     let hex: String = el.text().chars().filter(|c| !c.is_whitespace()).collect();
@@ -586,10 +625,37 @@ impl Architecture {
                 last: c.addr.offset + c.bytes.len() as u64 - 1,
             })
             .collect();
-        let s = self.symbols.get_mut();
         for r in ro {
-            s.properties.push((r, crate::ir::vf::READONLY));
+            self.set_property(&r, crate::ir::vf::READONLY);
         }
+    }
+
+    /// As `Database::setPropertyRange`.
+    pub fn set_property(&mut self, r: &Range, flags: u32) {
+        self.symboltab
+            .get_mut()
+            .set_property_range(&self.spaces, flags, r, true);
+    }
+
+    /// As `Architecture::readLoaderSymbols("::")`.
+    fn read_loader_symbols(&mut self) -> Result<(), String> {
+        let syms = std::mem::take(&mut self.loader_symbols);
+        for (addr, name) in syms {
+            let db = &mut *self.symboltab.borrow_mut();
+            let (scope, base) = db.find_create_scope_from_symbol_name(&name, "::", None)?;
+            db.add_function(self, scope, addr, &base)?;
+        }
+        Ok(())
+    }
+
+    /// `Architecture::min_funcsymbol_size` (the instruction alignment).
+    pub fn min_funcsymbol_size(&self) -> i32 {
+        self.alignment as i32
+    }
+
+    /// The global scope.
+    pub fn global_scope(&self) -> crate::database::ScopeId {
+        self.symboltab.borrow().global_scope()
     }
 
     fn parse_context(&mut self, el: &Element) -> Result<(), String> {
@@ -621,13 +687,22 @@ impl Architecture {
         for el in pspec.elements() {
             match el.name.as_str() {
                 "context_data" => self.parse_context(el)?,
+                "funcptr" => {
+                    // Architecture::decodeFuncPtrAlign
+                    let mut align = el.attr("align").and_then(attr_u64).unwrap_or(0) as i32;
+                    let mut bits = 0;
+                    if align != 0 {
+                        while align & 1 == 0 {
+                            bits += 1;
+                            align >>= 1;
+                        }
+                    }
+                    self.funcptr_align = bits;
+                }
                 "volatile" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;
-                        self.symbols
-                            .get_mut()
-                            .properties
-                            .push((range, crate::ir::vf::VOLATIL));
+                        self.set_property(&range, crate::ir::vf::VOLATIL);
                     }
                 }
                 "register_data" => {
@@ -658,10 +733,7 @@ impl Architecture {
                                 first: v.offset,
                                 last: v.offset + v.size as u64 - 1,
                             };
-                            self.symbols
-                                .get_mut()
-                                .properties
-                                .push((range, crate::ir::vf::VOLATIL));
+                            self.set_property(&range, crate::ir::vf::VOLATIL);
                         }
                     }
                     self.lanerecords.clear();
@@ -682,10 +754,7 @@ impl Architecture {
                             first: v.offset,
                             last: v.offset + v.size as u64 - 1,
                         };
-                        self.symbols
-                            .get_mut()
-                            .properties
-                            .push((range, crate::ir::vf::INCIDENTAL_COPY));
+                        self.set_property(&range, crate::ir::vf::INCIDENTAL_COPY);
                     }
                 }
                 _ => {}
@@ -749,20 +818,16 @@ impl Architecture {
                 "global" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;
-                        self.symbols.get_mut().global_ranges.insert(
-                            range.space,
-                            range.first,
-                            range.last,
-                        );
+                        let g = self.symboltab.get_mut().global_scope();
+                        self.symboltab
+                            .get_mut()
+                            .add_range(g, range.space, range.first, range.last);
                     }
                 }
                 "readonly" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;
-                        self.symbols
-                            .get_mut()
-                            .properties
-                            .push((range, crate::ir::vf::READONLY));
+                        self.set_property(&range, crate::ir::vf::READONLY);
                     }
                 }
                 "context_data" => self.parse_context(el)?,
@@ -779,7 +844,8 @@ impl Architecture {
         // The OTHER space belongs to the global scope too.
         if let Some(o) = self.space_by_name("OTHER") {
             let hi = self.spaces.get(o).highest;
-            self.symbols.get_mut().global_ranges.insert(o, 0, hi);
+            let g = self.symboltab.get_mut().global_scope();
+            self.symboltab.get_mut().add_range(g, o, 0, hi);
         }
         if let Some(n) = default_name {
             self.default_model = self.models.iter().position(|m| m.name == n).unwrap_or(0);
@@ -915,12 +981,160 @@ impl Architecture {
         Address::new(self.spaces.join, off)
     }
 
+    /// As `AddrSpaceManager::getSpaceBySpacebase`: the space whose base
+    /// register is `(loc, size)`.
+    pub fn space_by_spacebase(&self, loc: &Address, size: i32) -> Option<SpaceId> {
+        for id in 0..self.spaces.num_spaces() as SpaceId {
+            let sp = self.spaces.get(id);
+            for point in &sp.spacebase {
+                if point.size as i32 == size
+                    && point.space == loc.space
+                    && point.offset == loc.offset
+                {
+                    return Some(id);
+                }
+            }
+        }
+        None
+    }
+
+    /// As `AddrSpaceManager::constructFloatExtensionAddress`.
+    pub fn construct_float_extension_address(
+        &self,
+        realaddr: &Address,
+        realsize: i32,
+        logicalsize: i32,
+    ) -> Address {
+        if logicalsize == realsize {
+            return *realaddr;
+        }
+        let piece = VarnodeData {
+            space: realaddr.space,
+            offset: realaddr.offset,
+            size: realsize as u32,
+        };
+        self.find_add_join(&[piece], logicalsize as u32)
+    }
+
     pub fn find_join(&self, offset: u64) -> Option<JoinRecord> {
         self.joins
             .borrow()
             .iter()
             .find(|r| r.unified.offset == offset)
             .cloned()
+    }
+
+    /// As `AddrSpaceManager::constructJoinAddress`: storage for two pieces
+    /// together, most significant first.
+    pub fn construct_join_address(&self, hi: VarnodeData, lo: VarnodeData) -> Address {
+        let (hiaddr, loaddr) = (hi.addr(), lo.addr());
+        let (ht, lt) = (
+            self.spaces.get(hi.space).kind,
+            self.spaces.get(lo.space).kind,
+        );
+        let mut usejoin = true;
+        if ht == SpaceType::Spacebase
+            || lt == SpaceType::Spacebase
+            || hi.space == self.spaces.default_code
+            || lo.space == self.spaces.default_code
+        {
+            usejoin = false;
+        }
+        if self
+            .spaces
+            .is_contiguous(&hiaddr, hi.size as i32, &loaddr, lo.size as i32)
+        {
+            let be = self.spaces.get(hi.space).is_big_endian();
+            let total = (hi.size + lo.size) as i32;
+            if !usejoin {
+                return if be { hiaddr } else { loaddr };
+            }
+            if be {
+                if self.register_name(hi.space, hi.offset, total).is_some() {
+                    return hiaddr;
+                }
+            } else if self.register_name(lo.space, lo.offset, total).is_some() {
+                return loaddr;
+            }
+        }
+        self.find_add_join(&[hi, lo], 0)
+    }
+
+    /// The join record covering `offset` (`findJoinInternal`).
+    pub fn find_join_internal(&self, offset: u64) -> Option<JoinRecord> {
+        self.joins
+            .borrow()
+            .iter()
+            .find(|r| {
+                r.unified.offset <= offset && offset < r.unified.offset + r.unified.size as u64
+            })
+            .cloned()
+    }
+
+    /// As `Address::renormalize`: a join address for `size` bytes, made
+    /// from the pieces of the record it falls in
+    /// (`AddrSpaceManager::renormalizeJoinAddress`). Others are unchanged.
+    pub fn renormalize(&self, addr: Address, size: i32) -> Address {
+        if addr.space != self.spaces.join {
+            return addr;
+        }
+        let Some(rec) = self.find_join_internal(addr.offset) else {
+            return addr;
+        };
+        if addr.offset == rec.unified.offset && size == rec.unified.size as i32 {
+            return addr;
+        }
+        let equiv = |offset: u64| -> Option<(Address, usize)> {
+            if offset < rec.unified.offset {
+                return None;
+            }
+            let mut small = (offset - rec.unified.offset) as i64;
+            let be = self.spaces.get(rec.pieces[0].space).is_big_endian();
+            if be {
+                for (pos, p) in rec.pieces.iter().enumerate() {
+                    if small < p.size as i64 {
+                        return Some((Address::new(p.space, p.offset + small as u64), pos));
+                    }
+                    small -= p.size as i64;
+                }
+                None
+            } else {
+                for pos in (0..rec.pieces.len()).rev() {
+                    let p = &rec.pieces[pos];
+                    if small < p.size as i64 {
+                        return Some((Address::new(p.space, p.offset + small as u64), pos));
+                    }
+                    small -= p.size as i64;
+                }
+                None
+            }
+        };
+        let Some((addr1, pos1)) = equiv(addr.offset) else {
+            return addr;
+        };
+        let Some((addr2, pos2)) = equiv(addr.offset + (size as u64).wrapping_sub(1)) else {
+            return addr;
+        };
+        if pos1 == pos2 {
+            return addr1;
+        }
+        let trunc1 = (addr1.offset - rec.pieces[pos1].offset) as u32;
+        let trunc2 = rec.pieces[pos2].size - (addr2.offset - rec.pieces[pos2].offset) as u32 - 1;
+        let mut np: Vec<VarnodeData>;
+        if pos2 < pos1 {
+            np = rec.pieces[pos2..=pos1].to_vec();
+            let l = np.len() - 1;
+            np[l].offset = addr1.offset;
+            np[l].size -= trunc1;
+            np[0].size -= trunc2;
+        } else {
+            np = rec.pieces[pos1..=pos2].to_vec();
+            let l = np.len() - 1;
+            np[0].offset = addr1.offset;
+            np[0].size -= trunc1;
+            np[l].size -= trunc2;
+        }
+        self.find_add_join(&np, 0)
     }
 
     /// As `Address::printRaw` (join addresses through the records).

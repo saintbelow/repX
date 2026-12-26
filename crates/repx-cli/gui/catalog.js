@@ -7962,6 +7962,18 @@ export const FEATURES = [
 },
 {
 "area": "decompiler",
+"name": "Ghidra's main loop up to its first parameter recovery (heritage, direct writes, active parameters, model rules, declared prototypes), identical to Ghidra's wherever firstpass is; then its first rule pass for the tests recorded",
+"test": "main_loop_stages_match_ghidra",
+"m": "Ghidra decompiler"
+},
+{
+"area": "decompiler",
+"name": "Ghidra's datatest checks counted on the port's own output, file by file",
+"test": "decompile_datatest_checks_as_recorded",
+"m": "Ghidra decomp_test"
+},
+{
+"area": "decompiler",
 "name": "Ghidra's floating-point p-code semantics (float.cc)",
 "phase": 6,
 "m": "Ghidra decompiler"

@@ -244,6 +244,8 @@ pub struct Console {
     /// The action group decompiling runs ("decompile" normally).
     pub current: String,
     pub flow_overrides: Vec<(Address, Address, u32)>,
+    /// Cut the root action after this member (a development aid).
+    pub stop_after: Option<String>,
 }
 
 /// Why a command failed, as the console reports it.
@@ -271,6 +273,7 @@ impl Console {
             in_error: false,
             current: "decompile".into(),
             flow_overrides: Vec::new(),
+            stop_after: None,
         }
     }
 
@@ -357,8 +360,42 @@ impl Console {
     }
 
     /// Put the current function back with the others.
+    /// Change the prototype of the function at `addr`, wherever its
+    /// `Funcdata` lives (making it if need be, as `getFunction` does).
+    fn with_function_proto(
+        &mut self,
+        addr: Address,
+        name: &str,
+        f: impl FnOnce(&Architecture, &mut crate::fspec::FuncProto) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let glb = self.glb.clone();
+        let fd = if self.fd.as_ref().is_some_and(|fd| fd.baseaddr == addr) {
+            self.fd.as_mut().unwrap()
+        } else {
+            let k = match self.functions.iter().position(|g| g.baseaddr == addr) {
+                Some(k) => k,
+                None => {
+                    self.functions.push(Funcdata::new(glb.clone(), name, addr));
+                    self.functions.len() - 1
+                }
+            };
+            &mut self.functions[k]
+        };
+        let res = f(&glb, &mut fd.funcp);
+        glb.symbols
+            .borrow_mut()
+            .funcprotos
+            .insert(addr, fd.funcp.clone());
+        res
+    }
+
     fn stash_current(&mut self) {
         if let Some(f) = self.fd.take() {
+            self.glb
+                .symbols
+                .borrow_mut()
+                .funcprotos
+                .insert(f.baseaddr, f.funcp.clone());
             self.functions.retain(|g| g.baseaddr != f.baseaddr);
             self.functions.push(f);
         }
@@ -373,6 +410,22 @@ impl Console {
         self.fd = Some(fd);
     }
 
+    /// A function symbol by (possibly namespaced) name, as `IfcFuncload`
+    /// finds it: its entry and name.
+    fn function_named(&self, funcname: &str) -> Result<(Address, String), CmdError> {
+        let db = self.glb.symboltab.borrow();
+        let Some((scope, base)) = db.resolve_scope_from_symbol_name(funcname, "::", None) else {
+            return Err(CmdError::Exec(format!("Bad namespace: {funcname}")));
+        };
+        let sym = db
+            .query_function_by_name(scope, &base)
+            .ok_or_else(|| CmdError::Exec(format!("Unknown function name: {funcname}")))?;
+        let e = db
+            .first_whole_map(sym)
+            .ok_or_else(|| CmdError::Exec(format!("No mapping for symbol: {funcname}")))?;
+        Ok((db.entry(e).addr, db.sym(sym).name.clone()))
+    }
+
     fn execute(&mut self, cmd: &[&str], args: &str) -> Result<(), CmdError> {
         let a: Vec<&str> = args.split_whitespace().collect();
         match cmd {
@@ -383,24 +436,26 @@ impl Console {
             ["//"] | ["#"] | ["%"] => Ok(()),
             ["load", "function"] => {
                 let name = a.first().copied().unwrap_or("");
-                let addr = self.glb.symbols.borrow().function_named(name);
-                let Some(addr) = addr else {
-                    return Err(CmdError::Exec(format!("Unknown function name: {name}")));
-                };
-                self.select_function(addr, name);
+                let (addr, nm) = self.function_named(name)?;
+                self.select_function(addr, &nm);
                 self.follow_flow_current();
                 Ok(())
             }
             ["map", "function"] => {
                 let addr = self.parse_addr(a.first().copied().unwrap_or(""))?;
                 let name = a.get(1).copied().unwrap_or("").to_string();
+                // As IfcMapfunction: the symbol takes the full name.
                 // "nocode" marks a function with no body; nothing here
                 // follows a function's flow before it is decompiled.
-                self.glb
-                    .symbols
-                    .borrow_mut()
-                    .functions
-                    .insert(addr, name.clone());
+                {
+                    let glb = self.glb.clone();
+                    let mut db = glb.symboltab.borrow_mut();
+                    let (scope, _) = db
+                        .find_create_scope_from_symbol_name(&name, "::", None)
+                        .map_err(CmdError::Lowlevel)?;
+                    db.add_function(&glb, scope, addr, &name)
+                        .map_err(CmdError::Lowlevel)?;
+                }
                 self.select_function(addr, &name);
                 Ok(())
             }
@@ -416,6 +471,14 @@ impl Console {
                 let mut root = root_action(&self.current).ok_or_else(|| {
                     CmdError::Exec(format!("unknown action group {}", self.current))
                 })?;
+                if let Some(n) = &self.stop_after {
+                    match n.split_once('@') {
+                        Some((name, nth)) => {
+                            root.stop_after_nth(name, nth.parse().unwrap_or(1));
+                        }
+                        None => root.truncate_after(n),
+                    }
+                }
                 root.reset(fd);
                 let res = root.perform(fd)?;
                 self.out.push_str("Decompilation complete");
@@ -443,20 +506,20 @@ impl Console {
                     }
                     "noreturn" => {
                         // OptionNoReturn: the function stops flow at calls.
-                        let addr = self.glb.symbols.borrow().function_named(val);
-                        let Some(addr) = addr else {
-                            return Err(CmdError::Lowlevel(format!(
-                                "Unknown function name: {val}"
-                            )));
+                        let addr = match self.function_named(val) {
+                            Ok((a, _)) => a,
+                            Err(_) => {
+                                return Err(CmdError::Lowlevel(format!(
+                                    "Unknown function name: {val}"
+                                )))
+                            }
                         };
                         let on = a.get(2).map_or(true, |v| *v != "off");
-                        let mut syms = self.glb.symbols.borrow_mut();
-                        if on {
-                            syms.noreturn.insert(addr);
-                        } else {
-                            syms.noreturn.remove(&addr);
-                        }
-                        Ok(())
+                        self.with_function_proto(addr, val, |_, p| {
+                            p.set_no_return(on);
+                            Ok(())
+                        })
+                        .map_err(CmdError::Lowlevel)
                     }
                     "integerformat" => {
                         // How C output shows integers; printing comes later.
@@ -495,15 +558,21 @@ impl Console {
                 };
                 match decl {
                     crate::cparse::Declaration::Prototype(mut pieces) => {
-                        let addr = self.glb.symbols.borrow().function_named(&pieces.name);
-                        let Some(addr) = addr else {
-                            return Err(CmdError::Parse(format!(
-                                "Unknown function name: {}",
-                                pieces.name
-                            )));
+                        // Architecture::setPrototype
+                        let (addr, name) = match self.function_named(&pieces.name) {
+                            Ok(x) => x,
+                            Err(_) => {
+                                return Err(CmdError::Parse(format!(
+                                    "Unknown function name: {}",
+                                    pieces.name
+                                )))
+                            }
                         };
-                        pieces.model = Some(self.glb.default_model);
-                        self.glb.symbols.borrow_mut().protos.insert(addr, pieces);
+                        // TypeDeclarator::getPrototype: getModel of an
+                        // unnamed model finds none.
+                        pieces.model = None;
+                        self.with_function_proto(addr, &name, |glb, p| p.set_pieces(glb, &pieces))
+                            .map_err(CmdError::Parse)?;
                     }
                     crate::cparse::Declaration::Type(_) => {}
                     crate::cparse::Declaration::Value(..) => {
@@ -523,16 +592,36 @@ impl Console {
                     let mut types = self.glb.types.borrow_mut();
                     crate::cparse::parse_type(&mut types, rest.trim()).map_err(CmdError::Parse)?
                 };
-                let flags = crate::ir::vf::NAMELOCK | crate::ir::vf::TYPELOCK;
-                match self.fd.as_mut() {
-                    Some(fd) => fd.local_symbols.push((addr, name, ty, flags)),
+                let mut flags = crate::ir::vf::NAMELOCK | crate::ir::vf::TYPELOCK;
+                let glb = self.glb.clone();
+                let mut db = glb.symboltab.borrow_mut();
+                let lw = CmdError::Lowlevel;
+                match self.fd.as_ref() {
+                    Some(fd) => {
+                        let e = db
+                            .add_symbol(&glb, fd.localmap, &name, ty, addr, Address::invalid())
+                            .map_err(lw)?;
+                        let sym = db.entry(e).symbol;
+                        db.set_attribute(&glb, sym, flags);
+                    }
                     None => {
-                        let props = self.glb.symbols.borrow().property(&addr);
-                        self.glb
-                            .symbols
-                            .borrow_mut()
-                            .globals
-                            .push((addr, name, ty, flags | props));
+                        flags |= db.get_property(&addr);
+                        let (scope, base) = db
+                            .find_create_scope_from_symbol_name(&name, "::", None)
+                            .map_err(lw)?;
+                        let e = db
+                            .add_symbol(&glb, scope, &base, ty, addr, Address::invalid())
+                            .map_err(lw)?;
+                        let sym = db.entry(e).symbol;
+                        db.set_attribute(&glb, sym, flags);
+                        if db.scope(scope).parent.is_some() {
+                            let e = db.first_whole_map(sym).unwrap();
+                            let (sp, f, l) = {
+                                let en = db.entry(e);
+                                (en.addr.space, en.first(), en.last())
+                            };
+                            db.add_range(scope, sp, f, l);
+                        }
                     }
                 }
                 Ok(())
@@ -631,11 +720,12 @@ impl Console {
                     first: addr.offset,
                     last: addr.offset + size - 1,
                 };
-                self.glb
-                    .symbols
-                    .borrow_mut()
-                    .properties
-                    .push((range, crate::ir::vf::VOLATIL));
+                self.glb.symboltab.borrow_mut().set_property_range(
+                    &self.glb.spaces,
+                    crate::ir::vf::VOLATIL,
+                    &range,
+                    true,
+                );
                 self.out.push_str("Successfully marked range as volatile\n");
                 Ok(())
             }
@@ -776,7 +866,17 @@ impl Console {
             ["map", "label"] => {
                 let name = a.first().copied().unwrap_or("").to_string();
                 let addr = self.parse_addr(a.get(1).copied().unwrap_or(""))?;
-                self.glb.symbols.borrow_mut().labels.insert(addr, name);
+                // As IfcMaplabel.
+                let glb = self.glb.clone();
+                let mut db = glb.symboltab.borrow_mut();
+                let scope = match self.fd.as_ref() {
+                    Some(fd) => fd.localmap,
+                    None => db.global_scope(),
+                };
+                let sym = db
+                    .add_code_label(&glb, scope, addr, &name)
+                    .map_err(CmdError::Lowlevel)?;
+                db.set_attribute(&glb, sym, crate::ir::vf::NAMELOCK | crate::ir::vf::TYPELOCK);
                 Ok(())
             }
             ["comment", "instruction"] => {

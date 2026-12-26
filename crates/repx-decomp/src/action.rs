@@ -141,6 +141,48 @@ impl Action {
         })
     }
 
+    /// Keep only the members up to and including the first one called
+    /// `name` (a development aid: the state part of the way through).
+    pub fn truncate_after(&mut self, name: &str) {
+        if let Kind::Group(l, _) | Kind::Restart(l, _, _, _) = &mut self.kind {
+            if let Some(k) = l.iter().position(|a| a.name == name) {
+                l.truncate(k + 1);
+            }
+        }
+    }
+
+    /// Put a [`Leaf::StageStop`] right after the first action called
+    /// `name` (depth first), so the tree breaks off the `nth` time it gets
+    /// there. Returns whether `name` was found.
+    pub fn stop_after_nth(&mut self, name: &str, nth: i32) -> bool {
+        if let Kind::Group(l, _) | Kind::Restart(l, _, _, _) = &mut self.kind {
+            for k in 0..l.len() {
+                if l[k].name == name {
+                    let stop = Leaf::StageStop {
+                        left: nth,
+                        initial: nth,
+                    };
+                    l.insert(k + 1, Action::leaf(0, "stagestop", "base", stop));
+                    return true;
+                }
+                if l[k].stop_after_nth(name, nth) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// The names of a group's members.
+    pub fn member_names(&self) -> Vec<String> {
+        match &self.kind {
+            Kind::Group(l, _) | Kind::Restart(l, _, _, _) => {
+                l.iter().map(|a| a.name.clone()).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// As `Action::reset` and its overrides.
     pub fn reset(&mut self, fd: &mut Funcdata) {
         self.status = Status::Start;
