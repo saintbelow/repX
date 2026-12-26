@@ -41,6 +41,8 @@ pub enum Leaf {
     ActiveParam,
     ActiveReturn,
     ReturnRecovery,
+    /// `ActionDirectWrite` with its `propagateIndirect` setting.
+    DirectWrite(bool),
     /// A development aid, not Ghidra's: break out of the whole action
     /// tree the `left`-th time it is reached (compare
     /// `tools/ghidra_oracle/decomp_stage.cc`).
@@ -114,6 +116,10 @@ impl Leaf {
             Leaf::StartTypes => Ok(0),
             Leaf::DeadCode => {
                 dead_code(fd)?;
+                Ok(0)
+            }
+            Leaf::DirectWrite(prop) => {
+                direct_write(fd, *prop);
                 Ok(0)
             }
             Leaf::NonzeroMask => {
@@ -195,6 +201,79 @@ fn default_params(fd: &mut Funcdata) {
             match other {
                 Some(p) => fc.proto.copy_from(&p),
                 None => fc.proto = FuncProto::new_with_model(&glb, evalfp),
+            }
+        }
+    }
+}
+
+/// As `ActionDirectWrite::apply`: mark the varnodes whose value is
+/// written in a real way, and what they flow into.
+fn direct_write(fd: &mut Funcdata, propagate_indirect: bool) {
+    let glb = fd.glb.clone();
+    let mut worklist = Vec::new();
+    let mut key = None;
+    while let Some(vn) = fd.loc_next(key) {
+        key = Some(fd.vn(vn).lockey);
+        fd.vn_mut(vn).flags &= !vf::DIRECTWRITE;
+        let v = fd.vn(vn);
+        if v.is_input() {
+            if v.is_persist() || v.is_spacebase() {
+                fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                worklist.push(vn);
+            } else {
+                let (addr, size) = (v.loc, v.size);
+                if fd.funcp.possible_input_param(&glb, &addr, size) {
+                    fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                    worklist.push(vn);
+                }
+            }
+        } else if let Some(op) = v.def {
+            if !fd.op(op).is_marker() {
+                if v.is_persist() {
+                    fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                    worklist.push(vn);
+                } else if fd.code(op) == Opcode::Copy {
+                    if v.is_stack_store() {
+                        let mut invn = fd.inp(op, 0);
+                        if let Some(cur) = fd.def(invn) {
+                            if fd.code(cur) == Opcode::Copy {
+                                invn = fd.inp(cur, 0);
+                            }
+                        }
+                        if fd.def(invn).is_some_and(|d| fd.op(d).is_marker()) {
+                            fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                            worklist.push(vn);
+                        }
+                    }
+                } else if !matches!(fd.code(op), Opcode::Piece | Opcode::SubPiece) {
+                    fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                    worklist.push(vn);
+                }
+            } else if !propagate_indirect && fd.code(op) == Opcode::Indirect {
+                let outvn = vn;
+                if fd.vn(fd.inp(op, 0)).loc != fd.vn(outvn).loc || fd.vn(outvn).is_persist() {
+                    fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                }
+            }
+        } else if v.is_constant() {
+            let indirect_zero = v.is_indirect_creation();
+            if !indirect_zero {
+                fd.vn_mut(vn).flags |= vf::DIRECTWRITE;
+                worklist.push(vn);
+            }
+        }
+    }
+    while let Some(vn) = worklist.pop() {
+        for op in fd.vn(vn).descend.clone() {
+            if !fd.op(op).is_assignment() {
+                continue;
+            }
+            let dvn = fd.outp(op);
+            if !fd.vn(dvn).is_directwrite() {
+                fd.vn_mut(dvn).flags |= vf::DIRECTWRITE;
+                if propagate_indirect || fd.code(op) != Opcode::Indirect || fd.op(op).is_indirect_store() {
+                    worklist.push(dvn);
+                }
             }
         }
     }
@@ -616,8 +695,8 @@ pub fn universal_action() -> Action {
                 Leaf::InternalStorage,
             ),
             np("forcegoto", "blockrecovery"),
-            np("directwrite", "protorecovery_a"),
-            np("directwrite", "protorecovery_b"),
+            leaf(0, "directwrite", "protorecovery_a", Leaf::DirectWrite(true)),
+            leaf(0, "directwrite", "protorecovery_b", Leaf::DirectWrite(false)),
             leaf(0, "activeparam", "protorecovery", Leaf::ActiveParam),
             leaf(0, "returnrecovery", "protorecovery", Leaf::ReturnRecovery),
             np("restrictlocal", "localrecovery"),
@@ -645,8 +724,8 @@ pub fn universal_action() -> Action {
         vec![
             mainloop,
             np("likelytrash", "protorecovery"),
-            np("directwrite", "protorecovery_a"),
-            np("directwrite", "protorecovery_b"),
+            leaf(0, "directwrite", "protorecovery_a", Leaf::DirectWrite(true)),
+            leaf(0, "directwrite", "protorecovery_b", Leaf::DirectWrite(false)),
             leaf(0, "deadcode", "deadcode", Leaf::DeadCode),
             leaf(0, "donothing", "deadcontrolflow", Leaf::DoNothing),
             np("switchnorm", "switchnorm"),

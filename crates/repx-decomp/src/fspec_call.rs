@@ -17,7 +17,11 @@ impl Funcdata {
         let slot = self.op(op).num_input();
         let loadval = self.op_stack_load(spacebase, 0, 1, op, None, false);
         self.op_insert_input(op, loadval, slot);
+        // setStackPlaceholderSlot
         self.qlst[k].stack_placeholder_slot = slot as i32;
+        if self.qlst[k].is_input_active {
+            self.qlst[k].activeinput.set_placeholder_slot();
+        }
         self.vn_mut(loadval).addlflags |= vaf::SPACEBASE_PLACEHOLDER;
     }
 
@@ -30,7 +34,11 @@ impl Funcdata {
         let op = self.qlst[k].op;
         let vn = self.inp(op, slot as usize);
         self.op_remove_input(op, slot as usize);
+        // clearStackPlaceholderSlot
         self.qlst[k].stack_placeholder_slot = -1;
+        if self.qlst[k].is_input_active {
+            self.qlst[k].activeinput.free_placeholder_slot();
+        }
         let v = self.vn(vn);
         if v.has_no_descend()
             && self.space(v.loc.space).kind == SpaceType::Internal
