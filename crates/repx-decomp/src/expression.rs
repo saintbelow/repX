@@ -370,3 +370,151 @@ impl Funcdata {
         true
     }
 }
+
+/// `BooleanMatch` results.
+pub mod bm {
+    pub const SAME: i32 = 1;
+    pub const COMPLEMENTARY: i32 = 2;
+    pub const UNCORRELATED: i32 = 3;
+}
+
+/// `BooleanMatch::varnodeSame`.
+fn varnode_same(fd: &Funcdata, a: VarnodeId, b: VarnodeId) -> bool {
+    if a == b {
+        return true;
+    }
+    fd.is_const(a) && fd.is_const(b) && fd.off(a) == fd.off(b)
+}
+
+/// `BooleanMatch::sameOpComplement`.
+fn same_op_complement(fd: &Funcdata, b1: OpId, b2: OpId) -> bool {
+    let opc = fd.code(b1);
+    if opc != Opcode::IntSLess && opc != Opcode::IntLess {
+        return false;
+    }
+    let constslot = if fd.is_const(fd.inp(b1, 1)) { 1 } else { 0 };
+    if !fd.is_const(fd.inp(b1, constslot)) || !fd.is_const(fd.inp(b2, 1 - constslot)) {
+        return false;
+    }
+    if !varnode_same(fd, fd.inp(b1, 1 - constslot), fd.inp(b2, constslot)) {
+        return false;
+    }
+    let mut val1 = fd.off(fd.inp(b1, constslot));
+    let mut val2 = fd.off(fd.inp(b2, 1 - constslot));
+    if constslot != 0 {
+        std::mem::swap(&mut val1, &mut val2);
+    }
+    if val1.wrapping_add(1) != val2 {
+        return false;
+    }
+    if val2 == 0 && opc == Opcode::IntLess {
+        return false;
+    }
+    if opc == Opcode::IntSLess {
+        let sz = fd.size(fd.inp(b1, constslot));
+        if crate::address::signbit_negative(val2, sz) && !crate::address::signbit_negative(val1, sz)
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// As `BooleanMatch::evaluate`.
+pub fn boolean_match(fd: &Funcdata, vn1: VarnodeId, vn2: VarnodeId, depth: i32) -> i32 {
+    use bm::*;
+    let flip = |r: i32| match r {
+        SAME => COMPLEMENTARY,
+        COMPLEMENTARY => SAME,
+        x => x,
+    };
+    if vn1 == vn2 {
+        return SAME;
+    }
+    let op1 = fd.def(vn1);
+    if let Some(o) = op1 {
+        if fd.code(o) == Opcode::BoolNegate {
+            return flip(boolean_match(fd, fd.inp(o, 0), vn2, depth));
+        }
+    }
+    let Some(op2) = fd.def(vn2) else {
+        return UNCORRELATED;
+    };
+    if fd.code(op2) == Opcode::BoolNegate {
+        return flip(boolean_match(fd, vn1, fd.inp(op2, 0), depth));
+    }
+    let Some(op1) = op1 else {
+        return UNCORRELATED;
+    };
+    if !fd.op(op1).is_bool_output() || !fd.op(op2).is_bool_output() {
+        return UNCORRELATED;
+    }
+    let (opc1, opc2) = (fd.code(op1), fd.code(op2));
+    let logic = |o: Opcode| matches!(o, Opcode::BoolAnd | Opcode::BoolOr | Opcode::BoolXor);
+    if depth != 0 && logic(opc1) {
+        if logic(opc2)
+            && (opc1 == opc2
+                || (opc1 == Opcode::BoolAnd && opc2 == Opcode::BoolOr)
+                || (opc1 == Opcode::BoolOr && opc2 == Opcode::BoolAnd))
+        {
+            let mut pair1 = boolean_match(fd, fd.inp(op1, 0), fd.inp(op2, 0), depth - 1);
+            let pair2;
+            if pair1 == UNCORRELATED {
+                pair1 = boolean_match(fd, fd.inp(op1, 0), fd.inp(op2, 1), depth - 1);
+                if pair1 == UNCORRELATED {
+                    return UNCORRELATED;
+                }
+                pair2 = boolean_match(fd, fd.inp(op1, 1), fd.inp(op2, 0), depth - 1);
+            } else {
+                pair2 = boolean_match(fd, fd.inp(op1, 1), fd.inp(op2, 1), depth - 1);
+            }
+            if pair2 == UNCORRELATED {
+                return UNCORRELATED;
+            }
+            if opc1 == opc2 {
+                if pair1 == SAME && pair2 == SAME {
+                    return SAME;
+                } else if opc1 == Opcode::BoolXor {
+                    if pair1 == COMPLEMENTARY && pair2 == COMPLEMENTARY {
+                        return SAME;
+                    }
+                    return COMPLEMENTARY;
+                }
+            } else if pair1 == COMPLEMENTARY && pair2 == COMPLEMENTARY {
+                return COMPLEMENTARY;
+            }
+        }
+    } else {
+        if opc1 == opc2 {
+            let n = fd.op(op1).num_input();
+            let same_op = (0..n).all(|i| {
+                i < fd.op(op2).num_input() && varnode_same(fd, fd.inp(op1, i), fd.inp(op2, i))
+            });
+            if same_op {
+                return SAME;
+            }
+            if same_op_complement(fd, op1, op2) {
+                return COMPLEMENTARY;
+            }
+            return UNCORRELATED;
+        }
+        let Some((f, reorder)) = crate::ruleaction::get_booleanflip(opc2) else {
+            return UNCORRELATED;
+        };
+        if opc1 != f {
+            return UNCORRELATED;
+        }
+        let slot2 = if reorder { 1 } else { 0 };
+        if fd.op(op1).num_input() < 2 || fd.op(op2).num_input() < 2 {
+            return UNCORRELATED;
+        }
+        if !varnode_same(fd, fd.inp(op1, 0), fd.inp(op2, slot2)) {
+            return UNCORRELATED;
+        }
+        if !varnode_same(fd, fd.inp(op1, 1), fd.inp(op2, 1 - slot2)) {
+            return UNCORRELATED;
+        }
+        return COMPLEMENTARY;
+    }
+    UNCORRELATED
+}
