@@ -142,7 +142,10 @@ const OPPOOL1_IDENTICAL: &[&str] = &[
     "forloop_loaditer",
     "heapstring",
     "indproto",
+    "lzcount",
     "nestedoffset",
+    "noforloop_alias",
+    "noforloop_globcall",
     "offsetarray",
     "partialsplit",
     "partialunion",
@@ -151,6 +154,7 @@ const OPPOOL1_IDENTICAL: &[&str] = &[
     "promotecompare",
     "readvolatile",
     "revisit",
+    "sbyte",
     "stackreturn",
     "wayoffarray",
 ];

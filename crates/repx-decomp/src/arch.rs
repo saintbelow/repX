@@ -156,6 +156,9 @@ pub struct Architecture {
     /// Models for evaluating the current function and called ones.
     pub evalfp_current: Option<usize>,
     pub evalfp_called: Option<usize>,
+    /// Low bits of function pointers that carry no address
+    /// (`funcptr_align`, from a `<funcptr>` element).
+    pub funcptr_align: i32,
     pub default_return_addr: Option<VarnodeData>,
     pub symbols: RefCell<Symbols>,
     /// Every scope and symbol (`symboltab`).
@@ -313,6 +316,7 @@ impl Architecture {
             default_model: 0,
             evalfp_current: None,
             evalfp_called: None,
+            funcptr_align: 0,
             default_return_addr: None,
             symbols: RefCell::new(Symbols::default()),
             symboltab: RefCell::new(crate::database::Database::new(true)),
@@ -683,6 +687,18 @@ impl Architecture {
         for el in pspec.elements() {
             match el.name.as_str() {
                 "context_data" => self.parse_context(el)?,
+                "funcptr" => {
+                    // Architecture::decodeFuncPtrAlign
+                    let mut align = el.attr("align").and_then(attr_u64).unwrap_or(0) as i32;
+                    let mut bits = 0;
+                    if align != 0 {
+                        while align & 1 == 0 {
+                            bits += 1;
+                            align >>= 1;
+                        }
+                    }
+                    self.funcptr_align = bits;
+                }
                 "volatile" => {
                     for r in el.elements() {
                         let range = self.decode_range(r)?;

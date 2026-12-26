@@ -517,3 +517,96 @@ pub fn boolean_match(fd: &Funcdata, vn1: VarnodeId, vn2: VarnodeId, depth: i32) 
     }
     UNCORRELATED
 }
+
+/// Up to two terms of an additive expression, with its constant
+/// (`AddExpression`).
+#[derive(Default)]
+pub struct AddExpression {
+    constval: u64,
+    terms: Vec<(VarnodeId, u64)>,
+}
+
+impl AddExpression {
+    fn add(&mut self, vn: VarnodeId, coeff: u64) {
+        if self.terms.len() < 2 {
+            self.terms.push((vn, coeff));
+        }
+    }
+
+    fn gather(&mut self, fd: &Funcdata, vn: VarnodeId, mut coeff: u64, mut depth: i32) {
+        if fd.is_const(vn) {
+            self.constval =
+                self.constval.wrapping_add(coeff.wrapping_mul(fd.off(vn))) & calc_mask(fd.size(vn));
+            return;
+        }
+        if let Some(op) = fd.def(vn) {
+            if fd.code(op) == Opcode::IntAdd {
+                if !fd.is_const(fd.inp(op, 1)) {
+                    depth -= 1;
+                }
+                if depth >= 0 {
+                    self.gather(fd, fd.inp(op, 0), coeff, depth);
+                    self.gather(fd, fd.inp(op, 1), coeff, depth);
+                    return;
+                }
+            } else if fd.code(op) == Opcode::IntMult && fd.is_const(fd.inp(op, 1)) {
+                coeff = coeff.wrapping_mul(fd.off(fd.inp(op, 1))) & calc_mask(fd.size(vn));
+                self.gather(fd, fd.inp(op, 0), coeff, depth);
+                return;
+            }
+        }
+        self.add(vn, coeff);
+    }
+
+    /// As `gatherTwoTermsSubtract`.
+    pub fn two_terms_subtract(fd: &Funcdata, a: VarnodeId, b: VarnodeId) -> AddExpression {
+        let mut e = AddExpression::default();
+        let depth = if fd.is_const(a) || fd.is_const(b) {
+            1
+        } else {
+            0
+        };
+        e.gather(fd, a, 1, depth);
+        e.gather(fd, b, calc_mask(fd.size(b)), depth);
+        e
+    }
+
+    /// As `gatherTwoTermsAdd`.
+    pub fn two_terms_add(fd: &Funcdata, a: VarnodeId, b: VarnodeId) -> AddExpression {
+        let mut e = AddExpression::default();
+        let depth = if fd.is_const(a) || fd.is_const(b) {
+            1
+        } else {
+            0
+        };
+        e.gather(fd, a, 1, depth);
+        e.gather(fd, b, 1, depth);
+        e
+    }
+
+    /// As `gatherTwoTermsRoot`.
+    pub fn two_terms_root(fd: &Funcdata, root: VarnodeId) -> AddExpression {
+        let mut e = AddExpression::default();
+        e.gather(fd, root, 1, 1);
+        e
+    }
+
+    /// As `AddExpression::isEquivalent`.
+    pub fn is_equivalent(&self, fd: &Funcdata, op2: &AddExpression) -> bool {
+        let term_eq = |a: (VarnodeId, u64), b: (VarnodeId, u64)| {
+            a.1 == b.1 && functional_equality(fd, a.0, b.0)
+        };
+        if self.constval != op2.constval || self.terms.len() != op2.terms.len() {
+            return false;
+        }
+        match self.terms.len() {
+            1 => term_eq(self.terms[0], op2.terms[0]),
+            2 => {
+                (term_eq(self.terms[0], op2.terms[0]) && term_eq(self.terms[1], op2.terms[1]))
+                    || (term_eq(self.terms[0], op2.terms[1])
+                        && term_eq(self.terms[1], op2.terms[0]))
+            }
+            _ => false,
+        }
+    }
+}

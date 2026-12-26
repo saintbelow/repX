@@ -94,6 +94,11 @@ pub enum RuleKind {
     Logic2Bool,
     LoadVarnode,
     StoreVarnode,
+    Sborrow,
+    Scarry,
+    FuncPtrEncoding,
+    LzcountShiftBool,
+    OrCompare,
 }
 
 pub struct Rule {
@@ -234,6 +239,11 @@ fn lookup(name: &str) -> Option<(RuleKind, Vec<Opcode>)> {
         "logic2bool" => (K::Logic2Bool, vec![IntAnd, IntOr, IntXor]),
         "loadvarnode" => (K::LoadVarnode, vec![Load]),
         "storevarnode" => (K::StoreVarnode, vec![Store]),
+        "sborrow" => (K::Sborrow, vec![IntSBorrow]),
+        "scarry" => (K::Scarry, vec![IntSCarry]),
+        "funcptrencoding" => (K::FuncPtrEncoding, vec![CallInd]),
+        "lzcountshiftbool" => (K::LzcountShiftBool, vec![LzCount]),
+        "orcompare" => (K::OrCompare, vec![IntOr]),
         _ => return None,
     })
 }
@@ -340,6 +350,11 @@ impl Rule {
             K::Logic2Bool => logic2bool(fd, op),
             K::LoadVarnode => load_varnode(fd, op),
             K::StoreVarnode => store_varnode(fd, op),
+            K::Sborrow => sborrow(fd, op),
+            K::Scarry => scarry(fd, op),
+            K::FuncPtrEncoding => func_ptr_encoding(fd, op),
+            K::LzcountShiftBool => lzcount_shift_bool(fd, op),
+            K::OrCompare => or_compare(fd, op),
         }
     }
 }
@@ -4227,6 +4242,234 @@ fn store_varnode(fd: &mut Funcdata, op: OpId) -> Result<i32> {
         if let Some(w) = w {
             fd.warning_header(&w);
         }
+    }
+    Ok(1)
+}
+
+/// `Varnode::constantMatch`.
+fn constant_match(fd: &Funcdata, vn: VarnodeId, val: u64) -> bool {
+    fd.is_const(vn) && fd.off(vn) == val
+}
+
+/// The comparison `RuleSborrow` and `RuleScarry` look for: an equality
+/// read of the flag against a sign test of the difference or sum. Returns
+/// the comparison and which side of the sign test holds the zero.
+fn flag_sign_compare(
+    fd: &Funcdata,
+    svn: VarnodeId,
+    expr1: &crate::expression::AddExpression,
+) -> Option<(OpId, usize)> {
+    for &compop in &fd.vn(svn).descend {
+        if !matches!(fd.code(compop), Opcode::IntEqual | Opcode::IntNotEqual) {
+            continue;
+        }
+        let cvn = if fd.inp(compop, 0) == svn {
+            fd.inp(compop, 1)
+        } else {
+            fd.inp(compop, 0)
+        };
+        let Some(signop) = fd.def(cvn) else { continue };
+        if fd.code(signop) != Opcode::IntSLess {
+            continue;
+        }
+        let zside = if !constant_match(fd, fd.inp(signop, 0), 0) {
+            if !constant_match(fd, fd.inp(signop, 1), 0) {
+                continue;
+            }
+            1
+        } else {
+            0
+        };
+        let xvn = fd.inp(signop, 1 - zside);
+        if fd.def(xvn).is_none() {
+            continue;
+        }
+        let expr2 = crate::expression::AddExpression::two_terms_root(fd, xvn);
+        if !expr1.is_equivalent(fd, &expr2) {
+            continue;
+        }
+        return Some((compop, zside));
+    }
+    None
+}
+
+fn sborrow(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let svn = fd.outp(op);
+    let (avn, bvn) = (fd.inp(op, 0), fd.inp(op, 1));
+    if constant_match(fd, bvn, 0) {
+        fd.op_set_opcode(op, Opcode::Copy);
+        let c = fd.new_constant(1, 0);
+        fd.op_set_input(op, c, 0);
+        fd.op_remove_input(op, 1);
+        return Ok(1);
+    }
+    let expr1 = crate::expression::AddExpression::two_terms_subtract(fd, avn, bvn);
+    let Some((compop, zside)) = flag_sign_compare(fd, svn, &expr1) else {
+        return Ok(0);
+    };
+    if fd.code(compop) == Opcode::IntNotEqual {
+        fd.op_set_opcode(compop, Opcode::IntSLess);
+        fd.op_set_input(compop, avn, 1 - zside);
+        fd.op_set_input(compop, bvn, zside);
+    } else {
+        fd.op_set_opcode(compop, Opcode::IntSLessEqual);
+        fd.op_set_input(compop, avn, zside);
+        fd.op_set_input(compop, bvn, 1 - zside);
+    }
+    Ok(1)
+}
+
+fn scarry(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let svn = fd.outp(op);
+    let (mut avn, mut bvn) = (fd.inp(op, 0), fd.inp(op, 1));
+    if constant_match(fd, bvn, 0) || constant_match(fd, avn, 0) {
+        fd.op_set_opcode(op, Opcode::Copy);
+        let c = fd.new_constant(1, 0);
+        fd.op_set_input(op, c, 0);
+        fd.op_remove_input(op, 1);
+        return Ok(1);
+    }
+    if !fd.is_const(bvn) {
+        if !fd.is_const(avn) {
+            return Ok(0);
+        }
+        avn = bvn;
+        bvn = fd.inp(op, 0);
+        let mut val = calc_mask(fd.size(bvn));
+        val ^= val >> 1;
+        if val == fd.off(bvn) {
+            return Ok(0);
+        }
+    }
+    let expr1 = crate::expression::AddExpression::two_terms_add(fd, avn, bvn);
+    let Some((compop, zside)) = flag_sign_compare(fd, svn, &expr1) else {
+        return Ok(0);
+    };
+    let newval = fd.off(bvn).wrapping_neg() & calc_mask(fd.size(bvn));
+    let nc = fd.new_constant(fd.size(bvn), newval);
+    if fd.code(compop) == Opcode::IntNotEqual {
+        fd.op_set_opcode(compop, Opcode::IntSLess);
+        fd.op_set_input(compop, avn, 1 - zside);
+        fd.op_set_input(compop, nc, zside);
+    } else {
+        fd.op_set_opcode(compop, Opcode::IntSLessEqual);
+        fd.op_set_input(compop, avn, zside);
+        fd.op_set_input(compop, nc, 1 - zside);
+    }
+    Ok(1)
+}
+
+fn func_ptr_encoding(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let align = fd.glb.funcptr_align;
+    if align == 0 {
+        return Ok(0);
+    }
+    let Some(andop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(andop) != Opcode::IntAnd {
+        return Ok(0);
+    }
+    let maskvn = fd.inp(andop, 1);
+    if !fd.is_const(maskvn) {
+        return Ok(0);
+    }
+    let val = fd.off(maskvn);
+    let testmask = calc_mask(fd.size(maskvn));
+    let slide = u64::MAX.wrapping_shl(align as u32);
+    if testmask & slide == val {
+        fd.op_remove_input(andop, 1);
+        fd.op_set_opcode(andop, Opcode::Copy);
+        return Ok(1);
+    }
+    Ok(0)
+}
+
+fn lzcount_shift_bool(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let out = fd.outp(op);
+    let max_return = 8 * fd.size(fd.inp(op, 0)) as u64;
+    if max_return.count_ones() != 1 {
+        return Ok(0);
+    }
+    for base in fd.vn(out).descend.clone() {
+        if !matches!(fd.code(base), Opcode::IntRight | Opcode::IntSRight) {
+            continue;
+        }
+        let vn1 = fd.inp(base, 1);
+        if !fd.is_const(vn1) {
+            continue;
+        }
+        let shift = fd.off(vn1);
+        if max_return.checked_shr(shift as u32).unwrap_or(0) == 1 {
+            let pc = fd.op(base).addr();
+            let newop = fd.new_op(2, pc);
+            fd.op_set_opcode(newop, Opcode::IntEqual);
+            let in0 = fd.inp(op, 0);
+            let b = fd.new_constant(fd.size(in0), 0);
+            fd.op_set_input(newop, in0, 0);
+            fd.op_set_input(newop, b, 1);
+            let eq = fd.new_unique_out(1, newop);
+            fd.op_insert_before(newop, base);
+            fd.op_remove_input(base, 1);
+            let opc = if fd.size(fd.outp(base)) == 1 {
+                Opcode::Copy
+            } else {
+                Opcode::IntZext
+            };
+            fd.op_set_opcode(base, opc);
+            fd.op_set_input(base, eq, 0);
+            return Ok(1);
+        }
+    }
+    Ok(0)
+}
+
+fn or_compare(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let outvn = fd.outp(op);
+    let mut has = false;
+    for &c in &fd.vn(outvn).descend {
+        if !matches!(fd.code(c), Opcode::IntEqual | Opcode::IntNotEqual) {
+            return Ok(0);
+        }
+        if !constant_match(fd, fd.inp(c, 1), 0) {
+            return Ok(0);
+        }
+        has = true;
+    }
+    if !has {
+        return Ok(0);
+    }
+    let (v, w) = (fd.inp(op, 0), fd.inp(op, 1));
+    if fd.vn(v).is_free() || fd.vn(w).is_free() {
+        return Ok(0);
+    }
+    for eqop in fd.vn(outvn).descend.clone() {
+        let opc = fd.code(eqop);
+        let zv = fd.new_constant(fd.size(v), 0);
+        let zw = fd.new_constant(fd.size(w), 0);
+        let pc = fd.op(eqop).addr();
+        let ev = fd.new_op(2, pc);
+        fd.op_set_opcode(ev, opc);
+        fd.op_set_input(ev, v, 0);
+        fd.op_set_input(ev, zv, 1);
+        let ew = fd.new_op(2, pc);
+        fd.op_set_opcode(ew, opc);
+        fd.op_set_input(ew, w, 0);
+        fd.op_set_input(ew, zw, 1);
+        let evo = fd.new_unique_out(1, ev);
+        let ewo = fd.new_unique_out(1, ew);
+        fd.op_insert_before(ev, eqop);
+        fd.op_insert_before(ew, eqop);
+        fd.op_set_opcode(
+            eqop,
+            if opc == Opcode::IntEqual {
+                Opcode::BoolAnd
+            } else {
+                Opcode::BoolOr
+            },
+        );
+        fd.op_set_input(eqop, evo, 0);
+        fd.op_set_input(eqop, ewo, 1);
     }
     Ok(1)
 }
