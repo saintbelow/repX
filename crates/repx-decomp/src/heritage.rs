@@ -162,6 +162,23 @@ impl Heritage {
 
     // --- LocationMap ---
 
+    /// As `LocationMap::findPass` (`Heritage::heritagePass` of an
+    /// address): the pass that heritaged it, or -1.
+    pub fn find_pass(&self, glb: &Architecture, addr: &Address) -> i32 {
+        use std::ops::Bound::{Included, Unbounded};
+        let Some((a, sp)) = self
+            .globaldisjoint
+            .range((Unbounded, Included(*addr)))
+            .next_back()
+        else {
+            return -1;
+        };
+        if glb.spaces.overlap(addr, 0, a, sp.size) != -1 {
+            return sp.pass;
+        }
+        -1
+    }
+
     /// As `LocationMap::add`; returns the merged range's start and the
     /// intersect code.
     fn gd_add(

@@ -271,7 +271,10 @@ fn direct_write(fd: &mut Funcdata, propagate_indirect: bool) {
             let dvn = fd.outp(op);
             if !fd.vn(dvn).is_directwrite() {
                 fd.vn_mut(dvn).flags |= vf::DIRECTWRITE;
-                if propagate_indirect || fd.code(op) != Opcode::Indirect || fd.op(op).is_indirect_store() {
+                if propagate_indirect
+                    || fd.code(op) != Opcode::Indirect
+                    || fd.op(op).is_indirect_store()
+                {
                     worklist.push(dvn);
                 }
             }
@@ -696,7 +699,12 @@ pub fn universal_action() -> Action {
             ),
             np("forcegoto", "blockrecovery"),
             leaf(0, "directwrite", "protorecovery_a", Leaf::DirectWrite(true)),
-            leaf(0, "directwrite", "protorecovery_b", Leaf::DirectWrite(false)),
+            leaf(
+                0,
+                "directwrite",
+                "protorecovery_b",
+                Leaf::DirectWrite(false),
+            ),
             leaf(0, "activeparam", "protorecovery", Leaf::ActiveParam),
             leaf(0, "returnrecovery", "protorecovery", Leaf::ReturnRecovery),
             np("restrictlocal", "localrecovery"),
@@ -725,7 +733,12 @@ pub fn universal_action() -> Action {
             mainloop,
             np("likelytrash", "protorecovery"),
             leaf(0, "directwrite", "protorecovery_a", Leaf::DirectWrite(true)),
-            leaf(0, "directwrite", "protorecovery_b", Leaf::DirectWrite(false)),
+            leaf(
+                0,
+                "directwrite",
+                "protorecovery_b",
+                Leaf::DirectWrite(false),
+            ),
             leaf(0, "deadcode", "deadcode", Leaf::DeadCode),
             leaf(0, "donothing", "deadcontrolflow", Leaf::DoNothing),
             np("switchnorm", "switchnorm"),

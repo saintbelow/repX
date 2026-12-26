@@ -10,6 +10,9 @@
 //         An <action> written name@N instead breaks off the whole tree the
 //         N-th time it reaches the end of the first action called name,
 //         however deep (crates/repx-decomp has the same StageStop).
+//         With STAGE_STATS set in the environment, the action tree's
+//         statistics (printStatistics: tests and applications of each
+//         action and rule) go to stderr.
 //
 // Build: clang++ -arch x86_64 -O2 -std=c++11 -w -I<cpp> decomp_stage.cc \
 //          -Wl,-force_load,<cpp>/libdecomp.a -lz
@@ -116,6 +119,7 @@ int main(int argc, char **argv) {
   con->fileoptr = &bulk;
   mainloop(con);
   cout << bulk.str();
+  if (getenv("STAGE_STATS") != (char *)0) root->printStatistics(cerr);
   if (con->isInError()) cout << "\n[execution failed]\n" << console.str();
   return 0;
 }

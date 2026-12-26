@@ -70,6 +70,18 @@ pub enum RuleKind {
     ShiftCompare,
     LessEqual,
     LessNotEqual,
+    CollectTerms,
+    SelectCse,
+    AddMultCollapse,
+    SubZext,
+    SubCancel,
+    ShiftSub,
+    HumptyDumpty,
+    DumptyHump,
+    SubExtComm,
+    SubCommute,
+    IndirectCollapse,
+    MultiCollapse,
 }
 
 pub struct Rule {
@@ -186,6 +198,18 @@ fn lookup(name: &str) -> Option<(RuleKind, Vec<Opcode>)> {
         "shiftcompare" => (K::ShiftCompare, vec![IntEqual, IntNotEqual]),
         "lessequal" => (K::LessEqual, vec![BoolOr]),
         "lessnotequal" => (K::LessNotEqual, vec![BoolAnd]),
+        "collect_terms" => (K::CollectTerms, vec![IntAdd]),
+        "selectcse" => (K::SelectCse, vec![SubPiece, IntSRight]),
+        "addmultcollapse" => (K::AddMultCollapse, vec![IntAdd, IntMult]),
+        "subzext" => (K::SubZext, vec![IntZext]),
+        "subcancel" => (K::SubCancel, vec![SubPiece]),
+        "shiftsub" => (K::ShiftSub, vec![SubPiece]),
+        "humptydumpty" => (K::HumptyDumpty, vec![Piece]),
+        "dumptyhump" => (K::DumptyHump, vec![SubPiece]),
+        "subextcomm" => (K::SubExtComm, vec![SubPiece]),
+        "subcommute" => (K::SubCommute, vec![SubPiece]),
+        "indirectcollapse" => (K::IndirectCollapse, vec![Indirect]),
+        "multicollapse" => (K::MultiCollapse, vec![MultiEqual]),
         _ => return None,
     })
 }
@@ -268,6 +292,18 @@ impl Rule {
             K::ShiftCompare => shift_compare(fd, op),
             K::LessEqual => less_equal(fd, op),
             K::LessNotEqual => less_not_equal(fd, op),
+            K::CollectTerms => collect_terms(fd, op),
+            K::SelectCse => select_cse(fd, op),
+            K::AddMultCollapse => add_mult_collapse(fd, op),
+            K::SubZext => sub_zext(fd, op),
+            K::SubCancel => sub_cancel(fd, op),
+            K::ShiftSub => shift_sub(fd, op),
+            K::HumptyDumpty => humpty_dumpty(fd, op),
+            K::DumptyHump => dumpty_hump(fd, op),
+            K::SubExtComm => sub_ext_comm(fd, op),
+            K::SubCommute => sub_commute(fd, op),
+            K::IndirectCollapse => indirect_collapse(fd, op),
+            K::MultiCollapse => multi_collapse(fd, op),
         }
     }
 }
@@ -2414,4 +2450,813 @@ fn less_not_equal(fd: &mut Funcdata, op: OpId) -> Result<i32> {
         },
     );
     Ok(1)
+}
+
+/// `RuleCollectTerms::getMultCoeff`.
+fn get_mult_coeff(fd: &Funcdata, vn: VarnodeId) -> (VarnodeId, u64) {
+    match fd.def(vn) {
+        Some(t) if fd.code(t) == Opcode::IntMult && fd.is_const(fd.inp(t, 1)) => {
+            (fd.inp(t, 0), fd.off(fd.inp(t, 1)))
+        }
+        _ => (vn, 1),
+    }
+}
+
+fn collect_terms(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    if let Some(next) = fd.vn(fd.outp(op)).lone_descend() {
+        if fd.code(next) == Opcode::IntAdd {
+            return Ok(0);
+        }
+    }
+    let order = crate::expression::term_order(fd, op);
+    if order.is_empty() {
+        return Ok(0);
+    }
+    let mut i = 0;
+    if !fd.is_const(order[0].vn) {
+        i = 1;
+        while i < order.len() {
+            let (a, b) = (order[i - 1].vn, order[i].vn);
+            if fd.is_const(b) {
+                break;
+            }
+            let (vn1, coef1) = get_mult_coeff(fd, a);
+            let (vn2, coef2) = get_mult_coeff(fd, b);
+            if vn1 == vn2 {
+                if let Some(m) = order[i - 1].mult {
+                    return Ok(fd.distribute_int_mult_add(m) as i32);
+                }
+                if let Some(m) = order[i].mult {
+                    return Ok(fd.distribute_int_mult_add(m) as i32);
+                }
+                let sz = fd.size(vn1);
+                let coef = coef1.wrapping_add(coef2) & calc_mask(sz);
+                let newcoeff = fd.new_constant(sz, coef);
+                let zero = fd.new_constant(sz, 0);
+                fd.op_set_input(order[i - 1].op, zero, order[i - 1].slot);
+                if coef == 0 {
+                    fd.op_set_input(order[i].op, newcoeff, order[i].slot);
+                } else {
+                    let pc = fd.op(order[i].op).addr();
+                    let nextop = fd.new_op(2, pc);
+                    let v2 = fd.new_unique_out(sz, nextop);
+                    fd.op_set_opcode(nextop, Opcode::IntMult);
+                    fd.op_set_input(nextop, vn1, 0);
+                    fd.op_set_input(nextop, newcoeff, 1);
+                    fd.op_insert_before(nextop, order[i].op);
+                    fd.op_set_input(order[i].op, v2, order[i].slot);
+                }
+                return Ok(1);
+            }
+            i += 1;
+        }
+    }
+    let mut coef: u64 = 0;
+    let mut nonzero = 0;
+    let mut lastconst = 0;
+    let mut j = order.len();
+    while j > i {
+        j -= 1;
+        if order[j].mult.is_some() {
+            continue;
+        }
+        let val = fd.off(order[j].vn);
+        if val != 0 {
+            nonzero += 1;
+            coef = coef.wrapping_add(val);
+            lastconst = j;
+        }
+    }
+    if nonzero <= 1 {
+        return Ok(0);
+    }
+    let sz = fd.size(order[lastconst].vn);
+    coef &= calc_mask(sz);
+    for e in &order[lastconst + 1..] {
+        if e.mult.is_none() {
+            let z = fd.new_constant(sz, 0);
+            fd.op_set_input(e.op, z, e.slot);
+        }
+    }
+    let c = fd.new_constant(sz, coef);
+    fd.op_set_input(order[lastconst].op, c, order[lastconst].slot);
+    Ok(1)
+}
+
+fn select_cse(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let vn = fd.inp(op, 0);
+    let opc = fd.code(op);
+    let mut list = Vec::new();
+    for &other in &fd.vn(vn).descend {
+        if fd.code(other) != opc {
+            continue;
+        }
+        let hash = fd.get_cse_hash(other);
+        if hash == 0 {
+            continue;
+        }
+        list.push((hash, other));
+    }
+    if list.len() <= 1 {
+        return Ok(0);
+    }
+    let out = fd.cse_eliminate_list(&mut list);
+    Ok(!out.is_empty() as i32)
+}
+
+/// The folded constant of `RuleAddMultCollapse`, keeping equate markup.
+fn fold_constant(
+    fd: &mut Funcdata,
+    opc: Opcode,
+    c0: VarnodeId,
+    c1: VarnodeId,
+) -> Result<VarnodeId> {
+    let sz = fd.size(c0);
+    let val = crate::opbehavior::evaluate_binary(opc, sz, sz, fd.off(c0), fd.off(c1))
+        .map_err(|e| format!("{e:?}"))?;
+    let newvn = fd.new_constant(sz, val);
+    if fd.vn(c0).mapentry.is_some() {
+        fd.copy_symbol_if_valid(newvn, c0);
+    } else if fd.vn(c1).mapentry.is_some() {
+        fd.copy_symbol_if_valid(newvn, c1);
+    }
+    Ok(newvn)
+}
+
+fn add_mult_collapse(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let opc = fd.code(op);
+    let c0 = fd.inp(op, 1);
+    if !fd.is_const(c0) {
+        return Ok(0);
+    }
+    let Some(subop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(subop) != opc {
+        return Ok(0);
+    }
+    let c1 = fd.inp(subop, 1);
+    if !fd.is_const(c1) {
+        if opc != Opcode::IntAdd {
+            return Ok(0);
+        }
+        for i in 0..2 {
+            let othervn = fd.inp(subop, i);
+            if fd.is_const(othervn) || fd.vn(othervn).is_free() {
+                continue;
+            }
+            let sub2 = fd.inp(subop, 1 - i);
+            let Some(baseop) = fd.def(sub2) else { continue };
+            if fd.code(baseop) != Opcode::IntAdd {
+                continue;
+            }
+            let c1 = fd.inp(baseop, 1);
+            if !fd.is_const(c1) {
+                continue;
+            }
+            let basevn = fd.inp(baseop, 0);
+            if !fd.vn(basevn).is_spacebase() || !fd.vn(basevn).is_input() {
+                continue;
+            }
+            let newvn = fold_constant(fd, opc, c0, c1)?;
+            let pc = fd.op(op).addr();
+            let newop = fd.new_op(2, pc);
+            fd.op_set_opcode(newop, Opcode::IntAdd);
+            let newout = fd.new_unique_out(fd.size(c0), newop);
+            fd.op_set_input(newop, basevn, 0);
+            fd.op_set_input(newop, newvn, 1);
+            fd.op_insert_before(newop, op);
+            fd.op_set_input(op, newout, 0);
+            fd.op_set_input(op, othervn, 1);
+            return Ok(1);
+        }
+        return Ok(0);
+    }
+    let sub2 = fd.inp(subop, 0);
+    if fd.vn(sub2).is_free() {
+        return Ok(0);
+    }
+    let newvn = fold_constant(fd, opc, c0, c1)?;
+    fd.op_set_input(op, newvn, 1);
+    fd.op_set_input(op, sub2, 0);
+    Ok(1)
+}
+
+fn sub_zext(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let subvn = fd.inp(op, 0);
+    let Some(subop) = fd.def(subvn) else {
+        return Ok(0);
+    };
+    let outsize = fd.size(fd.outp(op));
+    if fd.code(subop) == Opcode::SubPiece {
+        let basevn = fd.inp(subop, 0);
+        if fd.vn(basevn).is_free() || fd.size(basevn) != outsize || fd.size(basevn) > 8 {
+            return Ok(0);
+        }
+        if fd.off(fd.inp(subop, 1)) != 0 {
+            if fd.vn(subvn).lone_descend() != Some(op) {
+                return Ok(0);
+            }
+            let newvn = fd.new_unique(fd.size(basevn));
+            let constvn = fd.inp(subop, 1);
+            let right = fd.off(constvn).wrapping_mul(8);
+            fd.op_set_input(op, newvn, 0);
+            fd.op_set_opcode(subop, Opcode::IntRight);
+            let c = fd.new_constant(fd.size(constvn), right);
+            fd.op_set_input(subop, c, 1);
+            fd.op_set_output(subop, newvn)?;
+        } else {
+            fd.op_set_input(op, basevn, 0);
+        }
+        let val = calc_mask(fd.size(subvn));
+        let c = fd.new_constant(fd.size(basevn), val);
+        fd.op_set_opcode(op, Opcode::IntAnd);
+        fd.op_insert_input(op, c, 1);
+        return Ok(1);
+    }
+    if fd.code(subop) == Opcode::IntRight {
+        let shiftop = subop;
+        if !fd.is_const(fd.inp(shiftop, 1)) {
+            return Ok(0);
+        }
+        let midvn = fd.inp(shiftop, 0);
+        let Some(subop) = fd.def(midvn) else {
+            return Ok(0);
+        };
+        if fd.code(subop) != Opcode::SubPiece {
+            return Ok(0);
+        }
+        let basevn = fd.inp(subop, 0);
+        if fd.vn(basevn).is_free() || fd.size(basevn) != outsize {
+            return Ok(0);
+        }
+        if fd.vn(midvn).lone_descend() != Some(shiftop) || fd.vn(subvn).lone_descend() != Some(op) {
+            return Ok(0);
+        }
+        let mut val = calc_mask(fd.size(midvn));
+        let mut sa = fd.off(fd.inp(shiftop, 1));
+        val = val.wrapping_shr(sa as u32);
+        sa = sa.wrapping_add(fd.off(fd.inp(subop, 1)).wrapping_mul(8));
+        let newvn = fd.new_unique(fd.size(basevn));
+        fd.op_set_input(op, newvn, 0);
+        fd.op_set_input(shiftop, basevn, 0);
+        let c = fd.new_constant(fd.size(fd.inp(shiftop, 1)), sa);
+        fd.op_set_input(shiftop, c, 1);
+        fd.op_set_output(shiftop, newvn)?;
+        let m = fd.new_constant(fd.size(basevn), val);
+        fd.op_set_opcode(op, Opcode::IntAnd);
+        fd.op_insert_input(op, m, 1);
+        return Ok(1);
+    }
+    Ok(0)
+}
+
+fn sub_cancel(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let base = fd.inp(op, 0);
+    let Some(extop) = fd.def(base) else {
+        return Ok(0);
+    };
+    let mut opc = fd.code(extop);
+    if !matches!(opc, Opcode::IntZext | Opcode::IntSext | Opcode::IntAnd) {
+        return Ok(0);
+    }
+    let offset = fd.off(fd.inp(op, 1)) as i32;
+    let outsize = fd.size(fd.outp(op));
+    if opc == Opcode::IntAnd {
+        let cvn = fd.inp(extop, 1);
+        if offset == 0 && fd.is_const(cvn) && fd.off(cvn) == calc_mask(outsize) {
+            let thru = fd.inp(extop, 0);
+            if !fd.vn(thru).is_free() {
+                fd.op_set_input(op, thru, 0);
+                return Ok(1);
+            }
+        }
+        return Ok(0);
+    }
+    let insize = fd.size(base);
+    let farinsize = fd.size(fd.inp(extop, 0));
+    let mut thru;
+    if offset == 0 {
+        thru = fd.inp(extop, 0);
+        if fd.vn(thru).is_free() {
+            if fd.is_const(thru) && insize > 8 && outsize == farinsize {
+                opc = Opcode::Copy;
+                thru = fd.new_constant(fd.size(thru), fd.off(thru));
+            } else {
+                return Ok(0);
+            }
+        } else if outsize == farinsize {
+            opc = Opcode::Copy;
+        } else if outsize < farinsize {
+            opc = Opcode::SubPiece;
+        }
+    } else if opc == Opcode::IntZext && farinsize <= offset {
+        opc = Opcode::Copy;
+        thru = fd.new_constant(outsize, 0);
+    } else {
+        return Ok(0);
+    }
+    fd.op_set_opcode(op, opc);
+    fd.op_set_input(op, thru, 0);
+    if opc != Opcode::SubPiece {
+        fd.op_remove_input(op, 1);
+    }
+    Ok(1)
+}
+
+fn shift_sub(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some(shiftop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(shiftop) != Opcode::IntLeft {
+        return Ok(0);
+    }
+    let sa = fd.inp(shiftop, 1);
+    if !fd.is_const(sa) {
+        return Ok(0);
+    }
+    let n = fd.off(sa) as i32;
+    if n & 7 != 0 {
+        return Ok(0);
+    }
+    let mut c = fd.off(fd.inp(op, 1)) as i32;
+    let vn = fd.inp(shiftop, 0);
+    if fd.vn(vn).is_free() {
+        return Ok(0);
+    }
+    let insize = fd.size(vn);
+    let outsize = fd.size(fd.outp(op));
+    c -= n / 8;
+    if c < 0 || c + outsize > insize {
+        return Ok(0);
+    }
+    fd.op_set_input(op, vn, 0);
+    let k = fd.new_constant(fd.size(fd.inp(op, 1)), c as u64);
+    fd.op_set_input(op, k, 1);
+    Ok(1)
+}
+
+fn humpty_dumpty(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let (vn1, vn2) = (fd.inp(op, 0), fd.inp(op, 1));
+    let (Some(sub1), Some(sub2)) = (fd.def(vn1), fd.def(vn2)) else {
+        return Ok(0);
+    };
+    if fd.code(sub1) != Opcode::SubPiece || fd.code(sub2) != Opcode::SubPiece {
+        return Ok(0);
+    }
+    let root = fd.inp(sub1, 0);
+    if root != fd.inp(sub2, 0) {
+        return Ok(0);
+    }
+    let pos1 = fd.off(fd.inp(sub1, 1));
+    let pos2 = fd.off(fd.inp(sub2, 1));
+    let (size1, size2) = (fd.size(vn1), fd.size(vn2));
+    if pos1 != pos2.wrapping_add(size2 as u64) {
+        return Ok(0);
+    }
+    if pos2 == 0 && size1 + size2 == fd.size(root) {
+        fd.op_remove_input(op, 1);
+        fd.op_set_input(op, root, 0);
+        fd.op_set_opcode(op, Opcode::Copy);
+    } else {
+        fd.op_set_input(op, root, 0);
+        let c = fd.new_constant(fd.size(fd.inp(sub2, 1)), pos2);
+        fd.op_set_input(op, c, 1);
+        fd.op_set_opcode(op, Opcode::SubPiece);
+    }
+    Ok(1)
+}
+
+fn dumpty_hump(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let base = fd.inp(op, 0);
+    let Some(pieceop) = fd.def(base) else {
+        return Ok(0);
+    };
+    if fd.code(pieceop) != Opcode::Piece {
+        return Ok(0);
+    }
+    let mut offset = fd.off(fd.inp(op, 1)) as i32;
+    let outsize = fd.size(fd.outp(op));
+    let (vn1, vn2) = (fd.inp(pieceop, 0), fd.inp(pieceop, 1));
+    let vn = if offset < fd.size(vn2) {
+        if offset + outsize > fd.size(vn2) {
+            return Ok(0);
+        }
+        vn2
+    } else {
+        offset -= fd.size(vn2);
+        vn1
+    };
+    if fd.vn(vn).is_free() && !fd.is_const(vn) {
+        return Ok(0);
+    }
+    if offset == 0 && outsize == fd.size(vn) {
+        fd.op_set_opcode(op, Opcode::Copy);
+        fd.op_remove_input(op, 1);
+        fd.op_set_input(op, vn, 0);
+    } else {
+        fd.op_set_input(op, vn, 0);
+        let c = fd.new_constant(4, offset as u64);
+        fd.op_set_input(op, c, 1);
+    }
+    Ok(1)
+}
+
+fn sub_ext_comm(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some(extop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    let ext = fd.code(extop);
+    if ext != Opcode::IntZext && ext != Opcode::IntSext {
+        return Ok(0);
+    }
+    let invn = fd.inp(extop, 0);
+    if fd.vn(invn).is_free() {
+        return Ok(0);
+    }
+    let subcut = fd.off(fd.inp(op, 1)) as i32;
+    let outsize = fd.size(fd.outp(op));
+    if outsize + subcut <= fd.size(invn) {
+        fd.op_set_input(op, invn, 0);
+        if fd.size(invn) == outsize {
+            fd.op_remove_input(op, 1);
+            fd.op_set_opcode(op, Opcode::Copy);
+        }
+        return Ok(1);
+    }
+    if subcut >= fd.size(invn) {
+        return Ok(0);
+    }
+    let newvn = if subcut != 0 {
+        let pc = fd.op(op).addr();
+        let newop = fd.new_op(2, pc);
+        fd.op_set_opcode(newop, Opcode::SubPiece);
+        let nv = fd.new_unique_out(fd.size(invn) - subcut, newop);
+        let c = fd.new_constant(fd.size(fd.inp(op, 1)), subcut as u64);
+        fd.op_set_input(newop, c, 1);
+        fd.op_set_input(newop, invn, 0);
+        fd.op_insert_before(newop, op);
+        nv
+    } else {
+        invn
+    };
+    fd.op_remove_input(op, 1);
+    fd.op_set_opcode(op, ext);
+    fd.op_set_input(op, newvn, 0);
+    Ok(1)
+}
+
+/// `RuleSubCommute::shortenExtension`.
+fn shorten_extension(fd: &mut Funcdata, extop: OpId, max_size: i32) -> VarnodeId {
+    let orig = fd.outp(extop);
+    let mut addr = fd.vn(orig).loc;
+    if fd.addr_is_big_endian(&addr) {
+        addr = fd.glb.spaces.add(&addr, (fd.size(orig) - max_size) as i64);
+    }
+    fd.op_unset_output(extop);
+    fd.new_varnode_out(max_size, addr, extop)
+}
+
+/// `RuleSubCommute::cancelExtensions`.
+fn cancel_extensions(
+    fd: &mut Funcdata,
+    longform: OpId,
+    subop: OpId,
+    mut e0: VarnodeId,
+    mut e1: VarnodeId,
+) -> bool {
+    let outvn = fd.outp(longform);
+    if fd.vn(outvn).lone_descend() != Some(subop) {
+        return false;
+    }
+    let max_size;
+    if fd.size(e0) == fd.size(e1) {
+        max_size = fd.size(e0);
+        if fd.vn(e0).is_free() || fd.vn(e1).is_free() {
+            return false;
+        }
+    } else if fd.size(e0) < fd.size(e1) {
+        max_size = fd.size(e1);
+        if fd.vn(e1).is_free() {
+            return false;
+        }
+        let l0 = fd.inp(longform, 0);
+        if fd.vn(l0).lone_descend() != Some(longform) {
+            return false;
+        }
+        let d = fd.def(l0).unwrap();
+        e0 = shorten_extension(fd, d, max_size);
+    } else {
+        max_size = fd.size(e0);
+        if fd.vn(e0).is_free() {
+            return false;
+        }
+        let l1 = fd.inp(longform, 1);
+        if fd.vn(l1).lone_descend() != Some(longform) {
+            return false;
+        }
+        let d = fd.def(l1).unwrap();
+        e1 = shorten_extension(fd, d, max_size);
+    }
+    fd.op_unset_output(longform);
+    let out = fd.new_unique_out(max_size, longform);
+    fd.op_set_input(longform, e0, 0);
+    fd.op_set_input(longform, e1, 1);
+    fd.op_set_input(subop, out, 0);
+    true
+}
+
+fn sub_commute(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let base = fd.inp(op, 0);
+    let Some(longform) = fd.def(base) else {
+        return Ok(0);
+    };
+    let offset = fd.off(fd.inp(op, 1)) as i32;
+    let outvn = fd.outp(op);
+    if fd.vn(outvn).is_precis_lo() || fd.vn(outvn).is_precis_hi() {
+        return Ok(0);
+    }
+    let insize = fd.size(base);
+    let outsize = fd.size(outvn);
+    let mut j: i64 = -1;
+    match fd.code(longform) {
+        Opcode::IntLeft => {
+            j = 1;
+            if offset != 0 {
+                return Ok(0);
+            }
+            match fd.def(fd.inp(longform, 0)) {
+                Some(d) if matches!(fd.code(d), Opcode::IntZext | Opcode::Piece) => {}
+                _ => return Ok(0),
+            }
+        }
+        opc @ (Opcode::IntRem | Opcode::IntDiv | Opcode::IntSRem | Opcode::IntSDiv) => {
+            let ext = if matches!(opc, Opcode::IntRem | Opcode::IntDiv) {
+                Opcode::IntZext
+            } else {
+                Opcode::IntSext
+            };
+            if offset != 0 {
+                return Ok(0);
+            }
+            let Some(ext0) = fd.def(fd.inp(longform, 0)) else {
+                return Ok(0);
+            };
+            if fd.code(ext0) != ext {
+                return Ok(0);
+            }
+            let e0in = fd.inp(ext0, 0);
+            let l1 = fd.inp(longform, 1);
+            if let Some(ext1) = fd.def(l1) {
+                if fd.code(ext1) != ext {
+                    return Ok(0);
+                }
+                let e1in = fd.inp(ext1, 0);
+                if fd.size(e1in) > outsize || fd.size(e0in) > outsize {
+                    return Ok(cancel_extensions(fd, longform, op, e0in, e1in) as i32);
+                }
+            } else if fd.is_const(l1) && fd.size(e0in) <= outsize {
+                let val = fd.off(l1);
+                let mut small = val & calc_mask(outsize);
+                if ext == Opcode::IntSext {
+                    small = sign_extend_size(small, outsize, insize);
+                }
+                if val != small {
+                    return Ok(0);
+                }
+            } else {
+                return Ok(0);
+            }
+        }
+        Opcode::IntAdd => {
+            if offset != 0 || fd.vn(fd.inp(longform, 0)).is_spacebase() {
+                return Ok(0);
+            }
+        }
+        Opcode::IntMult => {
+            if offset != 0 {
+                return Ok(0);
+            }
+        }
+        Opcode::IntNegate | Opcode::IntXor | Opcode::IntAnd | Opcode::IntOr => {}
+        _ => return Ok(0),
+    }
+    if fd.vn(base).lone_descend() != Some(op) {
+        return Ok(0);
+    }
+    if offset == 0 {
+        if let Some(next) = fd.vn(outvn).lone_descend() {
+            if fd.code(next) == Opcode::IntZext && fd.size(fd.outp(next)) == insize {
+                return Ok(0);
+            }
+        }
+    }
+    let mut last_in: Option<VarnodeId> = None;
+    let mut new_vn: Option<VarnodeId> = None;
+    let pc = fd.op(op).addr();
+    for i in 0..fd.op(longform).num_input() {
+        let vn = fd.inp(longform, i);
+        if i as i64 != j {
+            match new_vn {
+                Some(nv) if last_in == Some(vn) => fd.op_set_input(longform, nv, i),
+                _ => {
+                    let newsub = fd.new_op(2, pc);
+                    fd.op_set_opcode(newsub, Opcode::SubPiece);
+                    let nv = fd.new_unique_out(outsize, newsub);
+                    fd.op_set_input(longform, nv, i);
+                    fd.op_set_input(newsub, vn, 0);
+                    let c = fd.new_constant(4, offset as u64);
+                    fd.op_set_input(newsub, c, 1);
+                    fd.op_insert_before(newsub, longform);
+                    new_vn = Some(nv);
+                }
+            }
+        }
+        last_in = Some(vn);
+    }
+    fd.op_set_output(longform, outvn)?;
+    fd.op_destroy(op);
+    Ok(1)
+}
+
+fn indirect_collapse(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let in1 = fd.inp(op, 1);
+    if fd.space(fd.vn(in1).loc.space).kind != SpaceType::Iop {
+        return Ok(0);
+    }
+    let Some(indop) = fd.iop_target(in1) else {
+        return Ok(0);
+    };
+    if !fd.op(indop).is_dead() {
+        let out = fd.outp(op);
+        if fd.code(indop) == Opcode::Copy {
+            let vn1 = fd.outp(indop);
+            let res = fd.vn_characterize_overlap(vn1, out);
+            if res > 0 {
+                if res == 2 {
+                    fd.op_uninsert(op);
+                    fd.op_set_input(op, vn1, 0);
+                    fd.op_remove_input(op, 1);
+                    fd.op_set_opcode(op, Opcode::Copy);
+                    fd.op_insert_after(op, indop);
+                    return Ok(1);
+                }
+                if fd.vn_contains(vn1, out) == 0 {
+                    let (a, b) = (fd.vn(vn1), fd.vn(out));
+                    let trunc = if fd.space(a.loc.space).is_big_endian() {
+                        a.loc
+                            .offset
+                            .wrapping_add(a.size as u64)
+                            .wrapping_sub(b.loc.offset.wrapping_add(b.size as u64))
+                    } else {
+                        b.loc.offset.wrapping_sub(a.loc.offset)
+                    };
+                    fd.op_uninsert(op);
+                    fd.op_set_input(op, vn1, 0);
+                    let c = fd.new_constant(4, trunc);
+                    fd.op_set_input(op, c, 1);
+                    fd.op_set_opcode(op, Opcode::SubPiece);
+                    fd.op_insert_after(op, indop);
+                    return Ok(1);
+                }
+                let pc = fd.op(indop).addr();
+                fd.warning("Ignoring partial resolution of indirect", pc);
+                return Ok(0);
+            }
+        } else if fd.vn(out).flags & vf::NOLOCALALIAS != 0 {
+            if fd.op(op).is_indirect_creation() || fd.op(op).no_indirect_collapse() {
+                return Ok(0);
+            }
+        } else if fd.op(indop).flags & of::SPACEBASE_PTR != 0 {
+            // Store guards are not ported, so no STORE has one and this
+            // case keeps the INDIRECT, as Ghidra does without a guard.
+            if fd.code(indop) == Opcode::Store {
+                return Ok(0);
+            }
+        } else {
+            return Ok(0);
+        }
+    }
+    let (out, in0) = (fd.outp(op), fd.inp(op, 0));
+    fd.total_replace(out, in0);
+    fd.op_destroy(op);
+    Ok(1)
+}
+
+fn multi_collapse(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let n = fd.op(op).num_input();
+    for i in 0..n {
+        if !fd.vn(fd.inp(op, i)).is_heritage_known() {
+            return Ok(0);
+        }
+    }
+    let mut func_eq = false;
+    let mut nofunc = false;
+    let mut defcopyr: Option<VarnodeId> = None;
+    let mut matchlist: Vec<VarnodeId> = (0..n).map(|i| fd.inp(op, i)).collect();
+    for &c in &matchlist {
+        match fd.def(c) {
+            Some(d) if fd.code(d) == Opcode::MultiEqual => {}
+            _ => {
+                defcopyr = Some(c);
+                break;
+            }
+        }
+    }
+    let mut success = true;
+    let out = fd.outp(op);
+    let mut marked: std::collections::HashSet<VarnodeId> = std::collections::HashSet::new();
+    marked.insert(out);
+    let mut skiplist = vec![out];
+    let mut j = 0;
+    while j < matchlist.len() {
+        let copyr = matchlist[j];
+        j += 1;
+        if marked.contains(&copyr) {
+            continue;
+        }
+        match defcopyr {
+            None => {
+                defcopyr = Some(copyr);
+                match fd.def(copyr) {
+                    Some(d) => {
+                        if fd.code(d) == Opcode::MultiEqual {
+                            nofunc = true;
+                        }
+                    }
+                    None => nofunc = true,
+                }
+            }
+            Some(d) if d == copyr => continue,
+            Some(d) => {
+                if !nofunc && crate::expression::functional_equality(fd, d, copyr) {
+                    func_eq = true;
+                    continue;
+                }
+                match fd.def(copyr) {
+                    Some(newop) if fd.code(newop) == Opcode::MultiEqual => {
+                        skiplist.push(copyr);
+                        marked.insert(copyr);
+                        for i in 0..fd.op(newop).num_input() {
+                            matchlist.push(fd.inp(newop, i));
+                        }
+                    }
+                    _ => {
+                        success = false;
+                        break;
+                    }
+                }
+            }
+        }
+        if matchlist.len() > 100000 {
+            return Err("MULTIEQUAL collapse runs away".into());
+        }
+    }
+    if !success {
+        return Ok(0);
+    }
+    let defcopyr = defcopyr.unwrap();
+    for &copyr in &skiplist {
+        let op = fd.def(copyr).unwrap();
+        if func_eq {
+            let bl = fd.op(op).parent.unwrap();
+            let earliest = fd.earliest_use(bl, fd.outp(op));
+            let newop = fd.def(defcopyr).unwrap();
+            let mut substitute = None;
+            for i in 0..fd.op(newop).num_input() {
+                let invn = fd.inp(newop, i);
+                if !fd.is_const(invn) {
+                    substitute = fd.cse_find_in_block(newop, invn, bl, earliest);
+                    break;
+                }
+            }
+            if let Some(sub) = substitute {
+                let so = fd.outp(sub);
+                fd.total_replace(copyr, so);
+                fd.op_destroy(op);
+            } else {
+                let needs_reinsert = fd.code(op) == Opcode::MultiEqual;
+                let parms: Vec<VarnodeId> = (0..fd.op(newop).num_input())
+                    .map(|i| fd.inp(newop, i))
+                    .collect();
+                fd.op_set_all_input(op, &parms);
+                let opc = fd.code(newop);
+                fd.op_set_opcode(op, opc);
+                if needs_reinsert {
+                    fd.op_uninsert(op);
+                    fd.op_insert_begin(op, bl);
+                }
+            }
+        } else {
+            fd.total_replace(copyr, defcopyr);
+            fd.op_destroy(op);
+        }
+    }
+    Ok(1)
+}
+
+/// `sign_extend(val, sizein, sizeout)` of address.cc: extend from
+/// `sizein` bytes to `sizeout` bytes.
+fn sign_extend_size(val: u64, sizein: i32, sizeout: i32) -> u64 {
+    sign_extend(val, sizein, sizeout)
 }
