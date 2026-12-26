@@ -29,8 +29,10 @@ pub mod datatest;
 pub mod fixtures;
 pub mod flow;
 pub mod fspec;
+pub mod fspec_call;
 pub mod funcdata;
 pub mod funcdata_block;
+pub mod funcdata_varnode;
 pub mod heritage;
 pub mod ir;
 pub mod op;
@@ -40,6 +42,7 @@ pub mod transform;
 pub mod translate;
 pub mod typeop;
 pub mod types;
+pub mod varmap;
 pub mod varnode;
 
 /// How far the port has got, in a phrase the CLI shows.

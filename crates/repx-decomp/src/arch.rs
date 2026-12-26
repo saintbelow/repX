@@ -973,6 +973,42 @@ impl Architecture {
             .cloned()
     }
 
+    /// As `AddrSpaceManager::constructJoinAddress`: storage for two pieces
+    /// together, most significant first.
+    pub fn construct_join_address(&self, hi: VarnodeData, lo: VarnodeData) -> Address {
+        let (hiaddr, loaddr) = (hi.addr(), lo.addr());
+        let (ht, lt) = (
+            self.spaces.get(hi.space).kind,
+            self.spaces.get(lo.space).kind,
+        );
+        let mut usejoin = true;
+        if ht == SpaceType::Spacebase
+            || lt == SpaceType::Spacebase
+            || hi.space == self.spaces.default_code
+            || lo.space == self.spaces.default_code
+        {
+            usejoin = false;
+        }
+        if self
+            .spaces
+            .is_contiguous(&hiaddr, hi.size as i32, &loaddr, lo.size as i32)
+        {
+            let be = self.spaces.get(hi.space).is_big_endian();
+            let total = (hi.size + lo.size) as i32;
+            if !usejoin {
+                return if be { hiaddr } else { loaddr };
+            }
+            if be {
+                if self.register_name(hi.space, hi.offset, total).is_some() {
+                    return hiaddr;
+                }
+            } else if self.register_name(lo.space, lo.offset, total).is_some() {
+                return loaddr;
+            }
+        }
+        self.find_add_join(&[hi, lo], 0)
+    }
+
     /// The join record covering `offset` (`findJoinInternal`).
     pub fn find_join_internal(&self, offset: u64) -> Option<JoinRecord> {
         self.joins

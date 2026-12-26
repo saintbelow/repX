@@ -2355,6 +2355,303 @@ impl FuncProto {
         }
     }
 
+    fn model_ref<'a>(&self, arch: &'a Architecture) -> Option<&'a ProtoModel> {
+        self.model.map(|m| &arch.models[m])
+    }
+
+    /// The locked parameters, for the tests that consult them first.
+    fn locked_params(&self, arch: &Architecture) -> Option<Vec<ParamView>> {
+        if self.is_dotdotdot() {
+            return None;
+        }
+        let num = self.num_params(arch);
+        if num == 0 {
+            return None;
+        }
+        let v: Vec<ParamView> = (0..num)
+            .filter_map(|i| self.get_param(arch, i))
+            .filter(|p| p.type_locked)
+            .collect();
+        if v.is_empty() {
+            None
+        } else {
+            Some(v)
+        }
+    }
+
+    /// As `FuncProto::characterizeAsInputParam`.
+    pub fn characterize_as_input_param(
+        &self,
+        arch: &Architecture,
+        addr: &Address,
+        size: i32,
+    ) -> i32 {
+        if !self.is_dotdotdot() {
+            if self.flags & fp::VOIDINPUTLOCK != 0 {
+                return 0;
+            }
+            if let Some(params) = self.locked_params(arch) {
+                let (mut contains, mut contained_by) = (false, false);
+                for p in &params {
+                    let off = arch
+                        .spaces
+                        .justified_contain(&p.addr, p.size, addr, size, false);
+                    if off == 0 {
+                        return contain::CONTAINS_JUSTIFIED;
+                    } else if off > 0 {
+                        contains = true;
+                    }
+                    if p.addr.contained_by(p.size, addr, size) {
+                        contained_by = true;
+                    }
+                }
+                if contains {
+                    return contain::CONTAINS_UNJUSTIFIED;
+                }
+                if contained_by {
+                    return contain::CONTAINED_BY;
+                }
+                return contain::NO_CONTAINMENT;
+            }
+        }
+        match self.model_ref(arch) {
+            Some(m) => m.input.characterize_as_param(arch, addr, size),
+            None => contain::NO_CONTAINMENT,
+        }
+    }
+
+    /// As `FuncProto::characterizeAsOutput`.
+    pub fn characterize_as_output(&self, arch: &Architecture, addr: &Address, size: i32) -> i32 {
+        if self.is_output_locked() {
+            let o = self.get_output(arch).unwrap();
+            if arch.types.borrow().meta(o.ty) == crate::types::Meta::Void {
+                return contain::NO_CONTAINMENT;
+            }
+            let off = arch
+                .spaces
+                .justified_contain(&o.addr, o.size, addr, size, false);
+            if off == 0 {
+                return contain::CONTAINS_JUSTIFIED;
+            } else if off > 0 {
+                return contain::CONTAINS_UNJUSTIFIED;
+            }
+            if o.addr.contained_by(o.size, addr, size) {
+                return contain::CONTAINED_BY;
+            }
+            return contain::NO_CONTAINMENT;
+        }
+        match self.model_ref(arch) {
+            Some(m) => m.output.characterize_as_param(arch, addr, size),
+            None => contain::NO_CONTAINMENT,
+        }
+    }
+
+    /// As `FuncProto::possibleInputParam`.
+    pub fn possible_input_param(&self, arch: &Architecture, addr: &Address, size: i32) -> bool {
+        if !self.is_dotdotdot() {
+            if self.flags & fp::VOIDINPUTLOCK != 0 {
+                return false;
+            }
+            if let Some(params) = self.locked_params(arch) {
+                return params.iter().any(|p| {
+                    arch.spaces
+                        .justified_contain(&p.addr, p.size, addr, size, false)
+                        == 0
+                });
+            }
+        }
+        self.model_ref(arch)
+            .is_some_and(|m| m.input.possible_param(arch, addr, size))
+    }
+
+    /// As `FuncProto::possibleOutputParam`.
+    pub fn possible_output_param(&self, arch: &Architecture, addr: &Address, size: i32) -> bool {
+        if self.is_output_locked() {
+            let o = self.get_output(arch).unwrap();
+            if arch.types.borrow().meta(o.ty) == crate::types::Meta::Void {
+                return false;
+            }
+            return arch
+                .spaces
+                .justified_contain(&o.addr, o.size, addr, size, false)
+                == 0;
+        }
+        self.model_ref(arch)
+            .is_some_and(|m| m.output.possible_param(arch, addr, size))
+    }
+
+    /// As `FuncProto::getBiggestContainedInputParam`.
+    pub fn get_biggest_contained_input_param(
+        &self,
+        arch: &Architecture,
+        loc: &Address,
+        size: i32,
+    ) -> Option<VarnodeData> {
+        if !self.is_dotdotdot() {
+            if self.flags & fp::VOIDINPUTLOCK != 0 {
+                return None;
+            }
+            if let Some(params) = self.locked_params(arch) {
+                let mut res: Option<VarnodeData> = None;
+                for p in &params {
+                    if p.addr.contained_by(p.size, loc, size)
+                        && p.size > res.map_or(0, |r| r.size as i32)
+                    {
+                        res = Some(VarnodeData {
+                            space: p.addr.space,
+                            offset: p.addr.offset,
+                            size: p.size as u32,
+                        });
+                    }
+                }
+                // Ghidra returns (res.size == 0) here.
+                return if res.is_none() {
+                    Some(VarnodeData {
+                        space: loc.space,
+                        offset: 0,
+                        size: 0,
+                    })
+                } else {
+                    None
+                };
+            }
+        }
+        self.model_ref(arch)?
+            .input
+            .get_biggest_contained_param(arch, loc, size)
+    }
+
+    /// As `FuncProto::getBiggestContainedOutput`.
+    pub fn get_biggest_contained_output(
+        &self,
+        arch: &Architecture,
+        loc: &Address,
+        size: i32,
+    ) -> Option<VarnodeData> {
+        if self.is_output_locked() {
+            let o = self.get_output(arch).unwrap();
+            if arch.types.borrow().meta(o.ty) == crate::types::Meta::Void {
+                return None;
+            }
+            if o.addr.contained_by(o.size, loc, size) {
+                return Some(VarnodeData {
+                    space: o.addr.space,
+                    offset: o.addr.offset,
+                    size: o.size as u32,
+                });
+            }
+            return None;
+        }
+        self.model_ref(arch)?
+            .output
+            .get_biggest_contained_param(arch, loc, size)
+    }
+
+    /// As `FuncProto::unjustifiedInputParam`.
+    pub fn unjustified_input_param(
+        &self,
+        arch: &Architecture,
+        addr: &Address,
+        size: i32,
+    ) -> Option<VarnodeData> {
+        if !self.is_dotdotdot() {
+            if self.flags & fp::VOIDINPUTLOCK != 0 {
+                return None;
+            }
+            if let Some(params) = self.locked_params(arch) {
+                for p in &params {
+                    let just = arch
+                        .spaces
+                        .justified_contain(&p.addr, p.size, addr, size, false);
+                    if just == 0 {
+                        return None;
+                    }
+                    if just > 0 {
+                        return Some(VarnodeData {
+                            space: p.addr.space,
+                            offset: p.addr.offset,
+                            size: p.size as u32,
+                        });
+                    }
+                }
+                return None;
+            }
+        }
+        self.model_ref(arch)?
+            .input
+            .unjustified_container(arch, addr, size)
+    }
+
+    /// As `FuncProto::assumedInputExtension`.
+    pub fn assumed_input_extension(
+        &self,
+        arch: &Architecture,
+        addr: &Address,
+        size: i32,
+    ) -> (Opcode, VarnodeData) {
+        match self.model_ref(arch) {
+            Some(m) => m.input.assumed_extension(arch, addr, size),
+            None => (Opcode::Copy, VarnodeData::default()),
+        }
+    }
+
+    /// As `FuncProto::assumedOutputExtension`.
+    pub fn assumed_output_extension(
+        &self,
+        arch: &Architecture,
+        addr: &Address,
+        size: i32,
+    ) -> (Opcode, VarnodeData) {
+        match self.model_ref(arch) {
+            Some(m) => m.output.assumed_extension(arch, addr, size),
+            None => (Opcode::Copy, VarnodeData::default()),
+        }
+    }
+
+    /// As `FuncProto::getMaxInputDelay`.
+    pub fn max_input_delay(&self, arch: &Architecture) -> i32 {
+        self.model_ref(arch).map_or(0, |m| m.input.maxdelay)
+    }
+
+    /// As `FuncProto::getMaxOutputDelay`.
+    pub fn max_output_delay(&self, arch: &Architecture) -> i32 {
+        self.model_ref(arch).map_or(0, |m| m.output.maxdelay)
+    }
+
+    /// As `FuncProto::deriveInputMap`.
+    pub fn derive_input_map(
+        &self,
+        arch: &Architecture,
+        active: &mut ParamActive,
+    ) -> Result<(), String> {
+        match self.model_ref(arch) {
+            Some(m) => m.input.fillin_map(arch, active),
+            None => Ok(()),
+        }
+    }
+
+    /// As `FuncProto::deriveOutputMap`.
+    pub fn derive_output_map(
+        &self,
+        arch: &Architecture,
+        active: &mut ParamActive,
+    ) -> Result<(), String> {
+        match self.model_ref(arch) {
+            Some(m) => m.output.fillin_map(arch, active),
+            None => Ok(()),
+        }
+    }
+
+    /// As `FuncProto::isAutoKilledByCall`.
+    pub fn is_auto_killed_by_call(&self) -> bool {
+        self.flags & fp::AUTO_KILLEDBYCALL != 0
+    }
+
+    /// The model's input stack space (`ProtoModel::getSpacebase`).
+    pub fn spacebase(&self, arch: &Architecture) -> Option<SpaceId> {
+        self.model_ref(arch).and_then(|m| m.input.spacebase)
+    }
+
     /// The likely-trash registers (`trashBegin`..`trashEnd`).
     pub fn likely_trash(&self, arch: &Architecture) -> Vec<VarnodeData> {
         if self.likelytrash.is_empty() {
@@ -2842,6 +3139,26 @@ impl FuncCallSpecs {
     /// As `FuncCallSpecs::isInputLocked` (`FuncProto::isInputLocked`).
     pub fn is_input_locked(&self, arch: &Architecture) -> bool {
         self.proto.is_input_locked(arch)
+    }
+
+    /// As `FuncCallSpecs::initActiveInput`.
+    pub fn init_active_input(&mut self, arch: &Architecture) {
+        self.is_input_active = true;
+        let mut maxdelay = self.proto.max_input_delay(arch);
+        if maxdelay > 0 {
+            maxdelay = 3;
+        }
+        self.activeinput.maxpass = maxdelay;
+    }
+
+    /// As `FuncCallSpecs::initActiveOutput`.
+    pub fn init_active_output(&mut self, arch: &Architecture) {
+        self.is_output_active = true;
+        let mut maxdelay = self.proto.max_output_delay(arch);
+        if maxdelay > 0 {
+            maxdelay = 3;
+        }
+        self.activeoutput.maxpass = maxdelay;
     }
 
     /// As `FuncCallSpecs::getInputBytesConsumed`.

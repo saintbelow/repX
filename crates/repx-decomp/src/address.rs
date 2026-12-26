@@ -40,7 +40,7 @@ pub const IS_OTHERSPACE: u32 = 0x400;
 pub const HAS_NEARPOINTERS: u32 = 0x800;
 
 /// A raw storage location: space, offset and size (Ghidra's `VarnodeData`).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub struct VarnodeData {
     pub space: SpaceId,
     pub offset: u64,
