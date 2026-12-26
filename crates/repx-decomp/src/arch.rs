@@ -187,6 +187,11 @@ fn attr_u64(s: &str) -> Option<u64> {
 }
 
 /// Read an integer attribute as Ghidra does (decimal or 0x hex).
+/// A boolean as Ghidra's decoder reads one.
+pub fn read_bool(s: &str) -> bool {
+    repx_core::spec::ldefs::boolean(s)
+}
+
 pub fn read_int(s: &str) -> Option<u64> {
     attr_u64(s)
 }
@@ -454,11 +459,69 @@ impl Architecture {
         let space = self
             .space_by_name(sname)
             .ok_or_else(|| format!("unknown space {sname}"))?;
+        if space == self.spaces.join {
+            return self.decode_join(el);
+        }
         let offset = el.attr("offset").and_then(attr_u64).unwrap_or(0);
         let size = el.attr("size").and_then(attr_u64).unwrap_or(0) as u32;
         Ok(VarnodeData {
             space,
             offset,
+            size,
+        })
+    }
+
+    /// As `JoinSpace::decodeAttributes`: `piece1`, `piece2`, ... (most
+    /// significant first, a register name or `space:offset:size`) and an
+    /// optional `logicalsize`.
+    fn decode_join(&self, el: &Element) -> Result<VarnodeData, String> {
+        let mut pieces: Vec<Option<VarnodeData>> = Vec::new();
+        let mut logical = 0u32;
+        for (k, v) in &el.attrs {
+            if k == "logicalsize" {
+                logical = attr_u64(v).unwrap_or(0) as u32;
+                continue;
+            }
+            let Some(n) = k.strip_prefix("piece") else {
+                continue;
+            };
+            let Ok(pos) = n.parse::<usize>() else {
+                continue;
+            };
+            if pos == 0 || pos > 64 {
+                continue;
+            }
+            let vd = match v.split_once(':') {
+                None => self
+                    .register(v)
+                    .ok_or_else(|| format!("unknown register {v}"))?,
+                Some((sp, rest)) => {
+                    let (off, sz) = rest
+                        .split_once(':')
+                        .ok_or("join address piece attribute is malformed")?;
+                    VarnodeData {
+                        space: self
+                            .space_by_name(sp)
+                            .ok_or_else(|| format!("unknown space {sp}"))?,
+                        offset: attr_u64(off).unwrap_or(0),
+                        size: attr_u64(sz).unwrap_or(0) as u32,
+                    }
+                }
+            };
+            while pieces.len() < pos {
+                pieces.push(None);
+            }
+            pieces[pos - 1] = Some(vd);
+        }
+        let pieces: Vec<VarnodeData> = pieces.into_iter().flatten().collect();
+        if pieces.is_empty() {
+            return Err("join address without pieces".into());
+        }
+        let a = self.find_add_join(&pieces, logical);
+        let size = self.find_join(a.offset).map_or(0, |r| r.unified.size);
+        Ok(VarnodeData {
+            space: a.space,
+            offset: a.offset,
             size,
         })
     }

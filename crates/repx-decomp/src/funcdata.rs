@@ -106,6 +106,8 @@ pub struct Funcdata {
     pub localmap: crate::database::ScopeId,
     /// The function's symbol, if it has one (`functionSymbol`).
     pub function_symbol: Option<crate::database::SymbolId>,
+    /// Return values being recovered (`activeoutput`).
+    pub activeoutput: Option<crate::fspec::ParamActive>,
 }
 
 impl Funcdata {
@@ -203,6 +205,7 @@ impl Funcdata {
             cast_phase_index: 0,
             localmap: 0,
             function_symbol: None,
+            activeoutput: None,
         };
         fd.min_laned_size = min_laned;
         fd
@@ -486,6 +489,11 @@ impl Funcdata {
         self.vn_mut(old).descend = keep;
         self.vn_mut(old).flags |= vf::COVERDIRTY;
         self.vn_mut(new).flags |= vf::COVERDIRTY;
+    }
+
+    /// As `VarnodeBank::makeFree`.
+    pub fn make_free(&mut self, v: VarnodeId) {
+        self.vb_make_free(v)
     }
 
     fn vb_make_free(&mut self, v: VarnodeId) {
@@ -1203,6 +1211,11 @@ impl Funcdata {
         }
     }
 
+    /// As `BlockBasic::setOrder`.
+    pub fn block_set_order_pub(&mut self, bl: BlockId) {
+        self.block_set_order(bl)
+    }
+
     fn block_set_order(&mut self, bl: BlockId) {
         let n = self.bl(bl).ops.len as u32;
         let step = (u32::MAX / n.max(1)).wrapping_sub(1);
@@ -1472,58 +1485,6 @@ impl Funcdata {
         }
     }
 
-    fn branch_remove_internal(&mut self, bb: BlockId, num: usize) {
-        if self.bl(bb).size_out() == 2 {
-            if let Some(l) = self.last_op(bb) {
-                self.op_destroy(l);
-            }
-        }
-        let bbout = self.bl(bb).get_out(num);
-        let blocknum = self.bl(bbout).get_in_index(bb);
-        self.blocks.remove_edge(bb, bbout);
-        for op in self.block_ops(bbout) {
-            if self.op(op).opcode != Opcode::MultiEqual {
-                continue;
-            }
-            self.op_remove_input(op, blocknum as usize);
-            self.op_zero_multi(op);
-        }
-    }
-
-    fn block_remove_internal(&mut self, bb: BlockId, unreachable: bool) {
-        if !unreachable {
-            // pushMultiequals and MULTIEQUAL patching come with
-            // removeDoNothingBlock; only unreachable removal is used so far.
-        }
-        for op in self.block_ops(bb) {
-            // Ops may refer to each other; unlink everything first.
-            let _ = op;
-        }
-        let ops = self.block_ops(bb);
-        for &op in &ops {
-            if let Some(out) = self.op(op).output {
-                let desc = self.vn(out).descend.clone();
-                for d in desc {
-                    let p = self.op(d).parent;
-                    let outside = p.is_some_and(|p| !self.bl(p).is_dead());
-                    if outside {
-                        // Replace readers outside with a free varnode.
-                        let (s, a) = (self.vn(out).size, self.vn(out).loc);
-                        let nv = self.new_varnode(s, a);
-                        if let Some(slot) = self.op(d).slot(out) {
-                            self.op_set_input(d, nv, slot);
-                        }
-                    }
-                }
-            }
-        }
-        for &op in &ops {
-            self.op_destroy(op);
-        }
-        let g = self.bblocks;
-        self.blocks.remove_block(g, bb);
-    }
-
     /// As `Funcdata::removeUnreachableBlocks`.
     pub fn remove_unreachable_blocks(&mut self, issuewarning: bool, checkexistence: bool) -> bool {
         let list = self.basic_blocks().to_vec();
@@ -1565,7 +1526,9 @@ impl Funcdata {
             }
         }
         for &b in &unreach {
-            self.block_remove_internal(b, true);
+            if self.block_remove_internal(b, true).is_err() {
+                return true;
+            }
         }
         let _ = self.structure_reset();
         true

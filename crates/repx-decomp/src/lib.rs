@@ -12,8 +12,10 @@
 //! "Phase 6: Ghidra's decompiler"; [`coreaction::not_ported`] lists the
 //! actions and rules a group runs that are not ported yet.
 
-// The port keeps Ghidra's signatures, some of which are long.
+// The port keeps Ghidra's signatures, some of which are long, and its
+// index loops, which other loops in the same function mirror.
 #![allow(clippy::too_many_arguments)]
+#![allow(clippy::needless_range_loop)]
 
 pub mod action;
 pub mod address;
@@ -28,6 +30,7 @@ pub mod fixtures;
 pub mod flow;
 pub mod fspec;
 pub mod funcdata;
+pub mod funcdata_block;
 pub mod heritage;
 pub mod ir;
 pub mod op;

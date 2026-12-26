@@ -8,6 +8,7 @@
 
 use crate::action::{Action, RULE_ONCEPERFUNC, RULE_REPEATAPPLY};
 use crate::address::*;
+use crate::block::F_DONOTHING_LOOP;
 use crate::fspec::{FuncProto, EXTRAPOP_UNKNOWN};
 use crate::funcdata::{ff, Funcdata, Result};
 use crate::ir::*;
@@ -30,6 +31,11 @@ pub enum Leaf {
     LaneDivide,
     StartCleanUp,
     StartTypes,
+    DeadCode,
+    NonzeroMask,
+    RedundBranch,
+    DeterminedBranch,
+    DoNothing,
     NotPorted(&'static str),
 }
 
@@ -86,6 +92,26 @@ impl Leaf {
                 Ok(0)
             }
             Leaf::StartTypes => Ok(0),
+            Leaf::DeadCode => {
+                dead_code(fd)?;
+                Ok(0)
+            }
+            Leaf::NonzeroMask => {
+                fd.calc_nz_mask();
+                Ok(0)
+            }
+            Leaf::RedundBranch => {
+                redund_branch(fd, count)?;
+                Ok(0)
+            }
+            Leaf::DeterminedBranch => {
+                determined_branch(fd, count)?;
+                Ok(0)
+            }
+            Leaf::DoNothing => {
+                do_nothing(fd, count)?;
+                Ok(0)
+            }
             Leaf::NotPorted(_) => Ok(0),
         }
     }
@@ -550,18 +576,18 @@ pub fn universal_action() -> Action {
             np("activeparam", "protorecovery"),
             np("returnrecovery", "protorecovery"),
             np("restrictlocal", "localrecovery"),
-            np("deadcode", "deadcode"),
+            leaf(0, "deadcode", "deadcode", Leaf::DeadCode),
             np("dynamicmapping", "dynamic"),
             np("restructure_varnode", "localrecovery"),
             leaf(0, "spacebase", base, Leaf::Spacebase),
-            np("nonzeromask", "analysis"),
+            leaf(0, "nonzeromask", "analysis", Leaf::NonzeroMask),
             np("infertypes", "typerecovery"),
             stackstall,
-            np("redundbranch", "deadcontrolflow"),
+            leaf(0, "redundbranch", "deadcontrolflow", Leaf::RedundBranch),
             np("blockstructure", "blockrecovery"),
             np("constantptr", "typerecovery"),
             Action::pool(RULE_REPEATAPPLY, "oppool2", oppool2),
-            np("determinedbranch", "unreachable"),
+            leaf(0, "determinedbranch", "unreachable", Leaf::DeterminedBranch),
             leaf(0, "unreachable", "unreachable", Leaf::Unreachable),
             np("nodejoin", "nodejoin"),
             np("conditionalexe", "conditionalexe"),
@@ -576,8 +602,8 @@ pub fn universal_action() -> Action {
             np("likelytrash", "protorecovery"),
             np("directwrite", "protorecovery_a"),
             np("directwrite", "protorecovery_b"),
-            np("deadcode", "deadcode"),
-            np("donothing", "deadcontrolflow"),
+            leaf(0, "deadcode", "deadcode", Leaf::DeadCode),
+            leaf(0, "donothing", "deadcontrolflow", Leaf::DoNothing),
             np("switchnorm", "switchnorm"),
             np("returnsplit", "returnsplit"),
             np("unjustparams", "protorecovery"),
@@ -762,4 +788,633 @@ pub fn not_ported(group: &str) -> Vec<String> {
         walk(&a, &mut out);
     }
     out
+}
+
+// --- Dead code and control-flow clean-up (coreaction.cc) ---
+
+/// As `ActionDeadCode::pushConsumed`.
+fn push_consumed(fd: &mut Funcdata, val: u64, vn: VarnodeId, worklist: &mut Vec<VarnodeId>) {
+    let v = fd.vn(vn);
+    let newval = (val | v.consumed) & calc_mask(v.size);
+    if newval == v.consumed && v.addlflags & vaf::VACCONSUME != 0 {
+        return;
+    }
+    let written = v.is_written();
+    let v = fd.vn_mut(vn);
+    v.addlflags |= vaf::VACCONSUME;
+    if v.addlflags & vaf::LISCONSUME == 0 {
+        v.addlflags |= vaf::LISCONSUME;
+        if written {
+            worklist.push(vn);
+        }
+    }
+    v.consumed = newval;
+}
+
+/// As `ActionDeadCode::propagateConsumed`.
+fn propagate_consumed(fd: &mut Funcdata, worklist: &mut Vec<VarnodeId>) {
+    let vn = worklist.pop().unwrap();
+    let outc = fd.vn(vn).consumed;
+    fd.vn_mut(vn).addlflags &= !vaf::LISCONSUME;
+    let op = fd.vn(vn).def.unwrap();
+    let all = u64::MAX;
+    let in_ = |fd: &Funcdata, i: usize| fd.inp(op, i);
+    let opc = fd.code(op);
+    match opc {
+        Opcode::IntMult => {
+            let b = coveringmask(outc);
+            let a = if fd.is_const(in_(fd, 1)) {
+                let least = leastsigbit_set(fd.off(in_(fd, 1)));
+                if least >= 0 {
+                    (calc_mask(fd.size(vn)) >> least) & b
+                } else {
+                    0
+                }
+            } else {
+                b
+            };
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            push_consumed(fd, a, i0, worklist);
+            push_consumed(fd, b, i1, worklist);
+        }
+        Opcode::IntAdd | Opcode::IntSub => {
+            let a = coveringmask(outc);
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            push_consumed(fd, a, i0, worklist);
+            push_consumed(fd, a, i1, worklist);
+        }
+        Opcode::SubPiece => {
+            let sz = fd.off(in_(fd, 1)) as i64;
+            let mut a = if !(0..8).contains(&sz) {
+                0
+            } else {
+                outc << (sz * 8)
+            };
+            if a == 0 && outc != 0 && fd.size(in_(fd, 0)) > 8 {
+                a = all ^ (all >> 1);
+            }
+            let b = if outc == 0 { 0 } else { all };
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            push_consumed(fd, a, i0, worklist);
+            push_consumed(fd, b, i1, worklist);
+        }
+        Opcode::Piece => {
+            let sz = fd.size(in_(fd, 1));
+            let (a, b);
+            if fd.size(vn) > 8 {
+                if sz >= 8 {
+                    a = all;
+                    b = outc;
+                } else {
+                    a = (outc >> (sz * 8)) ^ (all << (8 * (8 - sz)));
+                    b = outc ^ a.wrapping_shl((sz * 8) as u32);
+                }
+            } else {
+                a = outc.wrapping_shr((sz * 8) as u32);
+                b = outc ^ a.wrapping_shl((sz * 8) as u32);
+            }
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            push_consumed(fd, a, i0, worklist);
+            push_consumed(fd, b, i1, worklist);
+        }
+        Opcode::Indirect => {
+            let i0 = in_(fd, 0);
+            push_consumed(fd, outc, i0, worklist);
+            let i1 = in_(fd, 1);
+            if let Some(indop) = fd.iop_target(i1) {
+                if !fd.op(indop).is_dead() {
+                    if fd.code(indop) == Opcode::Copy {
+                        let o = fd.outp(indop);
+                        if fd.vn_characterize_overlap(o, vn) > 0 {
+                            push_consumed(fd, all, o, worklist);
+                            fd.op_mut(indop).flags |= of::INDIRECT_SOURCE;
+                        }
+                    } else {
+                        fd.op_mut(indop).flags |= of::INDIRECT_SOURCE;
+                    }
+                }
+            }
+        }
+        Opcode::Copy | Opcode::IntNegate | Opcode::IntZext => {
+            let i0 = in_(fd, 0);
+            push_consumed(fd, outc, i0, worklist);
+        }
+        Opcode::IntXor | Opcode::IntOr => {
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            push_consumed(fd, outc, i0, worklist);
+            push_consumed(fd, outc, i1, worklist);
+        }
+        Opcode::IntAnd => {
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            if fd.is_const(i1) {
+                let val = fd.off(i1);
+                push_consumed(fd, outc & val, i0, worklist);
+                push_consumed(fd, outc, i1, worklist);
+            } else {
+                push_consumed(fd, outc, i0, worklist);
+                push_consumed(fd, outc, i1, worklist);
+            }
+        }
+        Opcode::MultiEqual => {
+            for i in 0..fd.op(op).num_input() {
+                let v = in_(fd, i);
+                push_consumed(fd, outc, v, worklist);
+            }
+        }
+        Opcode::IntSext => {
+            let b = calc_mask(fd.size(in_(fd, 0)));
+            let mut a = outc & b;
+            if outc > b {
+                a |= b ^ (b >> 1);
+            }
+            let i0 = in_(fd, 0);
+            push_consumed(fd, a, i0, worklist);
+        }
+        Opcode::IntLeft => {
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            if fd.is_const(i1) {
+                let mut sz = fd.size(vn);
+                let sa = fd.off(i1) as i32;
+                let mut a;
+                if sz > 8 {
+                    if sa >= 64 {
+                        a = all;
+                    } else {
+                        a = outc.wrapping_shr(sa as u32) ^ all.wrapping_shl((64 - sa) as u32);
+                    }
+                    sz = 8 * sz - sa;
+                    if sz < 64 {
+                        let mask = all.wrapping_shl(sz as u32);
+                        a &= !mask;
+                    }
+                } else {
+                    a = outc.wrapping_shr(sa as u32);
+                }
+                let b = if outc == 0 { 0 } else { all };
+                push_consumed(fd, a, i0, worklist);
+                push_consumed(fd, b, i1, worklist);
+            } else {
+                let a = if outc == 0 { 0 } else { all };
+                push_consumed(fd, a, i0, worklist);
+                push_consumed(fd, a, i1, worklist);
+            }
+        }
+        Opcode::IntRight => {
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            if fd.is_const(i1) {
+                let sa = fd.off(i1) as i32;
+                let a = if sa >= 64 {
+                    0
+                } else {
+                    outc.wrapping_shl(sa as u32)
+                };
+                let b = if outc == 0 { 0 } else { all };
+                push_consumed(fd, a, i0, worklist);
+                push_consumed(fd, b, i1, worklist);
+            } else {
+                let a = if outc == 0 { 0 } else { all };
+                push_consumed(fd, a, i0, worklist);
+                push_consumed(fd, a, i1, worklist);
+            }
+        }
+        Opcode::IntLess | Opcode::IntLessEqual | Opcode::IntEqual | Opcode::IntNotEqual => {
+            let (i0, i1) = (in_(fd, 0), in_(fd, 1));
+            let a = if outc == 0 {
+                0
+            } else {
+                fd.nzm(i0) | fd.nzm(i1)
+            };
+            push_consumed(fd, a, i0, worklist);
+            push_consumed(fd, a, i1, worklist);
+        }
+        Opcode::Insert => {
+            let mut a: u64 = 1u64.wrapping_shl(fd.off(in_(fd, 3)) as u32);
+            a = a.wrapping_sub(1);
+            let i1 = in_(fd, 1);
+            push_consumed(fd, a, i1, worklist);
+            a = a.wrapping_shl(fd.off(in_(fd, 2)) as u32);
+            let i0 = in_(fd, 0);
+            push_consumed(fd, outc & !a, i0, worklist);
+            let b = if outc == 0 { 0 } else { all };
+            let (i2, i3) = (in_(fd, 2), in_(fd, 3));
+            push_consumed(fd, b, i2, worklist);
+            push_consumed(fd, b, i3, worklist);
+        }
+        Opcode::Extract => {
+            let mut a: u64 = 1u64.wrapping_shl(fd.off(in_(fd, 2)) as u32);
+            a = a.wrapping_sub(1);
+            a &= outc;
+            a = a.wrapping_shl(fd.off(in_(fd, 1)) as u32);
+            let i0 = in_(fd, 0);
+            push_consumed(fd, a, i0, worklist);
+            let b = if outc == 0 { 0 } else { all };
+            let (i1, i2) = (in_(fd, 1), in_(fd, 2));
+            push_consumed(fd, b, i1, worklist);
+            push_consumed(fd, b, i2, worklist);
+        }
+        Opcode::PopCount | Opcode::LzCount => {
+            let mut a = (16 * fd.size(in_(fd, 0)) - 1) as i64 as u64;
+            a &= outc;
+            let b = if a == 0 { 0 } else { all };
+            let i0 = in_(fd, 0);
+            push_consumed(fd, b, i0, worklist);
+        }
+        Opcode::Call | Opcode::CallInd => {}
+        Opcode::FloatInt2Float => {
+            let i0 = in_(fd, 0);
+            let a = if outc != 0 {
+                coveringmask(fd.nzm(i0))
+            } else {
+                0
+            };
+            push_consumed(fd, a, i0, worklist);
+        }
+        _ => {
+            let a = if outc == 0 { 0 } else { all };
+            for i in 0..fd.op(op).num_input() {
+                let v = in_(fd, i);
+                push_consumed(fd, a, v, worklist);
+            }
+        }
+    }
+}
+
+/// As `ActionDeadCode::neverConsumed`.
+fn never_consumed(fd: &mut Funcdata, vn: VarnodeId) -> bool {
+    if fd.size(vn) > 8 {
+        return false;
+    }
+    let desc = fd.vn(vn).descend.clone();
+    for op in desc {
+        if let Some(slot) = fd.op(op).slot(vn) {
+            let c = fd.new_constant(fd.size(vn), 0);
+            fd.op_set_input(op, c, slot);
+        }
+    }
+    let op = fd.vn(vn).def.unwrap();
+    if fd.op(op).is_call() {
+        fd.op_unset_output(op);
+    } else {
+        fd.op_destroy(op);
+    }
+    true
+}
+
+/// As `ActionDeadCode::markConsumedParameters`.
+fn mark_consumed_parameters(fd: &mut Funcdata, k: usize, worklist: &mut Vec<VarnodeId>) {
+    let callop = fd.qlst[k].op;
+    let i0 = fd.inp(callop, 0);
+    push_consumed(fd, u64::MAX, i0, worklist);
+    if fd.qlst[k].is_input_locked(&fd.glb.clone()) || fd.qlst[k].is_input_active {
+        for i in 1..fd.op(callop).num_input() {
+            let v = fd.inp(callop, i);
+            push_consumed(fd, u64::MAX, v, worklist);
+        }
+        return;
+    }
+    for i in 1..fd.op(callop).num_input() {
+        let vn = fd.inp(callop, i);
+        let mut consume = if fd.vn(vn).is_auto_live() {
+            u64::MAX
+        } else {
+            minimal_mask(fd.nzm(vn))
+        };
+        let bytes = fd.qlst[k].get_input_bytes_consumed(i);
+        if bytes != 0 {
+            consume &= calc_mask(bytes);
+        }
+        push_consumed(fd, consume, vn, worklist);
+    }
+}
+
+/// As `ActionDeadCode::gatherConsumedReturn`.
+fn gather_consumed_return(fd: &Funcdata) -> u64 {
+    if fd.funcp.is_output_locked() || fd.activeoutput.is_some() {
+        return u64::MAX;
+    }
+    let mut consume = 0u64;
+    for &ret in &fd.obank.returnlist {
+        if fd.op(ret).is_dead() {
+            continue;
+        }
+        if fd.op(ret).num_input() > 1 {
+            consume |= minimal_mask(fd.nzm(fd.inp(ret, 1)));
+        }
+    }
+    let val = fd.funcp.return_bytes_consumed;
+    if val != 0 {
+        consume &= calc_mask(val);
+    }
+    consume
+}
+
+/// As `ActionDeadCode::lastChanceLoad`.
+fn last_chance_load(fd: &mut Funcdata, worklist: &mut Vec<VarnodeId>) -> bool {
+    if fd.heritage_pass() > 1 || fd.is_jumptable_recovery_on() {
+        return false;
+    }
+    let mut res = false;
+    for op in fd.obank.loadlist.clone() {
+        if fd.op(op).is_dead() {
+            continue;
+        }
+        let vn = fd.outp(op);
+        if fd.vn(vn).addlflags & vaf::VACCONSUME != 0 {
+            continue;
+        }
+        if fd.is_eventual_constant(fd.inp(op, 1), 3, 1) {
+            push_consumed(fd, u64::MAX, vn, worklist);
+            fd.vn_mut(vn).flags |= vf::AUTOLIVE_HOLD;
+            res = true;
+        }
+    }
+    res
+}
+
+/// As `ActionDeadCode::apply`.
+pub fn dead_code(fd: &mut Funcdata) -> Result<()> {
+    let mut worklist: Vec<VarnodeId> = Vec::new();
+    for vn in fd.loc_all() {
+        let v = fd.vn_mut(vn);
+        v.addlflags &= !(vaf::LISCONSUME | vaf::VACCONSUME);
+        v.consumed = 0;
+        if v.is_addr_force() && !v.is_directwrite() {
+            v.flags &= !vf::ADDRFORCE;
+        }
+    }
+    let glb = fd.glb.clone();
+    for spc in 0..glb.spaces.spaces.len() as SpaceId {
+        if !glb.spaces.get(spc).does_deadcode() {
+            continue;
+        }
+        if fd.heritage.dead_removal_allowed(spc) {
+            continue;
+        }
+        for vn in fd.loc_space(spc) {
+            push_consumed(fd, u64::MAX, vn, &mut worklist);
+        }
+    }
+    let return_consume = gather_consumed_return(fd);
+    for op in fd.obank.list(true) {
+        fd.op_mut(op).flags &= !of::INDIRECT_SOURCE;
+        let o = fd.op(op);
+        if o.is_call() {
+            if o.is_call_without_spec() {
+                for i in 0..fd.op(op).num_input() {
+                    let v = fd.inp(op, i);
+                    push_consumed(fd, u64::MAX, v, &mut worklist);
+                }
+            }
+            if !fd.op(op).is_assignment() {
+                continue;
+            }
+            if fd.op(op).holds_output() {
+                let v = fd.outp(op);
+                push_consumed(fd, u64::MAX, v, &mut worklist);
+            }
+        } else if !o.is_assignment() {
+            let opc = o.opcode;
+            if opc == Opcode::Return {
+                let v = fd.inp(op, 0);
+                push_consumed(fd, u64::MAX, v, &mut worklist);
+                for i in 1..fd.op(op).num_input() {
+                    let v = fd.inp(op, i);
+                    push_consumed(fd, return_consume, v, &mut worklist);
+                }
+            } else if opc == Opcode::BranchInd {
+                // findJumpTable: jump-table recovery is not ported, so the
+                // switch variable is fully consumed (no table's mask).
+                let v = fd.inp(op, 0);
+                push_consumed(fd, u64::MAX, v, &mut worklist);
+            } else {
+                for i in 0..fd.op(op).num_input() {
+                    let v = fd.inp(op, i);
+                    push_consumed(fd, u64::MAX, v, &mut worklist);
+                }
+            }
+            continue;
+        } else {
+            for i in 0..fd.op(op).num_input() {
+                let v = fd.inp(op, i);
+                if fd.vn(v).is_auto_live() {
+                    push_consumed(fd, u64::MAX, v, &mut worklist);
+                }
+            }
+        }
+        let v = fd.outp(op);
+        if fd.vn(v).is_auto_live() {
+            push_consumed(fd, u64::MAX, v, &mut worklist);
+        }
+    }
+    for k in 0..fd.num_calls() {
+        mark_consumed_parameters(fd, k, &mut worklist);
+    }
+    while !worklist.is_empty() {
+        propagate_consumed(fd, &mut worklist);
+    }
+    if last_chance_load(fd, &mut worklist) {
+        while !worklist.is_empty() {
+            propagate_consumed(fd, &mut worklist);
+        }
+    }
+    for spc in 0..glb.spaces.spaces.len() as SpaceId {
+        if !glb.spaces.get(spc).does_deadcode() {
+            continue;
+        }
+        if !fd.heritage.dead_removal_allowed(spc) {
+            continue;
+        }
+        let mut changecount = 0;
+        for vn in fd.loc_space(spc) {
+            if fd.vn(vn).gone || !fd.vn(vn).is_written() {
+                continue;
+            }
+            let vacflag = fd.vn(vn).addlflags & vaf::VACCONSUME != 0;
+            fd.vn_mut(vn).addlflags &= !(vaf::LISCONSUME | vaf::VACCONSUME);
+            if !vacflag {
+                let op = fd.vn(vn).def.unwrap();
+                changecount += 1;
+                if fd.op(op).is_call() {
+                    fd.op_unset_output(op);
+                } else {
+                    fd.op_destroy(op);
+                }
+            } else if fd.vn(vn).consumed == 0 && never_consumed(fd, vn) {
+                changecount += 1;
+            }
+        }
+        if changecount != 0 {
+            fd.heritage.seen_dead_code(spc);
+        }
+    }
+    fd.clear_dead_varnodes();
+    fd.obank.destroy_dead();
+    Ok(())
+}
+
+impl Funcdata {
+    /// As `Funcdata::clearDeadVarnodes`.
+    pub fn clear_dead_varnodes(&mut self) {
+        for vn in self.loc_all() {
+            if self.vn(vn).gone {
+                continue;
+            }
+            if self.vn(vn).has_no_descend() {
+                if self.vn(vn).is_input() && !self.vn(vn).is_locked_input() {
+                    self.make_free(vn);
+                }
+                if self.vn(vn).is_free() {
+                    self.delete_varnode(vn);
+                }
+            }
+        }
+    }
+
+    /// As `Funcdata::calcNZMask`.
+    pub fn calc_nz_mask(&mut self) {
+        let mut marked = std::collections::HashSet::new();
+        let alive = self.obank.list(true);
+        for &op in &alive {
+            if marked.contains(&op) {
+                continue;
+            }
+            let mut stack: Vec<(OpId, usize)> = vec![(op, 0)];
+            marked.insert(op);
+            while let Some(&(nop, slot)) = stack.last() {
+                if slot >= self.op(nop).num_input() {
+                    if let Some(out) = self.op(nop).output {
+                        let m = self.get_nz_mask_local(nop, true);
+                        self.vn_mut(out).nzm = m;
+                    }
+                    stack.pop();
+                    continue;
+                }
+                stack.last_mut().unwrap().1 += 1;
+                if self.code(nop) == Opcode::MultiEqual {
+                    if let Some(p) = self.op(nop).parent {
+                        if self.bl(p).is_loop_in(slot) {
+                            continue;
+                        }
+                    }
+                }
+                let vn = self.inp(nop, slot);
+                if !self.vn(vn).is_written() {
+                    let v = self.vn_mut(vn);
+                    if v.is_constant() {
+                        v.nzm = v.loc.offset;
+                    } else {
+                        v.nzm = calc_mask(v.size);
+                        if v.is_spacebase() {
+                            v.nzm &= !0xff;
+                        }
+                    }
+                } else {
+                    let d = self.vn(vn).def.unwrap();
+                    if !marked.contains(&d) {
+                        marked.insert(d);
+                        stack.push((d, 0));
+                    }
+                }
+            }
+        }
+        let mut worklist: Vec<OpId> = alive
+            .iter()
+            .copied()
+            .filter(|&op| self.code(op) == Opcode::MultiEqual)
+            .collect();
+        let mut guard = 0u64;
+        while let Some(op) = worklist.pop() {
+            guard += 1;
+            if guard > 50_000_000 {
+                break;
+            }
+            let Some(vn) = self.op(op).output else {
+                continue;
+            };
+            let m = self.get_nz_mask_local(op, false);
+            if m != self.vn(vn).nzm {
+                self.vn_mut(vn).nzm = m;
+                worklist.extend(self.vn(vn).descend.iter().copied());
+            }
+        }
+    }
+}
+
+/// As `ActionRedundBranch::apply`.
+fn redund_branch(fd: &mut Funcdata, count: &mut i32) -> Result<()> {
+    let mut i: isize = 0;
+    while (i as usize) < fd.basic_blocks().len() {
+        let bb = fd.basic_blocks()[i as usize];
+        i += 1;
+        if fd.bl(bb).size_out() == 0 {
+            continue;
+        }
+        let bl = fd.bl(bb).get_out(0);
+        if fd.bl(bb).size_out() == 1 {
+            if fd.bl(bl).size_in() == 1 && !fd.bl(bl).is_entry_point() && !fd.bl(bb).is_switch_out()
+            {
+                fd.splice_block_basic(bb)?;
+                *count += 1;
+                i = 0;
+            }
+            continue;
+        }
+        let n = fd.bl(bb).size_out();
+        if (1..n).any(|j| fd.bl(bb).get_out(j) != bl) {
+            continue;
+        }
+        fd.remove_branch(bb, 1)?;
+        *count += 1;
+    }
+    Ok(())
+}
+
+/// As `ActionDeterminedBranch::apply`.
+fn determined_branch(fd: &mut Funcdata, count: &mut i32) -> Result<()> {
+    let mut i = 0;
+    while i < fd.basic_blocks().len() {
+        let bb = fd.basic_blocks()[i];
+        i += 1;
+        let Some(cbranch) = fd.last_op(bb) else {
+            continue;
+        };
+        if fd.code(cbranch) != Opcode::CBranch {
+            continue;
+        }
+        let c = fd.inp(cbranch, 1);
+        if !fd.is_const(c) {
+            continue;
+        }
+        let val = fd.off(c);
+        let num = if (val != 0) != fd.op(cbranch).is_boolean_flip() {
+            0
+        } else {
+            1
+        };
+        fd.remove_branch(bb, num)?;
+        *count += 1;
+    }
+    Ok(())
+}
+
+/// As `ActionDoNothing::apply`.
+fn do_nothing(fd: &mut Funcdata, count: &mut i32) -> Result<()> {
+    for i in 0..fd.basic_blocks().len() {
+        let bb = fd.basic_blocks()[i];
+        if !fd.is_do_nothing(bb) {
+            continue;
+        }
+        if fd.bl(bb).size_out() == 1 && fd.bl(bb).get_out(0) == bb {
+            if fd.bl(bb).flags & F_DONOTHING_LOOP == 0 {
+                fd.bl_mut(bb).flags |= F_DONOTHING_LOOP;
+                let st = fd.block_start(bb);
+                fd.warning("Do nothing block with infinite loop", st);
+            }
+        } else if fd.unblocked_multi(bb, 0) {
+            fd.remove_do_nothing_block(bb)?;
+            *count += 1;
+            return Ok(());
+        }
+    }
+    Ok(())
 }
