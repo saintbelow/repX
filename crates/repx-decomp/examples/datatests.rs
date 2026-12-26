@@ -87,6 +87,11 @@ fn main() {
                 (out, want)
             };
             let ok = out.output == want;
+            // STAGE_DUMP=<dir> writes both outputs out for a full diff.
+            if let Ok(dir) = std::env::var("STAGE_DUMP") {
+                let _ = std::fs::write(format!("{dir}/{}.ours", t.name), &out.output);
+                let _ = std::fs::write(format!("{dir}/{}.ghidra", t.name), &want);
+            }
             if ok {
                 same += 1;
             }

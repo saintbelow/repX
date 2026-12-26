@@ -35,6 +35,7 @@ pub mod funcdata_block;
 pub mod funcdata_varnode;
 pub mod heritage;
 pub mod ir;
+pub mod modelrules;
 pub mod op;
 pub mod opbehavior;
 pub mod ruleaction;

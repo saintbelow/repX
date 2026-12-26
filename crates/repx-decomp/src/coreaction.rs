@@ -41,14 +41,29 @@ pub enum Leaf {
     ActiveParam,
     ActiveReturn,
     ReturnRecovery,
+    /// A development aid, not Ghidra's: break out of the whole action
+    /// tree the `left`-th time it is reached (compare
+    /// `tools/ghidra_oracle/decomp_stage.cc`).
+    StageStop {
+        left: i32,
+        initial: i32,
+    },
     NotPorted(&'static str),
 }
 
 impl Leaf {
-    pub fn reset(&mut self, _fd: &mut Funcdata) {}
+    pub fn reset(&mut self, _fd: &mut Funcdata) {
+        if let Leaf::StageStop { left, initial } = self {
+            *left = *initial;
+        }
+    }
 
     pub fn apply(&mut self, fd: &mut Funcdata, count: &mut i32) -> Result<i32> {
         match self {
+            Leaf::StageStop { left, .. } => {
+                *left -= 1;
+                Ok(if *left <= 0 { -1 } else { 0 })
+            }
             Leaf::Start => {
                 fd.start_processing()?;
                 Ok(0)
@@ -168,14 +183,19 @@ fn constbase(fd: &mut Funcdata) {
     }
 }
 
-/// As `ActionDefaultParams::apply` (callee prototypes come from the
-/// default model until the symbol database is ported).
+/// As `ActionDefaultParams::apply`: a known callee's prototype is copied.
 fn default_params(fd: &mut Funcdata) {
     let glb = fd.glb.clone();
     let evalfp = glb.evalfp_called.unwrap_or(glb.default_model);
     for fc in fd.qlst.iter_mut() {
         if !fc.proto.has_model() {
-            fc.proto = FuncProto::new_with_model(&glb, evalfp);
+            let other = fc
+                .fd
+                .and_then(|a| glb.symbols.borrow().funcprotos.get(&a).cloned());
+            match other {
+                Some(p) => fc.proto.copy_from(&p),
+                None => fc.proto = FuncProto::new_with_model(&glb, evalfp),
+            }
         }
     }
 }

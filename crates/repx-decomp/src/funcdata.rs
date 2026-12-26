@@ -129,6 +129,26 @@ impl Funcdata {
         addr: Address,
         sym: Option<crate::database::SymbolId>,
     ) -> Funcdata {
+        let (localmap, funcp) = Self::function_proto(&glb, name, addr, sym);
+        let mut fd = Self::new_bare(glb, name, addr);
+        fd.localmap = localmap;
+        fd.function_symbol = sym;
+        fd.funcp = funcp;
+        fd.reset_local_window();
+        fd
+    }
+
+    /// The local scope and prototype a function's `Funcdata` starts with
+    /// (the constructor's `ScopeLocal`, `funcp.setScope` and
+    /// `resetLocalWindow`), made once and kept in the architecture's
+    /// `funcprotos` so callers can copy the prototype as
+    /// `ActionDefaultParams` does.
+    pub fn function_proto(
+        glb: &Rc<Architecture>,
+        name: &str,
+        addr: Address,
+        sym: Option<crate::database::SymbolId>,
+    ) -> (crate::database::ScopeId, FuncProto) {
         let localmap = {
             let mut db = glb.symboltab.borrow_mut();
             let (id, parent) = match sym {
@@ -145,11 +165,27 @@ impl Funcdata {
                     .unwrap_or(parent),
             }
         };
-        let mut fd = Self::new_bare(glb, name, addr);
-        fd.localmap = localmap;
-        fd.function_symbol = sym;
-        fd.reset_local_window();
-        fd
+        if let Some(p) = glb.symbols.borrow().funcprotos.get(&addr) {
+            return (localmap, p.clone());
+        }
+        let mut funcp = FuncProto {
+            injectid: -1,
+            ..FuncProto::default()
+        };
+        let usepoint = glb.spaces.add(&addr, -1);
+        funcp.set_scope(glb, localmap, usepoint);
+        {
+            let m = &glb.models[funcp.model.unwrap_or(glb.default_model)];
+            let mut db = glb.symboltab.borrow_mut();
+            if db.scope(localmap).local.is_some() {
+                db.reset_local_window(localmap, m.stackgrowsnegative, &m.localrange, &m.paramrange);
+            }
+        }
+        glb.symbols
+            .borrow_mut()
+            .funcprotos
+            .insert(addr, funcp.clone());
+        (localmap, funcp)
     }
 
     /// As `ScopeLocal::resetLocalWindow`, with this function's prototype.

@@ -652,9 +652,8 @@ pub struct ParamList {
     pub is_output: bool,
     /// The "register" strategy (`ParamListRegister` and its output).
     pub strategy_register: bool,
-    /// `<rule>` elements of the list (modelrules.cc, not ported yet): how
-    /// many there are.
-    pub num_rules: usize,
+    /// The list's `<rule>` elements, then any pointermax rule.
+    pub rules: Vec<crate::modelrules::ModelRule>,
     /// `ParamListStandardOut::useFillinFallback`.
     pub use_fillin_fallback: bool,
 }
@@ -682,6 +681,7 @@ impl ParamList {
             }
         }
         let mut seen_rule = false;
+        let mut rule_els = Vec::new();
         for sub in el.elements() {
             match sub.name.as_str() {
                 "pentry" if !seen_rule => {
@@ -712,7 +712,7 @@ impl ParamList {
                 }
                 "rule" => {
                     seen_rule = true;
-                    pl.num_rules += 1;
+                    rule_els.push(sub);
                 }
                 _ => {
                     if seen_rule {
@@ -723,6 +723,10 @@ impl ParamList {
                 }
             }
         }
+        for r in rule_els {
+            let rule = crate::modelrules::ModelRule::decode(r, &pl, arch)?;
+            pl.rules.push(rule);
+        }
         pl.resource_start.push(pl.numgroup);
         pl.maxdelay = pl
             .entries
@@ -732,12 +736,12 @@ impl ParamList {
             .unwrap_or(0)
             .max(0);
         if pl.pointermax > 0 {
-            pl.num_rules += 1;
+            let rule = crate::modelrules::ModelRule::pointer_max(&pl, pl.pointermax);
+            pl.rules.push(rule);
         }
         if is_output {
-            // ParamListStandardOut::initialize: rules that can fill in the
-            // output map are not ported, so only the legacy fallback runs.
-            pl.use_fillin_fallback = true;
+            // ParamListStandardOut::initialize
+            pl.use_fillin_fallback = !pl.rules.iter().any(|r| r.can_affect_fillin_output());
             if pl.use_fillin_fallback {
                 pl.auto_killed_by_call = true;
             }
@@ -1216,9 +1220,49 @@ impl ParamList {
             return Ok(());
         }
         if self.is_output {
-            // ParamListStandardOut (and RegisterOut) with the legacy
-            // fallback.
-            self.fillin_map_fallback(arch, active, false);
+            // ParamListStandardOut::fillinMap (RegisterOut inherits it).
+            if self.use_fillin_fallback {
+                self.fillin_map_fallback(arch, active, false);
+                return Ok(());
+            }
+            for i in 0..active.trial.len() {
+                active.trial[i].entry = None;
+                active.trial[i].offset = 0;
+                if !active.trial[i].is_active() {
+                    continue;
+                }
+                let (a, sz) = (active.trial[i].addr, active.trial[i].size);
+                let Some(k) = self.find_entry(arch, &a, sz, false) else {
+                    active.trial[i].mark_no_use();
+                    continue;
+                };
+                let res = self.entries[k].justified_contain(arch, &a, sz);
+                let t = &active.trial[i];
+                if (t.is_rem_formed() || t.is_ind_create_formed())
+                    && !self.entries[k].is_first_in_class()
+                {
+                    active.trial[i].mark_no_use();
+                    continue;
+                }
+                active.trial[i].entry = Some(k);
+                active.trial[i].offset = res;
+            }
+            active.sort_trials(self);
+            for r in &self.rules {
+                if r.fillin_output_map(self, active) {
+                    for t in active.trial.iter_mut() {
+                        if t.is_active() {
+                            t.mark_used();
+                        } else {
+                            t.mark_no_use();
+                            t.entry = None;
+                            t.offset = 0;
+                        }
+                    }
+                    return Ok(());
+                }
+            }
+            self.fillin_map_fallback(arch, active, true);
             return Ok(());
         }
         if self.strategy_register {
@@ -1533,6 +1577,182 @@ impl ParamList {
     }
 
     /// As `ParamListStandard::getStackEntry`.
+    /// As `ParamListStandard::isBigEndian`.
+    pub fn is_big_endian(&self, arch: &Architecture) -> bool {
+        self.entries
+            .first()
+            .is_some_and(|e| arch.spaces.get(e.space).is_big_endian())
+    }
+
+    /// As `ParamListStandard::extractTiles`.
+    pub fn extract_tiles(&self, ty: TypeClass) -> Vec<usize> {
+        (0..self.entries.len())
+            .filter(|&k| {
+                let e = &self.entries[k];
+                e.is_exclusion() && e.kind == ty && e.groups.len() == 1
+            })
+            .collect()
+    }
+
+    /// As `ParamListStandard::assignAddressFallback`.
+    pub fn assign_address_fallback(
+        &self,
+        arch: &Architecture,
+        resource: TypeClass,
+        tp: TypeId,
+        match_exact: bool,
+        status: &mut [i32],
+        param: &mut crate::modelrules::ParameterPieces,
+    ) -> u32 {
+        let (asize, align) = {
+            let t = arch.types.borrow();
+            let d = t.get(tp);
+            (d.align_size, d.alignment)
+        };
+        for e in &self.entries {
+            let grp = e.groups[0] as usize;
+            if grp >= status.len() || status[grp] < 0 {
+                continue;
+            }
+            if resource != e.kind && (match_exact || e.kind != TypeClass::General) {
+                continue;
+            }
+            param.addr = e.get_addr_by_slot(arch, &mut status[grp], asize, align);
+            if param.addr.is_invalid() {
+                continue;
+            }
+            if e.is_exclusion() {
+                for &g in &e.groups {
+                    if let Some(s) = status.get_mut(g as usize) {
+                        *s = -1;
+                    }
+                }
+            }
+            param.ty = tp;
+            param.flags = 0;
+            return crate::modelrules::resp::SUCCESS;
+        }
+        crate::modelrules::resp::FAIL
+    }
+
+    /// As `ParamListStandard::assignAddress`.
+    pub fn assign_address(
+        &self,
+        arch: &Architecture,
+        dt: TypeId,
+        proto: &crate::types::ProtoPieces,
+        pos: i32,
+        status: &mut Vec<i32>,
+        res: &mut crate::modelrules::ParameterPieces,
+    ) -> u32 {
+        for r in &self.rules {
+            let code = r.assign_address(self, arch, dt, proto, pos, status, res);
+            if code != crate::modelrules::resp::FAIL {
+                return code;
+            }
+        }
+        let store = crate::modelrules::metatype2typeclass(arch.types.borrow().meta(dt));
+        self.assign_address_fallback(arch, store, dt, false, status, res)
+    }
+
+    /// As `assignMap` of `ParamListStandard` (inputs), and of
+    /// `ParamListStandardOut` and `ParamListRegisterOut` (outputs).
+    pub fn assign_map(
+        &self,
+        arch: &Architecture,
+        proto: &crate::types::ProtoPieces,
+        res: &mut Vec<crate::modelrules::ParameterPieces>,
+    ) -> Result<(), String> {
+        use crate::modelrules::{resp, ParameterPieces};
+        let mut status = vec![0i32; self.numgroup.max(0) as usize];
+        let void = arch.types.borrow_mut().get_type_void();
+        let name = |t: TypeId| arch.types.borrow().get(t).name.clone();
+        if self.is_output {
+            let outtype = proto.outtype.unwrap_or(void);
+            res.push(ParameterPieces::new(outtype));
+            let is_void = arch.types.borrow().meta(outtype) == crate::types::Meta::Void;
+            if self.strategy_register {
+                if !is_void {
+                    let k = res.len() - 1;
+                    self.assign_address(arch, outtype, proto, -1, &mut status, &mut res[k]);
+                    if res[k].addr.is_invalid() {
+                        return Err(format!(
+                            "Cannot assign parameter address for {}",
+                            name(outtype)
+                        ));
+                    }
+                }
+                return Ok(());
+            }
+            if is_void {
+                return Ok(());
+            }
+            let k = res.len() - 1;
+            let mut code = self.assign_address(arch, outtype, proto, -1, &mut status, &mut res[k]);
+            if code == resp::FAIL {
+                code = resp::HIDDENRET_PTRPARAM;
+            }
+            if matches!(
+                code,
+                resp::HIDDENRET_PTRPARAM
+                    | resp::HIDDENRET_SPECIALREG
+                    | resp::HIDDENRET_SPECIALREG_VOID
+            ) {
+                let spc = self.spacebase.unwrap_or(arch.spaces.default_data);
+                let sp = arch.spaces.get(spc);
+                let (ps, ws) = (sp.addr_size as i32, sp.word_size);
+                let ptr = arch.types.borrow_mut().get_type_pointer(ps, outtype, ws);
+                if code == resp::HIDDENRET_SPECIALREG_VOID {
+                    res[k].ty = void;
+                } else {
+                    res[k].ty = ptr;
+                    if self.assign_address(arch, ptr, proto, -1, &mut status, &mut res[k])
+                        == resp::FAIL
+                    {
+                        return Err("Cannot assign return value as a pointer".into());
+                    }
+                }
+                res[k].flags = pp::INDIRECTSTORAGE;
+                let special =
+                    code == resp::HIDDENRET_SPECIALREG || code == resp::HIDDENRET_SPECIALREG_VOID;
+                let mut hidden = ParameterPieces::new(ptr);
+                hidden.flags = if special { pp::HIDDENRETPARM } else { 0 };
+                res.push(hidden);
+            }
+            return Ok(());
+        }
+        if res.len() == 2 {
+            let dt = res[1].ty;
+            if res[1].flags & pp::HIDDENRETPARM != 0 {
+                if self.assign_address_fallback(
+                    arch,
+                    TypeClass::HiddenRet,
+                    dt,
+                    false,
+                    &mut status,
+                    &mut res[1],
+                ) == resp::FAIL
+                {
+                    return Err(format!("Cannot assign parameter address for {}", name(dt)));
+                }
+            } else if self.assign_address(arch, dt, proto, 0, &mut status, &mut res[1])
+                == resp::FAIL
+            {
+                return Err(format!("Cannot assign parameter address for {}", name(dt)));
+            }
+            res[1].flags |= pp::HIDDENRETPARM;
+        }
+        for (i, &dt) in proto.intypes.iter().enumerate() {
+            res.push(ParameterPieces::new(dt));
+            let k = res.len() - 1;
+            let code = self.assign_address(arch, dt, proto, i as i32, &mut status, &mut res[k]);
+            if code == resp::FAIL || code == resp::NO_ASSIGNMENT {
+                return Err(format!("Cannot assign parameter address for {}", name(dt)));
+            }
+        }
+        Ok(())
+    }
+
     pub fn get_stack_entry(&self, arch: &Architecture) -> Option<usize> {
         let k = self.entries.len().checked_sub(1)?;
         let e = &self.entries[k];
@@ -1569,6 +1789,43 @@ fn effect_cmp(a: &VarnodeData, b: &VarnodeData) -> std::cmp::Ordering {
 }
 
 impl ProtoModel {
+    /// As `ProtoModel::assignParameterStorage`.
+    pub fn assign_parameter_storage(
+        &self,
+        arch: &Architecture,
+        proto: &crate::types::ProtoPieces,
+        res: &mut Vec<crate::modelrules::ParameterPieces>,
+        ignore_output_error: bool,
+    ) -> Result<(), String> {
+        if ignore_output_error {
+            if self.output.assign_map(arch, proto, res).is_err() {
+                res.clear();
+                let void = arch.types.borrow_mut().get_type_void();
+                res.push(crate::modelrules::ParameterPieces::new(void));
+            }
+        } else {
+            self.output.assign_map(arch, proto, res)?;
+        }
+        self.input.assign_map(arch, proto, res)?;
+        if self.has_this && res.len() > 1 {
+            let mut this_index = 1;
+            if res[1].flags & pp::HIDDENRETPARM != 0 && res.len() > 2 {
+                if self.input.thisbeforeret {
+                    // ParameterPieces::swapMarkup
+                    let (a, b) = (res[1].clone(), res[2].clone());
+                    res[1].ty = b.ty;
+                    res[1].flags = b.flags;
+                    res[2].ty = a.ty;
+                    res[2].flags = a.flags;
+                } else {
+                    this_index = 2;
+                }
+            }
+            res[this_index].flags |= pp::ISTHIS;
+        }
+        Ok(())
+    }
+
     pub fn decode(arch: &Architecture, el: &Element) -> Result<ProtoModel, String> {
         let stack = arch.stack_space();
         let stackgrowsnegative = stack.map_or(true, |s| arch.spaces.get(s).stack_grows_negative);
@@ -2235,6 +2492,121 @@ impl FuncProto {
         }
         if let Some(p) = self.outparam_mut() {
             basic_set_type_lock(arch, p, val);
+        }
+    }
+
+    /// As `FuncProto::copy`.
+    pub fn copy_from(&mut self, op2: &FuncProto) {
+        self.model = op2.model;
+        self.extrapop = op2.extrapop;
+        self.flags = op2.flags;
+        self.store = op2.store.clone();
+        self.effects = op2.effects.clone();
+        self.likelytrash = op2.likelytrash.clone();
+        self.injectid = op2.injectid;
+    }
+
+    /// As `FuncProto::setPieces`: the whole prototype from names and
+    /// data-types, locked.
+    pub fn set_pieces(
+        &mut self,
+        arch: &Architecture,
+        pieces: &crate::types::ProtoPieces,
+    ) -> Result<(), String> {
+        if pieces.model.is_some() {
+            self.set_model(arch, pieces.model);
+        }
+        self.update_all_types(arch, pieces)?;
+        self.set_input_lock(arch, true);
+        self.set_output_lock(arch, true);
+        self.set_model_lock(true);
+        Ok(())
+    }
+
+    /// As `FuncProto::updateAllTypes`.
+    pub fn update_all_types(
+        &mut self,
+        arch: &Architecture,
+        proto: &crate::types::ProtoPieces,
+    ) -> Result<(), String> {
+        let m = self.model;
+        self.set_model(arch, m);
+        self.clear_all_inputs(arch);
+        self.clear_output(arch);
+        self.flags &= !fp::VOIDINPUTLOCK;
+        self.set_dotdotdot(proto.first_var_arg_slot >= 0);
+        let Some(model) = self.model else {
+            return Err("Prototype without a model".into());
+        };
+        let mut pieces = Vec::new();
+        match arch.models[model].assign_parameter_storage(arch, proto, &mut pieces, false) {
+            Ok(()) => {
+                let out = &pieces[0];
+                self.set_output(ParamBasic {
+                    name: String::new(),
+                    addr: out.addr,
+                    ty: out.ty,
+                    flags: out.flags,
+                });
+                let mut j = 0;
+                for i in 1..pieces.len() {
+                    let p = &pieces[i];
+                    let basic = ParamBasic {
+                        name: String::new(),
+                        addr: p.addr,
+                        ty: p.ty,
+                        flags: p.flags,
+                    };
+                    if p.flags & pp::HIDDENRETPARM != 0 {
+                        self.set_input(arch, i - 1, "rethidden", basic)?;
+                        continue;
+                    }
+                    let nm = proto.innames.get(j).cloned().unwrap_or_default();
+                    self.set_input(arch, i - 1, &nm, basic)?;
+                    j += 1;
+                }
+            }
+            Err(_) => self.flags |= fp::ERROR_INPUTPARAM,
+        }
+        self.update_this_pointer(arch);
+        Ok(())
+    }
+
+    /// As `FuncProto::updateThisPointer`.
+    pub fn update_this_pointer(&mut self, arch: &Architecture) {
+        let Some(m) = self.model else { return };
+        if !arch.models[m].has_this {
+            return;
+        }
+        let num = self.num_params(arch);
+        if num == 0 {
+            return;
+        }
+        let mut idx = 0;
+        if self.get_param(arch, 0).is_some_and(|p| p.hidden_return) {
+            if num < 2 {
+                return;
+            }
+            idx = 1;
+        }
+        match self.store.as_mut() {
+            Some(ProtoStore::Internal { inparam, .. }) => {
+                if let Some(Some(p)) = inparam.get_mut(idx) {
+                    p.flags |= pp::ISTHIS;
+                }
+            }
+            Some(ProtoStore::Symbol { scope, .. }) => {
+                let scope = *scope;
+                let mut db = arch.symboltab.borrow_mut();
+                if let Some(sym) = db.get_category_symbol(
+                    scope,
+                    crate::database::cat::FUNCTION_PARAMETER,
+                    idx as i32,
+                ) {
+                    db.set_this_pointer(sym, true);
+                }
+            }
+            None => {}
         }
     }
 

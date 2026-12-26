@@ -99,10 +99,10 @@ pub struct Tracked {
 /// (`symboltab`).
 #[derive(Clone, Debug, Default)]
 pub struct Symbols {
-    /// Prototypes declared for functions (`parse line extern …`), by entry.
-    pub protos: BTreeMap<Address, crate::types::ProtoPieces>,
-    /// Functions marked as not returning (`option noreturn`).
-    pub noreturn: std::collections::BTreeSet<Address>,
+    /// The prototype of each function whose `Funcdata` exists, by entry
+    /// (`FunctionSymbol::getFunction()->getFuncProto()`), as callers see
+    /// it.
+    pub funcprotos: BTreeMap<Address, crate::fspec::FuncProto>,
     /// Display formats forced on data types (`force datatype`).
     pub type_formats: BTreeMap<crate::types::TypeId, String>,
     /// Instruction comments (`comment instruction`): function, address, text.
@@ -963,6 +963,24 @@ impl Architecture {
             },
         });
         Address::new(self.spaces.join, off)
+    }
+
+    /// As `AddrSpaceManager::constructFloatExtensionAddress`.
+    pub fn construct_float_extension_address(
+        &self,
+        realaddr: &Address,
+        realsize: i32,
+        logicalsize: i32,
+    ) -> Address {
+        if logicalsize == realsize {
+            return *realaddr;
+        }
+        let piece = VarnodeData {
+            space: realaddr.space,
+            offset: realaddr.offset,
+            size: realsize as u32,
+        };
+        self.find_add_join(&[piece], logicalsize as u32)
     }
 
     pub fn find_join(&self, offset: u64) -> Option<JoinRecord> {

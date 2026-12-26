@@ -54,6 +54,22 @@ pub enum RuleKind {
     LessEqual2Zero,
     SLess2Zero,
     Equal2Zero,
+    NotDistribute,
+    HighOrderAnd,
+    AndDistribute,
+    LessOne,
+    AndCommute,
+    AndPiece,
+    AndZext,
+    AndCompare,
+    DoubleSub,
+    DoubleShift,
+    DoubleArithShift,
+    ConcatShift,
+    LeftRight,
+    ShiftCompare,
+    LessEqual,
+    LessNotEqual,
 }
 
 pub struct Rule {
@@ -154,6 +170,22 @@ fn lookup(name: &str) -> Option<(RuleKind, Vec<Opcode>)> {
         "lessequal2zero" => (K::LessEqual2Zero, vec![IntLessEqual]),
         "sless2zero" => (K::SLess2Zero, vec![IntSLess]),
         "equal2zero" => (K::Equal2Zero, vec![IntEqual, IntNotEqual]),
+        "notdistribute" => (K::NotDistribute, vec![BoolNegate]),
+        "highorderand" => (K::HighOrderAnd, vec![IntAnd]),
+        "anddistribute" => (K::AndDistribute, vec![IntAnd]),
+        "lessone" => (K::LessOne, vec![IntLess, IntLessEqual]),
+        "andcommute" => (K::AndCommute, vec![IntAnd]),
+        "andpiece" => (K::AndPiece, vec![IntAnd]),
+        "andzext" => (K::AndZext, vec![IntAnd]),
+        "andcompare" => (K::AndCompare, vec![IntEqual, IntNotEqual]),
+        "doublesub" => (K::DoubleSub, vec![SubPiece]),
+        "doubleshift" => (K::DoubleShift, vec![IntLeft, IntRight, IntMult]),
+        "doublearithshift" => (K::DoubleArithShift, vec![IntSRight]),
+        "concatshift" => (K::ConcatShift, vec![IntRight, IntSRight]),
+        "leftright" => (K::LeftRight, vec![IntRight, IntSRight]),
+        "shiftcompare" => (K::ShiftCompare, vec![IntEqual, IntNotEqual]),
+        "lessequal" => (K::LessEqual, vec![BoolOr]),
+        "lessnotequal" => (K::LessNotEqual, vec![BoolAnd]),
         _ => return None,
     })
 }
@@ -220,6 +252,22 @@ impl Rule {
             K::LessEqual2Zero => lessequal2zero(fd, op),
             K::SLess2Zero => sless2zero(fd, op),
             K::Equal2Zero => equal2zero(fd, op),
+            K::NotDistribute => not_distribute(fd, op),
+            K::HighOrderAnd => high_order_and(fd, op),
+            K::AndDistribute => and_distribute(fd, op),
+            K::LessOne => less_one(fd, op),
+            K::AndCommute => and_commute(fd, op),
+            K::AndPiece => and_piece(fd, op),
+            K::AndZext => and_zext(fd, op),
+            K::AndCompare => and_compare(fd, op),
+            K::DoubleSub => double_sub(fd, op),
+            K::DoubleShift => double_shift(fd, op),
+            K::DoubleArithShift => double_arith_shift(fd, op),
+            K::ConcatShift => concat_shift(fd, op),
+            K::LeftRight => left_right(fd, op),
+            K::ShiftCompare => shift_compare(fd, op),
+            K::LessEqual => less_equal(fd, op),
+            K::LessNotEqual => less_not_equal(fd, op),
         }
     }
 }
@@ -1504,5 +1552,866 @@ fn equal2zero(fd: &mut Funcdata, op: OpId) -> Result<i32> {
     }
     fd.op_set_input(op, posvn, 0);
     fd.op_set_input(op, unnegvn, 1);
+    Ok(1)
+}
+
+impl Funcdata {
+    /// As `Varnode::operator==`: the same storage, size and definition.
+    pub fn vn_eq(&self, a: VarnodeId, b: VarnodeId) -> bool {
+        let (va, vb) = (self.vn(a), self.vn(b));
+        if va.loc != vb.loc || va.size != vb.size {
+            return false;
+        }
+        let f1 = va.flags & (vf::INPUT | vf::WRITTEN);
+        let f2 = vb.flags & (vf::INPUT | vf::WRITTEN);
+        if f1 != f2 {
+            return false;
+        }
+        if f1 == vf::WRITTEN && self.op(va.def.unwrap()).start != self.op(vb.def.unwrap()).start {
+            return false;
+        }
+        true
+    }
+}
+
+fn not_distribute(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some(compop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    let opc = match fd.code(compop) {
+        Opcode::BoolAnd => Opcode::BoolOr,
+        Opcode::BoolOr => Opcode::BoolAnd,
+        _ => return Ok(0),
+    };
+    let pc = fd.op(op).addr();
+    let n1 = fd.new_op(1, pc);
+    let o1 = fd.new_unique_out(1, n1);
+    fd.op_set_opcode(n1, Opcode::BoolNegate);
+    let c0 = fd.inp(compop, 0);
+    fd.op_set_input(n1, c0, 0);
+    fd.op_insert_before(n1, op);
+    let n2 = fd.new_op(1, pc);
+    let o2 = fd.new_unique_out(1, n2);
+    fd.op_set_opcode(n2, Opcode::BoolNegate);
+    let c1 = fd.inp(compop, 1);
+    fd.op_set_input(n2, c1, 0);
+    fd.op_insert_before(n2, op);
+    fd.op_set_opcode(op, opc);
+    fd.op_set_input(op, o1, 0);
+    fd.op_insert_input(op, o2, 1);
+    Ok(1)
+}
+
+fn high_order_and(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let cvn1 = fd.inp(op, 1);
+    if !fd.is_const(cvn1) {
+        return Ok(0);
+    }
+    let Some(addop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(addop) != Opcode::IntAdd {
+        return Ok(0);
+    }
+    let mut val = fd.off(cvn1);
+    let size = fd.size(cvn1);
+    if (val.wrapping_sub(1) | val) != calc_mask(size) {
+        return Ok(0);
+    }
+    let cvn2 = fd.inp(addop, 1);
+    if fd.is_const(cvn2) {
+        let xalign = fd.inp(addop, 0);
+        if fd.vn(xalign).is_free() {
+            return Ok(0);
+        }
+        let mask1 = fd.nzm(xalign);
+        if mask1 & val != mask1 {
+            return Ok(0);
+        }
+        fd.op_set_opcode(op, Opcode::IntAdd);
+        fd.op_set_input(op, xalign, 0);
+        val &= fd.off(cvn2);
+        let c = fd.new_constant(size, val);
+        fd.op_set_input(op, c, 1);
+        return Ok(1);
+    }
+    if fd.vn(fd.outp(addop)).lone_descend() != Some(op) {
+        return Ok(0);
+    }
+    for i in 0..2 {
+        let zerovn = fd.inp(addop, i);
+        let mask2 = fd.nzm(zerovn);
+        if mask2 & val != mask2 {
+            continue;
+        }
+        let nonzerovn = fd.inp(addop, 1 - i);
+        let Some(addop2) = fd.def(nonzerovn) else {
+            continue;
+        };
+        if fd.code(addop2) != Opcode::IntAdd || fd.vn(nonzerovn).lone_descend() != Some(addop) {
+            continue;
+        }
+        let c2 = fd.inp(addop2, 1);
+        if !fd.is_const(c2) {
+            continue;
+        }
+        let xalign = fd.inp(addop2, 0);
+        let m = fd.nzm(xalign);
+        if m & val != m {
+            continue;
+        }
+        let v = val & fd.off(c2);
+        let c = fd.new_constant(size, v);
+        fd.op_set_input(addop2, c, 1);
+        fd.op_remove_input(op, 1);
+        fd.op_set_opcode(op, Opcode::Copy);
+        return Ok(1);
+    }
+    Ok(0)
+}
+
+fn and_distribute(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let size = fd.size(fd.outp(op));
+    if size > 8 {
+        return Ok(0);
+    }
+    let fullmask = calc_mask(size);
+    let mut found = None;
+    for i in 0..2 {
+        let othervn = fd.inp(op, 1 - i);
+        if !fd.vn(othervn).is_heritage_known() {
+            continue;
+        }
+        let Some(orop) = fd.def(fd.inp(op, i)) else {
+            continue;
+        };
+        if fd.code(orop) != Opcode::IntOr {
+            continue;
+        }
+        let (o0, o1) = (fd.inp(orop, 0), fd.inp(orop, 1));
+        if !fd.vn(o0).is_heritage_known() || !fd.vn(o1).is_heritage_known() {
+            continue;
+        }
+        let othermask = fd.nzm(othervn);
+        if othermask == 0 || othermask == fullmask {
+            continue;
+        }
+        let m1 = fd.nzm(o0);
+        if m1 & othermask == 0 {
+            found = Some((orop, othervn));
+            break;
+        }
+        let m2 = fd.nzm(o1);
+        if m2 & othermask == 0 {
+            found = Some((orop, othervn));
+            break;
+        }
+        if fd.is_const(othervn) && (m1 & othermask == m1 || m2 & othermask == m2) {
+            found = Some((orop, othervn));
+            break;
+        }
+    }
+    let Some((orop, othervn)) = found else {
+        return Ok(0);
+    };
+    let pc = fd.op(op).addr();
+    let n1 = fd.new_op(2, pc);
+    let v1 = fd.new_unique_out(size, n1);
+    fd.op_set_opcode(n1, Opcode::IntAnd);
+    let o0 = fd.inp(orop, 0);
+    fd.op_set_input(n1, o0, 0);
+    fd.op_set_input(n1, othervn, 1);
+    fd.op_insert_before(n1, op);
+    let n2 = fd.new_op(2, pc);
+    let v2 = fd.new_unique_out(size, n2);
+    fd.op_set_opcode(n2, Opcode::IntAnd);
+    let o1 = fd.inp(orop, 1);
+    fd.op_set_input(n2, o1, 0);
+    fd.op_set_input(n2, othervn, 1);
+    fd.op_insert_before(n2, op);
+    fd.op_set_input(op, v1, 0);
+    fd.op_set_input(op, v2, 1);
+    fd.op_set_opcode(op, Opcode::IntOr);
+    Ok(1)
+}
+
+fn less_one(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let c = fd.inp(op, 1);
+    if !fd.is_const(c) {
+        return Ok(0);
+    }
+    let val = fd.off(c);
+    if fd.code(op) == Opcode::IntLess && val != 1 {
+        return Ok(0);
+    }
+    if fd.code(op) == Opcode::IntLessEqual && val != 0 {
+        return Ok(0);
+    }
+    fd.op_set_opcode(op, Opcode::IntEqual);
+    if val != 0 {
+        let z = fd.new_constant(fd.size(c), 0);
+        fd.op_set_input(op, z, 1);
+    }
+    Ok(1)
+}
+
+fn and_commute(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let size = fd.size(fd.outp(op));
+    if size > 8 {
+        return Ok(0);
+    }
+    let fullmask = calc_mask(size);
+    let mut found = None;
+    for i in 0..2 {
+        let shiftvn = fd.inp(op, i);
+        let Some(shiftop) = fd.def(shiftvn) else {
+            continue;
+        };
+        let opc = fd.code(shiftop);
+        if opc != Opcode::IntLeft && opc != Opcode::IntRight {
+            continue;
+        }
+        let savn = fd.inp(shiftop, 1);
+        if !fd.is_const(savn) {
+            continue;
+        }
+        let sa = fd.off(savn) as i32;
+        let othervn = fd.inp(op, 1 - i);
+        if !fd.vn(othervn).is_heritage_known() {
+            continue;
+        }
+        let mut othermask = fd.nzm(othervn);
+        if opc == Opcode::IntRight {
+            if fullmask.wrapping_shr(sa as u32) == othermask {
+                continue;
+            }
+            othermask = othermask.wrapping_shl(sa as u32);
+        } else {
+            // Ghidra's test reads ((fullmask<<sa) && fullmask) == othermask.
+            let t = (fullmask.wrapping_shl(sa as u32) != 0 && fullmask != 0) as u64;
+            if t == othermask {
+                continue;
+            }
+            othermask = othermask.wrapping_shr(sa as u32);
+        }
+        if othermask == 0 || othermask == fullmask {
+            continue;
+        }
+        let orvn = fd.inp(shiftop, 0);
+        if opc == Opcode::IntLeft
+            && fd.is_const(othervn)
+            && fd.vn(shiftvn).lone_descend() == Some(op)
+        {
+            found = Some((opc, orvn, othervn, savn));
+            break;
+        }
+        let Some(orop) = fd.def(orvn) else { continue };
+        match fd.code(orop) {
+            Opcode::IntOr => {
+                let m1 = fd.nzm(fd.inp(orop, 0));
+                if m1 & othermask == 0 {
+                    found = Some((opc, orvn, othervn, savn));
+                    break;
+                }
+                let m2 = fd.nzm(fd.inp(orop, 1));
+                if m2 & othermask == 0 {
+                    found = Some((opc, orvn, othervn, savn));
+                    break;
+                }
+                if fd.is_const(othervn) && (m1 & othermask == m1 || m2 & othermask == m2) {
+                    found = Some((opc, orvn, othervn, savn));
+                    break;
+                }
+            }
+            Opcode::Piece => {
+                let m1 = fd.nzm(fd.inp(orop, 1));
+                if m1 & othermask == 0 {
+                    found = Some((opc, orvn, othervn, savn));
+                    break;
+                }
+                let m2 = fd
+                    .nzm(fd.inp(orop, 0))
+                    .wrapping_shl((fd.size(fd.inp(orop, 1)) * 8) as u32);
+                if m2 & othermask == 0 {
+                    found = Some((opc, orvn, othervn, savn));
+                    break;
+                }
+            }
+            _ => continue,
+        }
+    }
+    let Some((opc, orvn, othervn, savn)) = found else {
+        return Ok(0);
+    };
+    let pc = fd.op(op).addr();
+    let n1 = fd.new_op(2, pc);
+    let v1 = fd.new_unique_out(size, n1);
+    fd.op_set_opcode(
+        n1,
+        if opc == Opcode::IntLeft {
+            Opcode::IntRight
+        } else {
+            Opcode::IntLeft
+        },
+    );
+    fd.op_set_input(n1, othervn, 0);
+    fd.op_set_input(n1, savn, 1);
+    fd.op_insert_before(n1, op);
+    let n2 = fd.new_op(2, pc);
+    let v2 = fd.new_unique_out(size, n2);
+    fd.op_set_opcode(n2, Opcode::IntAnd);
+    fd.op_set_input(n2, orvn, 0);
+    fd.op_set_input(n2, v1, 1);
+    fd.op_insert_before(n2, op);
+    fd.op_set_input(op, v2, 0);
+    fd.op_set_input(op, savn, 1);
+    fd.op_set_opcode(op, opc);
+    Ok(1)
+}
+
+fn and_piece(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let size = fd.size(fd.outp(op));
+    let mut found = None;
+    for i in 0..2 {
+        let Some(pieceop) = fd.def(fd.inp(op, i)) else {
+            continue;
+        };
+        if fd.code(pieceop) != Opcode::Piece {
+            continue;
+        }
+        let othervn = fd.inp(op, 1 - i);
+        let othermask = fd.nzm(othervn);
+        if othermask == calc_mask(size) || othermask == 0 {
+            continue;
+        }
+        let highvn = fd.inp(pieceop, 0);
+        if !fd.vn(highvn).is_heritage_known() {
+            continue;
+        }
+        let lowvn = fd.inp(pieceop, 1);
+        if !fd.vn(lowvn).is_heritage_known() {
+            continue;
+        }
+        let maskhigh = fd.nzm(highvn);
+        let masklow = fd.nzm(lowvn);
+        if maskhigh & othermask.wrapping_shr((fd.size(lowvn) * 8) as u32) == 0 {
+            if maskhigh == 0 && fd.is_const(highvn) {
+                continue;
+            }
+            found = Some((i, Opcode::IntZext, highvn, lowvn));
+            break;
+        } else if masklow & othermask == 0 {
+            if fd.is_const(lowvn) {
+                continue;
+            }
+            found = Some((i, Opcode::Piece, highvn, lowvn));
+            break;
+        }
+    }
+    let Some((i, opc, highvn, lowvn)) = found else {
+        return Ok(0);
+    };
+    let pc = fd.op(op).addr();
+    let newop = if opc == Opcode::IntZext {
+        let n = fd.new_op(1, pc);
+        fd.op_set_opcode(n, opc);
+        fd.op_set_input(n, lowvn, 0);
+        n
+    } else {
+        let z = fd.new_constant(fd.size(lowvn), 0);
+        let n = fd.new_op(2, pc);
+        fd.op_set_opcode(n, opc);
+        fd.op_set_input(n, highvn, 0);
+        fd.op_set_input(n, z, 1);
+        n
+    };
+    let newvn = fd.new_unique_out(size, newop);
+    fd.op_insert_before(newop, op);
+    fd.op_set_input(op, newvn, i);
+    Ok(1)
+}
+
+fn and_zext(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let cvn1 = fd.inp(op, 1);
+    if !fd.is_const(cvn1) {
+        return Ok(0);
+    }
+    let Some(other) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    let root = match fd.code(other) {
+        Opcode::IntSext => fd.inp(other, 0),
+        Opcode::Piece => fd.inp(other, 1),
+        _ => return Ok(0),
+    };
+    if calc_mask(fd.size(root)) != fd.off(cvn1) || fd.vn(root).is_free() || fd.size(root) > 8 {
+        return Ok(0);
+    }
+    fd.op_set_opcode(op, Opcode::IntZext);
+    fd.op_remove_input(op, 1);
+    fd.op_set_input(op, root, 0);
+    Ok(1)
+}
+
+fn and_compare(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    if !fd.is_const(fd.inp(op, 1)) || fd.off(fd.inp(op, 1)) != 0 {
+        return Ok(0);
+    }
+    let andvn = fd.inp(op, 0);
+    let Some(andop) = fd.def(andvn) else {
+        return Ok(0);
+    };
+    if fd.code(andop) != Opcode::IntAnd || !fd.is_const(fd.inp(andop, 1)) {
+        return Ok(0);
+    }
+    let Some(subop) = fd.def(fd.inp(andop, 0)) else {
+        return Ok(0);
+    };
+    let (basevn, baseconst, andconst) = match fd.code(subop) {
+        Opcode::SubPiece => {
+            let b = fd.inp(subop, 0);
+            if fd.size(b) > 8 {
+                return Ok(0);
+            }
+            let bc = fd.off(fd.inp(andop, 1));
+            (
+                b,
+                bc,
+                bc.wrapping_shl((fd.off(fd.inp(subop, 1)) * 8) as u32),
+            )
+        }
+        Opcode::IntZext => {
+            let b = fd.inp(subop, 0);
+            let bc = fd.off(fd.inp(andop, 1));
+            (b, bc, bc & calc_mask(fd.size(b)))
+        }
+        _ => return Ok(0),
+    };
+    if baseconst == calc_mask(fd.size(andvn)) || fd.vn(basevn).is_free() {
+        return Ok(0);
+    }
+    let constvn = fd.new_constant(fd.size(basevn), andconst);
+    if baseconst == andconst {
+        let a1 = fd.inp(andop, 1);
+        fd.copy_symbol(constvn, a1);
+    }
+    let pc = fd.op(andop).addr();
+    let newop = fd.new_op(2, pc);
+    fd.op_set_opcode(newop, Opcode::IntAnd);
+    let newout = fd.new_unique_out(fd.size(basevn), newop);
+    fd.op_set_input(newop, basevn, 0);
+    fd.op_set_input(newop, constvn, 1);
+    fd.op_insert_before(newop, andop);
+    fd.op_set_input(op, newout, 0);
+    let z = fd.new_constant(fd.size(basevn), 0);
+    fd.op_set_input(op, z, 1);
+    Ok(1)
+}
+
+fn double_sub(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some(op2) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(op2) != Opcode::SubPiece {
+        return Ok(0);
+    }
+    let o1 = fd.off(fd.inp(op, 1)) as i32;
+    let o2 = fd.off(fd.inp(op2, 1)) as i32;
+    let src = fd.inp(op2, 0);
+    fd.op_set_input(op, src, 0);
+    let c = fd.new_constant(4, (o1 + o2) as i64 as u64);
+    fd.op_set_input(op, c, 1);
+    Ok(1)
+}
+
+fn double_shift(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    if !fd.is_const(fd.inp(op, 1)) {
+        return Ok(0);
+    }
+    let secvn = fd.inp(op, 0);
+    let Some(secop) = fd.def(secvn) else {
+        return Ok(0);
+    };
+    let mut opc2 = fd.code(secop);
+    if !matches!(opc2, Opcode::IntLeft | Opcode::IntRight | Opcode::IntMult)
+        || !fd.is_const(fd.inp(secop, 1))
+    {
+        return Ok(0);
+    }
+    let mut opc1 = fd.code(op);
+    let size = fd.size(secvn);
+    let base = fd.inp(secop, 0);
+    if !fd.vn(base).is_heritage_known() {
+        return Ok(0);
+    }
+    let sa1 = if opc1 == Opcode::IntMult {
+        let val = fd.off(fd.inp(op, 1));
+        let s = leastsigbit_set(val);
+        if val.wrapping_shr(s as u32) != 1 {
+            return Ok(0);
+        }
+        opc1 = Opcode::IntLeft;
+        s
+    } else {
+        fd.off(fd.inp(op, 1)) as i32
+    };
+    let sa2 = if opc2 == Opcode::IntMult {
+        let val = fd.off(fd.inp(secop, 1));
+        let s = leastsigbit_set(val);
+        if val.wrapping_shr(s as u32) != 1 {
+            return Ok(0);
+        }
+        opc2 = Opcode::IntLeft;
+        s
+    } else {
+        fd.off(fd.inp(secop, 1)) as i32
+    };
+    if opc1 == opc2 {
+        if sa1 + sa2 < 8 * size {
+            let c = fd.new_constant(4, (sa1 + sa2) as u64);
+            fd.op_set_opcode(op, opc1);
+            fd.op_set_input(op, base, 0);
+            fd.op_set_input(op, c, 1);
+        } else {
+            let c = fd.new_constant(size, 0);
+            fd.op_set_opcode(op, Opcode::Copy);
+            fd.op_set_input(op, c, 0);
+            fd.op_remove_input(op, 1);
+        }
+    } else if sa1 == sa2 && size <= 8 {
+        let mut mask = calc_mask(size);
+        if opc1 == Opcode::IntLeft {
+            if fd.vn(secvn).lone_descend().is_none() {
+                return Ok(0);
+            }
+            mask = mask.wrapping_shl(sa1 as u32) & mask;
+        } else {
+            mask = mask.wrapping_shr(sa1 as u32) & mask;
+        }
+        let c = fd.new_constant(size, mask);
+        fd.op_set_opcode(op, Opcode::IntAnd);
+        fd.op_set_input(op, base, 0);
+        fd.op_set_input(op, c, 1);
+    } else {
+        return Ok(0);
+    }
+    Ok(1)
+}
+
+fn double_arith_shift(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let d = fd.inp(op, 1);
+    if !fd.is_const(d) {
+        return Ok(0);
+    }
+    let Some(s2) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(s2) != Opcode::IntSRight {
+        return Ok(0);
+    }
+    let c = fd.inp(s2, 1);
+    if !fd.is_const(c) {
+        return Ok(0);
+    }
+    let invn = fd.inp(s2, 0);
+    if fd.vn(invn).is_free() {
+        return Ok(0);
+    }
+    let max = fd.size(fd.outp(op)) * 8 - 1;
+    let mut sa = (fd.off(c) as i32).wrapping_add(fd.off(d) as i32);
+    if sa <= 0 {
+        return Ok(0);
+    }
+    if sa > max {
+        sa = max;
+    }
+    fd.op_set_input(op, invn, 0);
+    let k = fd.new_constant(4, sa as u64);
+    fd.op_set_input(op, k, 1);
+    Ok(1)
+}
+
+fn concat_shift(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    if !fd.is_const(fd.inp(op, 1)) {
+        return Ok(0);
+    }
+    let shiftin = fd.inp(op, 0);
+    let Some(concat) = fd.def(shiftin) else {
+        return Ok(0);
+    };
+    if fd.code(concat) != Opcode::Piece {
+        return Ok(0);
+    }
+    let mut sa = fd.off(fd.inp(op, 1)) as i32;
+    let leastsize = fd.size(fd.inp(concat, 1)) * 8;
+    if sa < leastsize {
+        return Ok(0);
+    }
+    let mainin = fd.inp(concat, 0);
+    if fd.vn(mainin).is_free() {
+        return Ok(0);
+    }
+    sa -= leastsize;
+    let ext = if fd.code(op) == Opcode::IntRight {
+        Opcode::IntZext
+    } else {
+        Opcode::IntSext
+    };
+    if sa == 0 {
+        fd.op_remove_input(op, 1);
+        fd.op_set_opcode(op, ext);
+        fd.op_set_input(op, mainin, 0);
+    } else {
+        let pc = fd.op(op).addr();
+        let extop = fd.new_op(1, pc);
+        fd.op_set_opcode(extop, ext);
+        let newvn = fd.new_unique_out(fd.size(shiftin), extop);
+        fd.op_set_input(extop, mainin, 0);
+        fd.op_set_input(op, newvn, 0);
+        let c = fd.new_constant(fd.size(fd.inp(op, 1)), sa as u64);
+        fd.op_set_input(op, c, 1);
+        fd.op_insert_before(extop, op);
+    }
+    Ok(1)
+}
+
+fn left_right(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    if !fd.is_const(fd.inp(op, 1)) {
+        return Ok(0);
+    }
+    let shiftin = fd.inp(op, 0);
+    let Some(leftshift) = fd.def(shiftin) else {
+        return Ok(0);
+    };
+    if fd.code(leftshift) != Opcode::IntLeft || !fd.is_const(fd.inp(leftshift, 1)) {
+        return Ok(0);
+    }
+    let sa = fd.off(fd.inp(op, 1));
+    if fd.off(fd.inp(leftshift, 1)) != sa || sa & 7 != 0 {
+        return Ok(0);
+    }
+    let isa = (sa >> 3) as i32;
+    let tsz = fd.size(shiftin) - isa;
+    if !matches!(tsz, 1 | 2 | 4 | 8) || fd.vn(shiftin).lone_descend() != Some(op) {
+        return Ok(0);
+    }
+    let mut addr = fd.vn(shiftin).loc;
+    if fd.addr_is_big_endian(&addr) {
+        addr = fd.glb.spaces.add(&addr, isa as i64);
+    }
+    fd.op_unset_input(op, 0);
+    fd.op_unset_output(leftshift);
+    let addr = fd.glb.renormalize(addr, tsz);
+    let newvn = fd.new_varnode_out(tsz, addr, leftshift);
+    fd.op_set_opcode(leftshift, Opcode::SubPiece);
+    let c = fd.new_constant(fd.size(fd.inp(leftshift, 1)), 0);
+    fd.op_set_input(leftshift, c, 1);
+    fd.op_set_input(op, newvn, 0);
+    fd.op_remove_input(op, 1);
+    let ext = if fd.code(op) == Opcode::IntSRight {
+        Opcode::IntSext
+    } else {
+        Opcode::IntZext
+    };
+    fd.op_set_opcode(op, ext);
+    Ok(1)
+}
+
+fn shift_compare(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let shiftvn = fd.inp(op, 0);
+    let constvn = fd.inp(op, 1);
+    if !fd.is_const(constvn) {
+        return Ok(0);
+    }
+    let Some(shiftop) = fd.def(shiftvn) else {
+        return Ok(0);
+    };
+    let opc = fd.code(shiftop);
+    if !matches!(
+        opc,
+        Opcode::IntLeft | Opcode::IntRight | Opcode::IntMult | Opcode::IntDiv
+    ) {
+        return Ok(0);
+    }
+    let savn = fd.inp(shiftop, 1);
+    let (isleft, mut sa) = match opc {
+        Opcode::IntLeft => {
+            if !fd.is_const(savn) {
+                return Ok(0);
+            }
+            (true, fd.off(savn) as i32)
+        }
+        Opcode::IntRight => {
+            if !fd.is_const(savn) {
+                return Ok(0);
+            }
+            if fd.vn(shiftvn).lone_descend() != Some(op) {
+                return Ok(0);
+            }
+            (false, fd.off(savn) as i32)
+        }
+        Opcode::IntMult => {
+            if !fd.is_const(savn) {
+                return Ok(0);
+            }
+            let val = fd.off(savn);
+            let s = leastsigbit_set(val);
+            if val.wrapping_shr(s as u32) != 1 {
+                return Ok(0);
+            }
+            (true, s)
+        }
+        Opcode::IntDiv => {
+            if !fd.is_const(savn) {
+                return Ok(0);
+            }
+            let val = fd.off(savn);
+            let s = leastsigbit_set(val);
+            if val.wrapping_shr(s as u32) != 1 {
+                return Ok(0);
+            }
+            if fd.vn(shiftvn).lone_descend() != Some(op) {
+                return Ok(0);
+            }
+            (false, s)
+        }
+        _ => return Ok(0),
+    };
+    if sa == 0 {
+        return Ok(0);
+    }
+    let mainvn = fd.inp(shiftop, 0);
+    if fd.vn(mainvn).is_free() || fd.size(mainvn) > 8 {
+        return Ok(0);
+    }
+    let constval = fd.off(constvn);
+    let nzmask = fd.nzm(mainvn);
+    let newconst;
+    if isleft {
+        newconst = constval.wrapping_shr(sa as u32);
+        if newconst.wrapping_shl(sa as u32) != constval {
+            return Ok(0);
+        }
+        let tmp = nzmask.wrapping_shl(sa as u32) & calc_mask(fd.size(shiftvn));
+        if tmp.wrapping_shr(sa as u32) != nzmask {
+            if fd.vn(shiftvn).lone_descend() != Some(op) {
+                return Ok(0);
+            }
+            sa = 8 * fd.size(shiftvn) - sa;
+            let tmp = 1u64.wrapping_shl(sa as u32).wrapping_sub(1);
+            let csize = fd.size(constvn);
+            let newmask = fd.new_constant(csize, tmp);
+            let pc = fd.op(op).addr();
+            let newop = fd.new_op(2, pc);
+            fd.op_set_opcode(newop, Opcode::IntAnd);
+            let newtmp = fd.new_unique_out(csize, newop);
+            fd.op_set_input(newop, mainvn, 0);
+            fd.op_set_input(newop, newmask, 1);
+            fd.op_insert_before(newop, shiftop);
+            fd.op_set_input(op, newtmp, 0);
+            let c = fd.new_constant(csize, newconst);
+            fd.op_set_input(op, c, 1);
+            return Ok(1);
+        }
+    } else {
+        if nzmask.wrapping_shr(sa as u32).wrapping_shl(sa as u32) != nzmask {
+            return Ok(0);
+        }
+        newconst = constval.wrapping_shl(sa as u32) & calc_mask(fd.size(shiftvn));
+        if newconst.wrapping_shr(sa as u32) != constval {
+            return Ok(0);
+        }
+    }
+    let c = fd.new_constant(fd.size(constvn), newconst);
+    fd.op_set_input(op, mainvn, 0);
+    fd.op_set_input(op, c, 1);
+    Ok(1)
+}
+
+/// The shared match of RuleLessEqual and RuleLessNotEqual.
+fn less_and_equal(fd: &Funcdata, op: OpId, less: [Opcode; 2]) -> Option<(OpId, OpId)> {
+    let (v1, v2) = (fd.inp(op, 0), fd.inp(op, 1));
+    let d1 = fd.def(v1)?;
+    let d2 = fd.def(v2)?;
+    let (op_less, op_equal) = if less.contains(&fd.code(d1)) {
+        (d1, d2)
+    } else if less.contains(&fd.code(d2)) {
+        (d2, d1)
+    } else {
+        return None;
+    };
+    Some((op_less, op_equal))
+}
+
+fn same_operands(fd: &Funcdata, a: OpId, b: OpId) -> bool {
+    let (c1, c2) = (fd.inp(a, 0), fd.inp(a, 1));
+    let (e0, e1) = (fd.inp(b, 0), fd.inp(b, 1));
+    (fd.vn_eq(c1, e0) && fd.vn_eq(c2, e1)) || (fd.vn_eq(c1, e1) && fd.vn_eq(c2, e0))
+}
+
+fn less_equal(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some((op_less, op_equal)) = less_and_equal(fd, op, [Opcode::IntLess, Opcode::IntSLess])
+    else {
+        return Ok(0);
+    };
+    let opc = fd.code(op_less);
+    let eq = fd.code(op_equal);
+    if eq != Opcode::IntEqual && eq != Opcode::IntNotEqual {
+        return Ok(0);
+    }
+    let (c1, c2) = (fd.inp(op_less, 0), fd.inp(op_less, 1));
+    if !fd.vn(c1).is_heritage_known() || !fd.vn(c2).is_heritage_known() {
+        return Ok(0);
+    }
+    if !same_operands(fd, op_less, op_equal) {
+        return Ok(0);
+    }
+    if eq == Opcode::IntNotEqual {
+        fd.op_set_opcode(op, Opcode::Copy);
+        fd.op_remove_input(op, 1);
+        let o = fd.outp(op_equal);
+        fd.op_set_input(op, o, 0);
+    } else {
+        fd.op_set_input(op, c1, 0);
+        fd.op_set_input(op, c2, 1);
+        fd.op_set_opcode(
+            op,
+            if opc == Opcode::IntSLess {
+                Opcode::IntSLessEqual
+            } else {
+                Opcode::IntLessEqual
+            },
+        );
+    }
+    Ok(1)
+}
+
+fn less_not_equal(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some((op_less, op_equal)) =
+        less_and_equal(fd, op, [Opcode::IntLessEqual, Opcode::IntSLessEqual])
+    else {
+        return Ok(0);
+    };
+    let opc = fd.code(op_less);
+    if fd.code(op_equal) != Opcode::IntNotEqual {
+        return Ok(0);
+    }
+    let (c1, c2) = (fd.inp(op_less, 0), fd.inp(op_less, 1));
+    if !fd.vn(c1).is_heritage_known() || !fd.vn(c2).is_heritage_known() {
+        return Ok(0);
+    }
+    if !same_operands(fd, op_less, op_equal) {
+        return Ok(0);
+    }
+    fd.op_set_input(op, c1, 0);
+    fd.op_set_input(op, c2, 1);
+    fd.op_set_opcode(
+        op,
+        if opc == Opcode::IntSLessEqual {
+            Opcode::IntSLess
+        } else {
+            Opcode::IntLess
+        },
+    );
     Ok(1)
 }

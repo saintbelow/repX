@@ -360,8 +360,42 @@ impl Console {
     }
 
     /// Put the current function back with the others.
+    /// Change the prototype of the function at `addr`, wherever its
+    /// `Funcdata` lives (making it if need be, as `getFunction` does).
+    fn with_function_proto(
+        &mut self,
+        addr: Address,
+        name: &str,
+        f: impl FnOnce(&Architecture, &mut crate::fspec::FuncProto) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let glb = self.glb.clone();
+        let fd = if self.fd.as_ref().is_some_and(|fd| fd.baseaddr == addr) {
+            self.fd.as_mut().unwrap()
+        } else {
+            let k = match self.functions.iter().position(|g| g.baseaddr == addr) {
+                Some(k) => k,
+                None => {
+                    self.functions.push(Funcdata::new(glb.clone(), name, addr));
+                    self.functions.len() - 1
+                }
+            };
+            &mut self.functions[k]
+        };
+        let res = f(&glb, &mut fd.funcp);
+        glb.symbols
+            .borrow_mut()
+            .funcprotos
+            .insert(addr, fd.funcp.clone());
+        res
+    }
+
     fn stash_current(&mut self) {
         if let Some(f) = self.fd.take() {
+            self.glb
+                .symbols
+                .borrow_mut()
+                .funcprotos
+                .insert(f.baseaddr, f.funcp.clone());
             self.functions.retain(|g| g.baseaddr != f.baseaddr);
             self.functions.push(f);
         }
@@ -438,7 +472,12 @@ impl Console {
                     CmdError::Exec(format!("unknown action group {}", self.current))
                 })?;
                 if let Some(n) = &self.stop_after {
-                    root.truncate_after(n);
+                    match n.split_once('@') {
+                        Some((name, nth)) => {
+                            root.stop_after_nth(name, nth.parse().unwrap_or(1));
+                        }
+                        None => root.truncate_after(n),
+                    }
                 }
                 root.reset(fd);
                 let res = root.perform(fd)?;
@@ -476,13 +515,11 @@ impl Console {
                             }
                         };
                         let on = a.get(2).map_or(true, |v| *v != "off");
-                        let mut syms = self.glb.symbols.borrow_mut();
-                        if on {
-                            syms.noreturn.insert(addr);
-                        } else {
-                            syms.noreturn.remove(&addr);
-                        }
-                        Ok(())
+                        self.with_function_proto(addr, val, |_, p| {
+                            p.set_no_return(on);
+                            Ok(())
+                        })
+                        .map_err(CmdError::Lowlevel)
                     }
                     "integerformat" => {
                         // How C output shows integers; printing comes later.
@@ -521,8 +558,9 @@ impl Console {
                 };
                 match decl {
                     crate::cparse::Declaration::Prototype(mut pieces) => {
-                        let addr = match self.function_named(&pieces.name) {
-                            Ok((a, _)) => a,
+                        // Architecture::setPrototype
+                        let (addr, name) = match self.function_named(&pieces.name) {
+                            Ok(x) => x,
                             Err(_) => {
                                 return Err(CmdError::Parse(format!(
                                     "Unknown function name: {}",
@@ -530,8 +568,11 @@ impl Console {
                                 )))
                             }
                         };
-                        pieces.model = Some(self.glb.default_model);
-                        self.glb.symbols.borrow_mut().protos.insert(addr, pieces);
+                        // TypeDeclarator::getPrototype: getModel of an
+                        // unnamed model finds none.
+                        pieces.model = None;
+                        self.with_function_proto(addr, &name, |glb, p| p.set_pieces(glb, &pieces))
+                            .map_err(CmdError::Parse)?;
                     }
                     crate::cparse::Declaration::Type(_) => {}
                     crate::cparse::Declaration::Value(..) => {
