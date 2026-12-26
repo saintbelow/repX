@@ -92,6 +92,8 @@ pub enum RuleKind {
     BooleanNegate,
     BoolZext,
     Logic2Bool,
+    LoadVarnode,
+    StoreVarnode,
 }
 
 pub struct Rule {
@@ -230,6 +232,8 @@ fn lookup(name: &str) -> Option<(RuleKind, Vec<Opcode>)> {
         "booleannegate" => (K::BooleanNegate, vec![IntNotEqual, IntEqual]),
         "boolzext" => (K::BoolZext, vec![IntZext]),
         "logic2bool" => (K::Logic2Bool, vec![IntAnd, IntOr, IntXor]),
+        "loadvarnode" => (K::LoadVarnode, vec![Load]),
+        "storevarnode" => (K::StoreVarnode, vec![Store]),
         _ => return None,
     })
 }
@@ -334,6 +338,8 @@ impl Rule {
             K::BooleanNegate => boolean_negate(fd, op),
             K::BoolZext => bool_zext(fd, op),
             K::Logic2Bool => logic2bool(fd, op),
+            K::LoadVarnode => load_varnode(fd, op),
+            K::StoreVarnode => store_varnode(fd, op),
         }
     }
 }
@@ -4117,5 +4123,110 @@ fn logic2bool(fd: &mut Funcdata, op: OpId) -> Result<i32> {
         _ => return Ok(0),
     };
     fd.op_set_opcode(op, opc);
+    Ok(1)
+}
+
+/// `RuleLoadVarnode::correctSpacebase`.
+fn correct_spacebase(fd: &Funcdata, vn: VarnodeId, spc: SpaceId) -> Option<SpaceId> {
+    let v = fd.vn(vn);
+    if !v.is_spacebase() {
+        return None;
+    }
+    if v.is_constant() {
+        return Some(spc);
+    }
+    if !v.is_input() {
+        return None;
+    }
+    let assoc = fd.glb.space_by_spacebase(&v.loc, v.size)?;
+    if fd.space(assoc).contain != Some(spc) {
+        return None;
+    }
+    Some(assoc)
+}
+
+/// `RuleLoadVarnode::vnSpacebase`.
+fn vn_spacebase(fd: &Funcdata, vn: VarnodeId, spc: SpaceId) -> Option<(SpaceId, u64)> {
+    if let Some(r) = correct_spacebase(fd, vn, spc) {
+        return Some((r, 0));
+    }
+    let op = fd.def(vn)?;
+    if fd.code(op) != Opcode::IntAdd {
+        return None;
+    }
+    let (vn1, vn2) = (fd.inp(op, 0), fd.inp(op, 1));
+    if let Some(r) = correct_spacebase(fd, vn1, spc) {
+        if fd.is_const(vn2) {
+            return Some((r, fd.off(vn2)));
+        }
+        return None;
+    }
+    if let Some(r) = correct_spacebase(fd, vn2, spc) {
+        if fd.is_const(vn1) {
+            return Some((r, fd.off(vn1)));
+        }
+    }
+    None
+}
+
+/// `RuleLoadVarnode::checkSpacebase`: the space a LOAD or STORE reaches
+/// at a fixed offset, and the offset.
+fn check_spacebase(fd: &Funcdata, op: OpId) -> Option<(SpaceId, u64)> {
+    let mut offvn = fd.inp(op, 1);
+    let loadspace = fd.off(fd.inp(op, 0)) as SpaceId;
+    if let Some(d) = fd.def_code(offvn, Opcode::SegmentOp) {
+        offvn = fd.inp(d, 2);
+        if fd.is_const(offvn) {
+            return None;
+        }
+    } else if fd.is_const(offvn) {
+        return Some((loadspace, fd.off(offvn)));
+    }
+    vn_spacebase(fd, offvn, loadspace)
+}
+
+fn load_varnode(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some((base, off)) = check_spacebase(fd, op) else {
+        return Ok(0);
+    };
+    let size = fd.size(fd.outp(op));
+    let off = off.wrapping_mul(fd.space(base).word_size as u64);
+    let newvn = fd.new_varnode(size, Address::new(base, off));
+    fd.op_set_input(op, newvn, 0);
+    fd.op_remove_input(op, 1);
+    fd.op_set_opcode(op, Opcode::Copy);
+    let refvn = fd.outp(op);
+    if fd.vn(refvn).is_spacebase_placeholder() {
+        fd.vn_mut(refvn).addlflags &= !vaf::SPACEBASE_PLACEHOLDER;
+        if let Some(place) = fd.vn(refvn).lone_descend() {
+            if let Some(k) = fd.call_specs_of(place) {
+                fd.resolve_spacebase_relative(k, refvn)?;
+            }
+        }
+    }
+    Ok(1)
+}
+
+fn store_varnode(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some((base, off)) = check_spacebase(fd, op) else {
+        return Ok(0);
+    };
+    let size = fd.size(fd.inp(op, 2));
+    let off = off.wrapping_mul(fd.space(base).word_size as u64);
+    let out = fd.new_varnode_out(size, Address::new(base, off), op);
+    fd.vn_mut(out).addlflags |= vaf::STACK_STORE;
+    fd.op_remove_input(op, 1);
+    fd.op_remove_input(op, 0);
+    fd.op_set_opcode(op, Opcode::Copy);
+    if fd.op(op).addlflags & oaf::STORE_UNMAPPED != 0 {
+        let glb = fd.glb.clone();
+        let w = glb
+            .symboltab
+            .borrow_mut()
+            .mark_not_mapped(&glb, fd.localmap, base, off, size, false);
+        if let Some(w) = w {
+            fd.warning_header(&w);
+        }
+    }
     Ok(1)
 }

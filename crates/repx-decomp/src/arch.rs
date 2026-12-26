@@ -965,6 +965,20 @@ impl Architecture {
         Address::new(self.spaces.join, off)
     }
 
+    /// As `AddrSpaceManager::getSpaceBySpacebase`: the space whose base
+    /// register is `(loc, size)`.
+    pub fn space_by_spacebase(&self, loc: &Address, size: i32) -> Option<SpaceId> {
+        for id in 0..self.spaces.num_spaces() as SpaceId {
+            let sp = self.spaces.get(id);
+            for point in &sp.spacebase {
+                if point.size as i32 == size && point.space == loc.space && point.offset == loc.offset {
+                    return Some(id);
+                }
+            }
+        }
+        None
+    }
+
     /// As `AddrSpaceManager::constructFloatExtensionAddress`.
     pub fn construct_float_extension_address(
         &self,
