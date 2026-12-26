@@ -99,6 +99,9 @@ pub enum RuleKind {
     FuncPtrEncoding,
     LzcountShiftBool,
     OrCompare,
+    CondNegate,
+    SubNormal,
+    ZextShiftZext,
 }
 
 pub struct Rule {
@@ -244,6 +247,9 @@ fn lookup(name: &str) -> Option<(RuleKind, Vec<Opcode>)> {
         "funcptrencoding" => (K::FuncPtrEncoding, vec![CallInd]),
         "lzcountshiftbool" => (K::LzcountShiftBool, vec![LzCount]),
         "orcompare" => (K::OrCompare, vec![IntOr]),
+        "condnegate" => (K::CondNegate, vec![CBranch]),
+        "subnormal" => (K::SubNormal, vec![SubPiece]),
+        "zextshiftzext" => (K::ZextShiftZext, vec![IntZext]),
         _ => return None,
     })
 }
@@ -355,6 +361,9 @@ impl Rule {
             K::FuncPtrEncoding => func_ptr_encoding(fd, op),
             K::LzcountShiftBool => lzcount_shift_bool(fd, op),
             K::OrCompare => or_compare(fd, op),
+            K::CondNegate => cond_negate(fd, op),
+            K::SubNormal => sub_normal(fd, op),
+            K::ZextShiftZext => zext_shift_zext(fd, op),
         }
     }
 }
@@ -4471,5 +4480,142 @@ fn or_compare(fd: &mut Funcdata, op: OpId) -> Result<i32> {
         fd.op_set_input(eqop, evo, 0);
         fd.op_set_input(eqop, ewo, 1);
     }
+    Ok(1)
+}
+
+fn cond_negate(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    if !fd.op(op).is_boolean_flip() {
+        return Ok(0);
+    }
+    let vn = fd.inp(op, 1);
+    let pc = fd.op(op).addr();
+    let newop = fd.new_op(1, pc);
+    fd.op_set_opcode(newop, Opcode::BoolNegate);
+    let outvn = fd.new_unique_out(1, newop);
+    fd.op_set_input(newop, vn, 0);
+    fd.op_set_input(op, outvn, 1);
+    fd.op_insert_before(newop, op);
+    fd.op_mut(op).flags ^= of::BOOLEAN_FLIP;
+    Ok(1)
+}
+
+fn sub_normal(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let Some(shiftop) = fd.def(fd.inp(op, 0)) else {
+        return Ok(0);
+    };
+    let mut opc = fd.code(shiftop);
+    if opc != Opcode::IntRight && opc != Opcode::IntSRight {
+        return Ok(0);
+    }
+    if !fd.is_const(fd.inp(shiftop, 1)) {
+        return Ok(0);
+    }
+    let a = fd.inp(shiftop, 0);
+    if fd.vn(a).is_free() {
+        return Ok(0);
+    }
+    let outvn = fd.outp(op);
+    if fd.vn(outvn).is_precis_hi() || fd.vn(outvn).is_precis_lo() {
+        return Ok(0);
+    }
+    let mut n = fd.off(fd.inp(shiftop, 1)) as i32;
+    let mut c = fd.off(fd.inp(op, 1)) as i32;
+    let mut k = n / 8;
+    let insize = fd.size(a);
+    let outsize = fd.size(outvn);
+    if n + 8 * c + 8 * outsize < 8 * insize && n != k * 8 {
+        return Ok(0);
+    }
+    let pc = fd.op(op).addr();
+    if k + c + outsize > insize {
+        let trunc = insize - c - k;
+        if n == k * 8 && trunc > 0 && (trunc as u32).count_ones() == 1 {
+            c += k;
+            let newop = fd.new_op(2, pc);
+            opc = if opc == Opcode::IntSRight {
+                Opcode::IntSext
+            } else {
+                Opcode::IntZext
+            };
+            fd.op_set_opcode(newop, Opcode::SubPiece);
+            let nout = fd.new_unique_out(trunc, newop);
+            fd.op_set_input(newop, a, 0);
+            let cc = fd.new_constant(4, c as u64);
+            fd.op_set_input(newop, cc, 1);
+            fd.op_insert_before(newop, op);
+            fd.op_set_input(op, nout, 0);
+            fd.op_remove_input(op, 1);
+            fd.op_set_opcode(op, opc);
+            return Ok(1);
+        }
+        k = insize - c - outsize;
+    }
+    c += k;
+    n -= k * 8;
+    if n == 0 {
+        fd.op_set_input(op, a, 0);
+        let cc = fd.new_constant(4, c as u64);
+        fd.op_set_input(op, cc, 1);
+        return Ok(1);
+    } else if n >= outsize * 8 {
+        n = outsize * 8;
+        if opc == Opcode::IntSRight {
+            n -= 1;
+        }
+    }
+    let newop = fd.new_op(2, pc);
+    fd.op_set_opcode(newop, Opcode::SubPiece);
+    let nout = fd.new_unique_out(outsize, newop);
+    fd.op_set_input(newop, a, 0);
+    let cc = fd.new_constant(4, c as u64);
+    fd.op_set_input(newop, cc, 1);
+    fd.op_insert_before(newop, op);
+    fd.op_set_input(op, nout, 0);
+    let nc = fd.new_constant(4, n as u64);
+    fd.op_set_input(op, nc, 1);
+    fd.op_set_opcode(op, opc);
+    Ok(1)
+}
+
+fn zext_shift_zext(fd: &mut Funcdata, op: OpId) -> Result<i32> {
+    let invn = fd.inp(op, 0);
+    let Some(shiftop) = fd.def(invn) else {
+        return Ok(0);
+    };
+    if fd.code(shiftop) == Opcode::IntZext {
+        let vn = fd.inp(shiftop, 0);
+        if fd.vn(vn).is_free() || fd.vn(invn).lone_descend() != Some(op) {
+            return Ok(0);
+        }
+        fd.op_set_input(op, vn, 0);
+        return Ok(1);
+    }
+    if fd.code(shiftop) != Opcode::IntLeft || !fd.is_const(fd.inp(shiftop, 1)) {
+        return Ok(0);
+    }
+    let Some(zext2) = fd.def(fd.inp(shiftop, 0)) else {
+        return Ok(0);
+    };
+    if fd.code(zext2) != Opcode::IntZext {
+        return Ok(0);
+    }
+    let root = fd.inp(zext2, 0);
+    if fd.vn(root).is_free() {
+        return Ok(0);
+    }
+    let sa = fd.off(fd.inp(shiftop, 1));
+    if sa > 8 * (fd.size(fd.outp(zext2)) - fd.size(root)) as u64 {
+        return Ok(0);
+    }
+    let pc = fd.op(op).addr();
+    let newop = fd.new_op(1, pc);
+    fd.op_set_opcode(newop, Opcode::IntZext);
+    let outvn = fd.new_unique_out(fd.size(fd.outp(op)), newop);
+    fd.op_set_input(newop, root, 0);
+    fd.op_set_opcode(op, Opcode::IntLeft);
+    fd.op_set_input(op, outvn, 0);
+    let c = fd.new_constant(4, sa);
+    fd.op_insert_input(op, c, 1);
+    fd.op_insert_before(newop, op);
     Ok(1)
 }

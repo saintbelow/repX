@@ -63,9 +63,9 @@
     symbol database, dead code and control-flow clean-up, parameter and
     return recovery (parameter lists and trials, the model rules of
     modelrules.cc, declared prototypes reaching each function and its
-    callers), direct writes, and 80 of the rules in Ghidra's pools. All 64
+    callers), direct writes, and 83 of the rules in Ghidra's pools. All 64
     tests that agree after firstpass still agree after the main loop's first
-    parameter recovery, and 27 after its first pass of rules;
+    parameter recovery, and 28 after its first pass of rules;
     `tools/ghidra_oracle/decomp_stage.cc` breaks Ghidra's action tree off at
     any point to compare. Structuring, merging, type propagation and C
     printing are still to come, so 8 of the 597 datatest checks pass on the

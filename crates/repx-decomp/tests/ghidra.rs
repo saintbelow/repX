@@ -130,6 +130,7 @@ fn firstpass_flow_and_heritage_match_ghidra() {
 /// Tests identical to Ghidra after the first pass of the "oppool1" rule
 /// pool inside the main loop (the "decompile" tree broken off there).
 const OPPOOL1_IDENTICAL: &[&str] = &[
+    "concat",
     "concatsplit",
     "condconst",
     "condconstsub",
