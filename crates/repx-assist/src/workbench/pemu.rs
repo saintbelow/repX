@@ -1,7 +1,7 @@
 //! Phase 6: the `emulate-function` request, which runs one function to its
 //! return on either emulator: repX's port of Ghidra's p-code emulator, for
-//! any CPU (`"engine":"pcode"`, with `"pcode"`: Ghidra's p-code for the file
-//! until repX's SLEIGH produces it), or repX's own (`"engine":"native"`).
+//! any CPU (`"engine":"pcode"`, on p-code from repX's own SLEIGH, or from
+//! Ghidra when `"pcode"` gives its dump), or repX's own (`"engine":"native"`).
 //!
 //! ```text
 //! {"do":"emulate-function","func":"t_fib","args":[10],"engine":"pcode",
@@ -102,13 +102,11 @@ mod tests {
             Some("0x15"),
             "{n}"
         );
-        // Without p-code the p-code engine says what it needs.
+        // Without Ghidra's p-code, repX's own SLEIGH translates it.
         let e = w.call(&req("pcode", false));
-        assert!(
-            e.get("error")
-                .and_then(|j| j.as_str())
-                .unwrap_or("")
-                .contains("p-code"),
+        assert_eq!(
+            e.get("result").and_then(|j| j.as_str()),
+            Some("0x15"),
             "{e}"
         );
         let bad = w.call(&req("quantum", false));

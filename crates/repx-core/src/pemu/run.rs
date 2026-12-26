@@ -106,7 +106,8 @@ pub struct Request<'a> {
     /// A Ghidra language id; else the program's own.
     pub lang: Option<&'a str>,
     /// Ghidra's p-code for the program (pcode_dump's output), for the
-    /// p-code engine.
+    /// p-code engine; without it, repX's own SLEIGH translates each
+    /// instruction as the machine reaches it.
     pub pcode: Option<&'a str>,
     /// Instructions to run at most.
     pub limit: u64,
@@ -114,6 +115,19 @@ pub struct Request<'a> {
 }
 
 const TRACE: usize = 10_000;
+
+#[cfg(feature = "sleigh")]
+fn live(lang_id: &str) -> Result<(Lang, Box<dyn PcodeSource + Send>), String> {
+    let sl = crate::sleigh::Language::get(lang_id)
+        .ok_or_else(|| format!("repX's SLEIGH has no language {lang_id}"))?;
+    let (lang, source) = super::source::SleighSource::new(sl);
+    Ok((lang, Box::new(source)))
+}
+
+#[cfg(not(feature = "sleigh"))]
+fn live(_: &str) -> Result<(Lang, Box<dyn PcodeSource + Send>), String> {
+    Err("this build has no SLEIGH tables: give Ghidra's p-code with --pcode".into())
+}
 
 /// Emulate a call of `req.entry` to its return.
 pub fn emulate(req: &Request) -> Result<Outcome, String> {
@@ -163,12 +177,17 @@ fn native(req: &Request, lang: String) -> Result<Outcome, String> {
 }
 
 fn pcode(req: &Request, lang_id: String) -> Result<Outcome, String> {
-    let lang = Lang::get(&lang_id).ok_or_else(|| format!("repX has no language {lang_id}"))?;
-    let text = req.pcode.ok_or(
-        "the p-code engine needs p-code for the program: repX's SLEIGH doesn't translate to \
-         p-code yet, so give Ghidra's (tools/ghidra_oracle/pcode_dump's output)",
-    )?;
-    let source: Box<dyn PcodeSource + Send> = Box::new(DumpSource::parse(text, &lang.spaces)?);
+    let (lang, source): (Lang, Box<dyn PcodeSource + Send>) = match req.pcode {
+        // Ghidra's p-code, run with the language as Ghidra describes it.
+        Some(text) => {
+            let lang =
+                Lang::get(&lang_id).ok_or_else(|| format!("repX has no language {lang_id}"))?;
+            let source = Box::new(DumpSource::parse(text, &lang.spaces)?);
+            (lang, source)
+        }
+        // repX's own SLEIGH, with the language from the same tables.
+        None => live(&lang_id)?,
+    };
     let windows = req.image.program.format == crate::Format::Pe;
     let conv = Convention::for_lang(&lang_id, windows)
         .ok_or_else(|| format!("repX knows no calling convention for {lang_id} yet"))?;

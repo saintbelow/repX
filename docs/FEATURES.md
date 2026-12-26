@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,297 ready, 192 planned so far, toward 10,000.**
+**1,300 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 395 | 24 | 1800 |
+| Commands and actions | 396 | 24 | 1800 |
 | Windows, columns and filters | 64 | 6 | 700 |
 | Formats and structures | 181 | 20 | 1200 |
 | CPUs and instruction sets | 251 | 23 | 1700 |
 | Analysis | 109 | 8 | 700 |
 | Decompiler | 19 | 95 | 500 |
-| Debugger | 123 | 8 | 900 |
+| Debugger | 125 | 7 | 900 |
 | Types and data | 33 | 1 | 600 |
 | Scripting | 10 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
 | Interface | 61 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,297** | **192** | **10,000** |
+| **All** | **1,300** | **191** | **10,000** |
 
 ## Commands and actions
 
@@ -38,6 +38,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | `repx members`, `extract` and every command open files inside file systems, through several layers | ready |  |
 | repx languages: every language variant, one's specification, and a file's language | ready | Ghidra Language dialog |
 | `repx emulate`: a function run to its return on any CPU, on the p-code or native engine | ready | Ghidra EmulatorHelper |
+| `repx emulate` on repX's own SLEIGH p-code, any CPU | ready |  |
 | repx pcode: each instruction's p-code as Ghidra's SLEIGH builds it, from an address or for a function, as text or JSON | ready | Ghidra pcode_dump; Ghidra Display PCode |
 | repX ▸ About repX | ready |  |
 | repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
@@ -1383,9 +1384,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | P-code snippets that write only temporaries, as Ghidra evaluates executable p-code | ready | Ghidra EmulateSnippet |
 | Hostile p-code stops the machine with a reason, never a crash | ready |  |
 | Ghidra's p-code and language descriptions read, damaged ones refused | ready |  |
+| P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand: every program call as on the real CPU | ready | Ghidra Emulator |
+| MIPS16 and microMIPS mode switches in the p-code emulator | ready | Ghidra MIPSEmulateInstructionStateModifier |
 | Patch memory, then the file | phase 2 | x64dbg Patches |
 | Live debugging on ARM64 Linux | phase 2 |  |
-| P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand | phase 6 | Ghidra Emulator |
 | Calling conventions for emulated calls from the compiler specifications | phase 6 | Ghidra PrototypeModel |
 | AArch64's multi-precision and SIMD helper operations, PowerPC's vectorPermute and Xtensa's register windows | phase 6 | Ghidra EmulateInstructionStateModifier |
 | System calls in the p-code emulator | phase 6 | Ghidra EmuLinux |

@@ -38,4 +38,6 @@ pub mod wide;
 pub use call::Convention;
 pub use lang::Lang;
 pub use machine::{Fault, Hook, Machine, Stop, Userop};
+#[cfg(feature = "sleigh")]
+pub use source::SleighSource;
 pub use source::{DumpSource, PcodeSource};

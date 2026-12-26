@@ -8670,9 +8670,21 @@ export const FEATURES = [
 },
 {
 "area": "debugger",
-"name": "P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand",
-"phase": 6,
+"name": "P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand: every program call as on the real CPU",
+"test": "programs_run_on_repxs_own_sleigh_pcode_as_on_the_real_cpu",
 "m": "Ghidra Emulator"
+},
+{
+"area": "debugger",
+"name": "MIPS16 and microMIPS mode switches in the p-code emulator",
+"test": "programs_run_on_repxs_own_sleigh_pcode_as_on_the_real_cpu",
+"m": "Ghidra MIPSEmulateInstructionStateModifier"
+},
+{
+"area": "commands",
+"name": "`repx emulate` on repX's own SLEIGH p-code, any CPU",
+"test": "emulate_runs_a_function_on_the_pcode_and_native_engines",
+"m": ""
 },
 {
 "area": "debugger",

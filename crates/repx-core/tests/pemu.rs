@@ -760,3 +760,94 @@ fn pcode_and_language_text_is_read_without_panicking() {
         let _ = Lang::parse(&String::from_utf8_lossy(&l));
     }
 }
+
+/// Every function of `<prog>.elf` on every case, as [`program_except`]
+/// runs them, but with p-code from repX's own SLEIGH as the machine
+/// reaches each instruction, rather than Ghidra's dumps: the results must
+/// be the real CPU's.
+fn live_program(prog: &str, lang_id: &str, ghidra_wrong: &[&str]) {
+    let dir = format!("{}/tests/fixtures/pemu", env!("CARGO_MANIFEST_DIR"));
+    let elf = std::fs::read(format!("{dir}/{prog}.elf")).unwrap();
+    let image = Arc::new(Image::load(&elf).expect("image"));
+    let sl = repx_core::sleigh::Language::get(lang_id)
+        .unwrap_or_else(|| panic!("{lang_id} isn't embedded"));
+    let (lang, src) = repx_core::pemu::SleighSource::new(sl);
+    let lang = Arc::new(lang);
+    let conv = Convention::for_lang(lang_id, false).expect("convention");
+    assert!(conv.fits(&lang), "{} registers in {lang_id}", conv.name);
+    let narrow = lang.pointer_size() < 8;
+    let (sigs, all) = cases();
+    let (mut ok, mut spec_wrong) = (0u64, 0u64);
+    let mut wrong: BTreeMap<String, (u64, String)> = BTreeMap::new();
+    for (name, args, want, _) in &all {
+        let sig = &sigs[name];
+        if narrow && (sig.ret_bits == 64 || sig.params.iter().any(|p| p.0 == 64)) {
+            continue;
+        }
+        let addr = *image
+            .names
+            .iter()
+            .find(|(_, n)| *n == name)
+            .unwrap_or_else(|| panic!("{name} in {prog}"))
+            .0;
+        let regs: Vec<u64> = args
+            .iter()
+            .zip(&sig.params)
+            .map(|(v, (bits, signed))| conv.arg(*v as u64, *bits, *signed))
+            .collect();
+        let mut m = Machine::new(lang.clone(), Box::new(src.clone()));
+        m.load(image.clone());
+        let r = call::call(&mut m, &conv, addr, &regs, 1_000_000);
+        let mask = if sig.ret_bits == 64 {
+            u64::MAX
+        } else {
+            u32::MAX as u64
+        };
+        let right = matches!(r, Ok(v) if v & mask == *want as u64 & mask);
+        if ghidra_wrong.contains(&name.as_str()) {
+            if !right && r.is_ok() {
+                spec_wrong += 1;
+            }
+            continue;
+        }
+        if right {
+            ok += 1;
+        } else {
+            let e = wrong.entry(name.clone()).or_insert((0, String::new()));
+            if e.0 == 0 {
+                e.1 = format!("{args:?}: want {want:#x}, got {r:x?}");
+            }
+            e.0 += 1;
+        }
+    }
+    let bad: u64 = wrong.values().map(|w| w.0).sum();
+    eprintln!(
+        "{prog} ({lang_id}) on repX's SLEIGH: {ok} calls agree with the real CPU, {bad} don't"
+    );
+    for (n, (c, ex)) in &wrong {
+        eprintln!("  {n} x{c}: {ex}");
+    }
+    if !ghidra_wrong.is_empty() {
+        assert!(spec_wrong > 0, "{prog}: {ghidra_wrong:?} no longer differ");
+    }
+    assert!(
+        bad == 0 && ok > 0,
+        "{prog}: {bad} calls differ from the real CPU"
+    );
+}
+
+#[test]
+fn programs_run_on_repxs_own_sleigh_pcode_as_on_the_real_cpu() {
+    live_program("x64-O2", "x86:LE:64:default", &[]);
+    live_program("x64-O0", "x86:LE:64:default", &[]);
+    live_program("a64-O2", "AARCH64:LE:64:v8A", &["t_bits"]);
+    live_program("a64-O0", "AARCH64:LE:64:v8A", &[]);
+    live_program("x86-O2", "x86:LE:32:default", &[]);
+    live_program("arm-O2", "ARM:LE:32:v8", &[]);
+    live_program("thumb-O2", "ARM:LE:32:v8T", &[]);
+    live_program("mips-O2", "MIPS:BE:32:default", &[]);
+    live_program("mips64el-O2", "MIPS:LE:64:default", &[]);
+    live_program("rv64-O2", "RISCV:LE:64:default", &[]);
+    live_program("ppc-O2", "PowerPC:BE:32:default", &[]);
+    live_program("ppc64le-O2", "PowerPC:LE:64:A2ALT", &[]);
+}

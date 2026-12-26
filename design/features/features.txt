@@ -930,7 +930,9 @@ cpus | P-code emulation of RISC-V 64 programs | test:riscv64_programs_run_as_on_
 cpus | P-code emulation of PowerPC and PowerPC64 programs | test:powerpc_programs_run_as_on_the_real_cpu | Ghidra Emulator
 commands | `repx emulate`: a function run to its return on any CPU, on the p-code or native engine | test:emulate_runs_a_function_on_the_pcode_and_native_engines | Ghidra EmulatorHelper
 scripting | Workbench request `emulate-function`, on either engine | test:workbench_emulates_a_function_on_either_engine | Ghidra EmulatorHelper
-debugger | P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand | phase 6 | Ghidra Emulator
+debugger | P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand: every program call as on the real CPU | test:programs_run_on_repxs_own_sleigh_pcode_as_on_the_real_cpu | Ghidra Emulator
+debugger | MIPS16 and microMIPS mode switches in the p-code emulator | test:programs_run_on_repxs_own_sleigh_pcode_as_on_the_real_cpu | Ghidra MIPSEmulateInstructionStateModifier
+commands | `repx emulate` on repX's own SLEIGH p-code, any CPU | test:emulate_runs_a_function_on_the_pcode_and_native_engines |
 debugger | Calling conventions for emulated calls from the compiler specifications | phase 6 | Ghidra PrototypeModel
 debugger | AArch64's multi-precision and SIMD helper operations, PowerPC's vectorPermute and Xtensa's register windows | phase 6 | Ghidra EmulateInstructionStateModifier
 debugger | System calls in the p-code emulator | phase 6 | Ghidra EmuLinux

@@ -189,6 +189,15 @@ impl Lang {
     /// The language from repX's own SLEIGH tables.
     #[cfg(feature = "sleigh")]
     pub fn from_sleigh(lang: &crate::sleigh::Language) -> Lang {
+        Lang::from_sleigh_mapped(lang).0
+    }
+
+    /// As [`from_sleigh`](Lang::from_sleigh), with where each of SLEIGH's
+    /// space numbers went: SLEIGH numbers spaces as Ghidra does (`const`,
+    /// `OTHER`, `unique`, then the specification's), and p-code it
+    /// translates has to be renumbered to run here.
+    #[cfg(feature = "sleigh")]
+    pub fn from_sleigh_mapped(lang: &crate::sleigh::Language) -> (Lang, Vec<SpaceId>) {
         use crate::sleigh::model::SpaceKind as K;
         let sla = lang.sla();
         let mut spaces = Spaces::new(sla.big_endian);
@@ -254,7 +263,7 @@ impl Lang {
         l.pc = ["pc", "PC", "RIP", "EIP", "IP", "rPC"]
             .iter()
             .find_map(|n| l.register(n));
-        l
+        (l, map)
     }
 
     pub fn register(&self, name: &str) -> Option<Varnode> {

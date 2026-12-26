@@ -2,10 +2,10 @@
 //! an emulator, and print what it returned.
 //!
 //! `--engine pcode` runs it in repX's port of Ghidra's p-code emulator,
-//! which works for any CPU Ghidra has a language for; `--pcode DUMP` gives
-//! it Ghidra's p-code for the program until repX's SLEIGH translates to
-//! p-code itself. `--engine native` (the default where it applies: x86,
-//! x86-64 and AArch64) runs repX's own emulator.
+//! which works for any CPU Ghidra has a language for, on p-code from repX's
+//! own SLEIGH; `--pcode DUMP` gives it Ghidra's p-code for the program
+//! instead. `--engine native` (the default where it applies: x86, x86-64
+//! and AArch64) runs repX's own emulator.
 
 use crate::design;
 use crate::native_cmd;

@@ -55,9 +55,21 @@ fn emulate_runs_a_function_on_the_pcode_and_native_engines() {
         "native",
     ]);
     assert!(ok && out.contains("returned 0x15"), "{out}{err}");
-    // Without p-code, the p-code engine says what it needs; bad engines fail.
-    let (ok, _, err) = repx(&["emulate", &rv, "t_gcd", "1", "2"]);
-    assert!(!ok && err.contains("p-code"), "{err}");
+    // Without Ghidra's p-code, repX's own SLEIGH translates it, on RISC-V
+    // and on MIPS (whose 12.2 specification switches ISA mode by a user op).
+    let (ok, out, err) = repx(&["emulate", &rv, "t_gcd", "1071", "462"]);
+    assert!(
+        ok && out.contains("(pcode engine)") && out.contains("returned 0x15 (21)"),
+        "{out}{err}"
+    );
+    // (t_max3 takes 32-bit numbers: 32-bit MIPS passes 64-bit ones in pairs.)
+    let mips = fixture("mips-O2.elf");
+    let (ok, out, err) = repx(&["emulate", &mips, "t_max3", "3", "9", "4"]);
+    assert!(
+        ok && out.contains("MIPS:BE:32:default") && out.contains("returned 0x9 (9)"),
+        "{out}{err}"
+    );
+    // Bad engines fail.
     let (ok, _, err) = repx(&["emulate", &rv, "t_gcd", "1", "--engine", "warp"]);
     assert!(!ok && err.contains("--engine"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);

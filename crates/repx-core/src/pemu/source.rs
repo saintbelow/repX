@@ -221,3 +221,115 @@ mod tests {
         }
     }
 }
+
+/// P-code from repX's own SLEIGH: each instruction translated when the
+/// machine first reaches it, its spaces renumbered as the machine's
+/// [`Lang`](super::Lang) numbers them. A mode the machine switched
+/// (ARM's `TMode` after `setISAMode`, MIPS's `ISA_MODE`) applies to the
+/// instruction at hand. Translations are kept by address and mode; clones
+/// share them, so one source can serve many calls.
+#[cfg(feature = "sleigh")]
+#[derive(Clone)]
+pub struct SleighSource(Arc<std::sync::Mutex<Live>>);
+
+#[cfg(feature = "sleigh")]
+struct Live {
+    tr: crate::sleigh::Translator,
+    map: Vec<SpaceId>,
+    modes: Vec<(&'static str, u16, u16)>,
+    seen: HashMap<(u64, u64), Arc<Insn>>,
+}
+
+/// Context variables a machine switches between instruction sets with.
+#[cfg(feature = "sleigh")]
+const MODES: [&str; 2] = ["TMode", "ISA_MODE"];
+
+#[cfg(feature = "sleigh")]
+impl SleighSource {
+    /// A source for `lang`, and the machine's language to run it with.
+    pub fn new(lang: crate::sleigh::Language) -> (super::Lang, SleighSource) {
+        let (l, map) = super::Lang::from_sleigh_mapped(&lang);
+        let modes = MODES
+            .iter()
+            .filter_map(|n| lang.context_var(n).map(|(s, e)| (*n, s, e)))
+            .collect();
+        let live = Live {
+            tr: crate::sleigh::Translator::new(lang),
+            map,
+            modes,
+            seen: HashMap::new(),
+        };
+        (l, SleighSource(Arc::new(std::sync::Mutex::new(live))))
+    }
+}
+
+#[cfg(feature = "sleigh")]
+impl Live {
+    fn renumber(&self, v: &mut Varnode) -> Result<(), String> {
+        v.space = *self
+            .map
+            .get(v.space as usize)
+            .ok_or("p-code names a space the language lacks")?;
+        Ok(())
+    }
+
+    fn insn(&mut self, addr: u64, code: &dyn CodeBytes) -> Result<Arc<Insn>, String> {
+        // The modes the machine set, packed as one key.
+        let mut key = 0u64;
+        for (k, (name, start, end)) in self.modes.iter().enumerate() {
+            if let Some(v) = code.context(name) {
+                self.tr
+                    .db
+                    .set_region(addr, addr.checked_add(1), *start, *end, v);
+                key |= (v & 0xff) << (8 * k);
+            }
+        }
+        if let Some(i) = self.seen.get(&(addr, key)) {
+            return Ok(i.clone());
+        }
+        // Enough for the longest instruction with a delay slot.
+        let mut buf = [0u8; 48];
+        code.code(addr, &mut buf);
+        let mut insn = self.tr.translate(&buf, addr).map_err(|f| match f {
+            crate::sleigh::Failure::Bad => format!("no instruction at 0x{addr:x}"),
+            crate::sleigh::Failure::Unimpl { text, .. } => {
+                format!("{text} at 0x{addr:x} has no p-code in its specification")
+            }
+            crate::sleigh::Failure::Error(e) => format!("0x{addr:x}: {e}"),
+        })?;
+        for op in &mut insn.ops {
+            if let Some(o) = &mut op.out {
+                self.renumber(o)?;
+            }
+            for v in &mut op.ins {
+                self.renumber(v)?;
+            }
+            // LOAD and STORE name their space by number in a constant.
+            if matches!(
+                op.code,
+                crate::pcode::Opcode::Load | crate::pcode::Opcode::Store
+            ) {
+                if let Some(c) = op.ins.first_mut() {
+                    c.offset = *self
+                        .map
+                        .get(c.offset as usize)
+                        .ok_or("a load names a space the language lacks")?
+                        as u64;
+                }
+            }
+        }
+        let insn = Arc::new(insn);
+        if self.seen.len() < 1 << 20 {
+            self.seen.insert((addr, key), insn.clone());
+        }
+        Ok(insn)
+    }
+}
+
+#[cfg(feature = "sleigh")]
+impl PcodeSource for SleighSource {
+    fn insn(&mut self, addr: u64, code: &dyn CodeBytes) -> Result<Arc<Insn>, String> {
+        let mut live = self.0.lock().map_err(|_| "the translator failed earlier")?;
+        live.insn(addr, code)
+    }
+}

@@ -24,6 +24,13 @@
     the places visited lately. Panel tabs carry short IDs.
   - `{"do":"info"}` counts every cross-reference.
 - Phase 6 begins: Ghidra's engine, in Rust.
+  - The p-code emulator runs on repX's own SLEIGH: each instruction is
+    translated as the machine reaches it, with no Ghidra p-code at hand. On
+    twelve programs for x86-64, x86, AArch64, ARM, Thumb, MIPS, MIPS64,
+    RISC-V 64, PowerPC and PowerPC64, all 51,200 calls return what the real
+    CPU does (AArch64's `t_bits`, which Ghidra's specification gets wrong,
+    still differs as it should). `setISAMode` is handled in both Ghidra
+    12.0.3's form and 12.2's, for ARM and Thumb and for MIPS16.
   - `repx_core::pcode`: the p-code model repX's ports share, with Ghidra's
     opcode numbers and names, printed exactly as Ghidra's own SLEIGH prints it.
   - `tools/ghidra_oracle.sh` builds reference tools from the C++ in a Ghidra
