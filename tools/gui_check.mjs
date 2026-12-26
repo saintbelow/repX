@@ -1627,6 +1627,138 @@ scenario("a11y", async (p) => {
   assert(await p.js("document.querySelectorAll('#toolbar button').length > 50"), "the toolbar has the new tools");
 });
 
+// ---- design: the console around the code (ops.js, board.js) ----
+
+const survey = (p) => p.wait("document.querySelector('#ops-status .os-state')?.dataset.s === 'complete'");
+
+scenario("ops.board", async (p) => {
+  // A file opens onto its overview, full size, and the survey completes.
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.wait("!!document.querySelector('#dockhost .dock-group.max #pane-overview')");
+  await survey(p);
+  const cards = await p.js("[...document.querySelectorAll('#pane-overview .ob-card')].map((c) => c.dataset.card)");
+  for (const c of ["entropy", "sections", "findings", "caps", "hidden", "consts", "eh", "sigs", "largest"]) assert(cards.includes(c), `no ${c} card: ${cards}`);
+  // The readings are the file's: its sections, and what the analyzers found in it.
+  assert((await p.text("#pane-overview [data-card=sections]")).includes(".rdata"), "the section map");
+  const hidden = await p.text("#pane-overview [data-card=hidden]");
+  assert(hidden.includes("cmd.exe /c whoami") && hidden.includes("LoadLibraryA"), `hidden: ${hidden}`);
+  assert(await p.js("document.querySelector('#pane-overview .ob-entropy').width > 0"), "the entropy strip is drawn");
+  // Every panel's tab carries a short ID; the board is P00.
+  assert(await p.js("document.querySelector('.dock-tab[data-panel=overview]').dataset.pid === 'P00'"), "panel IDs");
+  // Every card opens its window, and the board steps back for it.
+  const opens = { hidden: "hidden", findings: "findings", consts: "consts", eh: "exceptions", sigs: "sigs", entropy: "entropy", sections: "structure" };
+  for (const [card, panel] of Object.entries(opens)) {
+    await p.js(`document.querySelector('#pane-overview [data-card=${card}] .ob-open').click()`);
+    await p.wait(`!!document.querySelector('.dock-tab[data-panel=${panel}][aria-selected=true]') && !document.querySelector('#dockhost.has-max')`);
+  }
+  await p.js("document.querySelector('#pane-overview [data-card=caps] .ob-open').click()");
+  await p.wait("document.querySelector('[data-list=imports]').getAttribute('aria-selected') === 'true'");
+  await p.command("funcs");
+  // 0 brings the board back, full size; going to code leaves it for the listing.
+  await p.press("0");
+  await p.wait("!!document.querySelector('#dockhost .dock-group.max #pane-overview')");
+  await p.js("[...document.querySelectorAll('#pane-overview [data-card=largest] .go')].find((b) => b.textContent === 'resolve').click()");
+  await p.wait("document.getElementById('name').textContent === 'resolve' && !!document.querySelector('.dock-tab[data-panel=listing][aria-selected=true]')");
+});
+
+scenario("ops.status", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await survey(p);
+  const t = await p.text("#ops-status");
+  for (const want of ["LOCAL SESSION", "OFFLINE", "obfus_x64.dll", "PE", "x86-64", "COMPLETE"]) assert(t.includes(want), `the band lacks ${want}: ${t}`);
+  // The hash shown is the file's own SHA-256.
+  const sha = (await p.js("window.repxAsk({ do: 'info-file' })")).sha256;
+  assert((await p.text("#ops-status [data-k=hash] b")).startsWith(sha.slice(0, 8)), "the SHA-256");
+  // The session clock runs.
+  const before = await p.text("#ops-status [data-k=clock] b");
+  await sleep(1150);
+  assert((await p.text("#ops-status [data-k=clock] b")) !== before, "the clock ticks");
+  // Back at the opening screen, nothing is open and the band says so.
+  await p.command("closeProject");
+  await p.wait("!document.getElementById('welcome').hidden");
+  assert((await p.text("#ops-status .os-state")).includes("STANDBY"), "standby");
+  await p.wait("document.querySelector('#welcome .recent .pick')");
+  await p.click("#welcome .recent .pick", "Check project");
+  await p.wait("document.getElementById('file').textContent.includes('Check project')");
+});
+
+scenario("ops.telemetry", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  await survey(p);
+  // Each reading is the file's.
+  assert(await p.js("window.repxAsk({ do: 'info' }).then((i) => document.querySelector('#ops-tele [data-k=funcs] b').textContent === i.functions.toLocaleString() && document.querySelector('#ops-tele [data-k=xrefs] b').textContent === i.xrefs.toLocaleString() && i.xrefs > 0)"), "functions and references");
+  assert(/^\d+%$/.test(await p.text("#ops-tele [data-k=cov] b")), "coverage");
+  assert(await p.js("window.repxAsk({ do: 'findings' }).then((f) => document.querySelector('#ops-tele [data-k=warn] b').textContent === String(f.findings.filter((x) => x.severity === 'warn').length))"), "warnings");
+  // The debugger's state follows a session.
+  assert((await p.text("#ops-tele [data-k=dbg]")).includes("IDLE"), "idle");
+  await p.command("emulate");
+  await p.wait("document.body.dataset.session");
+  await p.wait("!document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('IDLE')");
+  await p.command("end");
+  await p.wait("!document.body.dataset.session");
+  await p.wait("document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('IDLE')");
+  await p.command("read");
+});
+
+scenario("ops.toolbars", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  const shown = () => p.js("[...document.querySelectorAll('#toolbar .group')].filter((g) => !g.hidden && !g.classList.contains('ctx-off')).map((g) => g.dataset.bar)");
+  // Only what applies to the view: operands for code, data for bytes, the debugger for debugging.
+  await p.command("read");
+  let s = await shown();
+  assert(s.includes("operand") && !s.includes("data") && !s.includes("debug"), `read: ${s}`);
+  await p.command("hex");
+  s = await shown();
+  assert(s.includes("data") && !s.includes("operand"), `bytes: ${s}`);
+  await p.command("debug");
+  s = await shown();
+  assert(s.includes("debug"), `debug: ${s}`);
+  await p.command("read");
+  // Every group is labelled, and a tool that can't be used says why.
+  assert(await p.js("[...document.querySelectorAll('#toolbar .group')].every((g) => g.querySelector('.tb-cap')?.textContent)"), "every group is labelled");
+  const why = await p.js("(() => { const b = [...document.querySelectorAll('#toolbar .group:not(.ctx-off) .tool')].find((b) => b.disabled); return b ? `${b.dataset.tip}|${b.getAttribute('aria-description')}` : ''; })()");
+  assert(/: .+\|Unavailable: .+/.test(why), `a disabled tool: ${why}`);
+});
+
+scenario("ops.idle", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  await p.command("debug");
+  // With no session, the debugger's panes say what they will show and how to fill them.
+  await p.wait("!!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
+  const t = await p.text("#dockhost .ops-idle[data-panel=memory]");
+  for (const want of ["MEMORY", "NO SESSION", "TO FILL IT", "Emulate this function", "RECENT", "conn_fd"]) assert(t.includes(want), `the idle card lacks ${want}: ${t}`);
+  // Its button does what it says, and the pane fills.
+  await p.js("[...document.querySelectorAll('#dockhost .ops-idle[data-panel=memory] button')].find((b) => b.textContent.includes('Emulate')).click()");
+  await p.wait("document.body.dataset.session");
+  await p.wait("!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
+  await p.command("end");
+  await p.wait("!document.body.dataset.session");
+  await p.wait("!!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
+  await p.command("read");
+});
+
+scenario("ops.contrast", async (p) => {
+  const was = await p.js("document.documentElement.dataset.palette");
+  const contrast = () => p.js(`(() => {
+    const lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const s = getComputedStyle(document.body), a = lum(s.color), b = lum(s.backgroundColor);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  })()`);
+  // Ops is the default, and its high-contrast palette can be chosen.
+  assert((await p.js("document.documentElement.dataset.theme")) === "ops", "Ops is the theme");
+  await p.js("window.repxTheme('ops/stark')");
+  await p.wait("document.documentElement.dataset.palette === 'ops/stark'");
+  const r = await contrast();
+  assert(r >= 15, `high contrast reads at ${r.toFixed(1)}:1`);
+  // Asking the system for more contrast picks it, until a palette is chosen.
+  await p.js("window.repxTheme(null)");
+  await p.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-contrast", value: "more" }] });
+  await p.wait("document.documentElement.dataset.palette === 'ops/stark'");
+  await p.send("Emulation.setEmulatedMedia", { features: [] });
+  await p.wait("document.documentElement.dataset.palette !== 'ops/stark'");
+  await p.js("window.repxTheme(" + JSON.stringify(was) + ")");
+});
+
 scenario("relocations", async (p) => {
   // types_x64.o is an object file: its calls and data references are
   // relocations, placed where repX laid out .text.

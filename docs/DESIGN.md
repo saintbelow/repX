@@ -24,9 +24,13 @@ A **theme** is a material: its shapes, type and texture.
 
 | Theme | Material | Palettes |
 |---|---|---|
+| Ops | a console for long shifts: graphite, hairlines, dense columns | Console, High contrast, Day shift |
 | Modern | floating glass over slow silk | Graphite, Daylight, Harbor, Linen, High contrast, Nocturne |
 | CRT | a colour terminal, with scanlines, bloom and box-drawn frames | Phosphor, Amber, Turbo, Arcade, Infrared, Paperwhite |
 | Analog | a bench instrument, with lamps, engraved labels and needle gauges | Bench, Gunmetal, Bakelite, Cyanotype, Verdigris, Porcelain |
+
+Ops is the default: Console when the system is dark, Day shift when it is light,
+and High contrast when the system asks for more contrast, until a palette is chosen.
 
 A **palette** is eighteen colours, named for what they mean:
 
@@ -40,6 +44,18 @@ A **palette** is eighteen colours, named for what they mean:
 The same colour always means the same thing. A call is `call` in the listing, the
 graph, the file map and the terminal.
 
+Five **signal colours** are taken from the palette, and used only for their meaning:
+
+| Signal | Is | Means |
+|---|---|---|
+| `--nominal` | `str` | done, within limits |
+| `--caution` | `jump` | worth a look: a warning, high entropy, low coverage |
+| `--alert` | `ret` | wrong, or a warning-level finding |
+| `--live` | `call` | happening now: analysis running, a process running |
+| `--selected` | `accent` | what is selected or focused |
+
+Ops keeps `accent` for selection and focus alone. Nothing is coloured to decorate.
+
 ## Rules every palette passes
 
 - Text has a contrast of 7:1, and every other colour that is read 4.5:1, on each
@@ -49,6 +65,48 @@ graph, the file map and the terminal.
 
 `tools/design.py` refuses to write a palette that breaks one and says which colour
 and by how much.
+
+## Ops: the console
+
+Ops is built for hours of focused work, as an operations console is.
+
+- **Grid.** Spacing comes in steps of 4 px, panels sit 4 px apart on the darkest
+  surface, and every rule is a 1 px hairline. Corners are square or 1 to 3 px.
+- **Type.** The interface is the system's sans; every address, number and byte is
+  monospaced with tabular figures, at 11 to 13 px. Labels read as small capitals,
+  tracked: `font-variant-caps` rather than `text-transform`, so the text itself, and
+  what a screen reader or a test reads, keeps its case. No font is downloaded or
+  bundled: the system's own sans and monospace are precise, and already on screen.
+- **Surfaces.** `bg`, `panel` and `raise` are three tones of graphite, from back to
+  front. Selection is `sel` with a 2 px `accent` edge.
+
+### The console around the code
+
+`gui/ops.js` and `gui/board.js` draw these, in every theme:
+
+- **The status band**, under the header: the session (local, offline), the file, its
+  format, architecture, size and SHA-256, the analysis state with its progress, and
+  the session clock.
+- **Telemetry**, at the left of the bottom bar: functions found and named,
+  cross-references, how much of the code is in functions, warnings, and the
+  debugger's state. A reading that changes counts up to its new value.
+- **The overview board** opens, filling the desk, when a file is opened: the file's
+  facts and hashes, key readings, entropy across the file, a section map with each
+  section's make-up, imports by capability, findings by severity, hidden strings and
+  API hashes, constants, exceptions, signatures matched and the largest functions.
+  Every card opens the window it summarizes; going anywhere puts the board back as a
+  tab, P00, beside the listing.
+- **Toolbars in context.** Only the groups of tools that apply to the view show:
+  operands for code, data for bytes, the debugger while debugging. Each group is
+  labelled, and a tool that can't be used says why when pointed at, and to screen
+  readers.
+- **Idle panes.** A pane with nothing to show says what it will show, the command
+  and key that fill it, and the places visited lately.
+- **Panel IDs.** Each panel's tab carries a short ID, P01 onward, in the order the
+  panels are registered.
+
+Nothing here invents a reading. Every number is the open file's or the session's,
+and a card for something that doesn't apply to the file says so.
 
 ## Icons
 
@@ -68,6 +126,11 @@ Things stretch toward where they are going and settle on a spring. `tokens.json`
 gives each theme two springs, as stiffness and damping: `spring` for things that
 arrive and `quick` for things that follow. `tools/design.py` turns them into CSS.
 
+Ops's springs are critically damped and short, 138 ms and 92 ms, so nothing
+overshoots, and its popups open without the liquid rim. Only what is live moves on
+its own: the lamp and the scan of an analysis in progress, and the lamp of a running
+process.
+
 - **Change first, then move.** Update the page, then animate from where things
   were. Nothing may wait for an animation, least of all a debugger step.
 - **Popups come from what opened them.** Use `attachPopup`, `openDialog` or `menu`
@@ -85,11 +148,12 @@ noise), a pitch that can glide, a length, a start, a loudness and optional filte
 `tools/design.py` refuses one that is too long, too loud or out of hearing, and one
 that is missing for a theme; `[]` means that theme stays silent.
 
-- **Each theme has a voice.** Modern ticks softly. CRT beeps like a PC speaker and
-  seeks like a floppy drive. Analog clicks like relays and toggle switches.
-- **On by default only where it belongs.** CRT and Analog start with sound on,
-  Modern starts quiet. The speaker in the menu bar mutes, and Options ▸ Sound sets
-  it and the volume.
+- **Each theme has a voice.** Ops gives short triangle-wave ticks. Modern ticks
+  softly. CRT beeps like a PC speaker and seeks like a floppy drive. Analog clicks
+  like relays and toggle switches.
+- **On by default only where it belongs.** CRT and Analog start with sound on, Ops
+  and Modern start quiet. The speaker in the menu bar mutes, and Options ▸ Sound
+  sets it and the volume.
 - **Controls sound by themselves.** Buttons, tabs, menus, check boxes, popups and
   messages play their sound without being wired one by one. Give an element
   `data-sound="name"` for another sound, or `data-sound=""` for none.
@@ -102,8 +166,9 @@ that is missing for a theme; `[]` means that theme stays silent.
 ## The menu bar
 
 `menuBar(host, menus)` in `design/menubar.js` builds the bar from a list of menus,
-and each theme gives it a body: frosted glass for Modern, an Amiga Workbench strip
-for CRT, an engraved panel for Analog. Every theme works the same way:
+and each theme gives it a body: a flat strip for Ops, frosted glass for Modern, an
+Amiga Workbench strip for CRT, an engraved panel for Analog. Every theme works the
+same way:
 
 - Once a menu is open, sliding along the bar opens the next one.
 - Press, drag and let go chooses. The right button works on the bar too.
@@ -123,10 +188,13 @@ click leaves the ring open to click in, More… opens the full list, and the key
 menu key opens the list directly. An action that can't be done keeps its place, so
 the directions never move.
 
-The workspace itself follows a few rules. Panes meet edge to edge, divided by
-hairlines, not floating as cards. The toolbar is bare glyphs that light up on hover.
-Segmented controls are compact with a neutral thumb. The accent colour marks what is
-selected or focused, and nothing else.
+The workspace itself follows a few rules. Panes are divided by hairlines, not
+floating as cards. The toolbar is bare glyphs that light up on hover; in Ops each
+group is a labelled bank. Segmented controls are compact with a neutral thumb. The
+accent colour marks what is selected or focused, and nothing else. Keys are always
+in sight: in each tool's tip, in the finder (Ctrl K, every command), in the idle
+panes and along the bottom bar. Focus shows as a 1 px accent ring with a faint halo,
+2 px in high contrast.
 
 In the workspace, every command is written once in `app.js`, and the menu bar, the
 toolbar and the finder are all made from that list.
@@ -142,6 +210,6 @@ toolbar and the finder are all made from that list.
 
 - Use the colour names above, never a literal colour.
 - Put a part in `shared.css` if both the GUI and the website need it.
-- Check all three themes, light and dark, and with reduced motion and increased
+- Check all four themes, light and dark, and with reduced motion and increased
   contrast.
 - Labels may be shown in capitals, so wrap names from the program in `.exact`.

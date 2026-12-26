@@ -167,7 +167,8 @@ export class Dock {
     for (const p of this.panels.values()) this.stash.append(p.el);
     this.host.replaceChildren(this.build(this.tree.root));
     for (const f of this.tree.floats) this.host.append(this.floating(f));
-    if (was) { const g = [...this.host.querySelectorAll(".dock-group")].find((x) => x.node.t.includes(was)); g?.classList.add("max"); }
+    // A maximized panel stays so; if this layout lacks it, nothing is.
+    if (was) { const g = [...this.host.querySelectorAll(".dock-group")].find((x) => x.node.t.includes(was)); g?.classList.add("max"); if (!g) this.host.classList.remove("has-max"); }
     for (const g of this.groups()) if (g.a) this.onShow(g.a);
     for (const f of this.tree.floats) this.onShow(f.id);
   }

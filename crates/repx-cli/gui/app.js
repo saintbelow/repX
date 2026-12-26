@@ -20,6 +20,7 @@ import { Views } from "./views.js";
 import { Structure } from "./structure.js"; // formats
 import { Analyzers } from "./analyzers.js"; // phase 4
 import { Tools } from "./tools.js"; // phase 5
+import { Ops } from "./ops.js"; // design: the console around the code
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -859,6 +860,9 @@ const tools = new Tools({
 PANES.push(["calc", "Calculator", "hash", () => tools.calc()], ["checksums", "Checksums", "hash", () => tools.checksums()], ["entropy", "Entropy", "graph", () => tools.entropy()],
   ["snapshots", "Snapshots", "clock", () => tools.snapshots()], ["compare", "Compare", "compare", () => tools.showCompare()], ["projsearch", "Search the project", "search", () => tools.searchAll()],
   ["sigs", "Signatures", "library", () => tools.signatures()], ["convert", "Converter", "hash", () => tools.converter()], ["xorsearch", "XOR search", "key", () => tools.xorSearch()]);
+// design: the overview board, which the Ops console fills (board.js).
+let ops = null;
+PANES.push(["overview", "Overview", "map", () => ops?.board.show()]);
 for (const [id] of PANES) {
   const p = el("div", "pane");
   p.id = "pane-" + id;
@@ -889,6 +893,9 @@ PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksum
 HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = HOMES.convert = HOMES.xorsearch = "details";
 HOMES.classes = HOMES.exceptions = HOMES.consts = HOMES.panics = HOMES.hidden = "details";
 HOMES.script = "pseudo";
+// design: the overview board opens over the listing.
+PANELS.push(["overview", "Overview", "map", "pane-overview"]);
+HOMES.overview = "listing";
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
@@ -1262,6 +1269,7 @@ $("welcome").append(projectBox);
     card for opening a program. */
 function toWelcome() {
   info = null; fn = null; sel = null; selVar = null;
+  ops?.closed(); // design
   for (const v of [listing, pseudo, list]) v.set([]);
   $("desk").hidden = $("band").hidden = true;
   $("welcome").hidden = false;
@@ -1549,6 +1557,8 @@ const C = {
 };
 // debugger: x64dbg's windows and commands (debugwin.js)
 Object.assign(C, debugWindows({ ask, dbg, dock, PANES, el, clean, jump, prompt, listing, graph, go: (a) => quiet(go(a)), view: (v) => setView(v), sel: () => sel, fn: () => fn, info: () => info, server: () => !!api?.server }));
+// design: the overview board, filling the desk.
+C.overview = { off: noFile, on: () => dock.visible("overview"), act: () => ops.boardUp() };
 for (const [id] of PANELS) C["p." + id] = panelCmd(id);
 // Catalog entries gain their behaviour; the menus, toolbars and keys below
 // come from the catalog, so a command reads the same everywhere.
@@ -1902,6 +1912,16 @@ new ResizeObserver(fitToolbar).observe(bar);
 const refreshTools = () => { for (const b of toolButtons) { b.disabled = !!b.cmd.off?.(); b.classList.toggle("on", !!b.cmd.on?.()); } };
 for (const e of ["pointerup", "keyup"]) addEventListener(e, () => requestAnimationFrame(refreshTools));
 
+// design: the status band, telemetry, toolbars in context, idle panes and the
+// overview board (ops.js, board.js).
+ops = new Ops({
+  ask: (r, q) => ask(r, q), go: (a, how) => quiet(go(a, how)), pane: (n) => pane(n), paneEl: (n) => $("pane-" + n),
+  dock: () => dock, info: () => info, fn: () => fn, view: () => view, showList: (k) => showList(k),
+  fit: () => fitToolbar(), server: () => !!api?.server,
+  command: (id) => { const c = C[id]; if (c && !c.off?.()) quiet(Promise.resolve(c.act())); },
+  available: (id) => !!C[id] && !C[id].off?.(), keysOf: (id) => C[id]?.keys || "",
+});
+
 // ---- the finder: functions, addresses and commands in one box ----
 
 const row = () => listing.rows.find((r) => r.a === sel);
@@ -2093,6 +2113,7 @@ async function show(i) {
   $("file").replaceChildren(el("span", "", ), el("b", "", clean(i.title)), el("span", "", `${i.format} · ${i.arch} · ${i.size.toLocaleString()} bytes`));
   $("file").firstChild.id = "project-name";
   projectHeader(work.project);
+  ops.opening(i); // design
   sectionsMenu.length = 0;
   sectionsMenu.push(...i.regions.map((r) => ({ name: `${r.name}  ${r.addr}`, icon: r.code ? "code" : "data", act: () => quiet(go(r.addr)) })));
   // Names as the analyst chose to read them.
@@ -2107,12 +2128,14 @@ async function show(i) {
   status(`${i.functions.toLocaleString()} functions, ${i.imports} imports`);
   // The first file powers the workspace on; later ones just load.
   play(first ? "boot" : "open");
+  quiet(ops.loaded(i)); // design: survey it for the board and the bands
 }
 async function open(file) {
   if (!file) return;
   const t0 = performance.now(), tick = setInterval(() => status(`Analyzing ${file.name}… ${Math.round((performance.now() - t0) / 1000)} s`), 1000);
   status(`Reading ${file.name}…`);
-  try { await opening(file); } finally { clearInterval(tick); }
+  ops.busy(file.name); // design
+  try { await opening(file); } finally { clearInterval(tick); ops.done(); }
 }
 async function opening(file) {
   $("why").textContent = "";

@@ -4,6 +4,25 @@
 
 ### Added
 
+- The workspace's new look, Ops, now the default theme: graphite surfaces in
+  layers, hairline rules, squared corners, tabular figures, and colour kept for
+  signals. Its palettes are Console, Day shift and High contrast; asking the
+  system for more contrast picks High contrast. Modern, CRT and Analog stay in
+  Settings.
+  - A status band: the session, the file, its format, architecture, size and
+    SHA-256, the analysis state with its progress, and the session clock.
+  - Telemetry along the bottom: functions, cross-references, coverage,
+    warnings and the debugger's state, counting up as they change.
+  - The overview board, filling the desk when a file is opened: facts and
+    hashes, key readings, entropy across the file, a section map, imports by
+    capability, findings by severity, hidden strings and API hashes,
+    constants, exceptions, signatures matched and the largest functions. Every
+    card opens the window it summarizes.
+  - Toolbars show the groups that apply to the view, each labelled, and a tool
+    that can't be used says why.
+  - A pane with nothing to show says what it will show, how to fill it, and
+    the places visited lately. Panel tabs carry short IDs.
+  - `{"do":"info"}` counts every cross-reference.
 - Phase 6 begins: Ghidra's engine, in Rust.
   - `repx_core::pcode`: the p-code model repX's ports share, with Ghidra's
     opcode numbers and names, printed exactly as Ghidra's own SLEIGH prints it.

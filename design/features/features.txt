@@ -635,6 +635,28 @@ ui | Save dialogs and file choosers of the desktop window | ci:desktop |
 ui | repX.app for macOS, with its icon, signed ad hoc | test:app_icon_plist_and_menu_entry_are_well_formed |
 ui | A menu entry and icon for Linux desktops | test:app_icon_plist_and_menu_entry_are_well_formed |
 ui | Layouts saved by name | gui:layouts | IDA Save desktop
+# The console around the code (ops.js, board.js).
+ui | Ops theme, the default: graphite surfaces, hairline rules, squared corners, tabular figures | gui:ops.contrast |
+ui | Ops palettes: Console, High contrast and Day shift | gui:ops.contrast |
+ui | The system's request for more contrast picks the high-contrast palette | gui:ops.contrast | Windows high contrast; macOS Increase contrast
+ui | Status band: file, format, architecture, size, SHA-256, analysis state and session clock | gui:ops.status |
+ui | Analysis state as it happens: reading, surveying with progress, complete | gui:ops.status |
+ui | Telemetry bar: functions, cross-references, coverage, warnings and the debugger's state | gui:ops.telemetry |
+ui | Readings count up to a new value | gui:ops.telemetry |
+ui | Toolbars show only the groups that apply to the view | gui:ops.toolbars | IDA toolbars per desktop
+ui | Every group of tools labelled | gui:ops.toolbars |
+ui | A tool that can't be used says why, on hover and to screen readers | gui:ops.toolbars |
+ui | Panel headers carry short IDs | gui:ops.board |
+ui | A pane with nothing to show says what it will show, how to fill it, and recent places | gui:ops.idle |
+windows | Overview board: the whole file on one screen when it opens | gui:ops.board |
+windows | Overview: entropy across the file, with section boundaries | gui:ops.board | Ghidra entropy overview
+windows | Overview: section map, each section's make-up and how much is in functions | gui:ops.board | IDA navigation band
+windows | Overview: imports by capability | gui:ops.board | capa
+windows | Overview: findings by severity | gui:ops.board |
+windows | Overview: hidden strings and API hashes | gui:ops.board | FLARE FLOSS
+windows | Overview: constants, exceptions and signatures matched | gui:ops.board | IDA FindCrypt; IDA FLIRT
+windows | Overview: largest functions | gui:ops.board |
+windows | Every overview card opens its detail window | gui:ops.board |
 ui | Two listings of one file side by side | gui:jumps | IDA new IDA View
 ui | Synchronised views across panels | gui:listing.options | IDA Synchronize with
 ui | Font choice | gui:layouts

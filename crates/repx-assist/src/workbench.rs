@@ -340,6 +340,8 @@ impl Workbench {
                 "imports",
                 num(im.imports.values().collect::<BTreeSet<_>>().len()),
             ),
+            // Every cross-reference found, for the workspace's telemetry.
+            ("xrefs", num(self.a.xrefs.values().map(Vec::len).sum())),
             (
                 "libraries",
                 Json::Array(
@@ -1517,6 +1519,11 @@ mod tests {
         assert_eq!(i.get("arch").and_then(Json::as_str), Some("x86-64"));
         // An object file has no entry point, and still opens somewhere.
         assert!(i.get("start").and_then(Json::as_str).is_some(), "{i}");
+        // The workspace's telemetry counts every cross-reference.
+        assert!(
+            i.get("xrefs").and_then(Json::as_u64).unwrap_or(0) > 0,
+            "{i}"
+        );
         let l = ask(
             &mut w,
             r#"{"do":"list","what":"functions","filter":"HOME"}"#,

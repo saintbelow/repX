@@ -123,6 +123,7 @@
     {"id": "graph", "name": "Graph", "menu": "View", "icon": "graph", "k": "2", "ida": "Space", "on": true, "tb": "view", "test": "gui:desktops", "m": "IDA graph view; Ghidra Function Graph"},
     {"id": "hex", "name": "Bytes", "menu": "View", "icon": "bytes", "k": "3", "on": true, "tb": "view", "test": "gui:desktops", "m": "IDA Hex View-1; Ghidra Bytes; x64dbg Dump"},
     {"id": "debug", "name": "Debug", "menu": "View", "icon": "debug", "k": "4", "on": true, "tb": "view", "test": "gui:desktops", "m": "x64dbg CPU view"},
+    {"id": "overview", "name": "Overview board", "menu": "View", "icon": "map", "k": "0", "on": true, "tb": "view", "test": "gui:ops.board", "m": "IDA Overview navigator; Ghidra Program summary"},
     {"id": "p.lists", "name": "Lists", "menu": "View/Panels", "sep": true, "icon": "function", "on": true, "test": "gui:panels", "m": "IDA Functions window; Ghidra Symbol Tree"},
     {"id": "p.listing", "name": "Listing", "menu": "View/Panels", "icon": "read", "on": true, "test": "gui:panels", "m": "Ghidra Listing; x64dbg Disassembly"},
     {"id": "p.pseudo", "name": "Pseudo-C", "menu": "View/Panels", "icon": "source", "k": "Tab", "ida": "F5", "ghidra": "", "on": true, "test": "gui:panels", "m": "IDA Pseudocode; Ghidra Decompiler"},

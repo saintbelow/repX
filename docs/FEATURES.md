@@ -12,12 +12,12 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,275 ready, 192 planned so far, toward 10,000.**
+**1,297 ready, 192 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 394 | 24 | 1800 |
-| Windows, columns and filters | 55 | 6 | 700 |
+| Commands and actions | 395 | 24 | 1800 |
+| Windows, columns and filters | 64 | 6 | 700 |
 | Formats and structures | 181 | 20 | 1200 |
 | CPUs and instruction sets | 251 | 23 | 1700 |
 | Analysis | 109 | 8 | 700 |
@@ -27,9 +27,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 10 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
-| Interface | 49 | 1 | 300 |
+| Interface | 61 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,275** | **192** | **10,000** |
+| **All** | **1,297** | **192** | **10,000** |
 
 ## Commands and actions
 
@@ -154,6 +154,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Graph | ready | IDA graph view; Ghidra Function Graph |
 | View ▸ Bytes | ready | IDA Hex View-1; Ghidra Bytes; x64dbg Dump |
 | View ▸ Debug | ready | x64dbg CPU view |
+| View ▸ Overview board | ready | IDA Overview navigator; Ghidra Program summary |
 | View ▸ Panels ▸ Lists | ready | IDA Functions window; Ghidra Symbol Tree |
 | View ▸ Panels ▸ Listing | ready | Ghidra Listing; x64dbg Disassembly |
 | View ▸ Panels ▸ Pseudo-C | ready | IDA Pseudocode; Ghidra Decompiler |
@@ -502,6 +503,15 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Hidden strings and APIs: stack strings and functions found by hash | ready |  |
 | Constants: what code computes, with its tables and their readers | ready | IDA FindCrypt |
 | Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
+| Overview board: the whole file on one screen when it opens | ready |  |
+| Overview: entropy across the file, with section boundaries | ready | Ghidra entropy overview |
+| Overview: section map, each section's make-up and how much is in functions | ready | IDA navigation band |
+| Overview: imports by capability | ready | capa |
+| Overview: findings by severity | ready |  |
+| Overview: hidden strings and API hashes | ready | FLARE FLOSS |
+| Overview: constants, exceptions and signatures matched | ready | IDA FindCrypt; IDA FLIRT |
+| Overview: largest functions | ready |  |
+| Every overview card opens its detail window | ready |  |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
@@ -1529,6 +1539,18 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | repX.app for macOS, with its icon, signed ad hoc | ready |  |
 | A menu entry and icon for Linux desktops | ready |  |
 | Layouts saved by name | ready | IDA Save desktop |
+| Ops theme, the default: graphite surfaces, hairline rules, squared corners, tabular figures | ready |  |
+| Ops palettes: Console, High contrast and Day shift | ready |  |
+| The system's request for more contrast picks the high-contrast palette | ready | Windows high contrast; macOS Increase contrast |
+| Status band: file, format, architecture, size, SHA-256, analysis state and session clock | ready |  |
+| Analysis state as it happens: reading, surveying with progress, complete | ready |  |
+| Telemetry bar: functions, cross-references, coverage, warnings and the debugger's state | ready |  |
+| Readings count up to a new value | ready |  |
+| Toolbars show only the groups that apply to the view | ready | IDA toolbars per desktop |
+| Every group of tools labelled | ready |  |
+| A tool that can't be used says why, on hover and to screen readers | ready |  |
+| Panel headers carry short IDs | ready |  |
+| A pane with nothing to show says what it will show, how to fill it, and recent places | ready |  |
 | Two listings of one file side by side | ready | IDA new IDA View |
 | Synchronised views across panels | ready | IDA Synchronize with |
 | Font choice | ready |  |

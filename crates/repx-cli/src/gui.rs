@@ -27,7 +27,7 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 29] = assets![
+const ASSETS: [(&str, &str, &str); 32] = assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
@@ -62,6 +62,10 @@ const ASSETS: [(&str, &str, &str); 29] = assets![
     // Phase 5: the script console's sandbox, and the tools.
     "script.html": "text/html; charset=utf-8",
     "tools.js": JS,
+    // The console around the code: status band, telemetry and the overview board.
+    "ops.js": JS,
+    "board.js": JS,
+    "ops.css": CSS,
 ];
 
 /// Largest file the page can send.
