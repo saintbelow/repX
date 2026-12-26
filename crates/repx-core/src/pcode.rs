@@ -321,13 +321,18 @@ pub struct Space {
     pub big_endian: bool,
 }
 
-/// The spaces of a language. By convention index 0 is `const` and 1 is
-/// `unique`; the rest come from the specification.
+/// The spaces of a language. [`Spaces::new`] puts `const` at 0 and
+/// `unique` at 1, as repX's emulator numbers them; repX's SLEIGH numbers
+/// them as Ghidra does (`const`, `OTHER`, `unique`, then the
+/// specification's), so look spaces up by name, or renumber as
+/// `pemu::SleighSource` does, when p-code moves between the two.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Spaces(pub Vec<Space>);
 
 pub type SpaceId = u16;
+/// `const`, in every numbering.
 pub const CONST: SpaceId = 0;
+/// `unique` as [`Spaces::new`] numbers it (SLEIGH's is 2).
 pub const UNIQUE: SpaceId = 1;
 
 impl Spaces {
