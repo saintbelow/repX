@@ -458,16 +458,15 @@ pub fn boolean_match(fd: &Funcdata, vn1: VarnodeId, vn2: VarnodeId, depth: i32) 
                 || (opc1 == Opcode::BoolOr && opc2 == Opcode::BoolAnd))
         {
             let mut pair1 = boolean_match(fd, fd.inp(op1, 0), fd.inp(op2, 0), depth - 1);
-            let pair2;
-            if pair1 == UNCORRELATED {
+            let pair2 = if pair1 == UNCORRELATED {
                 pair1 = boolean_match(fd, fd.inp(op1, 0), fd.inp(op2, 1), depth - 1);
                 if pair1 == UNCORRELATED {
                     return UNCORRELATED;
                 }
-                pair2 = boolean_match(fd, fd.inp(op1, 1), fd.inp(op2, 0), depth - 1);
+                boolean_match(fd, fd.inp(op1, 1), fd.inp(op2, 0), depth - 1)
             } else {
-                pair2 = boolean_match(fd, fd.inp(op1, 1), fd.inp(op2, 1), depth - 1);
-            }
+                boolean_match(fd, fd.inp(op1, 1), fd.inp(op2, 1), depth - 1)
+            };
             if pair2 == UNCORRELATED {
                 return UNCORRELATED;
             }
