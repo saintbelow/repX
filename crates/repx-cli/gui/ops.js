@@ -192,7 +192,13 @@ export class Ops {
   }
 
   /** The file couldn't be opened, or opening is over. */
-  done() { this.fresh = false; if (this.mode === "analyzing") this.setState(this.info ? "complete" : "standby"); }
+  done() {
+    this.fresh = false;
+    if (this.mode !== "analyzing") return;
+    // Still analyzing when opening is over: the file wasn't opened.
+    this.s.file.textContent = this.info ? clean(this.info.title) : "—";
+    this.setState(this.info ? "complete" : "standby");
+  }
 
   /** Back to the opening screen: nothing is open. */
   closed() {
@@ -211,6 +217,8 @@ export class Ops {
 
   /** A file has opened and its first function is about to load. */
   opening(i) {
+    // Recent places are addresses in one file.
+    if (this.info?.hash !== i.hash) this.recent = [];
     this.info = i;
     this.hashes = null;
     this.s.file.textContent = clean(i.title);
