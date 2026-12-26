@@ -33,6 +33,8 @@ mod tools;
 mod language;
 // Phase 6: emulating a function on any CPU through p-code.
 mod pemu;
+// Phase 6: p-code.
+mod pcode;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -274,6 +276,7 @@ impl Workbench {
             "languages" => self.languages(),
             "language" => self.language(r),
             "emulate-function" => self.emulate_function(r),
+            "pcode" => self.pcode(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)

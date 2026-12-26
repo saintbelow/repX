@@ -150,6 +150,27 @@ pub const SLEIGH_ARCHES: &[(Arch, &str)] = &[
 ];
 
 impl Arch {
+    /// The embedded SLEIGH language with this Ghidra id, as an [`Arch`]
+    /// (`Unknown` when it isn't embedded).
+    pub fn sleigh(id: &str) -> Arch {
+        crate::sleigh::languages()
+            .iter()
+            .position(|l| l.id == id)
+            .map_or(Arch::Unknown(0), |i| Arch::Sleigh(i as u16))
+    }
+
+    /// The Ghidra SLEIGH language whose p-code describes this CPU: the
+    /// decoding language, or for the CPUs repX decodes by hand, Ghidra's
+    /// (x86, AArch64).
+    pub fn pcode_id(self) -> Option<&'static str> {
+        match self {
+            Arch::X86 => Some("x86:LE:32:default"),
+            Arch::X86_64 => Some("x86:LE:64:default"),
+            Arch::AArch64 => Some("AARCH64:LE:64:v8A"),
+            _ => self.sleigh_id(),
+        }
+    }
+
     /// The Ghidra SLEIGH language that decodes this CPU, if any.
     pub fn sleigh_id(self) -> Option<&'static str> {
         if let Arch::Sleigh(i) = self {

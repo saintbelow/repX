@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,089 ready, 175 planned so far, toward 10,000.**
+**1,275 ready, 192 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 392 | 24 | 1800 |
+| Commands and actions | 394 | 24 | 1800 |
 | Windows, columns and filters | 55 | 6 | 700 |
-| Formats and structures | 180 | 20 | 1200 |
-| CPUs and instruction sets | 70 | 6 | 1700 |
+| Formats and structures | 181 | 20 | 1200 |
+| CPUs and instruction sets | 251 | 23 | 1700 |
 | Analysis | 109 | 8 | 700 |
 | Decompiler | 19 | 95 | 500 |
 | Debugger | 123 | 8 | 900 |
 | Types and data | 33 | 1 | 600 |
-| Scripting | 9 | 0 | 800 |
+| Scripting | 10 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 6 | 0 | 250 |
-| Interface | 48 | 1 | 300 |
+| Interface | 49 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,089** | **175** | **10,000** |
+| **All** | **1,275** | **192** | **10,000** |
 
 ## Commands and actions
 
@@ -38,6 +38,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | `repx members`, `extract` and every command open files inside file systems, through several layers | ready |  |
 | repx languages: every language variant, one's specification, and a file's language | ready | Ghidra Language dialog |
 | `repx emulate`: a function run to its return on any CPU, on the p-code or native engine | ready | Ghidra EmulatorHelper |
+| repx pcode: each instruction's p-code as Ghidra's SLEIGH builds it, from an address or for a function, as text or JSON | ready | Ghidra pcode_dump; Ghidra Display PCode |
 | repX ▸ About repX | ready |  |
 | repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
@@ -407,6 +408,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Listing ▸ AT&T syntax | ready | x64dbg Options ▸ Appearance ▸ AT&T |
 | View ▸ Listing ▸ Uppercase mnemonics | ready | x64dbg Options ▸ Uppercase |
 | View ▸ Listing ▸ Highlight what is picked | ready | IDA highlight on click; x64dbg Highlight mode |
+| View ▸ Listing ▸ P-code | ready | Ghidra Listing ▸ Display PCode |
 | View ▸ Listing ▸ Synchronised views | ready | IDA Synchronize with |
 | View ▸ Bytes ▸ 8 bytes a row | ready | IDA Hex view ▸ Columns |
 | View ▸ Bytes ▸ 16 bytes a row | ready | IDA Hex view ▸ Columns |
@@ -702,6 +704,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Call fixups and callother fixups from .cspec: names and the functions they stand for | ready | Ghidra call fixups |
 | The language and compiler Ghidra's loader picks for an ELF, PE, Mach-O or COFF file (.opinion) | ready | Ghidra loader opinions |
 | Damaged .ldefs, .pspec, .cspec, .opinion and pattern files are errors, not crashes | ready |  |
+| ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4) | ready | Ghidra opinions |
 | Raw firmware with a chosen base | phase 2 |  |
 | YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem |
 | Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem |
@@ -797,12 +800,210 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | P-code emulation of MIPS32 and MIPS64 programs | ready | Ghidra Emulator |
 | P-code emulation of RISC-V 64 programs | ready | Ghidra Emulator |
 | P-code emulation of PowerPC and PowerPC64 programs | ready | Ghidra Emulator |
+| P-code templates compiled as Ghidra compiles them, temporaries' offsets and all | ready | Ghidra SLEIGH compiler |
+| P-code with delay slots woven in, as Ghidra builds it | ready | Ghidra delay slots |
+| P-code across Hexagon packets (crossbuild) | ready | Ghidra crossbuild |
+| Context flowing between instructions (globalset), as Ghidra's context database keeps it | ready | Ghidra context |
+| 32-bit variants of 64-bit specifications (truncated spaces), as Ghidra narrows them | ready | Ghidra truncate_space |
+| SLEIGH tables compressed (LZ77, then Huffman); damaged streams refused | ready |  |
+| Address spaces numbered, named and sized, and every register named, as Ghidra does, in all 188 languages | ready | Ghidra SleighBase |
+| P-code for random bytes in every language never panics | ready |  |
+| P-code random and damaged instruction bytes never panic | ready |  |
+| Every language variant of Ghidra 12.0.3 embedded: 181, and 7 more from 12.2 | ready | Ghidra .ldefs |
+| P-code: Generic ARM/Thumb v8 little endian (ARM:LE:32:v8) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 little endian (Thumb is default) (ARM:LE:32:v8T) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 big endian (ARM:BE:32:v8) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 big endian (Thumb is default) (ARM:BE:32:v8T) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, big endian, with mips16e (MIPS:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, little endian, with mips16e (MIPS:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, big endian, with mips16e (MIPS:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, little endian, with mips16e (MIPS:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little default (RISCV:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little default (RISCV:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 32-bit big endian w/Altivec, G2 (PowerPC:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 32-bit little endian w/Altivec, G2 (PowerPC:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit big endian w/Altivec, G2 (PowerPC:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit little endian w/Altivec, G2 (PowerPC:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/Altivec (PowerPC:BE:64:A2ALT) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Little Endian w/Altivec (PowerPC:LE:64:A2ALT) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Sparc V9 32-bit (sparc:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Sparc V9 64-bit (sparc:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: TI MSP430 16-Bit MicroController (TI_MSP430:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: TI MSP430X 20-Bit MicroController (TI_MSP430X:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Qualcomm Hexagon V69 processor (QDSP6) 32-bit little-endian (Hexagon:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Tensilica Xtensa 32-bit little-endian (Xtensa:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Tensilica Xtensa 32-bit big-endian (Xtensa:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-1 processor 32-bit big-endian (SuperH:BE:32:SH-1) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-2 processor 32-bit big-endian (SuperH:BE:32:SH-2) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-2A processor 32-bit big-endian (SuperH:BE:32:SH-2A) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH-4(a) (SH4) big endian (SuperH4:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH-4(a) (SH4) little endian (SuperH4:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit 68040 (68000:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit 68030 (68000:BE:32:MC68030) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit 68020 (68000:BE:32:MC68020) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit Coldfire (68000:BE:32:Coldfire) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit CPU32 (MC68340) (68000:BE:32:CPU32) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z80 (z80:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z180 (z180:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 6502 Microcontroller Family (6502:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 65C02 Microcontroller Family (65C02:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 8051 Microcontroller Family (8051:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 80251 Microcontroller Family (80251:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 80390 in flat mode (80390:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: eBPF processor 64-bit little-endian (eBPF:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: eBPF processor 64-bit big-endian (eBPF:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: BPF processor 32-bit little-endian (BPF:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 32-bit with 64-bit FP (Loongarch:LE:32:ilp32d) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 64-bit with 64-bit FP (Loongarch:LE:64:lp64d) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 8048 Microcontroller Family (8048:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: NXP/Phillips MX51 (8051:BE:24:mx51) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Silicon Labs CIP-51 Microcontroller Family (8051:BE:24:cip-51) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel 8085 (8085:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, LE data, missing some 8.5 vector (AARCH64:LE:64:v8A) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, BE data, missing some 8.5 vector (AARCH64:BE:64:v8A) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, LE data, ilp32 (AARCH64:LE:32:ilp32) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, BE data, ilp32 (AARCH64:BE:32:ilp32) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: AppleSilicon ARM v8.5-A LE instructions, LE data, AMX extensions (AARCH64:LE:64:AppleSilicon) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 little endian instructions and big endian data (ARM:LEBE:32:v8LEInstruction) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v7 little endian (ARM:LE:32:v7) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v7 little endian instructions and big endian data (ARM:LEBE:32:v7LEInstruction) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v7 big endian (ARM:BE:32:v7) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex / Thumb little endian (ARM:LE:32:Cortex) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex / Thumb big endian (ARM:BE:32:Cortex) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex v8-m little endian (ARM:LE:32:v8-m) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex v8-m big endian (ARM:BE:32:v8-m) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v6 little endian (ARM:LE:32:v6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v6 big endian (ARM:BE:32:v6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v5 little endian (T-variant) (ARM:LE:32:v5t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v5 big endian (T-variant) (ARM:BE:32:v5t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v5 little endian (ARM:LE:32:v5) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v5 big endian (ARM:BE:32:v5) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v4 little endian (T-variant) (ARM:LE:32:v4t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v4 big endian (T-variant) (ARM:BE:32:v4t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v4 little endian (ARM:LE:32:v4) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v4 big endian (ARM:BE:32:v4) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic AVR32-A big-endian (avr32:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: National Semiconductor's CompactRISC CR16C little endian (CR16C:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Raw Data File (Little Endian) (DATA:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Raw Data File (Big Endian) (DATA:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik Base (Dalvik:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik Base (Dalvik:LE:32:DEX_Base) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX KitKat (Dalvik:LE:32:DEX_KitKat) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik ODEX KitKat (Dalvik:LE:32:ODEX_KitKat) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Lollipop (Dalvik:LE:32:DEX_Lollipop) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Marshmallow (Dalvik:LE:32:Marshmallow) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Nougat (Dalvik:LE:32:DEX_Nougat) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Oreo (Dalvik:LE:32:DEX_Oreo) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Pie (Dalvik:LE:32:DEX_Pie) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android10 (Dalvik:LE:32:DEX_Android10) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android11 (Dalvik:LE:32:DEX_Android11) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android12 (Dalvik:LE:32:DEX_Android12) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android13 (Dalvik:LE:32:DEX_Android13) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC05 (6805) Microcontroller Family (HC05:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC05 (6805) Microcontroller Family - M68HC05TB (HC05:BE:16:M68HC05TB) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC08 Microcontroller Family (HC08:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC08 Microcontroller Family - MC68HC908QY4 (HC08:BE:16:MC68HC908QY4) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS08 Microcontroller Family (HCS08:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS08 Microcontroller Family - MC9S08GB60 (HCS08:BE:16:MC9S08GB60) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC12 Microcontroller Family (HC-12:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS12 Microcontroller Family (HCS-12:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS12X Microcontroller Family (HCS-12X:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS12X Microcontroller Family (HCS12:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic JVM (JVM:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 32-bit with 32-bit FP (Loongarch:LE:32:ilp32f) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 64-bit with 32-bit FP (Loongarch:LE:64:lp64f) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Renesas M16C/60 16-Bit MicroComputer (M16C/60:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Renesas M16C/80 16-Bit MicroComputer (M16C/80:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Cypress M8C Microcontroller Family (M8C:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 6809 Microprocessor (6809:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Hitachi 6309 Microprocessor, extension of 6809, 6309 addressing modes, missing many instructions (H6309:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 6805 Microcontroller Family (6805:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel MCS-96 Microcontroller Family (MCS96:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, big endian, in mips16e mode (MIPS:BE:32:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, little endian, in mips16e mode (MIPS:LE:32:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 Release-6 32-bit addresses, big endian, with microMIPS (MIPS:BE:32:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 Release-6 32-bit addresses, little endian, with microMIPS (MIPS:LE:32:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, big endian, in mips16e mode (MIPS:BE:64:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, little endian, in mips16e mode (MIPS:LE:64:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, big endian, with microMIPS (MIPS:BE:64:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, little endian, with microMIPS (MIPS:LE:64:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 64-bit addresses, big endian, with microMIPS (MIPS:BE:64:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 64-bit addresses, little endian, with microMIPS (MIPS:LE:64:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, big endian, with mips16e (MIPS:BE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, little endian, with mips16e (MIPS:LE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, little endian, with microMIPS (MIPS:LE:64:micro64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, big endian, with microMIPS (MIPS:BE:64:micro64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 big endian with 32 bit addressing and microMIPS (MIPS:BE:64:64-32R6addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 with 32-bit addresses, little endian, with microMIPS (MIPS:LE:64:64-32R6addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, big endian, with microMIPS (MIPS:BE:32:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, little endian, with microMIPS (MIPS:LE:32:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: NDS32 default processor 32-bit big-endian (NDS32:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: NDS32 default processor 32-bit little-endian (NDS32:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic PA-RISC 32-bit big endian (pa-risc:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PIC-18 (PIC-18:LE:24:PIC-18) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit big endian w/Altivec and 32 bit addressing, G2 (PowerPC:BE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit little endian w/Altivec and 32 bit addressing, G2 (PowerPC:LE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 4xx 32-bit big endian embedded core (PowerPC:BE:32:4xx) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 4xx 32-bit little endian embedded core (PowerPC:LE:32:4xx) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Freescale MPC8280 32-bit big endian family (PowerQUICC-III) (PowerPC:BE:32:MPC8270) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III 32-bit big endian family (PowerPC:BE:32:QUICC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III 32-bit little endian family (PowerPC:LE:32:QUICC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500 32-bit big-endian family (PowerPC:BE:32:e500) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500 32-bit little-endian family (PowerPC:LE:32:e500) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500mc 32-bit big-endian family (PowerPC:BE:32:e500mc) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500mc 32-bit little-endian family (PowerPC:LE:32:e500mc) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/EVX and 32-bit Addressing (PowerPC:BE:64:A2-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Little Endian w/EVX and 32-bit Addressing (PowerPC:LE:64:A2-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/Altivec and 32-bit Addressing (PowerPC:BE:64:A2ALT-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Little Endian w/Altivec and 32-bit Addressing (PowerPC:LE:64:A2ALT-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/VLE, EVX and 32-bit Addressing (PowerPC:BE:64:VLE-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/VLE, Altivec and 32-bit Addressing (PowerPC:BE:64:VLEALT-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: AndeStar v5 RISC-V based 32 little default (RISCV:LE:32:AndeStar_v5) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little base (RISCV:LE:64:RV64I) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little base compressed (RISCV:LE:64:RV64IC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little general purpose (RISCV:LE:64:RV64G) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little general purpose compressed (RISCV:LE:64:RV64GC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little base (RISCV:LE:32:RV32I) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little base compressed (RISCV:LE:32:RV32IC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little base compressed (RISCV:LE:32:RV32IMC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little general purpose (RISCV:LE:32:RV32G) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little general purpose compressed (RISCV:LE:32:RV32GC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Renesas V850 family (V850:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z8401x (IPC) microcontroller (z8401x:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z182 (z182:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor (tricore:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor TC29x (tricore:LE:32:tc29x) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor TC1724/TC1728 (tricore:LE:32:tc172x) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor TC1762/TC1766 (tricore:LE:32:tc176x) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 32-bit x86 (x86:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 32-bit x86 System Management Mode (x86:LE:32:System Management Mode) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 16-bit x86 Real Mode (x86:LE:16:Real Mode) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 16-bit x86 Protected Mode (x86:LE:16:Protected Mode) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 64-bit x86 (x86:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 64-bit x86 in 32-bit compatibility mode (long mode off) (x86:LE:64:compat32) agrees with Ghidra | ready | Ghidra SLEIGH |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
 | P-code emulation checked on SPARC, 68000, AVR, MSP430, Hexagon, LoongArch and the other SLEIGH languages | phase 6 | Ghidra Emulator |
+| P-code: AVR8 with 16-bit word addressable code space (avr8:LE:16:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: AVR8 with 22-bit word addressable with EIND code space (avr8:LE:16:extended), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: AVR8 for an Xmega (avr8:LE:24:xmega), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: AVR8 for an Atmega 256 (avr8:LE:16:atmega256), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: General Instruments CP1600 (CP1600:BE:16:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-24E (PIC-24E:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-24F (PIC-24F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-24H (PIC-24H:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC30F (dsPIC30F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC33F (dsPIC33F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC33E (dsPIC33E:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC33C (dsPIC33C:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-12C5xx (PIC-12:LE:16:PIC-12C5xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-16(C,CR)XXX (PIC-16:LE:16:PIC-16), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-16(L)FXXX (PIC-16:LE:16:PIC-16F), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-16C5x (PIC-16:LE:16:PIC-16C5x), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-17C7xx (PIC-17:LE:16:PIC-17C7xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
 
 ## Analysis
 
@@ -1233,6 +1434,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Python client, with no dependencies | ready | IDAPython; r2pipe |
 | Workbench requests languages and language: a file's or any language's specification | ready |  |
 | Workbench request `emulate-function`, on either engine | ready | Ghidra EmulatorHelper |
+| Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named | ready | Ghidra Instruction.getPcode |
 
 ## Import and export
 
@@ -1345,6 +1547,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Icons follow the theme: Outline, Pixel or Duotone | ready |  |
 | The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
 | Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
+| Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | ready | Ghidra Listing ▸ Display PCode |
 | Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window |
 
 ## repX's own

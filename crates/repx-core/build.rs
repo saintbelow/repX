@@ -19,7 +19,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-/// The SLEIGH languages repX embeds, by Ghidra language id.
+/// The SLEIGH languages repX embedded first, by Ghidra language id; every
+/// other variant the vendored `.ldefs` list follows them, so these keep
+/// their places.
 const LANGUAGES: &[&str] = &[
     "ARM:LE:32:v8",
     "ARM:LE:32:v8T",
@@ -75,10 +77,15 @@ struct LangSpec {
     id: String,
     processor: String,
     sla: String,
-    pspec: String,
+    /// Where the `.slaspec` and `.pspec` are.
+    sla_path: PathBuf,
+    pspec_path: PathBuf,
     desc: String,
     size: u32,
     big: bool,
+    /// `<truncate_space>`: spaces the variant narrows (64-bit specs run
+    /// with 32-bit addresses).
+    truncate: Vec<(String, u8)>,
 }
 
 fn attr(tag: &str, name: &str) -> Option<String> {
@@ -96,6 +103,22 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     None
 }
 
+/// Files under `dir`, recursively, in name order.
+fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut v: Vec<PathBuf> = rd.flatten().map(|e| e.path()).collect();
+    v.sort();
+    for p in v {
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
+    }
+}
+
 fn read_ldefs(root: &Path) -> Vec<LangSpec> {
     let mut out = Vec::new();
     let mut dirs: Vec<_> = std::fs::read_dir(root)
@@ -105,17 +128,28 @@ fn read_ldefs(root: &Path) -> Vec<LangSpec> {
         .collect();
     dirs.sort();
     for d in dirs {
-        let langs = d.join("data/languages");
-        let Ok(rd) = std::fs::read_dir(&langs) else {
-            continue;
+        let mut files = Vec::new();
+        walk(&d.join("data/languages"), &mut files);
+        // Ghidra finds a language's files by name anywhere in the folder.
+        let find = |name: &str| {
+            files
+                .iter()
+                .find(|f| f.file_name().is_some_and(|n| n == name))
+                .cloned()
         };
-        let mut files: Vec<_> = rd.flatten().map(|e| e.path()).collect();
-        files.sort();
         for f in files
             .iter()
             .filter(|f| f.extension().is_some_and(|e| e == "ldefs"))
         {
-            let text = std::fs::read_to_string(f).unwrap();
+            let raw = std::fs::read_to_string(f).unwrap();
+            // Languages commented out (CR16A/B) aren't languages.
+            let mut text = String::new();
+            let mut r = raw.as_str();
+            while let Some(c) = r.find("<!--") {
+                text.push_str(&r[..c]);
+                r = r[c..].find("-->").map_or("", |e| &r[c + e + 3..]);
+            }
+            text.push_str(r);
             let mut rest = text.as_str();
             while let Some(p) = rest.find("<language ") {
                 let tag_end = rest[p..].find('>').unwrap() + p;
@@ -138,14 +172,32 @@ fn read_ldefs(root: &Path) -> Vec<LangSpec> {
                     attr(tag, "slafile"),
                     attr(tag, "processorspec"),
                 ) {
+                    let sla = sla.trim_end_matches(".sla").to_string();
+                    let sla_path = find(&format!("{sla}.slaspec"))
+                        .unwrap_or_else(|| panic!("{id}: no {sla}.slaspec"));
+                    let pspec_path = find(&pspec).unwrap_or_else(|| panic!("{id}: no {pspec}"));
+                    let mut truncate = Vec::new();
+                    let mut b = body;
+                    while let Some(t) = b.find("<truncate_space") {
+                        let e = b[t..].find('>').map_or(b.len(), |e| e + t);
+                        let tag = &b[t..e];
+                        if let (Some(sp), Some(sz)) = (attr(tag, "space"), attr(tag, "size")) {
+                            if let Ok(sz) = sz.parse() {
+                                truncate.push((sp, sz));
+                            }
+                        }
+                        b = &b[e..];
+                    }
                     out.push(LangSpec {
                         id,
                         processor: d.file_name().unwrap().to_string_lossy().into_owned(),
-                        sla: sla.trim_end_matches(".sla").to_string(),
-                        pspec,
+                        sla,
+                        sla_path,
+                        pspec_path,
                         desc,
                         size: attr(tag, "size").and_then(|s| s.parse().ok()).unwrap_or(32),
                         big: attr(tag, "endian").as_deref() == Some("big"),
+                        truncate,
                     });
                 }
                 rest = &rest[body_end..];
@@ -155,27 +207,34 @@ fn read_ldefs(root: &Path) -> Vec<LangSpec> {
     out
 }
 
-/// `<context_set>` defaults from a `.pspec`.
-fn pspec_context(path: &Path) -> Vec<(String, u64)> {
+/// A `.pspec` context setting: variable, value, and address range.
+type CtxSet = (String, u64, Option<(u64, u64)>);
+
+fn pspec_context(path: &Path) -> Vec<CtxSet> {
     let text = std::fs::read_to_string(path).unwrap_or_default();
     let mut out = Vec::new();
     let mut rest = text.as_str();
+    let num = |v: &str| match v.strip_prefix("0x").or_else(|| v.strip_prefix("0X")) {
+        Some(h) => u64::from_str_radix(h, 16).ok(),
+        None => v.parse().ok(),
+    };
     while let Some(p) = rest.find("<context_set") {
         let end = rest[p..]
             .find("</context_set>")
             .map_or(rest.len(), |e| e + p);
         let block = &rest[p..end];
+        let head = &block[..block.find('>').unwrap_or(block.len())];
+        let range = match (attr(head, "first"), attr(head, "last")) {
+            (Some(f), Some(l)) => num(&f).zip(num(&l)),
+            _ => None,
+        };
         let mut b = block;
         while let Some(s) = b.find("<set ") {
             let e = b[s..].find('>').map_or(b.len(), |e| e + s);
             let tag = &b[s..e];
             if let (Some(n), Some(v)) = (attr(tag, "name"), attr(tag, "val")) {
-                let v = match v.strip_prefix("0x") {
-                    Some(h) => u64::from_str_radix(h, 16).ok(),
-                    None => v.parse().ok(),
-                };
-                if let Some(v) = v {
-                    out.push((n, v));
+                if let Some(v) = num(&v) {
+                    out.push((n, v, range));
                 }
             }
             b = &b[e..];
@@ -185,9 +244,9 @@ fn pspec_context(path: &Path) -> Vec<(String, u64)> {
     out
 }
 
-fn context_bytes(sla: &model::Sla, sets: &[(String, u64)]) -> [u8; 32] {
+fn context_bytes(sla: &model::Sla, sets: &[CtxSet]) -> [u8; 32] {
     let mut ctx = [0u8; 32];
-    for (name, v) in sets {
+    for (name, v, _) in sets {
         if let Some(c) = sla.context.iter().find(|c| &c.name == name) {
             for k in c.start..=c.end {
                 let m = 0x80u8 >> (k % 8);
@@ -198,6 +257,25 @@ fn context_bytes(sla: &model::Sla, sets: &[(String, u64)]) -> [u8; 32] {
         }
     }
     ctx
+}
+
+/// The `.pspec` defaults as Ghidra's context database paints them:
+/// (first byte, last byte, bit start, bit end, value), in file order.
+fn context_sets(sla: &model::Sla, sets: &[CtxSet]) -> Vec<(u64, u64, u16, u16, u64)> {
+    let ws = sla
+        .spaces
+        .get(sla.default_space as usize)
+        .map_or(1, |s| s.wordsize.max(1) as u64);
+    sets.iter()
+        .filter_map(|(name, v, range)| {
+            let c = sla.context.iter().find(|c| &c.name == name)?;
+            let (first, last) = match range {
+                Some((f, l)) => (f * ws, l * ws + ws - 1),
+                None => (0, u64::MAX),
+            };
+            Some((first, last, c.start, c.end, *v))
+        })
+        .collect()
 }
 
 fn main() {
@@ -221,6 +299,12 @@ fn main() {
             .unwrap_or_else(|| panic!("language {id} not in the vendored .ldefs"));
         wanted.push(l);
     }
+    // Then every other variant, as the `.ldefs` list them.
+    for l in all.iter().filter(|_| enabled) {
+        if !LANGUAGES.contains(&l.id.as_str()) && !wanted.iter().any(|w| w.id == l.id) {
+            wanted.push(l);
+        }
+    }
     // Compile each distinct .slaspec once, in parallel.
     let mut slas: BTreeMap<(String, String), usize> = BTreeMap::new();
     for l in &wanted {
@@ -229,24 +313,29 @@ fn main() {
             .or_insert(n);
     }
     let jobs: Vec<((String, String), usize)> = slas.iter().map(|(k, v)| (k.clone(), *v)).collect();
+    let paths: HashMap<(String, String), PathBuf> = wanted
+        .iter()
+        .map(|l| ((l.processor.clone(), l.sla.clone()), l.sla_path.clone()))
+        .collect();
     let mut compiled: Vec<Option<model::Sla>> = vec![None; jobs.len()];
     std::thread::scope(|s| {
         let handles: Vec<_> = jobs
             .iter()
-            .map(|((proc_, sla), i)| {
-                let path = root
-                    .join(proc_)
-                    .join("data/languages")
-                    .join(format!("{sla}.slaspec"));
-                s.spawn(move || (*i, compile::compile(&path)))
+            .map(|(key, i)| {
+                let path = paths[key].clone();
+                s.spawn(move || (*i, path.clone(), compile::compile(&path)))
             })
             .collect();
+        let mut errors = Vec::new();
         for h in handles {
-            let (i, r) = h.join().expect("compiler thread");
+            let (i, path, r) = h.join().expect("compiler thread");
             match r {
                 Ok(s) => compiled[i] = Some(s),
-                Err(e) => panic!("SLEIGH compile failed: {e}"),
+                Err(e) => errors.push(format!("{}: {e}", path.display())),
             }
+        }
+        if !errors.is_empty() {
+            panic!("SLEIGH compile failed:\n{}", errors.join("\n"));
         }
     });
     let sla_dir = out_dir.join("sleigh");
@@ -258,7 +347,7 @@ fn main() {
     let mut order: Vec<_> = jobs.iter().collect();
     order.sort_by_key(|j| j.1);
     let mut groups: Vec<(String, Vec<u8>)> = Vec::new();
-    let mut place: Vec<(String, usize, usize)> = Vec::new();
+    let mut place: Vec<(String, usize, usize, usize)> = Vec::new();
     for ((proc_, name), i) in &order {
         let enc = codec::encode(compiled[*i].as_ref().unwrap());
         let g = match groups.iter().position(|g| &g.0 == proc_) {
@@ -270,8 +359,7 @@ fn main() {
         };
         let at = groups[g].1.len();
         groups[g].1.extend_from_slice(&enc);
-        place.push((name.clone(), g, at));
-        let _ = enc;
+        place.push((name.clone(), g, at, at + enc.len()));
     }
     let _ = writeln!(gen, "pub static GROUPS: [&[u8]; {}] = [", groups.len());
     for (proc_, raw) in &groups {
@@ -289,11 +377,7 @@ fn main() {
         "pub static SLAS: [(&str, usize, usize, usize); {}] = [",
         place.len()
     );
-    for (k, (name, g, at)) in place.iter().enumerate() {
-        let end = place
-            .get(k + 1)
-            .filter(|n| n.1 == *g)
-            .map_or(groups[*g].1.len(), |n| n.2);
+    for (name, g, at, end) in &place {
         let _ = writeln!(gen, "    ({name:?}, {g}, {at}, {end}),");
     }
     gen.push_str("];\n");
@@ -301,19 +385,13 @@ fn main() {
     for l in &wanted {
         let si = slas[&(l.processor.clone(), l.sla.clone())];
         let sla = compiled[si].as_ref().unwrap();
-        let ctx = context_bytes(
-            sla,
-            &pspec_context(
-                &root
-                    .join(&l.processor)
-                    .join("data/languages")
-                    .join(&l.pspec),
-            ),
-        );
+        let sets = pspec_context(&l.pspec_path);
+        let ctx = context_bytes(sla, &sets);
+        let ranges = context_sets(sla, &sets);
         let _ = writeln!(
             gen,
-            "    LangDef {{ id: {:?}, desc: {:?}, sla: {si}, bits: {}, big: {}, context: {:?} }},",
-            l.id, l.desc, l.size, l.big, ctx
+            "    LangDef {{ id: {:?}, desc: {:?}, sla: {si}, bits: {}, big: {}, context: {:?}, context_sets: &{:?}, truncate: &{:?} }},",
+            l.id, l.desc, l.size, l.big, ctx, ranges, l.truncate
         );
     }
     gen.push_str("];\n");

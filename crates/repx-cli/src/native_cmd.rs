@@ -329,6 +329,109 @@ pub fn run_disasm(bytes: &[u8], args: &Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// `repx pcode <file> [ADDRESS|NAME]`: each instruction's p-code as
+/// Ghidra's SLEIGH builds it, in the format of Ghidra's `pcode_dump`. From
+/// an address, `--len` instructions on (40 by default); otherwise the
+/// function `--func` names, or the entry point's.
+pub fn run_pcode(bytes: &[u8], args: &Args) -> ExitCode {
+    let a = match open(bytes, args) {
+        Ok(a) => a,
+        Err(c) => return c,
+    };
+    let from = args.at(2).and_then(|q| {
+        q.strip_prefix("0x")
+            .and_then(|h| u64::from_str_radix(h, 16).ok())
+            .filter(|_| args.func.is_none())
+    });
+    // Ranges to translate: from an address, or each block of a function.
+    let mut ranges: Vec<(u64, u64, usize)> = Vec::new();
+    match from {
+        Some(at) => ranges.push((at, u64::MAX, args.len.unwrap_or(40))),
+        None => {
+            let f = match args.at(2).filter(|_| args.func.is_none()) {
+                Some(q) => match a.find(q) {
+                    Some(f) => f,
+                    None => return fail(format!("no function {q:?} (see `repx funcs`)")),
+                },
+                None => match pick(&a, args) {
+                    Ok(f) => f,
+                    Err(c) => return c,
+                },
+            };
+            for b in &f.blocks {
+                ranges.push((b.start, b.end, (b.end - b.start) as usize));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    let mut lang = None;
+    let mut left = args.len.unwrap_or(20_000);
+    for (start, end, count) in ranges {
+        let Some((l, rows)) = repx_core::sleigh::pcode_rows(&a.image, start, count.min(left))
+        else {
+            return fail(format!(
+                "no SLEIGH language describes {} (`repx cpus` lists them)",
+                a.image.arch()
+            ));
+        };
+        lang = Some(l);
+        for r in rows.into_iter().take_while(|r| r.addr < end) {
+            left = left.saturating_sub(1);
+            out.push(r);
+        }
+    }
+    let Some(lang) = lang else {
+        return fail("nothing to translate");
+    };
+    let spaces = lang.spaces();
+    if args.json {
+        let rows = out
+            .iter()
+            .map(|r| {
+                let mut v = vec![
+                    ("addr".to_string(), Json::str(format!("0x{:x}", r.addr))),
+                    ("len".to_string(), Json::U64(r.len as u64)),
+                    ("text".to_string(), Json::str(r.text.clone())),
+                    (
+                        "ops".to_string(),
+                        Json::Array(r.ops.iter().map(|o| Json::str(o.show(&spaces))).collect()),
+                    ),
+                ];
+                if let Some(f) = r.fail {
+                    v.push(("fail".to_string(), Json::str(f)));
+                }
+                Json::Object(v)
+            })
+            .collect();
+        println!(
+            "{}",
+            Json::Object(vec![
+                ("language".to_string(), Json::str(lang.def.id)),
+                ("instructions".to_string(), Json::Array(rows)),
+            ])
+            .to_string_pretty(2)
+        );
+        return ExitCode::SUCCESS;
+    }
+    println!("{}", design::paint("muted", &format!("# {}", lang.def.id)));
+    for r in &out {
+        let head = match r.fail {
+            None => r.text.clone(),
+            Some("unimpl") => format!("unimpl {}", r.text),
+            Some(f) => f.to_string(),
+        };
+        println!(
+            "{} {} {head}",
+            design::paint("muted", &format!("0x{:x}", r.addr / lang.word())),
+            r.len
+        );
+        for o in &r.ops {
+            println!("  {}", o.show(&spaces));
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 /// `repx callgraph <file> [--func F] [--depth N]` for native code.
 pub fn run_callgraph(bytes: &[u8], args: &Args) -> ExitCode {
     let a = match open(bytes, args) {

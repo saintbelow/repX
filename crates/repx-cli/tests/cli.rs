@@ -1093,3 +1093,45 @@ fn languages_lists_and_shows_ghidras_language_specs() {
     ]));
     assert_eq!(got.trim(), want);
 }
+
+/// `repx pcode` on raw code prints what Ghidra 12.0.3's own SLEIGH printed
+/// for the same bytes (the corpora of repx-core/tests/fixtures/pcode).
+#[test]
+fn pcode_prints_ghidras_pcode() {
+    for (arch, stem) in [
+        ("x86-64", "x86_LE_64_default"),
+        ("arm", "ARM_LE_32_v8"),
+        ("mips", "MIPS_BE_32_default"),
+    ] {
+        let bin = format!("{FIX}pcode/{stem}.gen.bin");
+        let o = repx(&[
+            "pcode", "--arch", arch, "--base", "0x1000", &bin, "0x1000", "--len", "100000",
+        ]);
+        assert!(
+            o.status.success(),
+            "{arch}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let out = stdout(&o);
+        let got: Vec<&str> = out.lines().skip(1).collect();
+        let xz = std::fs::read(format!("{FIX}pcode/{stem}.gen.dump.xz")).unwrap();
+        let want = repx_core::compress::xz::decompress(&xz, 1 << 28).unwrap();
+        let want = String::from_utf8(want).unwrap();
+        let want: Vec<&str> = want.lines().collect();
+        assert_eq!(got.len(), want.len(), "{arch}");
+        for (g, w) in got.iter().zip(&want) {
+            assert_eq!(g, w, "{arch}");
+        }
+    }
+    // A file's function, with the language named first.
+    let o = repx(&["pcode", FIXTURE]);
+    assert!(o.status.success());
+    let out = stdout(&o);
+    assert!(out.starts_with("# x86:LE:64:default\n"), "{out}");
+    assert!(
+        out.lines().nth(1).is_some_and(|l| l.starts_with("0x")),
+        "{out}"
+    );
+    let j = stdout(&repx(&["pcode", FIXTURE, "--json"]));
+    assert!(j.contains("\"language\": \"x86:LE:64:default\""), "{j}");
+}

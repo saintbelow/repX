@@ -295,12 +295,12 @@ function pieces(i) {
 /** What the listing shows besides the code, as the analyst chose: opcode
     bytes, line prefixes, the stack pointer, automatic comments, AT&T syntax,
     capitals, highlighting, synchronised views, and the bytes view's rows. */
-const OPTS = { bytes: false, prefix: false, sp: false, auto: false, att: false, upper: false, highlight: true, sync: true, hexWidth: 16, hexData: "bytes", hexText: "ascii" };
+const OPTS = { bytes: false, prefix: false, sp: false, auto: false, att: false, upper: false, highlight: true, sync: true, hexWidth: 16, hexData: "bytes", hexText: "ascii", pcode: false };
 let opts = { ...OPTS };
 function setOpt(k, v) {
   opts = { ...opts, [k]: v };
   ui({ opts });
-  if (["att", "auto"].includes(k) && fn) return quiet(load(fn.addr, sel));
+  if (["att", "auto", "pcode"].includes(k) && fn) return quiet(load(fn.addr, sel));
   if (k.startsWith("hex")) return hexAt && quiet(showHex(hexAt));
   listing.paint(); listing2.paint();
 }
@@ -361,6 +361,9 @@ function codeRows(f) {
       if (i.plate) out.push({ extra: "plate", text: "; " + "=".repeat(Math.min(60, i.plate.length + 4)), a: null, at: i.a }, ...i.plate.split("\n").map((t) => ({ extra: "plate", text: ";   " + t, a: null, at: i.a })), { extra: "plate", text: "; " + "=".repeat(Math.min(60, i.plate.length + 4)), a: null, at: i.a });
       if (i.pre) out.push(...i.pre.split("\n").map((t) => ({ extra: "pre", text: "; " + t, a: null, at: i.a })));
       out.push(i);
+      // Phase 6: the instruction's p-code under it, as Ghidra's Display PCode.
+      const pc = f.pcode?.get(i.a);
+      if (opts.pcode && pc) out.push(...pc.map((t) => ({ extra: "pcode", text: t, a: null, at: i.a })));
       if (i.post) out.push(...i.post.split("\n").map((t) => ({ extra: "post", text: "; " + t, a: null, at: i.a })));
     }
   }
@@ -655,6 +658,7 @@ async function load(addr, at) {
   const was = fn?.addr;
   fn = await ask({ do: "function", addr, syntax: opts.att ? "att" : "", auto: opts.auto });
   fn.labels = new Set(fn.blocks.map((b) => b.a));
+  if (opts.pcode) fn.pcode = await pcodeOf(fn);
   outside = null;
   listing.lanes = null;
   listing.set(codeRows(fn));
@@ -670,6 +674,15 @@ async function load(addr, at) {
   dbg.describe();
   if (dock.visible("calls")) quiet(work.showCalls());
   choose(listing.rows.some((r) => r.a === at || r.at === at) || hiddenAt(at) ? at : fn.addr, "load");
+}
+/** Phase 6: each instruction's p-code, with registers named, by address. */
+async function pcodeOf(f) {
+  const m = new Map();
+  for (const b of f.blocks) {
+    const r = await ask({ do: "pcode", addr: b.a, count: b.insns.length }, true).catch(() => null);
+    for (const i of r?.insns || []) m.set(i.addr, i.fail ? [`  ; no p-code: ${i.fail}`] : i.named.map((t) => "  " + t));
+  }
+  return m;
 }
 /** The function's flow graph, laid out afresh. */
 function drawGraph() {
@@ -1507,6 +1520,7 @@ const C = {
   optAtt: { on: () => opts.att, act: () => setOpt("att", !opts.att) },
   optUpper: { on: () => opts.upper, act: () => setOpt("upper", !opts.upper) },
   optHighlight: { on: () => opts.highlight, act: () => { lit = null; setOpt("highlight", !opts.highlight); } },
+  optPcode: { on: () => opts.pcode, off: noFile, act: () => setOpt("pcode", !opts.pcode) },
   syncViews: { on: () => opts.sync, act: () => setOpt("sync", !opts.sync) },
   hexW8: { on: () => opts.hexWidth === 8, act: () => setOpt("hexWidth", 8) },
   hexW16: { on: () => opts.hexWidth === 16, act: () => setOpt("hexWidth", 16) },

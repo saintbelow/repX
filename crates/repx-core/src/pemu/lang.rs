@@ -208,6 +208,14 @@ impl Lang {
                     word_size: s.wordsize.max(1),
                     big_endian: sla.big_endian,
                 }),
+                // Ghidra's OTHER space: data outside the program's memory.
+                K::Other => spaces.add(Space {
+                    name: s.name.clone(),
+                    kind: SpaceKind::Internal,
+                    addr_size: s.size,
+                    word_size: s.wordsize.max(1),
+                    big_endian: sla.big_endian,
+                }),
             };
         }
         let mut registers: Vec<(String, Varnode)> = sla

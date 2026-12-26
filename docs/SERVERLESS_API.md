@@ -59,6 +59,7 @@ If the page sets a Content-Security-Policy, it needs
 | `comment` | `addr`, `text` | |
 | `patch` | `addr` and `bytes`, `nop` or `invert` | patch list |
 | `undo`, `patches` | | patch list |
+| `pcode` | `addr`, `count` | `language`, and per instruction its `addr`, `len`, `text`, `ops` as Ghidra's `pcode_dump` prints them, `named` with registers named, and `fail` where Ghidra translates none. Native builds (`repx pipe`, the app) only: the in-browser build carries no SLEIGH tables. |
 
 `project()` returns names and comments to store, `attach(text)` restores them,
 and `exported()` returns the file with patches applied.

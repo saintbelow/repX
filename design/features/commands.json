@@ -380,6 +380,7 @@
     {"id": "optAtt", "name": "AT&T syntax", "menu": "View/Listing", "icon": "read", "on": true, "test": "gui:listing.options", "m": "x64dbg Options ▸ Appearance ▸ AT&T"},
     {"id": "optUpper", "name": "Uppercase mnemonics", "menu": "View/Listing", "icon": "type", "on": true, "test": "gui:listing.options", "m": "x64dbg Options ▸ Uppercase"},
     {"id": "optHighlight", "name": "Highlight what is picked", "menu": "View/Listing", "icon": "eye", "on": true, "test": "gui:listing.options", "m": "IDA highlight on click; x64dbg Highlight mode"},
+    {"id": "optPcode", "name": "P-code", "menu": "View/Listing", "icon": "code", "on": true, "test": "gui:listing.pcode", "m": "Ghidra Listing ▸ Display PCode"},
     {"id": "syncViews", "name": "Synchronised views", "menu": "View/Listing", "sep": true, "icon": "link", "on": true, "test": "gui:listing.options", "m": "IDA Synchronize with"},
     {"id": "hexW8", "name": "8 bytes a row", "menu": "View/Bytes", "icon": "bytes", "on": true, "test": "gui:bytes.options", "m": "IDA Hex view ▸ Columns"},
     {"id": "hexW16", "name": "16 bytes a row", "menu": "View/Bytes", "icon": "bytes", "on": true, "test": "gui:bytes.options", "m": "IDA Hex view ▸ Columns"},

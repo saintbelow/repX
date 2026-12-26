@@ -3289,6 +3289,14 @@ export const COMMANDS = [
 "m": "IDA highlight on click; x64dbg Highlight mode"
 },
 {
+"id": "optPcode",
+"name": "P-code",
+"menu": "View/Listing",
+"icon": "code",
+"on": true,
+"m": "Ghidra Listing ▸ Display PCode"
+},
+{
 "id": "syncViews",
 "name": "Synchronised views",
 "menu": "View/Listing",
@@ -8567,6 +8575,1218 @@ export const FEATURES = [
 "m": "Ghidra Emulator"
 },
 {
+"area": "cpus",
+"name": "P-code templates compiled as Ghidra compiles them, temporaries' offsets and all",
+"test": "pcode_mips_be_32_default",
+"m": "Ghidra SLEIGH compiler"
+},
+{
+"area": "cpus",
+"name": "P-code with delay slots woven in, as Ghidra builds it",
+"test": "pcode_sparc_be_32_default",
+"m": "Ghidra delay slots"
+},
+{
+"area": "cpus",
+"name": "P-code across Hexagon packets (crossbuild)",
+"test": "pcode_hexagon_le_32_default",
+"m": "Ghidra crossbuild"
+},
+{
+"area": "cpus",
+"name": "Context flowing between instructions (globalset), as Ghidra's context database keeps it",
+"test": "pcode_arm_le_32_v8t",
+"m": "Ghidra context"
+},
+{
+"area": "cpus",
+"name": "32-bit variants of 64-bit specifications (truncated spaces), as Ghidra narrows them",
+"test": "pcode_aarch64_le_32_ilp32",
+"m": "Ghidra truncate_space"
+},
+{
+"area": "cpus",
+"name": "SLEIGH tables compressed (LZ77, then Huffman); damaged streams refused",
+"test": "sleigh_tables_compress_and_refuse_damage",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Address spaces numbered, named and sized, and every register named, as Ghidra does, in all 188 languages",
+"test": "pcode_spaces_and_registers_are_ghidras",
+"m": "Ghidra SleighBase"
+},
+{
+"area": "cpus",
+"name": "P-code for random bytes in every language never panics",
+"test": "pcode_random_bytes_never_panic",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "P-code random and damaged instruction bytes never panic",
+"test": "pcode_truncated_and_mutated_corpora_never_panic",
+"m": ""
+},
+{
+"area": "cpus",
+"name": "Every language variant of Ghidra 12.0.3 embedded: 181, and 7 more from 12.2",
+"test": "pcode_every_ghidra_variant_is_embedded",
+"m": "Ghidra .ldefs"
+},
+{
+"area": "commands",
+"name": "repx pcode: each instruction's p-code as Ghidra's SLEIGH builds it, from an address or for a function, as text or JSON",
+"test": "pcode_prints_ghidras_pcode",
+"m": "Ghidra pcode_dump; Ghidra Display PCode"
+},
+{
+"area": "ui",
+"name": "Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code)",
+"test": "gui:listing.pcode",
+"m": "Ghidra Listing ▸ Display PCode"
+},
+{
+"area": "scripting",
+"name": "Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named",
+"test": "workbench_pcode_is_ghidras",
+"m": "Ghidra Instruction.getPcode"
+},
+{
+"area": "formats",
+"name": "ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4)",
+"test": "pcode_file_machines_name_their_languages",
+"m": "Ghidra opinions"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v8 little endian (ARM:LE:32:v8) agrees with Ghidra",
+"test": "pcode_arm_le_32_v8",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v8 little endian (Thumb is default) (ARM:LE:32:v8T) agrees with Ghidra",
+"test": "pcode_arm_le_32_v8t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v8 big endian (ARM:BE:32:v8) agrees with Ghidra",
+"test": "pcode_arm_be_32_v8",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v8 big endian (Thumb is default) (ARM:BE:32:v8T) agrees with Ghidra",
+"test": "pcode_arm_be_32_v8t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 32-bit addresses, big endian, with mips16e (MIPS:BE:32:default) agrees with Ghidra",
+"test": "pcode_mips_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 32-bit addresses, little endian, with mips16e (MIPS:LE:32:default) agrees with Ghidra",
+"test": "pcode_mips_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 64-bit addresses, big endian, with mips16e (MIPS:BE:64:default) agrees with Ghidra",
+"test": "pcode_mips_be_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 64-bit addresses, little endian, with mips16e (MIPS:LE:64:default) agrees with Ghidra",
+"test": "pcode_mips_le_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 little default (RISCV:LE:32:default) agrees with Ghidra",
+"test": "pcode_riscv_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 64 little default (RISCV:LE:64:default) agrees with Ghidra",
+"test": "pcode_riscv_le_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 32-bit big endian w/Altivec, G2 (PowerPC:BE:32:default) agrees with Ghidra",
+"test": "pcode_powerpc_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 32-bit little endian w/Altivec, G2 (PowerPC:LE:32:default) agrees with Ghidra",
+"test": "pcode_powerpc_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 64-bit big endian w/Altivec, G2 (PowerPC:BE:64:default) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 64-bit little endian w/Altivec, G2 (PowerPC:LE:64:default) agrees with Ghidra",
+"test": "pcode_powerpc_le_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Big Endian w/Altivec (PowerPC:BE:64:A2ALT) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_a2alt",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Little Endian w/Altivec (PowerPC:LE:64:A2ALT) agrees with Ghidra",
+"test": "pcode_powerpc_le_64_a2alt",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Sparc V9 32-bit (sparc:BE:32:default) agrees with Ghidra",
+"test": "pcode_sparc_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Sparc V9 64-bit (sparc:BE:64:default) agrees with Ghidra",
+"test": "pcode_sparc_be_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: TI MSP430 16-Bit MicroController (TI_MSP430:LE:16:default) agrees with Ghidra",
+"test": "pcode_ti_msp430_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: TI MSP430X 20-Bit MicroController (TI_MSP430X:LE:32:default) agrees with Ghidra",
+"test": "pcode_ti_msp430x_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Qualcomm Hexagon V69 processor (QDSP6) 32-bit little-endian (Hexagon:LE:32:default) agrees with Ghidra",
+"test": "pcode_hexagon_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Tensilica Xtensa 32-bit little-endian (Xtensa:LE:32:default) agrees with Ghidra",
+"test": "pcode_xtensa_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Tensilica Xtensa 32-bit big-endian (Xtensa:BE:32:default) agrees with Ghidra",
+"test": "pcode_xtensa_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-1 processor 32-bit big-endian (SuperH:BE:32:SH-1) agrees with Ghidra",
+"test": "pcode_superh_be_32_sh_1",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-2 processor 32-bit big-endian (SuperH:BE:32:SH-2) agrees with Ghidra",
+"test": "pcode_superh_be_32_sh_2",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH SH-2A processor 32-bit big-endian (SuperH:BE:32:SH-2A) agrees with Ghidra",
+"test": "pcode_superh_be_32_sh_2a",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH-4(a) (SH4) big endian (SuperH4:BE:32:default) agrees with Ghidra",
+"test": "pcode_superh4_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: SuperH-4(a) (SH4) little endian (SuperH4:LE:32:default) agrees with Ghidra",
+"test": "pcode_superh4_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 32-bit 68040 (68000:BE:32:default) agrees with Ghidra",
+"test": "pcode_68000_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 32-bit 68030 (68000:BE:32:MC68030) agrees with Ghidra",
+"test": "pcode_68000_be_32_mc68030",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 32-bit 68020 (68000:BE:32:MC68020) agrees with Ghidra",
+"test": "pcode_68000_be_32_mc68020",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 32-bit Coldfire (68000:BE:32:Coldfire) agrees with Ghidra",
+"test": "pcode_68000_be_32_coldfire",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Motorola 32-bit CPU32 (MC68340) (68000:BE:32:CPU32) agrees with Ghidra",
+"test": "pcode_68000_be_32_cpu32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Zilog Z80 (z80:LE:16:default) agrees with Ghidra",
+"test": "pcode_z80_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Zilog Z180 (z180:LE:16:default) agrees with Ghidra",
+"test": "pcode_z180_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 6502 Microcontroller Family (6502:LE:16:default) agrees with Ghidra",
+"test": "pcode_6502_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 65C02 Microcontroller Family (65C02:LE:16:default) agrees with Ghidra",
+"test": "pcode_65c02_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 8051 Microcontroller Family (8051:BE:16:default) agrees with Ghidra",
+"test": "pcode_8051_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 80251 Microcontroller Family (80251:BE:24:default) agrees with Ghidra",
+"test": "pcode_80251_be_24_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 80390 in flat mode (80390:BE:24:default) agrees with Ghidra",
+"test": "pcode_80390_be_24_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: eBPF processor 64-bit little-endian (eBPF:LE:64:default) agrees with Ghidra",
+"test": "pcode_ebpf_le_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: eBPF processor 64-bit big-endian (eBPF:BE:64:default) agrees with Ghidra",
+"test": "pcode_ebpf_be_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: BPF processor 32-bit little-endian (BPF:LE:32:default) agrees with Ghidra",
+"test": "pcode_bpf_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Loongson 3 32-bit with 64-bit FP (Loongarch:LE:32:ilp32d) agrees with Ghidra",
+"test": "pcode_loongarch_le_32_ilp32d",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Loongson 3 64-bit with 64-bit FP (Loongarch:LE:64:lp64d) agrees with Ghidra",
+"test": "pcode_loongarch_le_64_lp64d",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 8048 Microcontroller Family (8048:LE:16:default) agrees with Ghidra",
+"test": "pcode_8048_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: NXP/Phillips MX51 (8051:BE:24:mx51) agrees with Ghidra",
+"test": "pcode_8051_be_24_mx51",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Silicon Labs CIP-51 Microcontroller Family (8051:BE:24:cip-51) agrees with Ghidra",
+"test": "pcode_8051_be_24_cip_51",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel 8085 (8085:LE:16:default) agrees with Ghidra",
+"test": "pcode_8085_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM64 v8.5-A LE instructions, LE data, missing some 8.5 vector (AARCH64:LE:64:v8A) agrees with Ghidra",
+"test": "pcode_aarch64_le_64_v8a",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM64 v8.5-A LE instructions, BE data, missing some 8.5 vector (AARCH64:BE:64:v8A) agrees with Ghidra",
+"test": "pcode_aarch64_be_64_v8a",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM64 v8.5-A LE instructions, LE data, ilp32 (AARCH64:LE:32:ilp32) agrees with Ghidra",
+"test": "pcode_aarch64_le_32_ilp32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM64 v8.5-A LE instructions, BE data, ilp32 (AARCH64:BE:32:ilp32) agrees with Ghidra",
+"test": "pcode_aarch64_be_32_ilp32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AppleSilicon ARM v8.5-A LE instructions, LE data, AMX extensions (AARCH64:LE:64:AppleSilicon) agrees with Ghidra",
+"test": "pcode_aarch64_le_64_applesilicon",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v8 little endian instructions and big endian data (ARM:LEBE:32:v8LEInstruction) agrees with Ghidra",
+"test": "pcode_arm_lebe_32_v8leinstruction",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v7 little endian (ARM:LE:32:v7) agrees with Ghidra",
+"test": "pcode_arm_le_32_v7",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v7 little endian instructions and big endian data (ARM:LEBE:32:v7LEInstruction) agrees with Ghidra",
+"test": "pcode_arm_lebe_32_v7leinstruction",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v7 big endian (ARM:BE:32:v7) agrees with Ghidra",
+"test": "pcode_arm_be_32_v7",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: ARM Cortex / Thumb little endian (ARM:LE:32:Cortex) agrees with Ghidra",
+"test": "pcode_arm_le_32_cortex",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: ARM Cortex / Thumb big endian (ARM:BE:32:Cortex) agrees with Ghidra",
+"test": "pcode_arm_be_32_cortex",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: ARM Cortex v8-m little endian (ARM:LE:32:v8-m) agrees with Ghidra",
+"test": "pcode_arm_le_32_v8_m",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: ARM Cortex v8-m big endian (ARM:BE:32:v8-m) agrees with Ghidra",
+"test": "pcode_arm_be_32_v8_m",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v6 little endian (ARM:LE:32:v6) agrees with Ghidra",
+"test": "pcode_arm_le_32_v6",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v6 big endian (ARM:BE:32:v6) agrees with Ghidra",
+"test": "pcode_arm_be_32_v6",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v5 little endian (T-variant) (ARM:LE:32:v5t) agrees with Ghidra",
+"test": "pcode_arm_le_32_v5t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v5 big endian (T-variant) (ARM:BE:32:v5t) agrees with Ghidra",
+"test": "pcode_arm_be_32_v5t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM v5 little endian (ARM:LE:32:v5) agrees with Ghidra",
+"test": "pcode_arm_le_32_v5",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM v5 big endian (ARM:BE:32:v5) agrees with Ghidra",
+"test": "pcode_arm_be_32_v5",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v4 little endian (T-variant) (ARM:LE:32:v4t) agrees with Ghidra",
+"test": "pcode_arm_le_32_v4t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM/Thumb v4 big endian (T-variant) (ARM:BE:32:v4t) agrees with Ghidra",
+"test": "pcode_arm_be_32_v4t",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM v4 little endian (ARM:LE:32:v4) agrees with Ghidra",
+"test": "pcode_arm_le_32_v4",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic ARM v4 big endian (ARM:BE:32:v4) agrees with Ghidra",
+"test": "pcode_arm_be_32_v4",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic AVR32-A big-endian (avr32:BE:32:default) agrees with Ghidra",
+"test": "pcode_avr32_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: National Semiconductor's CompactRISC CR16C little endian (CR16C:LE:16:default) agrees with Ghidra",
+"test": "pcode_cr16c_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Raw Data File (Little Endian) (DATA:LE:64:default) agrees with Ghidra",
+"test": "pcode_data_le_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Raw Data File (Big Endian) (DATA:BE:64:default) agrees with Ghidra",
+"test": "pcode_data_be_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik Base (Dalvik:LE:32:default) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik Base (Dalvik:LE:32:DEX_Base) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_base",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX KitKat (Dalvik:LE:32:DEX_KitKat) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_kitkat",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik ODEX KitKat (Dalvik:LE:32:ODEX_KitKat) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_odex_kitkat",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Lollipop (Dalvik:LE:32:DEX_Lollipop) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_lollipop",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Marshmallow (Dalvik:LE:32:Marshmallow) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_marshmallow",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Nougat (Dalvik:LE:32:DEX_Nougat) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_nougat",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Oreo (Dalvik:LE:32:DEX_Oreo) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_oreo",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Pie (Dalvik:LE:32:DEX_Pie) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_pie",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Android10 (Dalvik:LE:32:DEX_Android10) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_android10",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Android11 (Dalvik:LE:32:DEX_Android11) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_android11",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Android12 (Dalvik:LE:32:DEX_Android12) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_android12",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Dalvik DEX Android13 (Dalvik:LE:32:DEX_Android13) agrees with Ghidra",
+"test": "pcode_dalvik_le_32_dex_android13",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HC05 (6805) Microcontroller Family (HC05:BE:16:default) agrees with Ghidra",
+"test": "pcode_hc05_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HC05 (6805) Microcontroller Family - M68HC05TB (HC05:BE:16:M68HC05TB) agrees with Ghidra",
+"test": "pcode_hc05_be_16_m68hc05tb",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HC08 Microcontroller Family (HC08:BE:16:default) agrees with Ghidra",
+"test": "pcode_hc08_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HC08 Microcontroller Family - MC68HC908QY4 (HC08:BE:16:MC68HC908QY4) agrees with Ghidra",
+"test": "pcode_hc08_be_16_mc68hc908qy4",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HCS08 Microcontroller Family (HCS08:BE:16:default) agrees with Ghidra",
+"test": "pcode_hcs08_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HCS08 Microcontroller Family - MC9S08GB60 (HCS08:BE:16:MC9S08GB60) agrees with Ghidra",
+"test": "pcode_hcs08_be_16_mc9s08gb60",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HC12 Microcontroller Family (HC-12:BE:16:default) agrees with Ghidra",
+"test": "pcode_hc_12_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HCS12 Microcontroller Family (HCS-12:BE:24:default) agrees with Ghidra",
+"test": "pcode_hcs_12_be_24_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HCS12X Microcontroller Family (HCS-12X:BE:24:default) agrees with Ghidra",
+"test": "pcode_hcs_12x_be_24_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: HCS12X Microcontroller Family (HCS12:BE:24:default) agrees with Ghidra",
+"test": "pcode_hcs12_be_24_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic JVM (JVM:BE:32:default) agrees with Ghidra",
+"test": "pcode_jvm_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Loongson 3 32-bit with 32-bit FP (Loongarch:LE:32:ilp32f) agrees with Ghidra",
+"test": "pcode_loongarch_le_32_ilp32f",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Loongson 3 64-bit with 32-bit FP (Loongarch:LE:64:lp64f) agrees with Ghidra",
+"test": "pcode_loongarch_le_64_lp64f",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Renesas M16C/60 16-Bit MicroComputer (M16C/60:LE:16:default) agrees with Ghidra",
+"test": "pcode_m16c_60_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Renesas M16C/80 16-Bit MicroComputer (M16C/80:LE:16:default) agrees with Ghidra",
+"test": "pcode_m16c_80_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Cypress M8C Microcontroller Family (M8C:BE:16:default) agrees with Ghidra",
+"test": "pcode_m8c_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 6809 Microprocessor (6809:BE:16:default) agrees with Ghidra",
+"test": "pcode_6809_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Hitachi 6309 Microprocessor, extension of 6809, 6309 addressing modes, missing many instructions (H6309:BE:16:default) agrees with Ghidra",
+"test": "pcode_h6309_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: 6805 Microcontroller Family (6805:BE:16:default) agrees with Ghidra",
+"test": "pcode_6805_be_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel MCS-96 Microcontroller Family (MCS96:LE:16:default) agrees with Ghidra",
+"test": "pcode_mcs96_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 32-bit addresses, big endian, in mips16e mode (MIPS:BE:32:16e) agrees with Ghidra",
+"test": "pcode_mips_be_32_16e",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 32-bit addresses, little endian, in mips16e mode (MIPS:LE:32:16e) agrees with Ghidra",
+"test": "pcode_mips_le_32_16e",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 Release-6 32-bit addresses, big endian, with microMIPS (MIPS:BE:32:R6) agrees with Ghidra",
+"test": "pcode_mips_be_32_r6",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 Release-6 32-bit addresses, little endian, with microMIPS (MIPS:LE:32:R6) agrees with Ghidra",
+"test": "pcode_mips_le_32_r6",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 64-bit addresses, big endian, in mips16e mode (MIPS:BE:64:16e) agrees with Ghidra",
+"test": "pcode_mips_be_64_16e",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 64-bit addresses, little endian, in mips16e mode (MIPS:LE:64:16e) agrees with Ghidra",
+"test": "pcode_mips_le_64_16e",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 64-bit addresses, big endian, with microMIPS (MIPS:BE:64:micro) agrees with Ghidra",
+"test": "pcode_mips_be_64_micro",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 64-bit addresses, little endian, with microMIPS (MIPS:LE:64:micro) agrees with Ghidra",
+"test": "pcode_mips_le_64_micro",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 Release-6 64-bit addresses, big endian, with microMIPS (MIPS:BE:64:R6) agrees with Ghidra",
+"test": "pcode_mips_be_64_r6",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 Release-6 64-bit addresses, little endian, with microMIPS (MIPS:LE:64:R6) agrees with Ghidra",
+"test": "pcode_mips_le_64_r6",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 32-bit addresses, big endian, with mips16e (MIPS:BE:64:64-32addr) agrees with Ghidra",
+"test": "pcode_mips_be_64_64_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 32-bit addresses, little endian, with mips16e (MIPS:LE:64:64-32addr) agrees with Ghidra",
+"test": "pcode_mips_le_64_64_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 32-bit addresses, little endian, with microMIPS (MIPS:LE:64:micro64-32addr) agrees with Ghidra",
+"test": "pcode_mips_le_64_micro64_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 32-bit addresses, big endian, with microMIPS (MIPS:BE:64:micro64-32addr) agrees with Ghidra",
+"test": "pcode_mips_be_64_micro64_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 Release-6 big endian with 32 bit addressing and microMIPS (MIPS:BE:64:64-32R6addr) agrees with Ghidra",
+"test": "pcode_mips_be_64_64_32r6addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS64 Release-6 with 32-bit addresses, little endian, with microMIPS (MIPS:LE:64:64-32R6addr) agrees with Ghidra",
+"test": "pcode_mips_le_64_64_32r6addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 32-bit addresses, big endian, with microMIPS (MIPS:BE:32:micro) agrees with Ghidra",
+"test": "pcode_mips_be_32_micro",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: MIPS32 32-bit addresses, little endian, with microMIPS (MIPS:LE:32:micro) agrees with Ghidra",
+"test": "pcode_mips_le_32_micro",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: NDS32 default processor 32-bit big-endian (NDS32:BE:32:default) agrees with Ghidra",
+"test": "pcode_nds32_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: NDS32 default processor 32-bit little-endian (NDS32:LE:32:default) agrees with Ghidra",
+"test": "pcode_nds32_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Generic PA-RISC 32-bit big endian (pa-risc:BE:32:default) agrees with Ghidra",
+"test": "pcode_pa_risc_be_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-18 (PIC-18:LE:24:PIC-18) agrees with Ghidra",
+"test": "pcode_pic_18_le_24_pic_18",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 64-bit big endian w/Altivec and 32 bit addressing, G2 (PowerPC:BE:64:64-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_64_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 64-bit little endian w/Altivec and 32 bit addressing, G2 (PowerPC:LE:64:64-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_le_64_64_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 4xx 32-bit big endian embedded core (PowerPC:BE:32:4xx) agrees with Ghidra",
+"test": "pcode_powerpc_be_32_4xx",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerPC 4xx 32-bit little endian embedded core (PowerPC:LE:32:4xx) agrees with Ghidra",
+"test": "pcode_powerpc_le_32_4xx",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Freescale MPC8280 32-bit big endian family (PowerQUICC-III) (PowerPC:BE:32:MPC8270) agrees with Ghidra",
+"test": "pcode_powerpc_be_32_mpc8270",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerQUICC-III 32-bit big endian family (PowerPC:BE:32:QUICC) agrees with Ghidra",
+"test": "pcode_powerpc_be_32_quicc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerQUICC-III 32-bit little endian family (PowerPC:LE:32:QUICC) agrees with Ghidra",
+"test": "pcode_powerpc_le_32_quicc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerQUICC-III e500 32-bit big-endian family (PowerPC:BE:32:e500) agrees with Ghidra",
+"test": "pcode_powerpc_be_32_e500",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerQUICC-III e500 32-bit little-endian family (PowerPC:LE:32:e500) agrees with Ghidra",
+"test": "pcode_powerpc_le_32_e500",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerQUICC-III e500mc 32-bit big-endian family (PowerPC:BE:32:e500mc) agrees with Ghidra",
+"test": "pcode_powerpc_be_32_e500mc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PowerQUICC-III e500mc 32-bit little-endian family (PowerPC:LE:32:e500mc) agrees with Ghidra",
+"test": "pcode_powerpc_le_32_e500mc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Big Endian w/EVX and 32-bit Addressing (PowerPC:BE:64:A2-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_a2_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Little Endian w/EVX and 32-bit Addressing (PowerPC:LE:64:A2-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_le_64_a2_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Big Endian w/Altivec and 32-bit Addressing (PowerPC:BE:64:A2ALT-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_a2alt_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Little Endian w/Altivec and 32-bit Addressing (PowerPC:LE:64:A2ALT-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_le_64_a2alt_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Big Endian w/VLE, EVX and 32-bit Addressing (PowerPC:BE:64:VLE-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_vle_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Power ISA 3.0 Big Endian w/VLE, Altivec and 32-bit Addressing (PowerPC:BE:64:VLEALT-32addr) agrees with Ghidra",
+"test": "pcode_powerpc_be_64_vlealt_32addr",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AndeStar v5 RISC-V based 32 little default (RISCV:LE:32:AndeStar_v5) agrees with Ghidra",
+"test": "pcode_riscv_le_32_andestar_v5",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 64 little base (RISCV:LE:64:RV64I) agrees with Ghidra",
+"test": "pcode_riscv_le_64_rv64i",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 64 little base compressed (RISCV:LE:64:RV64IC) agrees with Ghidra",
+"test": "pcode_riscv_le_64_rv64ic",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 64 little general purpose (RISCV:LE:64:RV64G) agrees with Ghidra",
+"test": "pcode_riscv_le_64_rv64g",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 64 little general purpose compressed (RISCV:LE:64:RV64GC) agrees with Ghidra",
+"test": "pcode_riscv_le_64_rv64gc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 little base (RISCV:LE:32:RV32I) agrees with Ghidra",
+"test": "pcode_riscv_le_32_rv32i",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 little base compressed (RISCV:LE:32:RV32IC) agrees with Ghidra",
+"test": "pcode_riscv_le_32_rv32ic",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 little base compressed (RISCV:LE:32:RV32IMC) agrees with Ghidra",
+"test": "pcode_riscv_le_32_rv32imc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 little general purpose (RISCV:LE:32:RV32G) agrees with Ghidra",
+"test": "pcode_riscv_le_32_rv32g",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: RISC-V 32 little general purpose compressed (RISCV:LE:32:RV32GC) agrees with Ghidra",
+"test": "pcode_riscv_le_32_rv32gc",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Renesas V850 family (V850:LE:32:default) agrees with Ghidra",
+"test": "pcode_v850_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Zilog Z8401x (IPC) microcontroller (z8401x:LE:16:default) agrees with Ghidra",
+"test": "pcode_z8401x_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Zilog Z182 (z182:LE:16:default) agrees with Ghidra",
+"test": "pcode_z182_le_16_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Siemens Tricore Embedded Processor (tricore:LE:32:default) agrees with Ghidra",
+"test": "pcode_tricore_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Siemens Tricore Embedded Processor TC29x (tricore:LE:32:tc29x) agrees with Ghidra",
+"test": "pcode_tricore_le_32_tc29x",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Siemens Tricore Embedded Processor TC1724/TC1728 (tricore:LE:32:tc172x) agrees with Ghidra",
+"test": "pcode_tricore_le_32_tc172x",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Siemens Tricore Embedded Processor TC1762/TC1766 (tricore:LE:32:tc176x) agrees with Ghidra",
+"test": "pcode_tricore_le_32_tc176x",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel/AMD 32-bit x86 (x86:LE:32:default) agrees with Ghidra",
+"test": "pcode_x86_le_32_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel/AMD 32-bit x86 System Management Mode (x86:LE:32:System Management Mode) agrees with Ghidra",
+"test": "pcode_x86_le_32_system_management_mode",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel/AMD 16-bit x86 Real Mode (x86:LE:16:Real Mode) agrees with Ghidra",
+"test": "pcode_x86_le_16_real_mode",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel/AMD 16-bit x86 Protected Mode (x86:LE:16:Protected Mode) agrees with Ghidra",
+"test": "pcode_x86_le_16_protected_mode",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel/AMD 64-bit x86 (x86:LE:64:default) agrees with Ghidra",
+"test": "pcode_x86_le_64_default",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: Intel/AMD 64-bit x86 in 32-bit compatibility mode (long mode off) (x86:LE:64:compat32) agrees with Ghidra",
+"test": "pcode_x86_le_64_compat32",
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AVR8 with 16-bit word addressable code space (avr8:LE:16:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AVR8 with 22-bit word addressable with EIND code space (avr8:LE:16:extended), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AVR8 for an Xmega (avr8:LE:24:xmega), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: AVR8 for an Atmega 256 (avr8:LE:16:atmega256), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: General Instruments CP1600 (CP1600:BE:16:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-24E (PIC-24E:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-24F (PIC-24F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-24H (PIC-24H:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: dsPIC30F (dsPIC30F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: dsPIC33F (dsPIC33F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: dsPIC33E (dsPIC33E:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: dsPIC33C (dsPIC33C:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-12C5xx (PIC-12:LE:16:PIC-12C5xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-16(C,CR)XXX (PIC-16:LE:16:PIC-16), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-16(L)FXXX (PIC-16:LE:16:PIC-16F), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-16C5x (PIC-16:LE:16:PIC-16C5x), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
+"area": "cpus",
+"name": "P-code: PIC-17C7xx (PIC-17:LE:16:PIC-17C7xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses",
+"phase": 6,
+"m": "Ghidra SLEIGH"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
@@ -10917,6 +12137,12 @@ export const FEATURES = [
 "name": "View ▸ Listing ▸ Highlight what is picked",
 "test": "gui:listing.options",
 "m": "IDA highlight on click; x64dbg Highlight mode"
+},
+{
+"area": "commands",
+"name": "View ▸ Listing ▸ P-code",
+"test": "gui:listing.pcode",
+"m": "Ghidra Listing ▸ Display PCode"
 },
 {
 "area": "commands",
