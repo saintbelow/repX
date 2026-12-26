@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,089 ready, 175 planned so far, toward 10,000.**
+**1,091 ready, 175 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -21,7 +21,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Formats and structures | 180 | 20 | 1200 |
 | CPUs and instruction sets | 70 | 6 | 1700 |
 | Analysis | 109 | 8 | 700 |
-| Decompiler | 19 | 95 | 500 |
+| Decompiler | 21 | 95 | 500 |
 | Debugger | 123 | 8 | 900 |
 | Types and data | 33 | 1 | 600 |
 | Scripting | 9 | 0 | 800 |
@@ -29,7 +29,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search and diff | 6 | 0 | 250 |
 | Interface | 48 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,089** | **175** | **10,000** |
+| **All** | **1,091** | **175** | **10,000** |
 
 ## Commands and actions
 
@@ -949,6 +949,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Ghidra's integer and boolean p-code semantics, as its decompiler folds constants | ready | Ghidra decompiler |
 | Vector registers split into lanes, as Ghidra's decompiler splits them | ready | Ghidra decompiler |
 | C declarations Ghidra's decompiler reads: structures, unions, enums, typedefs and prototypes | ready | Ghidra Parse C Source |
+| Ghidra's main loop up to its first parameter recovery (heritage, direct writes, active parameters, model rules, declared prototypes), identical to Ghidra's wherever firstpass is; then its first rule pass for the tests recorded | ready | Ghidra decompiler |
+| Ghidra's datatest checks counted on the port's own output, file by file | ready | Ghidra decomp_test |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |

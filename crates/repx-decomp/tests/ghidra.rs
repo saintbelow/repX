@@ -1,7 +1,7 @@
 //! Ghidra's decompiler regression tests, against Ghidra's own output.
 //! Fixtures: tools/decomp_fixtures.py (from Ghidra 12.0.3).
 
-use repx_decomp::datatest::run_test;
+use repx_decomp::datatest::{run_test, run_test_until};
 use repx_decomp::fixtures::Fixtures;
 
 /// The harness, run on Ghidra's own output for each test, passes every
@@ -125,6 +125,116 @@ fn firstpass_flow_and_heritage_match_ghidra() {
         same.len(),
         same
     );
+}
+
+/// Tests identical to Ghidra after the first pass of the "oppool1" rule
+/// pool inside the main loop (the "decompile" tree broken off there).
+const OPPOOL1_IDENTICAL: &[&str] = &[
+    "concatsplit",
+    "condconst",
+    "condconstsub",
+    "convert",
+    "deadvolatile",
+    "deindirect2",
+    "doublemove",
+    "enum",
+    "floatprint",
+    "forloop_loaditer",
+    "heapstring",
+    "indproto",
+    "nestedoffset",
+    "offsetarray",
+    "partialsplit",
+    "partialunion",
+    "pointercmp",
+    "pointersub",
+    "promotecompare",
+    "readvolatile",
+    "revisit",
+    "stackreturn",
+    "wayoffarray",
+];
+
+/// The tests whose raw p-code equals Ghidra's at `stage`.
+fn identical_at(fx: &Fixtures, stage: &str) -> Vec<String> {
+    let mut same = Vec::new();
+    for (t, _) in &fx.tests {
+        if fx.skipped.contains(&t.name) {
+            continue;
+        }
+        let Ok(arch) = fx.arch(t) else { continue };
+        let out = run_test_until(t, arch, "decompile", true, Some(stage));
+        let want = fx.stages.get(&format!("{stage} {}", t.name));
+        if Some(&out.output) == want {
+            same.push(t.name.clone());
+        }
+    }
+    same
+}
+
+/// Inside the main loop: after the first parameter recovery (heritage,
+/// direct writes, active parameters) every test that agrees after
+/// "firstpass" still agrees; after the first pass of the rules the
+/// recorded tests do.
+#[test]
+fn main_loop_stages_match_ghidra() {
+    let fx = Fixtures::load().unwrap();
+    for (stage, want) in [
+        ("activeparam@1", FIRSTPASS_IDENTICAL),
+        ("oppool1@1", OPPOOL1_IDENTICAL),
+    ] {
+        let same = identical_at(&fx, stage);
+        eprintln!(
+            "{stage}: identical to Ghidra: {} of 78: {:?}",
+            same.len(),
+            same
+        );
+        assert_eq!(same, want, "{stage}: the identical tests changed");
+    }
+}
+
+/// Ghidra's own datatest checks, run on what the port prints when it
+/// decompiles each test: the files that pass any check and how many. Most
+/// checks read C output, which needs the printing passes not ported yet,
+/// so only tests that print raw p-code can pass any. Change the table
+/// only when the port's count really moves.
+const DECOMPILE_CHECKS: &[(&str, usize)] = &[("revisit", 8)];
+const DECOMPILE_CHECKS_TOTAL: usize = 8;
+/// Files passing every one of their checks.
+const DECOMPILE_FILES_PASSING: &[&str] = &[];
+
+#[test]
+fn decompile_datatest_checks_as_recorded() {
+    let fx = Fixtures::load().unwrap();
+    let (mut applied, mut passed) = (0, 0);
+    let mut nonzero: Vec<(String, usize)> = Vec::new();
+    let mut full: Vec<String> = Vec::new();
+    for (t, _) in &fx.tests {
+        if fx.skipped.contains(&t.name) {
+            continue;
+        }
+        applied += t.properties.len();
+        let Ok(arch) = fx.arch(t) else { continue };
+        let out = run_test(t, arch, "decompile", false);
+        eprintln!("{:24} {}/{}", t.name, out.passed, t.properties.len());
+        passed += out.passed;
+        if out.passed > 0 {
+            nonzero.push((t.name.clone(), out.passed));
+        }
+        if out.passed == t.properties.len() {
+            full.push(t.name.clone());
+        }
+    }
+    eprintln!("datatest checks passing: {passed} of {applied}");
+    eprintln!("files passing every check: {full:?}");
+    assert_eq!(applied, 597);
+    let want: Vec<(String, usize)> = DECOMPILE_CHECKS
+        .iter()
+        .map(|(n, k)| (n.to_string(), *k))
+        .collect();
+    assert_eq!(nonzero, want, "per-file check counts changed");
+    assert_eq!(passed, DECOMPILE_CHECKS_TOTAL);
+    assert_eq!(full, DECOMPILE_FILES_PASSING);
 }
 
 /// Every integer and boolean p-code operation computes what Ghidra's

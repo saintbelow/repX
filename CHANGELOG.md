@@ -59,6 +59,17 @@
     of its checks pass on Ghidra's own output), with p-code and language
     details made by `tools/decomp_fixtures.py`. `repx decompile --engine
     ghidra` chooses it once repX's SLEIGH gives full p-code.
+  - `repx-decomp` goes on into Ghidra's main loop: its data types and
+    symbol database, dead code and control-flow clean-up, parameter and
+    return recovery (parameter lists and trials, the model rules of
+    modelrules.cc, declared prototypes reaching each function and its
+    callers), direct writes, and 75 of the rules in Ghidra's pools. All 64
+    tests that agree after firstpass still agree after the main loop's first
+    parameter recovery, and 23 after its first pass of rules;
+    `tools/ghidra_oracle/decomp_stage.cc` breaks Ghidra's action tree off at
+    any point to compare. Structuring, merging, type propagation and C
+    printing are still to come, so 8 of the 597 datatest checks pass on the
+    port's own output so far.
   - `repx_core::pemu`: Ghidra's p-code emulator, ported, for every CPU. Every
     p-code operation computes exactly what Ghidra's does, at every size: all
     108,499 checks of its C++ `OpBehavior` and 109,187 of its Java emulator's

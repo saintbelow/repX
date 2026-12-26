@@ -13,6 +13,9 @@ pub struct Fixtures {
     pub tests: Vec<(DataTest, String)>,
     pub pcode: BTreeMap<String, String>,
     pub firstpass: BTreeMap<String, String>,
+    /// Ghidra's raw p-code part of the way through "decompile", keyed by
+    /// "<action>@<n> <test>" (tools/ghidra_oracle/decomp_stage.cc).
+    pub stages: BTreeMap<String, String>,
     pub langs: BTreeMap<String, LangDump>,
     pub outputs: BTreeMap<String, String>,
     pub skipped: Vec<String>,
@@ -29,6 +32,7 @@ impl Fixtures {
         let text = String::from_utf8(text).map_err(|e| e.to_string())?;
         let mut pcode = BTreeMap::new();
         let mut firstpass = BTreeMap::new();
+        let mut stages = BTreeMap::new();
         let mut langs = BTreeMap::new();
         for (kind, name, body) in sections(&text) {
             match kind.as_str() {
@@ -37,6 +41,9 @@ impl Fixtures {
                 }
                 "firstpass" => {
                     firstpass.insert(name, body);
+                }
+                "stage" => {
+                    stages.insert(name, body);
                 }
                 "lang" => {
                     langs.insert(name, LangDump::parse(&body)?);
@@ -72,6 +79,7 @@ impl Fixtures {
             tests,
             pcode,
             firstpass,
+            stages,
             langs,
             outputs,
             skipped,

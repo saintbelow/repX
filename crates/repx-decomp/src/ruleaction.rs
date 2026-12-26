@@ -4220,10 +4220,10 @@ fn store_varnode(fd: &mut Funcdata, op: OpId) -> Result<i32> {
     fd.op_set_opcode(op, Opcode::Copy);
     if fd.op(op).addlflags & oaf::STORE_UNMAPPED != 0 {
         let glb = fd.glb.clone();
-        let w = glb
-            .symboltab
-            .borrow_mut()
-            .mark_not_mapped(&glb, fd.localmap, base, off, size, false);
+        let w =
+            glb.symboltab
+                .borrow_mut()
+                .mark_not_mapped(&glb, fd.localmap, base, off, size, false);
         if let Some(w) = w {
             fd.warning_header(&w);
         }

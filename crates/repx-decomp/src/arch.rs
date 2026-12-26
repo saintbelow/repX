@@ -971,7 +971,10 @@ impl Architecture {
         for id in 0..self.spaces.num_spaces() as SpaceId {
             let sp = self.spaces.get(id);
             for point in &sp.spacebase {
-                if point.size as i32 == size && point.space == loc.space && point.offset == loc.offset {
+                if point.size as i32 == size
+                    && point.space == loc.space
+                    && point.offset == loc.offset
+                {
                     return Some(id);
                 }
             }
