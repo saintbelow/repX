@@ -28,7 +28,7 @@ default-members = [
 [workspace.package]
 version = "0.2.0"
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-MITNC-1.1"
 authors = ["Rishi Saha"]
 repository = "https://github.com/saintbelow/repX"
 rust-version = "1.80"

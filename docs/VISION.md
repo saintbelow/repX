@@ -16,7 +16,8 @@ executable, and see exactly what is in it, with every fact traceable to the byte
    comment and patch, and every patch can be undone.
 5. **Local first.** Files and everything you do with them stay on your machine.
 6. **Authorized use.** repX is for work you have permission to do.
-7. **Open source.** MIT-licensed.
+7. **Source you can read.** All of it is public, under the
+   [MIT + No Capture License](../LICENSE), MITNC-1.1.
 
 ## What it is measured against
 

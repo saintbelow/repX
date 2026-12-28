@@ -254,7 +254,7 @@ scenario("settings.pages", async (p) => {
   await p.js("document.querySelector('dialog.prefs .pv-side .pv-author').click()");
   await p.wait("document.querySelector('dialog.prefs .pv-title h3').textContent === 'About'");
   const about = await p.text("dialog.prefs .pv-body");
-  for (const words of ["Rishi Saha", "@saintbelow", "github.com/saintbelow", "MIT", "Ghidra 12.2", "Apache License 2.0"]) assert(about.includes(words) || (await p.text("dialog.prefs .pv-side")).includes(words), `About says ${words}`);
+  for (const words of ["Rishi Saha", "@saintbelow", "github.com/saintbelow", "MITNC-1.1", "Ghidra 12.2", "Apache License 2.0"]) assert(about.includes(words) || (await p.text("dialog.prefs .pv-side")).includes(words), `About says ${words}`);
   assert(await p.js("document.querySelector('.pv-author.big').href === 'https://github.com/saintbelow'"), "the big chip links to the author's profile");
   await closeDialogs(p);
   // Help ▸ About repX and repX ▸ About repX open the same page.

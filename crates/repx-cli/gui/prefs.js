@@ -424,7 +424,7 @@ export class Prefs {
       el("div", "pv-hero", mark("big"), el("div", "", el("h2", "", "repX", v ? el("span", "dim", ` ${v}`) : null), el("p", "dim", "A disassembler, decompiler and debugger that steps both ways, for programs, libraries and object files. No models, no network, nothing sent anywhere."))),
       card("Author", null, el("div", "pv-author-row", authorChip(null, true), el("div", "pv-links", link("GitHub profile", AUTHOR.profile, "external"), link("repX on GitHub", AUTHOR.repo, "external")))),
       card("Licence", null,
-        row("shield", "MIT", "repX is free to use, change and share. Analyse only what you own or may examine.", null),
+        row("shield", "MIT + No Capture (MITNC-1.1)", "Free to use, change, share and sell, except by the AI companies its section 2 excludes. The full text is LICENSE in the repository. Analyse only what you own or may examine.", null),
         row("library", "Ghidra's processor specifications", "The SLEIGH specifications for 48 CPU variants come from Ghidra 12.2, by the National Security Agency, under the Apache License 2.0.", null)),
       card("Built with", null,
         row("bytes", "No dependencies", "The native program uses only the Rust standard library: its JSON, hashes, decompressors and C parser are its own.", null),

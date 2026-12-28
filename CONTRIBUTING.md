@@ -1,6 +1,7 @@
 # Contributing
 
-Contributions are welcome. repX is MIT-licensed.
+Contributions are welcome. repX is under the [MIT + No Capture License](LICENSE),
+MITNC-1.1.
 
 ## Ground rules
 

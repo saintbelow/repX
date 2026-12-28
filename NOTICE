@@ -1,5 +1,6 @@
 repX
-Copyright (c) Rishi Saha. Licensed under the MIT License (see LICENSE).
+Copyright (c) 2026 Rishi Saha. Licensed under the MIT + No Capture License,
+MITNC-1.1 (SPDX: LicenseRef-MITNC-1.1; see LICENSE).
 
 This product includes software developed at National Security Agency
 (https://www.nsa.gov): the Ghidra SLEIGH processor specifications in
@@ -7,3 +8,7 @@ third_party/ghidra/Processors/ (the *.slaspec, *.sinc, *.ldefs, *.pspec and
 *.cspec files listed in third_party/ghidra/README.md), from Ghidra release
 Ghidra_12.2_build, licensed under the Apache License, Version 2.0. See
 third_party/ghidra/LICENSE and third_party/ghidra/NOTICE.
+
+crates/repx-decomp/ is a port to Rust of the C++ decompiler in Ghidra 12.0.3,
+and third_party/ghidra/decompiler/ holds its regression tests. Both come from
+that software, under the same license and notice.

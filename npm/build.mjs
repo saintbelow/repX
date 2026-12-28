@@ -26,7 +26,7 @@ if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version || "") || !dist || !out) {
 const here = dirname(fileURLToPath(import.meta.url));
 const common = {
   version,
-  license: "MIT",
+  license: "SEE LICENSE IN LICENSE", // MITNC-1.1, which npm has no name for
   author: "Rishi Saha",
   homepage: "https://github.com/saintbelow/repX",
   repository: { type: "git", url: "git+https://github.com/saintbelow/repX.git" },

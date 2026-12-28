@@ -87,7 +87,7 @@ def homebrew(r, bottles):
   desc "{ABOUT}"
   homepage "{REPO}"
   version "{r.v}"
-  license "MIT"
+  license :cannot_represent # MIT + No Capture, MITNC-1.1: see LICENSE
 
   bottle do
     root_url "{REPO}/releases/download/v{r.v}"
@@ -114,7 +114,8 @@ def scoop(r):
     t = "x86_64-pc-windows-msvc"
     base = f"{REPO}/releases/download/v$version/repx-v$version-{t}"
     return json.dumps({
-        "version": r.v, "description": ABOUT, "homepage": REPO, "license": "MIT",
+        "version": r.v, "description": ABOUT, "homepage": REPO,
+        "license": {"identifier": "MITNC-1.1", "url": f"{REPO}/blob/main/LICENSE"},
         "architecture": {"64bit": {"url": r.url(t), "hash": r.sha(t)}},
         "bin": "repx.exe",
         "checkver": {"github": REPO},
@@ -129,7 +130,7 @@ def winget(r):
         f"{pid}.yaml": head + "DefaultLocale: en-US\nManifestType: version\n" + tail,
         f"{pid}.installer.yaml": head + "InstallerType: zip\nNestedInstallerType: portable\nNestedInstallerFiles:\n- RelativeFilePath: repx.exe\n  PortableCommandAlias: repx\n"
             f"Installers:\n- Architecture: x64\n  InstallerUrl: {r.url(t)}\n  InstallerSha256: {r.sha(t).upper()}\nManifestType: installer\n" + tail,
-        f"{pid}.locale.en-US.yaml": head + f"PackageLocale: en-US\nPublisher: Rishi Saha\nPackageName: repX\nPackageUrl: {REPO}\nLicense: MIT\nLicenseUrl: {REPO}/blob/main/LICENSE\n"
+        f"{pid}.locale.en-US.yaml": head + f"PackageLocale: en-US\nPublisher: Rishi Saha\nPackageName: repX\nPackageUrl: {REPO}\nLicense: MITNC-1.1\nLicenseUrl: {REPO}/blob/main/LICENSE\n"
             f"ShortDescription: \"{ABOUT}\"\nDescription: \"{LONG}\"\nTags:\n- decompiler\n- debugger\n- disassembler\n- reverse-engineering\nManifestType: defaultLocale\n" + tail,
     }
 
@@ -165,7 +166,7 @@ Install-ChocolateyZipPackage -PackageName 'repx' `
 def aur(r):
     arm, intel = "aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"
     v = r.v.replace("-", "_")
-    info = [("pkgdesc", ABOUT), ("pkgver", v), ("pkgrel", "1"), ("url", REPO), ("arch", "x86_64"), ("arch", "aarch64"), ("license", "MIT"),
+    info = [("pkgdesc", ABOUT), ("pkgver", v), ("pkgrel", "1"), ("url", REPO), ("arch", "x86_64"), ("arch", "aarch64"), ("license", "LicenseRef-MITNC-1.1"),
             ("optdepends", "gdb: gdbserver, to debug live programs"), ("provides", "repx"), ("conflicts", "repx"),
             ("source_x86_64", r.url(intel)), ("sha256sums_x86_64", r.sha(intel)), ("source_aarch64", r.url(arm)), ("sha256sums_aarch64", r.sha(arm))]
     return {
@@ -176,7 +177,7 @@ pkgrel=1
 pkgdesc="{ABOUT}"
 arch=('x86_64' 'aarch64')
 url="{REPO}"
-license=('MIT')
+license=('LicenseRef-MITNC-1.1')
 optdepends=('gdb: gdbserver, to debug live programs')
 provides=('repx')
 conflicts=('repx')
@@ -200,7 +201,7 @@ def wheel(r, target, out):
     readme = open(os.path.join(HERE, "..", "npm", "repx", "README.md")).read().replace("npm install -g @saintbelow/repx", "pipx install repx-cli")
     files = {
         f"repx_cli-{v}.data/scripts/{exe}": r.binary(target),
-        f"{info}/METADATA": (f"Metadata-Version: 2.1\nName: repx-cli\nVersion: {v}\nSummary: {ABOUT}\nHome-page: {REPO}\nAuthor: Rishi Saha\nLicense: MIT\n"
+        f"{info}/METADATA": (f"Metadata-Version: 2.1\nName: repx-cli\nVersion: {v}\nSummary: {ABOUT}\nHome-page: {REPO}\nAuthor: Rishi Saha\nLicense: LicenseRef-MITNC-1.1\n"
                              f"Requires-Python: >=3.8\nDescription-Content-Type: text/markdown\n\n{readme}").encode(),
         f"{info}/WHEEL": ("Wheel-Version: 1.0\nGenerator: repx packaging/build.py\nRoot-Is-Purelib: false\n" + "".join(f"Tag: py3-none-{t}\n" for t in tag.split("."))).encode(),
         f"{info}/LICENSE": open(os.path.join(HERE, "..", "LICENSE"), "rb").read(),

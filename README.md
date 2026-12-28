@@ -12,7 +12,7 @@ files you open, in one Rust binary with no third-party dependencies.**
 The workspace docks, toolbars and keys work the way IDA, Ghidra and x64dbg do.
 
 [![CI](https://github.com/saintbelow/repX/actions/workflows/ci.yml/badge.svg)](https://github.com/saintbelow/repX/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-7d9dff)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-7d9dff)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-3ddc97)](Cargo.toml)
 [![Features](https://img.shields.io/badge/features-1%2C001%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
 [![CPUs](https://img.shields.io/badge/CPUs-51-3ddc97)](#what-it-reads)
@@ -331,9 +331,25 @@ examine. See [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Written by Rishi Saha. Contributions are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[MIT + No Capture, MITNC-1.1](LICENSE) (`LicenseRef-MITNC-1.1`). Copyright (c) 2026 Rishi
+Saha. repX is source-available, not OSI open source.
+
+A summary; only the [LICENSE](LICENSE) itself counts:
+
+- **You may** use, copy, change, share and sell repX, as under MIT. Copies and changed
+  versions keep the copyright notice, the whole license and its SPDX identifier, and
+  stay under it.
+- **Excluded Parties may not.** An Excluded Party belongs to a group that trains
+  general-purpose AI models on other people's public work and also either offers a public
+  model that blocks or degrades lawful research while it keeps an unrestricted one, or
+  gives a frontier model only to partners it picks. Section 2 has the full definition,
+  the safe harbors, and how an exclusion ends.
+- **You may still send repX to an AI service** for your own purposes, whoever runs that
+  service. The service gets no right to keep it or train on it.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The processor specifications in [`third_party/ghidra/`](third_party/ghidra/README.md)
 (Ghidra's `*.slaspec`, `*.sinc`, `*.ldefs`, `*.pspec` and `*.cspec` files) come from
-Ghidra and are under the Apache License 2.0; see [NOTICE](NOTICE).
+Ghidra, and `crates/repx-decomp` is a port of its decompiler. Both are under the Apache
+License 2.0; see [NOTICE](NOTICE).
