@@ -795,7 +795,7 @@ impl<'a> Work<'a> {
             Expr::SlotAddr(o) => Abs::Stack(*o),
             Expr::Load(p, size) if *size == self.lifter.word() => match self.eval(p, st)? {
                 Abs::Stack(o) => *st.get(&Loc::Slot(o))?,
-                Abs::Const(_) => return None,
+                Abs::Const(c) => Abs::Const(*self.a.image.bound.get(&c)?),
             },
             Expr::Sext(f, t, x) => match self.eval(x, st)? {
                 Abs::Const(v) => Abs::Const(sext(v, *f, *t)),
@@ -1091,7 +1091,10 @@ impl<'a> Work<'a> {
                         v
                     }
                 }
-                Some(Abs::Const(c)) => Expr::Load(Box::new(Expr::Const(c)), size),
+                Some(Abs::Const(c)) => match self.a.image.bound.get(&c) {
+                    Some(to) if size == self.lifter.word() => Expr::Const(*to),
+                    _ => Expr::Load(Box::new(Expr::Const(c)), size),
+                },
                 None => Expr::Load(p, size),
             },
             e @ (Expr::Loc(_) | Expr::Bin(..)) => match self.eval(&e, st) {

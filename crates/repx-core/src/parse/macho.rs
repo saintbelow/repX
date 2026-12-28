@@ -125,7 +125,9 @@ pub fn parse_thin(b: &[u8], image_off: usize) -> Option<Program> {
         file_base: image_off as u64,
         starts: Vec::new(),
         slots: Vec::new(),
+        pointers: Vec::new(),
         slot_library: Vec::new(),
+        callbacks: Vec::new(),
         notes: Vec::new(),
     };
     if image_off != 0 {

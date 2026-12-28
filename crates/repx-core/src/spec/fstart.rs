@@ -177,7 +177,10 @@ impl State<'_> {
     /// Only pointers in data refer to `va` (no calls, jumps, reads, writes).
     fn pure_data_refs(&self, va: u64) -> bool {
         let refs = self.a.xrefs_to(va);
-        !refs.is_empty() && refs.iter().all(|r| r.kind == RefKind::Address)
+        !refs.is_empty()
+            && refs
+                .iter()
+                .all(|r| matches!(r.kind, RefKind::Address | RefKind::Pointer))
     }
 
     /// Data the code reads or points at ends right before `va`.
@@ -186,9 +189,11 @@ impl State<'_> {
         (1..=w).any(|back| {
             va.checked_sub(back).is_some_and(|t| {
                 back <= w
-                    && self.a.xrefs_to(t).iter().any(|r| {
-                        matches!(r.kind, RefKind::Read | RefKind::Address | RefKind::Write)
-                    })
+                    && self
+                        .a
+                        .xrefs_to(t)
+                        .iter()
+                        .any(|r| !matches!(r.kind, RefKind::Call | RefKind::TailCall))
                     && !self.a.functions.contains_key(&t)
             })
         })
@@ -205,7 +210,7 @@ impl State<'_> {
                 .a
                 .xrefs_to(va)
                 .iter()
-                .any(|r| !matches!(r.kind, RefKind::Address)),
+                .any(|r| !matches!(r.kind, RefKind::Address | RefKind::Pointer)),
         }
     }
 

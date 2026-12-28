@@ -33,6 +33,8 @@ pub enum RefKind {
     Address,
     Read,
     Write,
+    /// A pointer in data, which no instruction makes.
+    Pointer,
 }
 
 impl RefKind {
@@ -43,15 +45,17 @@ impl RefKind {
             RefKind::Address => "address",
             RefKind::Read => "read",
             RefKind::Write => "write",
+            RefKind::Pointer => "pointer",
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Xref {
-    /// Instruction making the reference.
+    /// Instruction making the reference, or the pointer in data that does.
     pub from: u64,
-    /// Function it is in.
+    /// Function it is in; a pointer in data is in none, and has its own
+    /// address here.
     pub func: u64,
     pub to: u64,
     pub kind: RefKind,
@@ -111,6 +115,9 @@ pub struct Analysis {
     pub functions: BTreeMap<u64, Function>,
     /// References grouped by what they point at.
     pub xrefs: HashMap<u64, Vec<Xref>>,
+    /// Pointers in data that only look like it: see [`Image::pointers`] for
+    /// those that are certain.
+    pub guessed: Vec<u64>,
     /// Types the analyst declared and applied.
     pub types: crate::types::Typing,
     /// C++ classes the file's RTTI describes.
@@ -277,17 +284,12 @@ impl Analysis {
                 f.noreturn = false;
             }
         }
-        let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
-        for f in functions.values() {
-            for r in &f.refs {
-                xrefs.entry(r.to).or_default().push(*r);
-            }
-        }
         let target = crate::types::Target::of(image.arch(), image.program.format);
         let mut a = Analysis {
             image,
             functions,
-            xrefs,
+            xrefs: HashMap::new(),
+            guessed: Vec::new(),
             types: crate::types::Typing::new(target),
             classes: Vec::new(),
             tries: Vec::new(),
@@ -295,6 +297,7 @@ impl Analysis {
             debug: None,
             known_noreturn,
         };
+        a.index_refs();
         // Functions only tables of pointers in data reach: callbacks, handlers.
         let tabled = a.pointer_tables();
         a.add_functions(&tabled);
@@ -324,6 +327,11 @@ impl Analysis {
         crate::eh::name(&mut a, &tries);
         a.tries = tries;
         a.panics = crate::panics::locations(&a.image);
+        a.image.texts = crate::pool::texts(&a);
+        a.guessed = a.guess_pointers();
+        if !a.guessed.is_empty() {
+            a.index_refs();
+        }
         a
     }
 
@@ -352,13 +360,7 @@ impl Analysis {
                     .ne(f.blocks.iter().map(|b| (b.start, b.end)))
         });
         self.functions.insert(addr, f);
-        let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
-        for f in self.functions.values() {
-            for r in &f.refs {
-                xrefs.entry(r.to).or_default().push(*r);
-            }
-        }
-        self.xrefs = xrefs;
+        self.index_refs();
         changed
     }
 
@@ -398,15 +400,97 @@ impl Analysis {
             added += 1;
         }
         if added > 0 {
-            let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
-            for f in self.functions.values() {
-                for r in &f.refs {
-                    xrefs.entry(r.to).or_default().push(*r);
-                }
-            }
-            self.xrefs = xrefs;
+            self.index_refs();
         }
         added
+    }
+
+    /// Gather who refers to what: the references of every function, and the
+    /// pointers in data.
+    pub fn index_refs(&mut self) {
+        let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
+        for f in self.functions.values() {
+            for r in &f.refs {
+                xrefs.entry(r.to).or_default().push(*r);
+            }
+        }
+        for x in self.pointers() {
+            xrefs.entry(x.to).or_default().push(x);
+        }
+        self.xrefs = xrefs;
+    }
+
+    /// The pointers in data, and where each leads. The slot of an import
+    /// leads out of the file.
+    pub fn pointers(&self) -> impl Iterator<Item = Xref> + '_ {
+        let im = &self.image;
+        let all = im.pointers.iter().chain(&self.guessed);
+        all.filter_map(move |&from| {
+            let to = im.ptr(from).filter(|_| !im.imports.contains_key(&from))?;
+            im.region(to).is_some().then_some(Xref {
+                from,
+                func: from,
+                to,
+                kind: RefKind::Pointer,
+            })
+        })
+    }
+
+    /// Pointers in the data of a program that says nothing of its own, as one
+    /// that always loads at the same address doesn't: words that lead to the
+    /// start of a function or of a text, or to what code refers to.
+    fn guess_pointers(&self) -> Vec<u64> {
+        let im = &self.image;
+        let w = im.ptr_size() as u64;
+        // Near zero, any small number would lead somewhere.
+        let low = im.regions.iter().any(|r| r.va < 0x1_0000);
+        if !im.pointers.is_empty() || !im.relocated.is_empty() || !im.fixed() {
+            return Vec::new();
+        }
+        // Symbols and unwind tables hold addresses too, but aren't data.
+        let loader = |n: &str| {
+            [
+                ".dyn",
+                ".gnu",
+                ".rel",
+                ".hash",
+                ".eh_frame",
+                ".note",
+                ".pdata",
+                ".xdata",
+            ]
+            .iter()
+            .any(|p| n.starts_with(p))
+                || n.ends_with("__unwind_info")
+                || n.ends_with("__eh_frame")
+        };
+        let begins = |t: u64| {
+            if im.is_code(t) {
+                return self.functions.contains_key(&t);
+            }
+            if self.xrefs.contains_key(&t) {
+                return true;
+            }
+            // A text that something else ends just before.
+            let after = t
+                .checked_sub(1)
+                .map_or(true, |p| im.bytes(p).first() == Some(&0));
+            after && !low && im.string(t).is_some_and(|s| s.len() >= crate::pool::LEAST)
+        };
+        let mut out = Vec::new();
+        let data = im.regions.iter().filter(|r| !r.code && r.len > 0);
+        for r in data.filter(|r| !loader(&r.name)) {
+            let end = r.va + r.len as u64;
+            let mut at = r.va.next_multiple_of(w);
+            while at + w <= end {
+                let to = im.ptr(at).filter(|&t| t != 0 && im.region(t).is_some());
+                if to.is_some_and(begins) {
+                    out.push(at);
+                }
+                at += w;
+            }
+        }
+        out
     }
 
     /// Take debug information (DWARF, or a PDB read later): its functions
@@ -910,7 +994,7 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
                     ends = false;
                     let to = i.target.or_else(|| match data {
                         // `call [rip + slot]` reaches whatever the slot imports.
-                        Some((a, RefKind::Read)) if image.imports.contains_key(&a) => Some(a),
+                        Some((a, RefKind::Read)) => image.through(a),
                         _ => None,
                     });
                     match to {
@@ -971,7 +1055,7 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
                                 .take(3)
                                 .find_map(|p| loaded_slot(p, &f.refs)),
                         }
-                        .filter(|a| image.imports.contains_key(a));
+                        .and_then(|a| image.through(a));
                         if let Some(a) = slot {
                             f.refs.push(Xref {
                                 from: va,
@@ -1104,14 +1188,15 @@ fn explore(image: &Image, addr: u64, known: &BTreeSet<u64>, noreturn: Ends) -> E
             || matches!(&*i.mnemonic, "nop" | "bti")
             || matches!(i.flow, Flow::Jump)
     };
-    if f.blocks.len() == 1
-        && f.insn_count() <= 5
-        && decode_range(image, f.blocks[0].start, f.blocks[0].end)
-            .iter()
-            .all(forwards)
-    {
-        if let Some(r) = f.refs.iter().find(|r| r.kind == RefKind::TailCall) {
-            f.thunk = image.imports.get(&r.to).cloned();
+    if f.blocks.len() == 1 && f.insn_count() <= 5 {
+        let run = decode_range(image, f.blocks[0].start, f.blocks[0].end);
+        let to = f.refs.iter().find(|r| r.kind == RefKind::TailCall);
+        if let Some(to) = to.map(|r| r.to).filter(|_| run.iter().all(forwards)) {
+            // A stub that goes through a slot to what the library itself
+            // exports bears its name, as one for an import does.
+            let slot = run.last().is_some_and(|i| i.target.is_none());
+            let own = || image.names.get(&to).filter(|_| slot);
+            f.thunk = image.imports.get(&to).or_else(own).cloned();
         }
     }
     let known_name = image

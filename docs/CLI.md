@@ -57,7 +57,7 @@ The GUI adds these, as IDA, Ghidra and x64dbg have them:
 The GUI is laid out the way IDA and Ghidra are: every view is a docked panel.
 Drag a tab to another group, or to a side of one to split it, or out of the layout
 to float it; double-click a tab to maximize its panel; close panels and reopen them
-from **View ▸ Panels**. Each of the four views (Read, Graph, Bytes, Debug) keeps its
+from the **Window** menu. Each of the four views (Read, Graph, Bytes, Debug) keeps its
 own arrangement, and **View ▸ Layout ▸ Reset this layout** puts it back. The panels:
 lists, listing, pseudo-C, graph, bytes, details, types, calls, search results,
 findings, undo history, the project, and for debugging the debugger, registers, call
@@ -101,7 +101,7 @@ keymap and IDA's:
 
 Pick a byte in the Bytes view (or go to data from a list), then define it; typed data
 is marked in the bytes with its declaration. **View ▸ Lists ▸ Names** (`Shift F4`)
-lists everything named and **Defined data** everything typed. **View ▸ Panels ▸
+lists everything named and **Defined data** everything typed. **Window ▸ Data ▸
 Structures** and **Enums** edit types field by field: add, rename, change type,
 move or remove a field, add or renumber a member, or make a new one. Each edit is
 declared again as C, refused if it wouldn't compile, and undone like any other.
@@ -159,13 +159,27 @@ number another way.
 
 Built-in type libraries hold the real prototypes of the C library, POSIX and Win32.
 The functions a program calls by those names get them, so calls and what is passed
-to them read typed; **View ▸ Panels ▸ Type libraries** chooses which apply.
+to them read typed; **Window ▸ Data ▸ Type libraries** chooses which apply.
 
-More windows are in **View**: the stack frame, patched bytes (revert one), problems,
-the program tree, the symbol tree, equates, type libraries, a notepad kept with the
-project, and a second listing; **View ▸ Graphs** has the proximity browser, the call
-graph and references to and from, with an overview, a new layout, zoom to fit and
-saving as PNG. Every list can choose its columns and sort by any of them from its
+Every window is in the **Window** menu, by what it is about, and **Window ▸ Every
+window** (`Ctrl Shift K`) shows them all as cards, found by their name here or by
+what Ghidra, IDA or x64dbg call them. Among them are the stack frame, the program and
+symbol trees, type libraries, a notepad kept with the project, a second listing, and
+graphs: the proximity browser, the call graph and references to and from. **View ▸
+Graphs** gives those an overview, a new layout, zoom to fit and saving as PNG.
+
+Thirty-four of the windows are tables, one kind of window for all of them. Click a
+heading to sort by it, and Shift-click another to sort by that too; the arrow in a
+heading says what the column holds, with its values and how many rows have each, or
+how its numbers spread. Drag headings to move them, their edges to size them, and
+**Columns** adds others: any table of places can also show what a place's function,
+bytes, comment, references or source line are. The filter box takes the same filters
+as `repx table` (below), and its funnel lists those people use most. A table can keep
+to the function at hand or to the selection, follow the caret, show its rows as a
+selection in the listing, bookmark, tag, colour or comment many rows at once as one
+step to undo, and write itself as CSV, TSV, Markdown, JSON or text.
+
+Every list can choose its columns and sort by any of them from its
 header; **View ▸ Lists** adds string references and calls into other modules, and
 sets up the Strings list. **View ▸ Listing** shows opcode bytes, line prefixes, the
 stack pointer and auto comments, AT&T syntax and capitals, lights what is picked, and
@@ -185,7 +199,7 @@ Export** writes the whole program as pseudo-C, a listing, an address map, its na
 comments and types as JSON, or its call graph and a function's flow graph as DOT or
 GraphML; **Take names and types from a file** reads the JSON back into another copy.
 
-**View ▸ Panels ▸ Relocations** lists every relocation the file holds, as
+**Window ▸ Memory and file ▸ Relocations** lists every relocation the file holds, as
 Ghidra's Relocation Table does: the address it changes, what it writes there and
 the table it comes from. An object file's offsets are placed where its sections
 were laid out and a PE's at its image base, so each row goes to its code.
@@ -431,7 +445,7 @@ Windows DLL or program it reads each Complete Object Locator, Type Descriptor
 and Class Hierarchy Descriptor. A stripped file gets names from them: `vtable
 for zoo::Duck`, `typeinfo for zoo::Duck`, and `zoo::Duck::vfunc4` for the
 fourth slot's function, which becomes a function even if nothing calls it
-directly. View ▸ Panels ▸ Classes lists them. In ELF libraries and programs,
+directly. Window ▸ Names ▸ Classes lists them. In ELF libraries and programs,
 relative relocations are applied as a loader would, so pointers in data read
 as they will in memory.
 
@@ -466,9 +480,37 @@ read in its majority mode.
 | `structure <file> [PATH]` | Every header and table of the file as a tree, each with its file offset and size. `PATH` picks a part by names joined with `/`, such as `'Resources/VERSION'`; `--depth N` stops at a depth; `--json` prints the tree; `--out DIR` writes its pictures as PNG files. |
 | `graph <file or folder>...` | How files link and resolve each other. See [GRAPH.md](GRAPH.md). |
 
+### Tables
+
+Every table of the workspace, on the command line: functions, symbols, strings,
+defined data, undefined bytes, references both ways, calls, imports, libraries,
+exports, entry points, memory, sections, segments, relocations, numbers in code,
+known constants, switches, types, classes, exceptions, panics, source files and
+lines, bookmarks, comments, equates, tags, patches and problems.
+
+| Command | What it does |
+|---|---|
+| `tables [TABLE]` | The tables there are, or the columns of one. |
+| `table <file>` | How many rows each table has for a file. |
+| `table <file> TABLE [FILTER...]` | A table. `--columns a,b` picks its columns (`all` for every one) and `--sort a,-b` its order, `-` for the largest first. `--limit N` stops after N rows. `--of NAME` or `--of 0xADDR` says what references are to. `--format csv`, `tsv`, `md` or `json` writes it for another program, and `-o FILE` to a new file. |
+
+A filter is words that must all appear in the columns shown. `"two words"` keep
+together, `/an expression/` is a regular expression, `-word` keeps the rows
+without it, and `|` between terms means either side. `name:word` looks in one
+column, whether it shows or not, and `name~expression` looks for a regular
+expression there; `refs=0`, `size>4k` and `at<=0x4000` compare numbers;
+`comment:*` keeps the rows that have one. Parentheses hold a list of values:
+`access=(read|"tail call")`.
+
+```sh
+repx table app functions 'size>1k callers=0' --sort -size
+repx table app symbols 'source:you' --columns name,at,comment --format csv
+repx table app refs --of malloc --columns function,unit
+```
+
 ### What `structure` shows
 
-The GUI shows the same tree in View ▸ Panels ▸ File structure, with icons and
+The GUI shows the same tree in Window ▸ Memory and file ▸ File structure, with icons and
 bitmaps as pictures. Anything marked `(!)` is wrong: a checksum that doesn't
 match, a table that runs past the end of the file.
 

@@ -169,10 +169,9 @@ impl Workbench {
             Some(i) => v.extend(self.about_insn(i)),
             None => {
                 if kind == "pointer" {
-                    if let Some(t) = im.ptr(start) {
-                        v.push(("to", hex(t)));
-                        v.push(("toName", Json::str(self.pointed(t))));
-                    }
+                    let (to, name) = self.leads(start);
+                    v.extend(to.map(|t| ("to", hex(t))));
+                    v.push(("toName", Json::str(name)));
                 }
                 // Bytes read as numbers from the address itself, even inside.
                 let here = im.bytes(at);

@@ -1129,363 +1129,6 @@ export const COMMANDS = [
 "m": "IDA Overview navigator; Ghidra Program summary"
 },
 {
-"id": "p.lists",
-"name": "Lists",
-"menu": "View/Panels",
-"sep": true,
-"icon": "function",
-"on": true,
-"m": "IDA Functions window; Ghidra Symbol Tree"
-},
-{
-"id": "p.listing",
-"name": "Listing",
-"menu": "View/Panels",
-"icon": "read",
-"on": true,
-"m": "Ghidra Listing; x64dbg Disassembly"
-},
-{
-"id": "p.pseudo",
-"name": "Pseudo-C",
-"menu": "View/Panels",
-"icon": "source",
-"k": "Tab",
-"ida": "F5",
-"ghidra": "",
-"on": true,
-"m": "IDA Pseudocode; Ghidra Decompiler"
-},
-{
-"id": "p.graph",
-"name": "Graph",
-"menu": "View/Panels",
-"icon": "graph",
-"on": true
-},
-{
-"id": "p.hex",
-"name": "Bytes",
-"menu": "View/Panels",
-"icon": "bytes",
-"on": true
-},
-{
-"id": "p.details",
-"name": "Details",
-"menu": "View/Panels",
-"icon": "info",
-"on": true
-},
-{
-"id": "p.types",
-"name": "Types",
-"menu": "View/Panels",
-"icon": "type",
-"on": true,
-"m": "IDA Local types; Ghidra Data Type Manager"
-},
-{
-"id": "p.structs",
-"name": "Structures",
-"menu": "View/Panels",
-"icon": "struct",
-"on": true,
-"k": "Shift F11",
-"ida": "Shift F9",
-"tb": "types",
-"m": "IDA Structures window; Ghidra Structure Editor"
-},
-{
-"id": "p.enums",
-"name": "Enums",
-"menu": "View/Panels",
-"icon": "enum",
-"on": true,
-"k": "Shift F10",
-"ida": "Shift F10",
-"tb": "types",
-"m": "IDA Enums window; Ghidra Enum Editor"
-},
-{
-"id": "p.calls",
-"name": "Calls",
-"menu": "View/Panels",
-"icon": "tree",
-"on": true
-},
-{
-"id": "p.results",
-"name": "Found",
-"menu": "View/Panels",
-"icon": "search",
-"on": true
-},
-{
-"id": "p.findings",
-"name": "Findings",
-"menu": "View/Panels",
-"icon": "shield",
-"on": true
-},
-{
-"id": "p.history",
-"name": "Undo history",
-"menu": "View/Panels",
-"icon": "history",
-"on": true
-},
-{
-"id": "p.project",
-"name": "Project",
-"menu": "View/Panels",
-"icon": "project",
-"on": true
-},
-{
-"id": "p.debugger",
-"name": "Debugger",
-"menu": "View/Panels",
-"sep": true,
-"icon": "debug",
-"on": true
-},
-{
-"id": "p.registers",
-"name": "Registers",
-"menu": "View/Panels",
-"icon": "registers",
-"on": true
-},
-{
-"id": "p.callstack",
-"name": "Call stack",
-"menu": "View/Panels",
-"icon": "calls",
-"x64": "Alt K",
-"on": true,
-"m": "x64dbg Call Stack"
-},
-{
-"id": "p.memory",
-"name": "Memory",
-"menu": "View/Panels",
-"icon": "memory",
-"on": true,
-"m": "x64dbg Dump"
-},
-{
-"id": "p.stack",
-"name": "Stack",
-"menu": "View/Panels",
-"icon": "stack",
-"on": true
-},
-{
-"id": "p.output",
-"name": "Output",
-"menu": "View/Panels",
-"icon": "output",
-"on": true,
-"m": "x64dbg Log"
-},
-{
-"id": "p.threads",
-"name": "Threads",
-"menu": "View/Panels",
-"icon": "process",
-"x64": "Alt T",
-"on": true,
-"m": "x64dbg Threads"
-},
-{
-"id": "p.modules",
-"name": "Modules",
-"menu": "View/Panels",
-"icon": "library",
-"x64": "Alt E",
-"on": true,
-"m": "x64dbg Symbols ▸ Modules; IDA Modules"
-},
-{
-"id": "p.bps",
-"name": "Breakpoints",
-"menu": "View/Panels",
-"sep": true,
-"icon": "breakpoint",
-"k": "Ctrl Alt B",
-"x64": "Alt B",
-"on": true,
-"tb": "debug",
-"m": "x64dbg Breakpoints"
-},
-{
-"id": "p.memmap",
-"name": "Memory map",
-"menu": "View/Panels",
-"icon": "memorymap",
-"k": "Ctrl Alt M",
-"x64": "Alt M",
-"on": true,
-"tb": "debug",
-"m": "x64dbg Memory Map"
-},
-{
-"id": "p.dump2",
-"name": "Dump 2",
-"menu": "View/Panels",
-"icon": "memory",
-"on": true,
-"m": "x64dbg Dump 2"
-},
-{
-"id": "p.dump3",
-"name": "Dump 3",
-"menu": "View/Panels",
-"icon": "memory",
-"on": true,
-"m": "x64dbg Dump 3"
-},
-{
-"id": "p.dump4",
-"name": "Dump 4",
-"menu": "View/Panels",
-"icon": "memory",
-"on": true,
-"m": "x64dbg Dump 4"
-},
-{
-"id": "p.dump5",
-"name": "Dump 5",
-"menu": "View/Panels",
-"icon": "memory",
-"on": true,
-"m": "x64dbg Dump 5"
-},
-{
-"id": "p.cpu",
-"name": "All registers",
-"menu": "View/Panels",
-"icon": "registers.plus",
-"x64": "Alt C",
-"on": true,
-"m": "x64dbg Registers: FPU, SSE, AVX"
-},
-{
-"id": "p.handles",
-"name": "Handles",
-"menu": "View/Panels",
-"icon": "handle",
-"on": true,
-"m": "x64dbg Handles"
-},
-{
-"id": "p.watch",
-"name": "Watch",
-"menu": "View/Panels",
-"icon": "watch",
-"on": true,
-"m": "x64dbg Watch"
-},
-{
-"id": "p.locals",
-"name": "Locals",
-"menu": "View/Panels",
-"icon": "variable",
-"on": true,
-"m": "IDA Debugger ▸ Locals"
-},
-{
-"id": "p.signals",
-"name": "Signals",
-"menu": "View/Panels",
-"icon": "exception",
-"on": true,
-"m": "x64dbg Options ▸ Exceptions"
-},
-{
-"id": "p.log",
-"name": "Log",
-"menu": "View/Panels",
-"icon": "terminal",
-"x64": "Alt L",
-"on": true,
-"tb": "debug",
-"m": "x64dbg Log"
-},
-{
-"id": "p.consts",
-"name": "Constants",
-"menu": "View/Panels",
-"icon": "key",
-"on": true,
-"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
-},
-{
-"id": "p.panics",
-"name": "Panic locations",
-"menu": "View/Panels",
-"icon": "file",
-"on": true,
-"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
-},
-{
-"id": "p.hidden",
-"name": "Hidden strings and APIs",
-"menu": "View/Panels",
-"icon": "eye.search",
-"on": true,
-"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
-},
-{
-"id": "p.exceptions",
-"name": "Exceptions",
-"menu": "View/Panels",
-"icon": "exception",
-"on": true,
-"m": "IDA exception handling; Ghidra Exception Handler analyzer"
-},
-{
-"id": "p.sigs",
-"name": "Signatures",
-"menu": "View/Panels",
-"icon": "library",
-"on": true,
-"m": "IDA View ▸ Signatures (Shift F5)"
-},
-{
-"id": "p.script",
-"name": "Script",
-"menu": "View/Panels",
-"icon": "terminal",
-"on": true,
-"m": "IDA Output window; Ghidra Console"
-},
-{
-"id": "p.classes",
-"name": "Classes",
-"menu": "View/Panels",
-"icon": "struct",
-"on": true,
-"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
-},
-{
-"id": "p.relocs",
-"name": "Relocations",
-"menu": "View/Panels",
-"icon": "link",
-"on": true,
-"m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
-},
-{
-"id": "p.structure",
-"name": "File structure",
-"menu": "View/Panels",
-"icon": "segments",
-"on": true,
-"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
-},
-{
 "id": "funcs",
 "name": "Functions",
 "menu": "View/Lists",
@@ -2284,6 +1927,740 @@ export const COMMANDS = [
 "m": "x64dbg Watch ▸ Add"
 },
 {
+"id": "windows",
+"name": "Every window…",
+"menu": "Window",
+"icon": "toolbox",
+"k": "Ctrl Shift K",
+"tb": "view",
+"m": "Ghidra Window; IDA View ▸ Open subviews; x64dbg View"
+},
+{
+"id": "p.program",
+"name": "Program",
+"menu": "Window/Code",
+"icon": "program",
+"on": true,
+"m": "Ghidra Window ▸ Listing"
+},
+{
+"id": "p.listing",
+"name": "Listing",
+"menu": "Window/Code",
+"icon": "read",
+"on": true,
+"m": "Ghidra Listing; x64dbg Disassembly"
+},
+{
+"id": "p.listing2",
+"name": "Second listing",
+"menu": "Window/Code",
+"icon": "read",
+"on": true,
+"m": "IDA View ▸ Open subviews ▸ Disassembly (a new IDA View)"
+},
+{
+"id": "p.pseudo",
+"name": "Pseudo-C",
+"menu": "Window/Code",
+"icon": "source",
+"k": "Tab",
+"ida": "F5",
+"ghidra": "",
+"on": true,
+"m": "IDA Pseudocode; Ghidra Decompiler"
+},
+{
+"id": "p.graph",
+"name": "Graph",
+"menu": "Window/Code",
+"icon": "graph",
+"on": true,
+"m": "Ghidra Function Graph; IDA Graph view; x64dbg Graph"
+},
+{
+"id": "p.hex",
+"name": "Bytes",
+"menu": "Window/Code",
+"icon": "bytes",
+"on": true,
+"m": "Ghidra Bytes; IDA Hex View; x64dbg Dump"
+},
+{
+"id": "p.details",
+"name": "Details",
+"menu": "Window/Code",
+"sep": true,
+"icon": "info",
+"on": true
+},
+{
+"id": "p.lists",
+"name": "Lists",
+"menu": "Window/Code",
+"icon": "function",
+"on": true,
+"m": "IDA Functions window; Ghidra Symbol Tree"
+},
+{
+"id": "p.tree",
+"name": "Program tree",
+"menu": "Window/Code",
+"icon": "segments",
+"on": true,
+"m": "Ghidra Program Trees"
+},
+{
+"id": "p.symbols",
+"name": "Symbol tree",
+"menu": "Window/Code",
+"icon": "tree",
+"on": true,
+"m": "Ghidra Symbol Tree"
+},
+{
+"id": "p.frame",
+"name": "Stack frame",
+"menu": "Window/Code",
+"icon": "stack",
+"on": true,
+"m": "IDA Stack frame window"
+},
+{
+"id": "p.t-functions",
+"name": "Function table",
+"menu": "Window/Names",
+"icon": "function",
+"on": true,
+"m": "Ghidra Window ▸ Functions; IDA Functions window"
+},
+{
+"id": "p.t-symbols",
+"name": "Symbol table",
+"menu": "Window/Names",
+"icon": "symboltable",
+"on": true,
+"m": "Ghidra Window ▸ Symbol Table; IDA Names; x64dbg Symbols"
+},
+{
+"id": "p.t-imports",
+"name": "Import table",
+"menu": "Window/Names",
+"icon": "import",
+"on": true,
+"m": "Ghidra External Programs; IDA Imports"
+},
+{
+"id": "p.t-exports",
+"name": "Export table",
+"menu": "Window/Names",
+"icon": "export",
+"on": true,
+"m": "IDA Exports; Ghidra Symbol Tree ▸ Exports"
+},
+{
+"id": "p.t-entries",
+"name": "Entry points",
+"menu": "Window/Names",
+"icon": "into",
+"on": true,
+"m": "Ghidra Symbol Table ▸ Entry Points; IDA Jump ▸ Jump to entry point"
+},
+{
+"id": "p.t-libraries",
+"name": "Libraries",
+"menu": "Window/Names",
+"icon": "externals",
+"on": true,
+"m": "Ghidra Window ▸ External Programs"
+},
+{
+"id": "p.t-classes",
+"name": "Class table",
+"menu": "Window/Names",
+"icon": "struct.search",
+"on": true,
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"id": "p.t-tags",
+"name": "Function tags",
+"menu": "Window/Names",
+"icon": "tags",
+"on": true,
+"m": "Ghidra Window ▸ Function Tags; IDA function folders"
+},
+{
+"id": "p.classes",
+"name": "Classes",
+"menu": "Window/Names",
+"sep": true,
+"icon": "struct",
+"on": true,
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"id": "p.sigs",
+"name": "Signatures",
+"menu": "Window/Names",
+"icon": "library",
+"on": true,
+"m": "IDA View ▸ Signatures (Shift F5)"
+},
+{
+"id": "p.t-strings",
+"name": "Defined strings",
+"menu": "Window/Data",
+"icon": "string",
+"on": true,
+"m": "Ghidra Window ▸ Defined Strings; IDA Strings; x64dbg Memory map strings"
+},
+{
+"id": "p.t-data",
+"name": "Data table",
+"menu": "Window/Data",
+"icon": "data",
+"on": true,
+"m": "Ghidra Window ▸ Defined Data"
+},
+{
+"id": "p.t-undefined",
+"name": "Undefined bytes",
+"menu": "Window/Data",
+"icon": "undefined",
+"on": true,
+"m": "Ghidra Navigation ▸ Next Undefined; IDA unexplored bytes"
+},
+{
+"id": "p.t-scalars",
+"name": "Numbers in code",
+"menu": "Window/Data",
+"icon": "numbersearch",
+"on": true,
+"m": "Ghidra Search ▸ For Scalars; IDA Search ▸ Immediate value"
+},
+{
+"id": "p.consts",
+"name": "Known constants",
+"menu": "Window/Data",
+"icon": "key",
+"on": true,
+"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
+},
+{
+"id": "p.t-types",
+"name": "Data types",
+"menu": "Window/Data",
+"icon": "datatypes",
+"on": true,
+"m": "Ghidra Window ▸ Data Type Manager; IDA Local Types"
+},
+{
+"id": "p.equates",
+"name": "Equates",
+"menu": "Window/Data",
+"icon": "equals",
+"on": true,
+"m": "Ghidra Equates Table"
+},
+{
+"id": "p.t-equate-uses",
+"name": "Equate uses",
+"menu": "Window/Data",
+"icon": "equals.right",
+"on": true,
+"m": "Ghidra Equates Table ▸ References"
+},
+{
+"id": "p.t-switches",
+"name": "Switches",
+"menu": "Window/Data",
+"icon": "split",
+"on": true,
+"m": "Ghidra Search ▸ switch tables; IDA switch information"
+},
+{
+"id": "p.types",
+"name": "Types",
+"menu": "Window/Data",
+"sep": true,
+"icon": "type",
+"on": true,
+"m": "IDA Local types; Ghidra Data Type Manager"
+},
+{
+"id": "p.structs",
+"name": "Structures",
+"menu": "Window/Data",
+"icon": "struct",
+"on": true,
+"k": "Shift F11",
+"ida": "Shift F9",
+"tb": "types",
+"m": "IDA Structures window; Ghidra Structure Editor"
+},
+{
+"id": "p.enums",
+"name": "Enums",
+"menu": "Window/Data",
+"icon": "enum",
+"on": true,
+"k": "Shift F10",
+"ida": "Shift F10",
+"tb": "types",
+"m": "IDA Enums window; Ghidra Enum Editor"
+},
+{
+"id": "p.typelibs",
+"name": "Type libraries",
+"menu": "Window/Data",
+"icon": "library",
+"ida": "Shift F11",
+"on": true,
+"m": "IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives"
+},
+{
+"id": "p.hidden",
+"name": "Hidden strings and APIs",
+"menu": "Window/Data",
+"icon": "eye.search",
+"on": true,
+"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
+},
+{
+"id": "p.t-refs",
+"name": "Cross references",
+"menu": "Window/References",
+"icon": "references",
+"on": true,
+"m": "Ghidra Location References; IDA Cross references; x64dbg References"
+},
+{
+"id": "p.t-refs-from",
+"name": "Outgoing references",
+"menu": "Window/References",
+"icon": "xref.out",
+"on": true,
+"m": "Ghidra References ▸ From; IDA Cross references from"
+},
+{
+"id": "p.t-calls",
+"name": "Call sites",
+"menu": "Window/References",
+"icon": "calls",
+"on": true,
+"m": "Ghidra Function Call Trees; x64dbg Intermodular calls"
+},
+{
+"id": "p.t-string-refs",
+"name": "Uses of strings",
+"menu": "Window/References",
+"icon": "string.right",
+"on": true,
+"m": "x64dbg Search for ▸ String references; IDA string cross references"
+},
+{
+"id": "p.calls",
+"name": "Calls",
+"menu": "Window/References",
+"sep": true,
+"icon": "tree",
+"on": true
+},
+{
+"id": "p.results",
+"name": "Found",
+"menu": "Window/References",
+"icon": "search",
+"on": true,
+"m": "IDA search results; x64dbg References"
+},
+{
+"id": "p.proximity",
+"name": "Proximity browser",
+"menu": "Window/References",
+"sep": true,
+"icon": "route",
+"on": true,
+"tb": "view",
+"m": "IDA View ▸ Open subviews ▸ Proximity browser"
+},
+{
+"id": "p.callgraph",
+"name": "Call graph",
+"menu": "Window/References",
+"icon": "graph.out",
+"on": true,
+"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
+},
+{
+"id": "p.xrefsto",
+"name": "References to, as a graph",
+"menu": "Window/References",
+"icon": "flowto",
+"on": true,
+"m": "IDA View ▸ Graphs ▸ Xrefs to"
+},
+{
+"id": "p.xrefsfrom",
+"name": "References from, as a graph",
+"menu": "Window/References",
+"icon": "flowfrom",
+"on": true,
+"m": "IDA View ▸ Graphs ▸ Xrefs from"
+},
+{
+"id": "p.t-memory",
+"name": "Memory blocks",
+"menu": "Window/Memory and file",
+"icon": "memorymap",
+"on": true,
+"m": "Ghidra Window ▸ Memory Map; IDA Segments"
+},
+{
+"id": "p.t-sections",
+"name": "Section table",
+"menu": "Window/Memory and file",
+"icon": "sections",
+"on": true,
+"m": "IDA Segments; CFF Explorer Section Headers"
+},
+{
+"id": "p.t-segments",
+"name": "Segments",
+"menu": "Window/Memory and file",
+"icon": "segments",
+"on": true,
+"m": "Ghidra Program Trees ▸ segments; readelf -l"
+},
+{
+"id": "p.relocs",
+"name": "Relocations",
+"menu": "Window/Memory and file",
+"icon": "link",
+"on": true,
+"m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
+},
+{
+"id": "p.structure",
+"name": "File structure",
+"menu": "Window/Memory and file",
+"sep": true,
+"icon": "hexfile",
+"on": true,
+"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
+},
+{
+"id": "p.t-files",
+"name": "Source files",
+"menu": "Window/Source",
+"icon": "cfile",
+"on": true,
+"m": "Ghidra Window ▸ Source Files and Transforms"
+},
+{
+"id": "p.t-lines",
+"name": "Source lines",
+"menu": "Window/Source",
+"icon": "source",
+"on": true,
+"m": "Ghidra Window ▸ Source Map; IDA source line numbers"
+},
+{
+"id": "p.t-exceptions",
+"name": "Exception table",
+"menu": "Window/Source",
+"icon": "exception.search",
+"on": true,
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"id": "p.t-panics",
+"name": "Panic table",
+"menu": "Window/Source",
+"icon": "file.search",
+"on": true,
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"id": "p.exceptions",
+"name": "Exceptions",
+"menu": "Window/Source",
+"sep": true,
+"icon": "exception",
+"on": true,
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"id": "p.panics",
+"name": "Panic locations",
+"menu": "Window/Source",
+"icon": "file",
+"on": true,
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"id": "p.t-bookmarks",
+"name": "Bookmark table",
+"menu": "Window/Yours",
+"icon": "bookmarks",
+"on": true,
+"m": "Ghidra Window ▸ Bookmarks; IDA Jump ▸ Jump to marked position; x64dbg Bookmarks"
+},
+{
+"id": "p.t-comments",
+"name": "Comment table",
+"menu": "Window/Yours",
+"icon": "comments",
+"on": true,
+"m": "Ghidra Window ▸ Comments; x64dbg Comments"
+},
+{
+"id": "p.patches",
+"name": "Patched bytes",
+"menu": "Window/Yours",
+"icon": "patch",
+"x64": "Ctrl P",
+"on": true,
+"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
+},
+{
+"id": "p.t-ranges",
+"name": "Selected ranges",
+"menu": "Window/Yours",
+"icon": "select",
+"on": true,
+"m": "Ghidra Select ▸ Create Table From Ranges"
+},
+{
+"id": "p.notepad",
+"name": "Notepad",
+"menu": "Window/Yours",
+"sep": true,
+"icon": "note",
+"on": true,
+"m": "IDA View ▸ Notepad; x64dbg Notes"
+},
+{
+"id": "p.history",
+"name": "Undo history",
+"menu": "Window/Yours",
+"icon": "history",
+"on": true
+},
+{
+"id": "snapshotManager",
+"name": "Snapshots",
+"menu": "Window/Yours",
+"icon": "camera",
+"m": "IDA View ▸ Database snapshot manager"
+},
+{
+"id": "p.project",
+"name": "Project",
+"menu": "Window/Yours",
+"icon": "project",
+"on": true,
+"m": "Ghidra Front End ▸ Active Project"
+},
+{
+"id": "p.problems",
+"name": "Problems",
+"menu": "Window/Analysis",
+"icon": "warn",
+"on": true,
+"m": "IDA View ▸ Open subviews ▸ Problems"
+},
+{
+"id": "p.findings",
+"name": "Findings",
+"menu": "Window/Analysis",
+"icon": "shield",
+"on": true
+},
+{
+"id": "p.script",
+"name": "Script",
+"menu": "Window/Analysis",
+"icon": "terminal",
+"on": true,
+"m": "IDA Output window; Ghidra Console"
+},
+{
+"id": "p.debugger",
+"name": "Debugger",
+"menu": "Window/Debugger",
+"icon": "debug",
+"on": true,
+"m": "x64dbg CPU; IDA Debugger windows"
+},
+{
+"id": "p.registers",
+"name": "Registers",
+"menu": "Window/Debugger",
+"icon": "registers",
+"on": true,
+"m": "x64dbg Registers; IDA General registers"
+},
+{
+"id": "p.cpu",
+"name": "All registers",
+"menu": "Window/Debugger",
+"icon": "registers.plus",
+"x64": "Alt C",
+"on": true,
+"m": "x64dbg Registers: FPU, SSE, AVX"
+},
+{
+"id": "p.callstack",
+"name": "Call stack",
+"menu": "Window/Debugger",
+"icon": "calls",
+"x64": "Alt K",
+"on": true,
+"m": "x64dbg Call Stack"
+},
+{
+"id": "p.threads",
+"name": "Threads",
+"menu": "Window/Debugger",
+"icon": "process",
+"x64": "Alt T",
+"on": true,
+"m": "x64dbg Threads"
+},
+{
+"id": "p.modules",
+"name": "Modules",
+"menu": "Window/Debugger",
+"icon": "library",
+"x64": "Alt E",
+"on": true,
+"m": "x64dbg Symbols ▸ Modules; IDA Modules"
+},
+{
+"id": "p.locals",
+"name": "Locals",
+"menu": "Window/Debugger",
+"icon": "variable",
+"on": true,
+"m": "IDA Debugger ▸ Locals"
+},
+{
+"id": "p.watch",
+"name": "Watch",
+"menu": "Window/Debugger",
+"icon": "watch",
+"on": true,
+"m": "x64dbg Watch"
+},
+{
+"id": "p.memory",
+"name": "Memory",
+"menu": "Window/Debugger",
+"sep": true,
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump"
+},
+{
+"id": "p.memmap",
+"name": "Memory map",
+"menu": "Window/Debugger",
+"icon": "memorymap",
+"k": "Ctrl Alt M",
+"x64": "Alt M",
+"on": true,
+"tb": "debug",
+"m": "x64dbg Memory Map"
+},
+{
+"id": "p.stack",
+"name": "Stack",
+"menu": "Window/Debugger",
+"icon": "stack",
+"on": true,
+"m": "x64dbg Stack; IDA Stack view"
+},
+{
+"id": "p.dump2",
+"name": "Dump 2",
+"menu": "Window/Debugger",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 2"
+},
+{
+"id": "p.dump3",
+"name": "Dump 3",
+"menu": "Window/Debugger",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 3"
+},
+{
+"id": "p.dump4",
+"name": "Dump 4",
+"menu": "Window/Debugger",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 4"
+},
+{
+"id": "p.dump5",
+"name": "Dump 5",
+"menu": "Window/Debugger",
+"icon": "memory",
+"on": true,
+"m": "x64dbg Dump 5"
+},
+{
+"id": "p.bps",
+"name": "Breakpoints",
+"menu": "Window/Debugger",
+"sep": true,
+"icon": "breakpoint",
+"k": "Ctrl Alt B",
+"x64": "Alt B",
+"on": true,
+"tb": "debug",
+"m": "x64dbg Breakpoints"
+},
+{
+"id": "p.signals",
+"name": "Signals",
+"menu": "Window/Debugger",
+"icon": "exception",
+"on": true,
+"m": "x64dbg Options ▸ Exceptions"
+},
+{
+"id": "p.handles",
+"name": "Handles",
+"menu": "Window/Debugger",
+"icon": "handle",
+"on": true,
+"m": "x64dbg Handles"
+},
+{
+"id": "p.log",
+"name": "Log",
+"menu": "Window/Debugger",
+"icon": "terminal",
+"x64": "Alt L",
+"on": true,
+"tb": "debug",
+"m": "x64dbg Log"
+},
+{
+"id": "p.output",
+"name": "Output",
+"menu": "Window/Debugger",
+"icon": "output",
+"on": true,
+"m": "x64dbg Log"
+},
+{
 "id": "palette",
 "name": "Command palette…",
 "menu": "Help",
@@ -2371,13 +2748,6 @@ export const COMMANDS = [
 "k": "Ctrl Shift W",
 "ida": "Ctrl Shift W",
 "m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
-},
-{
-"id": "snapshotManager",
-"name": "Snapshots",
-"menu": "View/Panels",
-"icon": "camera",
-"m": "IDA View ▸ Database snapshot manager"
 },
 {
 "id": "aboutHelp",
@@ -3039,114 +3409,6 @@ export const COMMANDS = [
 "m": "Ghidra Search ▸ For Matching Instructions"
 },
 {
-"id": "p.frame",
-"name": "Stack frame",
-"menu": "View/Panels",
-"sep": true,
-"icon": "stack",
-"on": true,
-"m": "IDA Stack frame window"
-},
-{
-"id": "p.patches",
-"name": "Patched bytes",
-"menu": "View/Panels",
-"icon": "patch",
-"x64": "Ctrl P",
-"on": true,
-"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
-},
-{
-"id": "p.problems",
-"name": "Problems",
-"menu": "View/Panels",
-"icon": "warn",
-"on": true,
-"m": "IDA View ▸ Open subviews ▸ Problems"
-},
-{
-"id": "p.tree",
-"name": "Program tree",
-"menu": "View/Panels",
-"icon": "segments",
-"on": true,
-"m": "Ghidra Program Trees"
-},
-{
-"id": "p.symbols",
-"name": "Symbol tree",
-"menu": "View/Panels",
-"icon": "tree",
-"on": true,
-"m": "Ghidra Symbol Tree"
-},
-{
-"id": "p.equates",
-"name": "Equates",
-"menu": "View/Panels",
-"icon": "equals",
-"on": true,
-"m": "Ghidra Equates Table"
-},
-{
-"id": "p.typelibs",
-"name": "Type libraries",
-"menu": "View/Panels",
-"icon": "library",
-"ida": "Shift F11",
-"on": true,
-"m": "IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives"
-},
-{
-"id": "p.notepad",
-"name": "Notepad",
-"menu": "View/Panels",
-"icon": "note",
-"on": true,
-"m": "IDA View ▸ Notepad; x64dbg Notes"
-},
-{
-"id": "p.proximity",
-"name": "Proximity browser",
-"menu": "View/Graphs",
-"icon": "graph",
-"on": true,
-"tb": "view",
-"m": "IDA View ▸ Open subviews ▸ Proximity browser"
-},
-{
-"id": "p.callgraph",
-"name": "Call graph",
-"menu": "View/Graphs",
-"icon": "graph.out",
-"on": true,
-"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
-},
-{
-"id": "p.xrefsto",
-"name": "References to, as a graph",
-"menu": "View/Graphs",
-"icon": "flowto",
-"on": true,
-"m": "IDA View ▸ Graphs ▸ Xrefs to"
-},
-{
-"id": "p.xrefsfrom",
-"name": "References from, as a graph",
-"menu": "View/Graphs",
-"icon": "flowfrom",
-"on": true,
-"m": "IDA View ▸ Graphs ▸ Xrefs from"
-},
-{
-"id": "p.listing2",
-"name": "Second listing",
-"menu": "View/Panels",
-"icon": "read",
-"on": true,
-"m": "IDA View ▸ Open subviews ▸ Disassembly (a new IDA View)"
-},
-{
 "id": "relayout",
 "name": "Lay the graph out again",
 "menu": "View/Graphs",
@@ -3442,14 +3704,6 @@ export const COMMANDS = [
 "k": "5",
 "on": true,
 "m": "Ghidra Listing: the whole program as one listing"
-},
-{
-"id": "p.program",
-"name": "Program",
-"menu": "View/Panels",
-"icon": "program",
-"on": true,
-"m": "Ghidra Window ▸ Listing"
 },
 {
 "id": "outline",
@@ -10565,6 +10819,204 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "windows",
+"name": "Tables: 34 windows of one kind, each opened, sorted and filtered",
+"test": "gui:tables",
+"m": "Ghidra table windows"
+},
+{
+"area": "windows",
+"name": "Every table opens, sorts and writes on every file",
+"test": "every_table_opens_sorts_and_writes_on_every_file",
+"m": "Ghidra table windows"
+},
+{
+"area": "windows",
+"name": "Tables that open beside each other, measured in any theme",
+"test": "gui:tables",
+"m": "Ghidra docking windows"
+},
+{
+"area": "windows",
+"name": "Every window as a card, found by what other tools call it",
+"test": "gui:tables.gallery",
+"m": "Ghidra Window menu"
+},
+{
+"area": "search",
+"name": "Table filters: words, phrases, regular expressions, not and either",
+"test": "a_filter_reads_words_phrases_and_expressions",
+"m": "Ghidra table filter"
+},
+{
+"area": "search",
+"name": "Table filters that compare a column with a number, a size or an address",
+"test": "a_filter_compares_columns",
+"m": "Ghidra Column Filters"
+},
+{
+"area": "search",
+"name": "Table filters with a list of values",
+"test": "a_filter_takes_a_list_of_alternatives",
+"m": "Ghidra Column Filters"
+},
+{
+"area": "search",
+"name": "Filters offered for each table, and those used lately",
+"test": "gui:tables.filter",
+"m": "Ghidra Column Filters ▸ Saved"
+},
+{
+"area": "windows",
+"name": "A column says what it holds: each value and how often, or how its numbers spread",
+"test": "a_column_says_what_it_holds",
+"m": "IDA Quick filter"
+},
+{
+"area": "windows",
+"name": "Rows with nothing in a column sort last either way",
+"test": "rows_with_nothing_there_sort_last_either_way",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Sizes in filters as people write them: 4k, 0x20, 1M",
+"test": "numbers_read_as_people_write_sizes",
+"m": ""
+},
+{
+"area": "windows",
+"name": "Many rows bookmarked, tagged, coloured or commented as one step to undo",
+"test": "a_change_to_many_rows_is_one_step_to_undo",
+"m": "Ghidra Function Tags; Ghidra Bookmarks"
+},
+{
+"area": "windows",
+"name": "Rows made a selection of the program, chosen with the mouse or keys",
+"test": "gui:tables.rows",
+"m": "Ghidra Make Selection"
+},
+{
+"area": "windows",
+"name": "Several patches put back together, or none of them",
+"test": "patches_are_reverted_together_or_not_at_all",
+"m": "x64dbg Patches"
+},
+{
+"area": "windows",
+"name": "Functions with their callers, callees, blocks, size and complexity",
+"test": "functions_and_their_callers",
+"m": "Ghidra Functions window"
+},
+{
+"area": "windows",
+"name": "Strings with the code that uses them, words told from noise",
+"test": "strings_and_the_code_that_uses_them",
+"m": "Ghidra Defined Strings"
+},
+{
+"area": "windows",
+"name": "A string's chance of being words",
+"test": "words_are_told_from_noise",
+"m": "Ghidra Search ▸ For Strings ▸ Is Word"
+},
+{
+"area": "windows",
+"name": "Exports by the name in the file, and the name given here",
+"test": "exports_count_by_the_name_in_the_file",
+"m": "Ghidra Symbol Table"
+},
+{
+"area": "windows",
+"name": "Entry points say what starts them: the loader, a constructor or a TLS callback",
+"test": "entry_points_say_what_starts_them",
+"m": "Ghidra Symbol Table ▸ Entry Points"
+},
+{
+"area": "windows",
+"name": "Source files and lines from debug information",
+"test": "debug_information_fills_the_source_tables",
+"m": "Ghidra Source Files; Ghidra Source Map"
+},
+{
+"area": "windows",
+"name": "Memory blocks with their entropy, what they hold and their file offsets",
+"test": "memory_tells_code_from_data",
+"m": "Ghidra Memory Map"
+},
+{
+"area": "windows",
+"name": "Comments, bookmarks, equates, tags and patches in tables",
+"test": "what_a_person_writes_fills_the_rest",
+"m": "Ghidra Comments; Ghidra Bookmarks; Ghidra Equates Table"
+},
+{
+"area": "windows",
+"name": "A number in code shown as text where its bytes spell something",
+"test": "numbers_that_spell_something_show_it",
+"m": "Ghidra Scalar Search"
+},
+{
+"area": "scripting",
+"name": "Tables on the command line, filtered, sorted and written as CSV, TSV, Markdown or JSON",
+"test": "table_shows_sorts_filters_and_writes_tables",
+"m": "Ghidra Export to CSV"
+},
+{
+"area": "analysis",
+"name": "Pointers in data counted as references",
+"test": "tables_refer_to_the_functions_they_hold",
+"m": "Ghidra Data Reference Analyzer"
+},
+{
+"area": "analysis",
+"name": "Words a PE's loader rewrites read as pointers",
+"test": "pe_words_the_loader_writes_are_pointers",
+"m": "Ghidra Relocation Table"
+},
+{
+"area": "analysis",
+"name": "Mach-O fixups applied, so its pointers read as in memory",
+"test": "macho_pointers_read_as_in_memory",
+"m": "Ghidra Mach-O loader"
+},
+{
+"area": "analysis",
+"name": "The loader's pointers listed, for every format",
+"test": "the_loader_s_pointers_are_listed_and_read",
+"m": "Ghidra Relocation Table"
+},
+{
+"area": "analysis",
+"name": "A library's calls to its own exports lead to them",
+"test": "slots_for_a_librarys_own_symbols_lead_back_into_it",
+"m": "Ghidra ELF loader"
+},
+{
+"area": "analysis",
+"name": "Rust and Go literals read at their own length",
+"test": "literals_end_where_the_program_says",
+"m": "Ghidra Rust String Analyzer; Ghidra Go String Analyzer"
+},
+{
+"area": "formats",
+"name": "COFF objects: headers, sections, relocations, symbols and linker directives",
+"test": "objects_show_their_sections_relocations_and_symbols",
+"m": "Ghidra COFF loader"
+},
+{
+"area": "formats",
+"name": "COFF relocations where each section was put",
+"test": "a_coff_objects_relocations_are_where_its_sections_went",
+"m": "Ghidra Relocation Table"
+},
+{
+"area": "formats",
+"name": "Relocations of sections that aren't loaded left out of the table",
+"test": "relocations_of_sections_not_loaded_are_left_out",
+"m": ""
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,
@@ -11400,264 +11852,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "View ▸ Panels ▸ Lists",
-"test": "gui:panels",
-"m": "IDA Functions window; Ghidra Symbol Tree"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Listing",
-"test": "gui:panels",
-"m": "Ghidra Listing; x64dbg Disassembly"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Pseudo-C",
-"test": "gui:panels",
-"m": "IDA Pseudocode; Ghidra Decompiler"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Graph",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Bytes",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Details",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Types",
-"test": "gui:panels",
-"m": "IDA Local types; Ghidra Data Type Manager"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Structures",
-"test": "gui:structures",
-"m": "IDA Structures window; Ghidra Structure Editor"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Enums",
-"test": "gui:structures",
-"m": "IDA Enums window; Ghidra Enum Editor"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Calls",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Found",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Findings",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Undo history",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Project",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Debugger",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Registers",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Call stack",
-"test": "gui:panels",
-"m": "x64dbg Call Stack"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Memory",
-"test": "gui:panels",
-"m": "x64dbg Dump"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Stack",
-"test": "gui:panels",
-"m": ""
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Output",
-"test": "gui:panels",
-"m": "x64dbg Log"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Threads",
-"test": "gui:panels",
-"m": "x64dbg Threads"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Modules",
-"test": "gui:panels",
-"m": "x64dbg Symbols ▸ Modules; IDA Modules"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Breakpoints",
-"test": "gui:debug.points",
-"m": "x64dbg Breakpoints"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Memory map",
-"test": "gui:debug.memory",
-"m": "x64dbg Memory Map"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Dump 2",
-"test": "gui:debug.memory",
-"m": "x64dbg Dump 2"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Dump 3",
-"test": "gui:debug.memory",
-"m": "x64dbg Dump 3"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Dump 4",
-"test": "gui:debug.memory",
-"m": "x64dbg Dump 4"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Dump 5",
-"test": "gui:debug.memory",
-"m": "x64dbg Dump 5"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ All registers",
-"test": "gui:debug.state",
-"m": "x64dbg Registers: FPU, SSE, AVX"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Handles",
-"test": "gui:debug.state",
-"m": "x64dbg Handles"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Watch",
-"test": "gui:debug.state",
-"m": "x64dbg Watch"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Locals",
-"test": "gui:debug.state",
-"m": "IDA Debugger ▸ Locals"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Signals",
-"test": "gui:debug.state",
-"m": "x64dbg Options ▸ Exceptions"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Log",
-"test": "gui:debug.state",
-"m": "x64dbg Log"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Constants",
-"test": "gui:constants",
-"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Panic locations",
-"test": "gui:panics",
-"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Hidden strings and APIs",
-"test": "gui:hidden",
-"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Exceptions",
-"test": "gui:exceptions",
-"m": "IDA exception handling; Ghidra Exception Handler analyzer"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Signatures",
-"test": "gui:signatures",
-"m": "IDA View ▸ Signatures (Shift F5)"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Script",
-"test": "gui:script",
-"m": "IDA Output window; Ghidra Console"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Classes",
-"test": "gui:classes",
-"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Relocations",
-"test": "gui:relocations",
-"m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ File structure",
-"test": "gui:structure",
-"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
-},
-{
-"area": "commands",
 "name": "View ▸ Lists ▸ Functions",
 "test": "gui:lists",
 "m": "IDA Functions window"
@@ -12240,6 +12434,534 @@ export const FEATURES = [
 },
 {
 "area": "commands",
+"name": "Window ▸ Every window…",
+"test": "gui:tables.gallery",
+"m": "Ghidra Window; IDA View ▸ Open subviews; x64dbg View"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Program",
+"test": "gui:panels",
+"m": "Ghidra Window ▸ Listing"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Listing",
+"test": "gui:panels",
+"m": "Ghidra Listing; x64dbg Disassembly"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Second listing",
+"test": "gui:jumps",
+"m": "IDA View ▸ Open subviews ▸ Disassembly (a new IDA View)"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Pseudo-C",
+"test": "gui:panels",
+"m": "IDA Pseudocode; Ghidra Decompiler"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Graph",
+"test": "gui:panels",
+"m": "Ghidra Function Graph; IDA Graph view; x64dbg Graph"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Bytes",
+"test": "gui:panels",
+"m": "Ghidra Bytes; IDA Hex View; x64dbg Dump"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Details",
+"test": "gui:panels",
+"m": ""
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Lists",
+"test": "gui:panels",
+"m": "IDA Functions window; Ghidra Symbol Tree"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Program tree",
+"test": "gui:windows.more",
+"m": "Ghidra Program Trees"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Symbol tree",
+"test": "gui:windows.more",
+"m": "Ghidra Symbol Tree"
+},
+{
+"area": "commands",
+"name": "Window ▸ Code ▸ Stack frame",
+"test": "gui:windows.more",
+"m": "IDA Stack frame window"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Function table",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Functions; IDA Functions window"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Symbol table",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Symbol Table; IDA Names; x64dbg Symbols"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Import table",
+"test": "gui:tables",
+"m": "Ghidra External Programs; IDA Imports"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Export table",
+"test": "gui:tables",
+"m": "IDA Exports; Ghidra Symbol Tree ▸ Exports"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Entry points",
+"test": "gui:tables",
+"m": "Ghidra Symbol Table ▸ Entry Points; IDA Jump ▸ Jump to entry point"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Libraries",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ External Programs"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Class table",
+"test": "gui:tables",
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Function tags",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Function Tags; IDA function folders"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Classes",
+"test": "gui:classes",
+"m": "IDA ClassInformer; Ghidra Symbol Tree ▸ Classes"
+},
+{
+"area": "commands",
+"name": "Window ▸ Names ▸ Signatures",
+"test": "gui:signatures",
+"m": "IDA View ▸ Signatures (Shift F5)"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Defined strings",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Defined Strings; IDA Strings; x64dbg Memory map strings"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Data table",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Defined Data"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Undefined bytes",
+"test": "gui:tables",
+"m": "Ghidra Navigation ▸ Next Undefined; IDA unexplored bytes"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Numbers in code",
+"test": "gui:tables",
+"m": "Ghidra Search ▸ For Scalars; IDA Search ▸ Immediate value"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Known constants",
+"test": "gui:constants",
+"m": "IDA FindCrypt plugin; Ghidra FindCrypt script"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Data types",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Data Type Manager; IDA Local Types"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Equates",
+"test": "gui:operands.more",
+"m": "Ghidra Equates Table"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Equate uses",
+"test": "gui:tables",
+"m": "Ghidra Equates Table ▸ References"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Switches",
+"test": "gui:tables",
+"m": "Ghidra Search ▸ switch tables; IDA switch information"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Types",
+"test": "gui:panels",
+"m": "IDA Local types; Ghidra Data Type Manager"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Structures",
+"test": "gui:structures",
+"m": "IDA Structures window; Ghidra Structure Editor"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Enums",
+"test": "gui:structures",
+"m": "IDA Enums window; Ghidra Enum Editor"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Type libraries",
+"test": "gui:types.more",
+"m": "IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives"
+},
+{
+"area": "commands",
+"name": "Window ▸ Data ▸ Hidden strings and APIs",
+"test": "gui:hidden",
+"m": "FLARE FLOSS stack strings; FLARE shellcode_hashes"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Cross references",
+"test": "gui:tables",
+"m": "Ghidra Location References; IDA Cross references; x64dbg References"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Outgoing references",
+"test": "gui:tables",
+"m": "Ghidra References ▸ From; IDA Cross references from"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Call sites",
+"test": "gui:tables",
+"m": "Ghidra Function Call Trees; x64dbg Intermodular calls"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Uses of strings",
+"test": "gui:tables",
+"m": "x64dbg Search for ▸ String references; IDA string cross references"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Calls",
+"test": "gui:panels",
+"m": ""
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Found",
+"test": "gui:panels",
+"m": "IDA search results; x64dbg References"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Proximity browser",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Open subviews ▸ Proximity browser"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ Call graph",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ References to, as a graph",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Graphs ▸ Xrefs to"
+},
+{
+"area": "commands",
+"name": "Window ▸ References ▸ References from, as a graph",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Graphs ▸ Xrefs from"
+},
+{
+"area": "commands",
+"name": "Window ▸ Memory and file ▸ Memory blocks",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Memory Map; IDA Segments"
+},
+{
+"area": "commands",
+"name": "Window ▸ Memory and file ▸ Section table",
+"test": "gui:tables",
+"m": "IDA Segments; CFF Explorer Section Headers"
+},
+{
+"area": "commands",
+"name": "Window ▸ Memory and file ▸ Segments",
+"test": "gui:tables",
+"m": "Ghidra Program Trees ▸ segments; readelf -l"
+},
+{
+"area": "commands",
+"name": "Window ▸ Memory and file ▸ Relocations",
+"test": "gui:relocations",
+"m": "Ghidra Window ▸ Relocation Table; IDA relocation info"
+},
+{
+"area": "commands",
+"name": "Window ▸ Memory and file ▸ File structure",
+"test": "gui:structure",
+"m": "PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates"
+},
+{
+"area": "commands",
+"name": "Window ▸ Source ▸ Source files",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Source Files and Transforms"
+},
+{
+"area": "commands",
+"name": "Window ▸ Source ▸ Source lines",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Source Map; IDA source line numbers"
+},
+{
+"area": "commands",
+"name": "Window ▸ Source ▸ Exception table",
+"test": "gui:tables",
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"area": "commands",
+"name": "Window ▸ Source ▸ Panic table",
+"test": "gui:tables",
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"area": "commands",
+"name": "Window ▸ Source ▸ Exceptions",
+"test": "gui:exceptions",
+"m": "IDA exception handling; Ghidra Exception Handler analyzer"
+},
+{
+"area": "commands",
+"name": "Window ▸ Source ▸ Panic locations",
+"test": "gui:panics",
+"m": "IDA Rust plugin; Ghidra RustStringAnalyzer"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Bookmark table",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Bookmarks; IDA Jump ▸ Jump to marked position; x64dbg Bookmarks"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Comment table",
+"test": "gui:tables",
+"m": "Ghidra Window ▸ Comments; x64dbg Comments"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Patched bytes",
+"test": "gui:patches.more",
+"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Selected ranges",
+"test": "gui:tables",
+"m": "Ghidra Select ▸ Create Table From Ranges"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Notepad",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Notepad; x64dbg Notes"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Undo history",
+"test": "gui:panels",
+"m": ""
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Snapshots",
+"test": "gui:tools",
+"m": "IDA View ▸ Database snapshot manager"
+},
+{
+"area": "commands",
+"name": "Window ▸ Yours ▸ Project",
+"test": "gui:panels",
+"m": "Ghidra Front End ▸ Active Project"
+},
+{
+"area": "commands",
+"name": "Window ▸ Analysis ▸ Problems",
+"test": "gui:windows.more",
+"m": "IDA View ▸ Open subviews ▸ Problems"
+},
+{
+"area": "commands",
+"name": "Window ▸ Analysis ▸ Findings",
+"test": "gui:panels",
+"m": ""
+},
+{
+"area": "commands",
+"name": "Window ▸ Analysis ▸ Script",
+"test": "gui:script",
+"m": "IDA Output window; Ghidra Console"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Debugger",
+"test": "gui:panels",
+"m": "x64dbg CPU; IDA Debugger windows"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Registers",
+"test": "gui:panels",
+"m": "x64dbg Registers; IDA General registers"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ All registers",
+"test": "gui:debug.state",
+"m": "x64dbg Registers: FPU, SSE, AVX"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Call stack",
+"test": "gui:panels",
+"m": "x64dbg Call Stack"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Threads",
+"test": "gui:panels",
+"m": "x64dbg Threads"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Modules",
+"test": "gui:panels",
+"m": "x64dbg Symbols ▸ Modules; IDA Modules"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Locals",
+"test": "gui:debug.state",
+"m": "IDA Debugger ▸ Locals"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Watch",
+"test": "gui:debug.state",
+"m": "x64dbg Watch"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Memory",
+"test": "gui:panels",
+"m": "x64dbg Dump"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Memory map",
+"test": "gui:debug.memory",
+"m": "x64dbg Memory Map"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Stack",
+"test": "gui:panels",
+"m": "x64dbg Stack; IDA Stack view"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Dump 2",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 2"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Dump 3",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 3"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Dump 4",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 4"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Dump 5",
+"test": "gui:debug.memory",
+"m": "x64dbg Dump 5"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Breakpoints",
+"test": "gui:debug.points",
+"m": "x64dbg Breakpoints"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Signals",
+"test": "gui:debug.state",
+"m": "x64dbg Options ▸ Exceptions"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Handles",
+"test": "gui:debug.state",
+"m": "x64dbg Handles"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Log",
+"test": "gui:debug.state",
+"m": "x64dbg Log"
+},
+{
+"area": "commands",
+"name": "Window ▸ Debugger ▸ Output",
+"test": "gui:panels",
+"m": "x64dbg Log"
+},
+{
+"area": "commands",
 "name": "Help ▸ Command palette…",
 "test": "gui:commands",
 "m": "IDA Quick command palette (Ctrl Shift P)"
@@ -12309,12 +13031,6 @@ export const FEATURES = [
 "name": "File ▸ Take a snapshot…",
 "test": "gui:tools",
 "m": "IDA File ▸ Take database snapshot (Ctrl Shift W)"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Snapshots",
-"test": "gui:tools",
-"m": "IDA View ▸ Database snapshot manager"
 },
 {
 "area": "commands",
@@ -12732,84 +13448,6 @@ export const FEATURES = [
 },
 {
 "area": "commands",
-"name": "View ▸ Panels ▸ Stack frame",
-"test": "gui:windows.more",
-"m": "IDA Stack frame window"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Patched bytes",
-"test": "gui:patches.more",
-"m": "IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P)"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Problems",
-"test": "gui:windows.more",
-"m": "IDA View ▸ Open subviews ▸ Problems"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Program tree",
-"test": "gui:windows.more",
-"m": "Ghidra Program Trees"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Symbol tree",
-"test": "gui:windows.more",
-"m": "Ghidra Symbol Tree"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Equates",
-"test": "gui:operands.more",
-"m": "Ghidra Equates Table"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Type libraries",
-"test": "gui:types.more",
-"m": "IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Notepad",
-"test": "gui:windows.more",
-"m": "IDA View ▸ Notepad; x64dbg Notes"
-},
-{
-"area": "commands",
-"name": "View ▸ Graphs ▸ Proximity browser",
-"test": "gui:windows.more",
-"m": "IDA View ▸ Open subviews ▸ Proximity browser"
-},
-{
-"area": "commands",
-"name": "View ▸ Graphs ▸ Call graph",
-"test": "gui:windows.more",
-"m": "IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph"
-},
-{
-"area": "commands",
-"name": "View ▸ Graphs ▸ References to, as a graph",
-"test": "gui:windows.more",
-"m": "IDA View ▸ Graphs ▸ Xrefs to"
-},
-{
-"area": "commands",
-"name": "View ▸ Graphs ▸ References from, as a graph",
-"test": "gui:windows.more",
-"m": "IDA View ▸ Graphs ▸ Xrefs from"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Second listing",
-"test": "gui:jumps",
-"m": "IDA View ▸ Open subviews ▸ Disassembly (a new IDA View)"
-},
-{
-"area": "commands",
 "name": "View ▸ Graphs ▸ Lay the graph out again",
 "test": "gui:listing.options",
 "m": "IDA Graph ▸ Layout graph"
@@ -13029,12 +13667,6 @@ export const FEATURES = [
 "name": "View ▸ Program",
 "test": "gui:program.rows",
 "m": "Ghidra Listing: the whole program as one listing"
-},
-{
-"area": "commands",
-"name": "View ▸ Panels ▸ Program",
-"test": "gui:panels",
-"m": "Ghidra Window ▸ Listing"
 },
 {
 "area": "commands",

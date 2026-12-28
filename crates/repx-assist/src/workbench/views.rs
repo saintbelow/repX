@@ -379,8 +379,32 @@ impl Workbench {
 
     /// IDA's Problems window: what analysis couldn't do, by address.
     pub(super) fn problems(&self, r: &Json) -> Json {
-        let mut rows: Vec<(u64, &str, String)> = Vec::new();
         let limit = r.get("decompile").and_then(Json::as_u64).unwrap_or(1500) as usize;
+        let (rows, more) = self.found_problems(limit);
+        obj(vec![
+            (
+                "rows",
+                Json::Array(
+                    rows.into_iter()
+                        .map(|(a, k, t)| {
+                            obj(vec![
+                                ("addr", hex(a)),
+                                ("kind", Json::str(k)),
+                                ("text", Json::str(t)),
+                                ("where", Json::str(self.place(a))),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+            ("more", Json::Bool(more)),
+        ])
+    }
+
+    /// Problems by address, with the decompiler's notes on the first `limit`
+    /// functions, and whether there were more functions than that.
+    pub(super) fn found_problems(&self, limit: usize) -> (Vec<(u64, &'static str, String)>, bool) {
+        let mut rows: Vec<(u64, &'static str, String)> = Vec::new();
         for f in self.a.functions.values() {
             if let Some(b) = f.bad {
                 rows.push((
@@ -448,24 +472,7 @@ impl Workbench {
             }
         }
         rows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(b.1)));
-        obj(vec![
-            (
-                "rows",
-                Json::Array(
-                    rows.into_iter()
-                        .map(|(a, k, t)| {
-                            obj(vec![
-                                ("addr", hex(a)),
-                                ("kind", Json::str(k)),
-                                ("text", Json::str(t)),
-                                ("where", Json::str(self.place(a))),
-                            ])
-                        })
-                        .collect(),
-                ),
-            ),
-            ("more", Json::Bool(more)),
-        ])
+        (rows, more)
     }
 
     // ---- trees ----
@@ -786,7 +793,7 @@ impl Workbench {
                         .map(|&a| {
                             obj(vec![
                                 ("a", hex(a)),
-                                ("name", Json::str(self.name(a))),
+                                ("name", Json::str(self.place(a))),
                                 ("kind", Json::str(kind(a))),
                             ])
                         })

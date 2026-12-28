@@ -249,3 +249,21 @@ fn a_mangled_name_finds_its_function() {
     assert_eq!(f.name, "zoo::safe_find");
     assert_eq!(a.find("zoo::safe_find").unwrap().addr, f.addr);
 }
+
+/// A virtual function is referred to by the tables that hold it, as Ghidra
+/// counts it, though no instruction names it.
+#[test]
+fn tables_refer_to_the_functions_they_hold() {
+    use repx_core::analysis::RefKind;
+    for (file, class) in [("libzoo_x86_64.so", "zoo::Dog")] {
+        let a = analysis(file);
+        let c = a.classes.iter().find(|c| c.name == class).unwrap();
+        let t = &c.vtables[0];
+        for (k, &f) in t.functions.iter().enumerate() {
+            let from = a.xrefs_to(f).iter().filter(|x| x.kind == RefKind::Pointer);
+            let slots: Vec<u64> = from.map(|x| x.from).collect();
+            assert!(!slots.is_empty(), "{class} slot {k}: 0x{f:x}");
+            assert!(slots.iter().all(|&s| a.image.ptr(s) == Some(f)));
+        }
+    }
+}

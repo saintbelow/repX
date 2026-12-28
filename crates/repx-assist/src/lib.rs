@@ -23,4 +23,4 @@ pub mod workbench;
 pub mod workspace;
 
 pub use findings::{analyze, Finding, Severity};
-pub use workbench::Workbench;
+pub use workbench::{tables, Workbench};

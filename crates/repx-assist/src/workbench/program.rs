@@ -10,14 +10,16 @@
 
 use super::shown::Shown;
 use super::{addr, bytes_hex, hex, num, obj, text, Reply, Workbench};
-use repx_core::analysis::{decode_range, Block, Function};
+use repx_core::analysis::{decode_range, Analysis, Block, Function};
 use repx_core::disasm::Flow;
 use repx_core::image::Region;
 use repx_core::ir::EdgeKind;
 use repx_core::types::Type;
 use repx_core::{decompile, Json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// Bytes to a row, where nothing says what they are.
 const WIDTH: u64 = 16;
@@ -123,11 +125,18 @@ pub(super) struct Program {
     pub items: Vec<Item>,
     pub rows: u64,
     protos: Mutex<HashMap<u64, String>>,
+    /// What tables of the program look up, made when one first asks.
+    pub found: OnceLock<super::sheets::Found>,
     shown: Mutex<Vec<(u64, Arc<Shown>)>>,
     jumps: Mutex<HashMap<u64, Arc<Vec<Jump>>>>,
 }
 
 impl Program {
+    /// A function's prototype, if it was worked out already.
+    pub(super) fn known_proto(&self, f: u64) -> Option<String> {
+        self.protos.lock().ok()?.get(&f).cloned()
+    }
+
     /// The item that holds a row.
     fn item(&self, row: u64) -> Option<usize> {
         let i = self.items.partition_point(|i| i.first <= row);
@@ -212,6 +221,19 @@ fn only_text(section: &str) -> bool {
         )
 }
 
+/// A function's prototype as the pseudo-C writes it; its name where it has no
+/// code of its own, or so much that decompiling it takes a while.
+fn proto_of(a: &Analysis, f: &Function) -> String {
+    if f.blocks.is_empty() || f.blocks.len() > PROTO_BLOCKS || f.thunk.is_some() {
+        return f.name.clone();
+    }
+    decompile::decompile(a, f)
+        .lines
+        .iter()
+        .find(|l| l.text.contains('(') && !l.text.starts_with("//"))
+        .map_or_else(|| f.name.clone(), |l| l.text.trim().to_string())
+}
+
 /// Rows that `[at, end)` takes, sixteen bytes to a row on round addresses.
 fn byte_rows(at: u64, end: u64) -> u32 {
     if end <= at {
@@ -246,8 +268,9 @@ impl Workbench {
     /// that load at 0 have small addresses, which ordinary numbers look like,
     /// so there something must be known to start at it.
     fn points(&self, v: u64, low: bool, labels: &BTreeSet<u64>) -> bool {
+        let im = &self.a.image;
         v != 0
-            && self.a.image.region(v).is_some()
+            && im.region(v).is_some_and(|r| !r.code || im.may_start(v))
             && (!low || self.a.functions.contains_key(&v) || labels.contains(&v))
     }
 
@@ -308,6 +331,28 @@ impl Workbench {
                 });
             }
         }
+        // What the loader writes is an address, whatever it reads as.
+        let word = im.ptr_size() as u64;
+        pieces.extend(im.pointers.iter().map(|&at| Piece {
+            at,
+            end: at.saturating_add(word),
+            kind: Kind::Pointer,
+            insns: 0,
+            rank: 4,
+        }));
+        // Text that no zero ends.
+        pieces.extend(
+            im.texts
+                .iter()
+                .filter(|t| t.1.fine())
+                .map(|(&at, t)| Piece {
+                    at,
+                    end: at + u64::from(t.len),
+                    kind: Kind::Text(false),
+                    insns: 0,
+                    rank: 5,
+                }),
+        );
         // Names, and what something refers to.
         let mut labels: BTreeSet<u64> = im.names.keys().copied().collect();
         labels.extend(im.imports.keys().copied());
@@ -318,7 +363,7 @@ impl Workbench {
                 continue;
             }
             labels.insert(a);
-            if im.is_code(a) && self.a.function_at(a).is_some() {
+            if im.texts.contains_key(&a) || (im.is_code(a) && self.a.function_at(a).is_some()) {
                 continue;
             }
             let wide = im.string(a).is_none();
@@ -327,13 +372,14 @@ impl Workbench {
             } else {
                 text_len(im.bytes(a)).filter(|n| *n > 1).map(|n| n + 1)
             };
-            if let Some(n) = n {
+            let n = n.map(|n| a + n as u64);
+            if let Some(end) = n.filter(|e| im.pointer_in(a, *e).is_none()) {
                 pieces.push(Piece {
                     at: a,
-                    end: a + n as u64,
+                    end,
                     kind: Kind::Text(wide),
                     insns: 0,
-                    rank: 4,
+                    rank: 5,
                 });
             }
         }
@@ -402,6 +448,7 @@ impl Workbench {
             items,
             rows,
             protos: Mutex::new(HashMap::new()),
+            found: OnceLock::new(),
             shown: Mutex::new(Vec::new()),
             jumps: Mutex::new(HashMap::new()),
         }
@@ -793,24 +840,56 @@ impl Workbench {
     /// A function's prototype as the pseudo-C writes it, or its name where
     /// working it out would keep the listing waiting.
     fn proto(&self, p: &Program, f: &Function) -> String {
-        if let Ok(m) = p.protos.lock() {
-            if let Some(t) = m.get(&f.addr) {
-                return t.clone();
-            }
+        if let Some(t) = p.known_proto(f.addr) {
+            return t;
         }
-        let t = if f.blocks.is_empty() || f.blocks.len() > PROTO_BLOCKS || f.thunk.is_some() {
-            f.name.clone()
-        } else {
-            decompile::decompile(&self.a, f)
-                .lines
-                .iter()
-                .find(|l| l.text.contains('(') && !l.text.starts_with("//"))
-                .map_or_else(|| f.name.clone(), |l| l.text.trim().to_string())
-        };
+        let t = proto_of(&self.a, f);
         if let Ok(mut m) = p.protos.lock() {
             m.insert(f.addr, t.clone());
         }
         t
+    }
+
+    /// Work out the prototypes of functions that nobody asked for yet, on
+    /// every CPU, for about `patience`: how many are left.
+    pub(super) fn protos(&self, p: &Program, of: &BTreeSet<u64>, patience: Duration) -> usize {
+        let todo: Vec<&Function> = match p.protos.lock() {
+            Ok(m) => of
+                .iter()
+                .filter(|f| !m.contains_key(f))
+                .filter_map(|f| self.a.functions.get(f))
+                .collect(),
+            Err(_) => return 0,
+        };
+        // A page in a browser has one thread, and no clock here: it does a
+        // few at a time.
+        let alone = cfg!(target_family = "wasm");
+        let begun = (!alone).then(Instant::now);
+        let enough = |n: usize| begun.map_or(n >= 8, |b| b.elapsed() >= patience);
+        let (a, next, done) = (&self.a, AtomicUsize::new(0), AtomicUsize::new(0));
+        let work = || {
+            while !enough(done.load(Ordering::Relaxed)) {
+                let Some(f) = todo.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                    break;
+                };
+                let t = proto_of(a, f);
+                if let Ok(mut m) = p.protos.lock() {
+                    m.insert(f.addr, t);
+                }
+                done.fetch_add(1, Ordering::Relaxed);
+            }
+        };
+        let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+        if alone || cpus.min(todo.len()) < 2 {
+            work();
+        } else {
+            std::thread::scope(|s| {
+                for _ in 0..cpus.min(8).min(todo.len()) {
+                    s.spawn(work);
+                }
+            });
+        }
+        todo.len() - done.into_inner()
     }
 
     /// What showing a function's instructions needs, kept for the few
@@ -1038,16 +1117,17 @@ impl Workbench {
                 ]));
             }
             Kind::Pointer => {
-                let to = im.ptr(it.at).unwrap_or(0);
-                out.push(obj(vec![
+                let (to, v) = self.leads(it.at);
+                let mut row = vec![
                     ("w", Json::str("ptr")),
                     ("a", hex(it.at)),
                     ("b", Json::str(stored(it.at, size as usize))),
                     ("size", Json::U64(size)),
-                    ("to", hex(to)),
-                    ("v", Json::str(self.pointed(to))),
+                    ("v", Json::str(v)),
                     ("ty", Json::str("pointer")),
-                ]));
+                ];
+                row.extend(to.map(|t| ("to", hex(t))));
+                out.push(obj(row));
             }
             Kind::Bytes => {
                 let first = it.at / WIDTH + skip as u64;
@@ -1117,6 +1197,17 @@ impl Workbench {
             }
             v.extend(extra);
         }
+    }
+
+    /// Where the pointer at an address leads, and what is there. The slot of
+    /// an import leads out of the file, whatever the file has in it.
+    pub(super) fn leads(&self, at: u64) -> (Option<u64>, String) {
+        let im = &self.a.image;
+        if let Some(n) = im.imports.get(&at) {
+            return (None, n.clone());
+        }
+        let to = im.ptr(at).unwrap_or(0);
+        (Some(to), self.pointed(to))
     }
 
     /// What a pointer leads to: a name, a string's text, or its address.

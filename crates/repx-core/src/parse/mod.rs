@@ -142,6 +142,12 @@ pub struct Program {
     /// Which of [`libraries`](Self::libraries) fills an import slot, by the
     /// slot's address, where the format says (PE).
     pub slot_library: Vec<(u64, u32)>,
+    /// Words the loader adjusts when the image doesn't load at its preferred
+    /// address (PE base relocations): each holds an address.
+    pub pointers: Vec<u64>,
+    /// Thread-local storage callbacks (PE), which the loader calls before the
+    /// entry point.
+    pub callbacks: Vec<u64>,
     /// Heuristics used, caveats, and reasons a field is missing.
     pub notes: Vec<String>,
 }
@@ -165,6 +171,8 @@ impl Program {
             starts: Vec::new(),
             slots: Vec::new(),
             slot_library: Vec::new(),
+            pointers: Vec::new(),
+            callbacks: Vec::new(),
             notes: Vec::new(),
         }
     }

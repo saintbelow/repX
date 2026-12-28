@@ -1,8 +1,7 @@
-// Windows of phase 1 for the workspace in app.js: the stack frame, patched
-// bytes, problems, the program and symbol trees, equates, type libraries,
-// the notepad, and graphs of calls and references. Like the rest of the page
-// this only shows what the workbench in Rust works out, and text from the
-// binary is always set as text.
+// Windows of phase 1 for the workspace in app.js: the stack frame, the
+// program and symbol trees, type libraries, the notepad, and graphs of calls
+// and references. Like the rest of the page this only shows what the
+// workbench in Rust works out, and text from the binary is always set as text.
 import { icon, menu, toast } from "./liquid.js";
 import { Graph } from "./graph.js";
 
@@ -53,72 +52,6 @@ export class Views {
       r.rows.length ? table : el("p", "dim", "Nothing here uses the stack frame."));
   }
 
-  // ---- patched bytes ----
-
-  async patches() {
-    const box = this.ui.pane("patches");
-    const r = await this.ui.ask({ do: "list", what: "patches" }, true).catch(() => null);
-    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file to patch it."));
-    const rows = r.rows.map((p) => {
-      const b = this.ui.button("Revert", () => this.revert(p.index), "undo");
-      b.title = "Put back the bytes this patch changed";
-      return el("li", "", this.ui.jump(p.addr, p.where), el("span", "mono dim", ` ${clean(p.name)} `), b);
-    });
-    box.replaceChildren(this.head("patch", `Patched bytes · ${r.rows.length}`),
-      el("div", "actions", this.ui.button("Export as DIF…", () => this.ui.exportDif(), "export"), this.ui.button("Import DIF…", () => this.ui.importDif(), "open")),
-      rows.length ? el("ul", "results patches-list", ...rows) : el("p", "dim", "No patches yet. Edit bytes, invert a jump or fill a range from Edit ▸ Patch."));
-  }
-
-  async revert(index) {
-    await this.ui.ask({ do: "revert", index });
-    this.ui.unpatched();
-    await this.ui.reload();
-    toast("Patch reverted", { icon: "undo", kind: "good", ms: 1800 });
-    await this.patches();
-  }
-
-  // ---- relocations, as Ghidra's Relocation Table ----
-
-  async relocations() {
-    const box = this.ui.pane("relocs");
-    const filter = this.relocFilter || "";
-    const r = await this.ui.ask({ do: "relocations", filter }, true).catch(() => null);
-    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
-    const input = el("input", "rel-filter");
-    input.type = "search";
-    input.placeholder = "Filter: a type, a symbol or an address";
-    input.setAttribute("aria-label", "Filter relocations");
-    input.value = filter;
-    input.addEventListener("input", () => {
-      clearTimeout(this.relocTimer);
-      this.relocTimer = setTimeout(async () => {
-        this.relocFilter = input.value;
-        await this.relocations();
-        const i = box.querySelector(".rel-filter");
-        i?.focus();
-        i?.setSelectionRange(i.value.length, i.value.length);
-      }, 200);
-    });
-    const rows = r.rows.slice(0, 5000).map((x) => el("li", "", this.ui.jump(x.addr, x.addr.slice(2)), el("span", "mono", ` ${clean(x.what)}`), el("span", "dim", ` · ${clean(x.table)}`)));
-    const none = r.total ? "Nothing matches." : "No relocation tables: a program linked for a fixed address, or one that uses fixups instead, as Mach-O does.";
-    const count = `${r.rows.length.toLocaleString()}${filter ? ` of ${r.total.toLocaleString()}` : ""}${r.more ? "+" : ""}`;
-    box.replaceChildren(this.head("link", `Relocations · ${count}`), el("div", "actions", input), rows.length ? el("ul", "results relocs", ...rows) : el("p", "dim", none));
-  }
-
-  // ---- problems ----
-
-  async problems() {
-    const box = this.ui.pane("problems");
-    box.replaceChildren(el("p", "dim pad", "Looking…"));
-    const r = await this.ui.ask({ do: "problems" }, true).catch(() => null);
-    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
-    this.problemRows = r.rows;
-    const kinds = { decoding: "warn", jump: "jump", call: "calls", operand: "hash", decompiler: "source" };
-    box.replaceChildren(this.head("warn", `Problems · ${r.rows.length}${r.more ? "+" : ""}`),
-      el("p", "dim", "What analysis couldn't do: bytes that don't decode, jumps with no known target, calls out of the file, operands shown a way that no longer applies, and the decompiler's notes."),
-      r.rows.length ? el("ul", "results", ...r.rows.slice(0, 2000).map((p) => el("li", "", icon(kinds[p.kind] || "warn"), this.ui.jump(p.addr, p.where), el("span", "dim", ` ${p.kind}: `), el("span", "", clean(p.text))))) : el("p", "dim", "No problems found."));
-  }
-
   // ---- trees ----
 
   async tree() {
@@ -151,20 +84,7 @@ export class Views {
     box.replaceChildren(this.head("tree", "Symbol tree"), ...r.groups.map((g) => group(g, pics[g.name] || "note")));
   }
 
-  // ---- equates, type libraries, notepad ----
-
-  async equates() {
-    const box = this.ui.pane("equates");
-    const r = await this.ui.ask({ do: "list", what: "equates" }, true).catch(() => null);
-    if (!r) return box.replaceChildren(el("p", "dim pad", "Open a file first."));
-    const table = el("table", "rec-table");
-    table.append(el("tr", "", ...["Name", "Value", "Uses", ""].map((h) => el("th", "", h))));
-    for (const e of r.rows) {
-      const x = this.ui.button("Remove", () => this.ui.edit({ do: "equate-remove", name: e.name }, `${e.name} removed`).then(() => this.equates()), "minus");
-      table.append(el("tr", "", el("td", "mono", clean(e.name)), el("td", "mono dim", e.value), el("td", "", ...e.uses.slice(0, 6).map((a) => this.ui.jump(a, a.slice(2)))), el("td", "", x)));
-    }
-    box.replaceChildren(this.head("hash", `Equates · ${r.rows.length}`), r.rows.length ? table : el("p", "dim", "No equates yet. Pick an instruction with a constant and press E to name it; the name then stands for that value wherever it is set."));
-  }
+  // ---- type libraries, notepad ----
 
   async typeLibraries() {
     const box = this.ui.pane("typelibs");

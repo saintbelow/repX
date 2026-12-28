@@ -43,6 +43,39 @@
 - Details describe the place at the caret: what an instruction uses and sets
   (from its p-code) and where it leads; what data is, and how its bytes read as
   numbers.
+- Tables: 34 windows of one kind, for what Ghidra has a table window for and
+  more. Functions, symbols, strings, data, undefined bytes, references both
+  ways, calls, imports, libraries, exports, entry points, memory, sections,
+  segments, relocations, numbers in code, known constants, switches, types,
+  classes, exceptions, panics, source files and lines, bookmarks, comments,
+  equates, tags, patches, selected ranges and problems.
+  - A filter takes words, phrases, regular expressions, columns (`size>4k`,
+    `name~^std::`, `access=(read|write)`), either side of `|`, and `-` for not.
+    Its funnel offers those people use most.
+  - Any table of places can show 26 more columns about each place: its
+    function, bytes, comment, tags, references, source line and so on. Columns
+    move, size and sort by several at once, and a heading says what its column
+    holds: each value and how often, or how its numbers spread.
+  - Rows can be bookmarked, tagged, coloured, commented or typed many at once, as
+    one step to undo, made a selection of the program, or written as CSV, TSV,
+    Markdown, JSON or text.
+  - They stay quick on large programs: every number in repX's own code, 930,000
+    rows, opens in about a tenth of a second and filters in half of one.
+- `repx tables` and `repx table`: the same tables, filters and columns on the
+  command line.
+- The **Window** menu, and **Window ▸ Every window** (`Ctrl Shift K`), which shows
+  them all as cards and finds one by its name here, in Ghidra, IDA or x64dbg.
+- Pointers in data are references, as Ghidra counts them. A virtual function or a
+  callback says which tables hold it, where before nothing seemed to refer to it.
+- Rust and Go strings read at their own length. Those compilers write literals end
+  to end with no zero between them, so before each string ran on into the next.
+- COFF objects and import stubs show their structure: headers, sections with the
+  linker's directives, relocations by name, and symbols with their auxiliary
+  records. Their relocations are in the Relocations table too.
+- Mach-O chained fixups and dyld's rebase and bind opcodes are applied, as a loader
+  would, and listed as relocations.
+- Entry points include TLS callbacks and what a loader runs by itself: constructors
+  and destructors, in stripped position-independent programs too.
 - 115 new icons, and a seventh icon set, Colour, now the default: each icon in
   the hue of what it stands for, taken from the theme's palette. Most commands
   have an icon of their own.
@@ -395,6 +428,15 @@
 
 ### Fixed
 
+- An ELF library's own exports were listed among its imports when it called them
+  through its global offset table. Such a call now leads to the function.
+- Words the loader fills in always read as pointers, never as text or loose bytes.
+- A DLL without an entry point had one made up at its image base.
+- Exports kept their old name in lists after a rename.
+- Undoing several patches, or applying a DIF file, analysed the program again for
+  each patch. It now does so once.
+- An ELF object's relocations in debug sections, which aren't loaded, were listed at
+  addresses of code.
 - The emulators give the NaN of the CPU they emulate, whatever repX runs on.
   Before, an invalid operation gave the host's: emulated x86 on an ARM Mac had
   the wrong sign, and so did AArch64 on an x86 machine. `fneg` and `fabs` no

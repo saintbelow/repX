@@ -27,7 +27,7 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 35] = assets![
+const ASSETS: &[(&str, &str, &str)] = &assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
@@ -71,6 +71,12 @@ const ASSETS: [(&str, &str, &str); 35] = assets![
     "program.css": CSS,
     // One place in full, in the Details panel.
     "here.js": JS,
+    // Ghidra's table windows, and the table they share.
+    "tables.js": JS,
+    "table.js": JS,
+    "table.css": CSS,
+    // Parts of the workspace that keep to files of their own.
+    "parts.js": JS,
 ];
 
 /// Largest file the page can send.

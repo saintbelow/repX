@@ -19,6 +19,7 @@ mod serve;
 mod settings;
 mod spec_cmd;
 mod structure_cmd;
+mod table_cmd;
 mod tui;
 mod types_cmd;
 
@@ -142,6 +143,8 @@ fn main() -> ExitCode {
         "scan" => with_file(&args, 1, |b, a| run_inspect(b, a, true)),
         "sections" => with_file(&args, 1, run_sections),
         "structure" | "struct" => with_file(&args, 1, structure_cmd::run_structure),
+        "tables" => table_cmd::run_tables(&args),
+        "table" => with_file(&args, 1, table_cmd::run_table),
         "symbols" => with_file(&args, 1, run_symbols),
         "strings" => with_file(&args, 1, run_strings),
         "asm" => {
@@ -241,6 +244,12 @@ struct Args {
     lang: Option<String>,
     limit: Option<usize>,
     trace: bool,
+    // `table` options
+    columns: Option<String>,
+    sort: Option<String>,
+    of: Option<String>,
+    all: bool,
+    wide: bool,
     /// Everything after `--`.
     rest: Vec<String>,
     errors: Vec<String>,
@@ -339,6 +348,11 @@ impl Args {
                     a.limit = value("--limit").and_then(|v| parse_num(&mut a.errors, "--limit", &v))
                 }
                 "--trace" => a.trace = true,
+                "--columns" => a.columns = value("--columns"),
+                "--sort" => a.sort = value("--sort"),
+                "--of" => a.of = value("--of"),
+                "--all" => a.all = true,
+                "--wide" => a.wide = true,
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1542,6 +1556,11 @@ READ DATA
                                          PE, ELF, Mach-O, .NET, Java, DEX, firmware,
                                          dumps; PATH picks a part: Resources,
                                          --depth N, --out DIR writes its pictures
+  table <file> [TABLE [FILTER]]          any of 34 tables: symbols, calls, strings,
+                                         memory, types…; `repx tables` lists them.
+                                         size>4k, name:recv, -library:*, /^sub/
+     --columns a,b --sort -refs          the columns to show, and their order
+     --format csv|tsv|md|json -o FILE    as a file; --of NAME for references to it
   sections | symbols | strings <file>    symbols takes a filter, strings --min N
   hex <file>                             --at OFFSET --len N
   graph <file|dir>...                    how files link and resolve each other

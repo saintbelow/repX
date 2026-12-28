@@ -34,6 +34,21 @@ pub(super) fn ranges_of(r: &Json, key: &str) -> Vec<Range> {
     )
 }
 
+/// Ranges as the page gets them, with how much they cover.
+pub(super) fn reply(picked: &[Range]) -> Json {
+    let bytes: u64 = picked.iter().map(|r| r.1 - r.0).sum();
+    let pair = |r: &Range| Json::Array(vec![hex(r.0), hex(r.1)]);
+    obj(vec![
+        (
+            "ranges",
+            Json::Array(picked.iter().take(MAX_RANGES).map(pair).collect()),
+        ),
+        ("count", num(picked.len())),
+        ("bytes", Json::U64(bytes)),
+        ("more", Json::Bool(picked.len() > MAX_RANGES)),
+    ])
+}
+
 /// `all` without what `some` covers.
 fn without(all: &[Range], some: &[Range]) -> Vec<Range> {
     let mut out = Vec::new();
@@ -324,23 +339,7 @@ impl Workbench {
             }
             w => return Err(format!("can't select {w:?}")),
         };
-        let picked = joined(picked);
-        let bytes: u64 = picked.iter().map(|r| r.1 - r.0).sum();
-        Ok(obj(vec![
-            (
-                "ranges",
-                Json::Array(
-                    picked
-                        .iter()
-                        .take(MAX_RANGES)
-                        .map(|r| Json::Array(vec![hex(r.0), hex(r.1)]))
-                        .collect(),
-                ),
-            ),
-            ("count", num(picked.len())),
-            ("bytes", Json::U64(bytes)),
-            ("more", Json::Bool(picked.len() > MAX_RANGES)),
-        ]))
+        Ok(reply(&joined(picked)))
     }
 
     /// The whole instruction or piece of data at an address, or its one byte.

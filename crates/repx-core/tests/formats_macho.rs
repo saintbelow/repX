@@ -84,6 +84,30 @@ fn macho_imports_know_their_library() {
     assert!(checked >= 15, "only {checked} imports compared");
 }
 
+/// The mapped image holds what dyld writes: the address each rebase gives, and
+/// an import wherever it binds a symbol of another image.
+#[test]
+fn macho_pointers_read_as_in_memory() {
+    let mut checked = (0, 0);
+    for (b, said) in [(OBJC, OBJC_FIXUPS), (DYLD, DYLD_FIXUPS)] {
+        let im = Image::load(b).unwrap();
+        for (at, kind, target) in reference(said) {
+            let at = u64::from_str_radix(at.trim_start_matches("0x"), 16).unwrap();
+            if kind == "rebase" {
+                let to = u64::from_str_radix(target.trim_start_matches("0x"), 16).unwrap();
+                assert_eq!(im.ptr(at), Some(to), "{at:#x}");
+                checked.0 += 1;
+            } else if let Some(n) = im.imports.get(&at) {
+                let symbol = target.split('/').nth(1).unwrap();
+                let symbol = symbol.strip_prefix('_').unwrap_or(symbol);
+                assert_eq!(n.to_lowercase(), symbol, "{at:#x}");
+                checked.1 += 1;
+            }
+        }
+    }
+    assert_eq!(checked, (128, 30));
+}
+
 #[test]
 fn macho_dyld_info_opcodes() {
     let t = tree(DYLD);

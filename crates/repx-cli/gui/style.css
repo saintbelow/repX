@@ -354,7 +354,6 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 .chooser { max-height: 52vh; overflow: auto; margin: 8px 0 0; }
 .chooser .go { display: block; width: 100%; padding: 2px 4px; }
 .typelib { margin: 0 0 10px; } .typelib p { margin: 3px 0 0 24px; }
-.patches-list li { display: flex; align-items: center; gap: 6px; }
 
 /* ---- Classes (analyzers.js) ---- */
 .cls-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }

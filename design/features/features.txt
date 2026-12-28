@@ -1170,3 +1170,38 @@ search | A highlight that outlives the selection | gui:program.highlight | Ghidr
 search | The next and previous place of a kind, or not of it | test:seek_steps_over_runs_both_ways | Ghidra Next/Previous toolbar
 ui | A name taken back gives the file's own name back | test:a_name_taken_back_leaves_the_files_own | Ghidra Undo
 ui | Colour icons, each hue from the theme's palette | gui:icons |
+
+# ---- phase 6: Ghidra's table windows, as one kind of window ----
+windows | Tables: 34 windows of one kind, each opened, sorted and filtered | gui:tables | Ghidra table windows
+windows | Every table opens, sorts and writes on every file | test:every_table_opens_sorts_and_writes_on_every_file | Ghidra table windows
+windows | Tables that open beside each other, measured in any theme | gui:tables | Ghidra docking windows
+windows | Every window as a card, found by what other tools call it | gui:tables.gallery | Ghidra Window menu
+search | Table filters: words, phrases, regular expressions, not and either | test:a_filter_reads_words_phrases_and_expressions | Ghidra table filter
+search | Table filters that compare a column with a number, a size or an address | test:a_filter_compares_columns | Ghidra Column Filters
+search | Table filters with a list of values | test:a_filter_takes_a_list_of_alternatives | Ghidra Column Filters
+search | Filters offered for each table, and those used lately | gui:tables.filter | Ghidra Column Filters ▸ Saved
+windows | A column says what it holds: each value and how often, or how its numbers spread | test:a_column_says_what_it_holds | IDA Quick filter
+windows | Rows with nothing in a column sort last either way | test:rows_with_nothing_there_sort_last_either_way |
+windows | Sizes in filters as people write them: 4k, 0x20, 1M | test:numbers_read_as_people_write_sizes |
+windows | Many rows bookmarked, tagged, coloured or commented as one step to undo | test:a_change_to_many_rows_is_one_step_to_undo | Ghidra Function Tags; Ghidra Bookmarks
+windows | Rows made a selection of the program, chosen with the mouse or keys | gui:tables.rows | Ghidra Make Selection
+windows | Several patches put back together, or none of them | test:patches_are_reverted_together_or_not_at_all | x64dbg Patches
+windows | Functions with their callers, callees, blocks, size and complexity | test:functions_and_their_callers | Ghidra Functions window
+windows | Strings with the code that uses them, words told from noise | test:strings_and_the_code_that_uses_them | Ghidra Defined Strings
+windows | A string's chance of being words | test:words_are_told_from_noise | Ghidra Search ▸ For Strings ▸ Is Word
+windows | Exports by the name in the file, and the name given here | test:exports_count_by_the_name_in_the_file | Ghidra Symbol Table
+windows | Entry points say what starts them: the loader, a constructor or a TLS callback | test:entry_points_say_what_starts_them | Ghidra Symbol Table ▸ Entry Points
+windows | Source files and lines from debug information | test:debug_information_fills_the_source_tables | Ghidra Source Files; Ghidra Source Map
+windows | Memory blocks with their entropy, what they hold and their file offsets | test:memory_tells_code_from_data | Ghidra Memory Map
+windows | Comments, bookmarks, equates, tags and patches in tables | test:what_a_person_writes_fills_the_rest | Ghidra Comments; Ghidra Bookmarks; Ghidra Equates Table
+windows | A number in code shown as text where its bytes spell something | test:numbers_that_spell_something_show_it | Ghidra Scalar Search
+scripting | Tables on the command line, filtered, sorted and written as CSV, TSV, Markdown or JSON | test:table_shows_sorts_filters_and_writes_tables | Ghidra Export to CSV
+analysis | Pointers in data counted as references | test:tables_refer_to_the_functions_they_hold | Ghidra Data Reference Analyzer
+analysis | Words a PE's loader rewrites read as pointers | test:pe_words_the_loader_writes_are_pointers | Ghidra Relocation Table
+analysis | Mach-O fixups applied, so its pointers read as in memory | test:macho_pointers_read_as_in_memory | Ghidra Mach-O loader
+analysis | The loader's pointers listed, for every format | test:the_loader_s_pointers_are_listed_and_read | Ghidra Relocation Table
+analysis | A library's calls to its own exports lead to them | test:slots_for_a_librarys_own_symbols_lead_back_into_it | Ghidra ELF loader
+analysis | Rust and Go literals read at their own length | test:literals_end_where_the_program_says | Ghidra Rust String Analyzer; Ghidra Go String Analyzer
+formats | COFF objects: headers, sections, relocations, symbols and linker directives | test:objects_show_their_sections_relocations_and_symbols | Ghidra COFF loader
+formats | COFF relocations where each section was put | test:a_coff_objects_relocations_are_where_its_sections_went | Ghidra Relocation Table
+formats | Relocations of sections that aren't loaded left out of the table | test:relocations_of_sections_not_loaded_are_left_out |

@@ -13,7 +13,7 @@ use crate::arch::{Arch, Endianness, WordSize};
 use crate::format::Format;
 use crate::parse::{Perms, Program, SymKind};
 use crate::read::{u16_at, u32_at, u64_at};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// A contiguous mapped range.
 #[derive(Clone, Debug)]
@@ -63,6 +63,36 @@ pub struct Image {
     /// In an object file: where the linker would write (address, bytes),
     /// which a library signature leaves open.
     pub relocated: Vec<(u64, u8)>,
+    /// Where a loader writes an address, sorted: the slots of imports, and
+    /// what relocations and fixups adjust. Each is a pointer, whatever its
+    /// bytes may read as.
+    pub pointers: Vec<u64>,
+    /// The slots of a global offset table that lead back into this image, and
+    /// where: a library reaches what it exports through them, since another
+    /// library may replace it. The compiler never writes to one.
+    pub bound: BTreeMap<u64, u64>,
+    /// Texts that no zero ends, where the compiler writes them so (see
+    /// [`crate::pool`]).
+    pub texts: BTreeMap<u64, Text>,
+    /// Where each section of an ELF or COFF object was put, 0 where it
+    /// wasn't: the file itself gives no addresses.
+    pub placed: Vec<u64>,
+}
+
+/// A text without a terminator.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Text {
+    /// Bytes.
+    pub len: u32,
+    /// Whether the program says its length, rather than what follows it.
+    pub sure: bool,
+}
+
+impl Text {
+    /// Whether it is long enough to be text rather than chance.
+    pub fn fine(&self) -> bool {
+        self.sure || self.len as usize >= crate::pool::LEAST
+    }
 }
 
 /// Drop the C-symbol underscore Mach-O adds.
@@ -82,6 +112,29 @@ const MAX_RELOCATIONS: usize = 1_000_000;
 const GOT: u64 = 0xf00;
 
 impl Image {
+    /// Whether the file loads at one address only, so that it keeps no record
+    /// of the pointers in its data.
+    pub fn fixed(&self) -> bool {
+        let (b, end) = (&self.data, self.program.endianness);
+        let half = |o: usize| u16_at(b, o, end).unwrap_or(0);
+        let word = |o: usize| u32_at(b, o, end).unwrap_or(0);
+        match self.program.format {
+            Format::Elf => half(0x10) == 2,
+            // An executable without MH_PIE.
+            Format::MachO | Format::MachOFat => {
+                let at = usize::try_from(self.program.file_base).unwrap_or(0);
+                word(at.saturating_add(12)) == 2 && word(at.saturating_add(24)) & 0x20_0000 == 0
+            }
+            // RELOCS_STRIPPED, or no DYNAMIC_BASE.
+            Format::Pe => {
+                let pe = word(0x3c) as usize;
+                half(pe.saturating_add(22)) & 1 != 0 || half(pe.saturating_add(94)) & 0x40 == 0
+            }
+            Format::Coff => false,
+            _ => true,
+        }
+    }
+
     /// Map `bytes`. `None` if the format has no native code image.
     pub fn load(bytes: &[u8]) -> Option<Image> {
         Self::from_program(bytes, crate::parse::parse(bytes)?)
@@ -104,6 +157,10 @@ impl Image {
             mangled_imports: BTreeMap::new(),
             landing: BTreeMap::new(),
             relocated: Vec::new(),
+            pointers: Vec::new(),
+            bound: BTreeMap::new(),
+            texts: BTreeMap::new(),
+            placed: Vec::new(),
             program,
         };
         let end = im.program.endianness;
@@ -122,12 +179,17 @@ impl Image {
             }
         } else {
             im.map();
+            im.regions.sort_by_key(|r| r.va);
+            // Pointers first: tables of constructors hold some.
+            match im.program.format {
+                Format::Elf => im.apply_relative(),
+                Format::MachO | Format::MachOFat => im.apply_fixups(),
+                _ => {}
+            }
             im.name();
         }
         im.regions.sort_by_key(|r| r.va);
-        if im.program.format == Format::Elf && !object {
-            im.apply_relative();
-        }
+        im.note_pointers();
         im.landing = crate::eh::landing_pads(&im);
         // Unwind entries start functions, where .eh_frame_hdr didn't say.
         if !object {
@@ -179,7 +241,41 @@ impl Image {
         if shoff == 0 || shentsize == 0 || shnum > 4096 {
             return;
         }
+        // Those that write the address of a symbol, whole: into its slot of the
+        // global offset table, and anywhere (with an addend).
+        let (slots, whole): (&[u32], u32) = match machine {
+            62 | 3 => (&[6, 7], 1),
+            183 => (&[1025, 1026], 257),
+            40 => (&[21, 22], 2),
+            243 | 258 => (&[5], if is64 { 2 } else { 1 }),
+            21 => (&[20, 21], 38),
+            _ => (&[20, 21], 1),
+        };
+        // The address of a symbol that this file defines itself, by the
+        // section header of its table. The resolver of an indirect function
+        // isn't the function, and a thread's variable has no one address.
+        let symbol = |table: usize, i: usize| -> Option<u64> {
+            let h = shoff.checked_add(table.checked_mul(shentsize)?)?;
+            let (off, size) = if is64 {
+                (u64_at(&b, h + 24, end)? as usize, 24)
+            } else {
+                (u32_at(&b, h + 16, end)? as usize, 16)
+            };
+            let s = off.checked_add(i.checked_mul(size)?)?;
+            let (value, info, section) = if is64 {
+                (
+                    u64_at(&b, s + 8, end)?,
+                    *b.get(s + 4)?,
+                    u16_at(&b, s + 6, end)?,
+                )
+            } else {
+                let value = u64::from(u32_at(&b, s + 4, end)?);
+                (value, *b.get(s + 12)?, u16_at(&b, s + 14, end)?)
+            };
+            (section != 0 && value != 0 && !matches!(info & 0xf, 6 | 10)).then_some(value)
+        };
         let mut writes: Vec<(u64, u64)> = Vec::new();
+        let mut own: HashSet<u64> = HashSet::new();
         let read_word = |data: &[u8], va: u64, im: &Image| -> Option<u64> {
             let off = im.file_offset(va)?;
             if word == 8 {
@@ -213,6 +309,7 @@ impl Image {
             if flags & 2 == 0 || off.checked_add(size).map_or(true, |e| e > b.len()) {
                 continue;
             }
+            let link = u32_at(&b, h + if is64 { 40 } else { 24 }, end).unwrap_or(0) as usize;
             match ty {
                 4 | 9 => {
                     let rela = ty == 4;
@@ -241,17 +338,32 @@ impl Image {
                         } else {
                             (info & 0xff) as u32
                         };
+                        let slot = slots.contains(&kind);
+                        let mut to = 0;
                         if kind != relative {
-                            continue;
+                            let i = info >> if is64 { 32 } else { 8 };
+                            let known = (slot || kind == whole)
+                                .then(|| symbol(link, i as usize))
+                                .flatten();
+                            let Some(s) = known else { continue };
+                            to = s;
+                            own.insert(at);
+                            // RISC-V fills its table with whole addresses.
+                            let table = |r: &Region| r.name.starts_with(".got");
+                            if slot || self.region(at).is_some_and(table) {
+                                self.bound.insert(at, s);
+                            }
                         }
                         let value = match addend {
                             Some(a) => a,
+                            None if slot => 0,
                             None => match read_word(&b, at, self) {
                                 Some(v) => v,
                                 None => continue,
                             },
                         };
-                        writes.push((at, value));
+                        let value = to.wrapping_add(value);
+                        writes.push((at, if is64 { value } else { value & 0xffff_ffff }));
                     }
                 }
                 19 => {
@@ -288,18 +400,111 @@ impl Image {
             }
         }
         for (at, value) in writes {
-            let Some(off) = self.file_offset(at) else {
-                continue;
-            };
-            let bytes: Vec<u8> = match (word, end) {
-                (8, Endianness::Little) => value.to_le_bytes().to_vec(),
-                (8, _) => value.to_be_bytes().to_vec(),
-                (_, Endianness::Little) => (value as u32).to_le_bytes().to_vec(),
-                (_, _) => (value as u32).to_be_bytes().to_vec(),
-            };
-            if let Some(dst) = self.data.get_mut(off..off + word) {
-                dst.copy_from_slice(&bytes);
+            self.put_pointer(at, value);
+        }
+        // What this file defines is no import.
+        self.program.slots.retain(|(at, _)| !own.contains(at));
+    }
+
+    /// Write the pointers dyld fills in, as [`Image::apply_relative`] does for
+    /// ELF. Programs for recent systems don't store them: a chained fixup
+    /// packs each one with the distance to the next. The slots it binds to
+    /// other images' symbols are imports.
+    fn apply_fixups(&mut self) {
+        use crate::structure::macho::{fixes, Fix};
+        let slice = usize::try_from(self.program.file_base).unwrap_or(usize::MAX);
+        let fixes = self.data.get(slice..).map(fixes).unwrap_or_default();
+        if fixes.is_empty() {
+            return;
+        }
+        // A name may be bound though this image defines it too, as C++
+        // templates are: any copy will do, and this one is at hand.
+        let own: HashMap<String, u64> = self
+            .program
+            .symbols
+            .iter()
+            .filter(|s| s.defined && s.value != 0)
+            .map(|s| (s.name.clone(), s.value))
+            .collect();
+        for (at, fix) in fixes {
+            match fix {
+                Fix::Rebase(to) => self.put_pointer(at, to),
+                Fix::Bind(name, more) => {
+                    // "libSystem/_printf": the library, then its symbol.
+                    let symbol = name.split_once('/').map_or(&*name, |n| n.1);
+                    if let Some(to) = own.get(symbol) {
+                        self.put_pointer(at, to.wrapping_add(more as u64));
+                        continue;
+                    }
+                    let name = plain_name(self.program.format, symbol);
+                    if !name.is_empty() && self.region(at).is_some() {
+                        self.imports.insert(at, name.to_string());
+                    }
+                }
             }
+        }
+    }
+
+    /// Gather [`Image::pointers`]: beside those [`Image::put_pointer`] wrote,
+    /// what the file adjusts, the slots of imports, and the whole addresses in
+    /// an object file. Addresses inside code belong to its instructions.
+    fn note_pointers(&mut self) {
+        let word = self.ptr_size();
+        let holds = |at: u64| {
+            self.region(at)
+                .is_some_and(|r| !r.code && at - r.va < r.len as u64)
+        };
+        let mut all = self.pointers.clone();
+        all.extend(&self.program.pointers);
+        all.extend(self.imports.keys());
+        let whole = self
+            .relocated
+            .iter()
+            .filter(|(_, n)| usize::from(*n) == word);
+        all.extend(
+            whole
+                .map(|(a, _)| *a)
+                .filter(|&a| self.ptr(a).is_some_and(|to| self.region(to).is_some())),
+        );
+        all.retain(|&a| holds(a));
+        all.sort_unstable();
+        all.dedup();
+        self.pointers = all;
+    }
+
+    /// What a call or a jump through a slot reaches, where that is certain:
+    /// the slot itself for an import, or a place in this image.
+    pub fn through(&self, slot: u64) -> Option<u64> {
+        if self.imports.contains_key(&slot) {
+            return Some(slot);
+        }
+        self.bound.get(&slot).copied()
+    }
+
+    /// The first pointer a loader writes from one address up to another.
+    pub fn pointer_in(&self, from: u64, to: u64) -> Option<u64> {
+        let i = self.pointers.partition_point(|&a| a < from);
+        self.pointers.get(i).copied().filter(|&a| a < to)
+    }
+
+    /// Store a pointer in the bytes mapped at an address.
+    fn put_pointer(&mut self, at: u64, value: u64) {
+        self.pointers.push(at);
+        let word = self.ptr_size();
+        let little = self.program.endianness == Endianness::Little;
+        let bytes = if little {
+            value.to_le_bytes()
+        } else {
+            (value << (64 - 8 * word as u32)).to_be_bytes()
+        };
+        let Some(off) = self.file_offset(at) else {
+            return;
+        };
+        if let Some(dst) = off
+            .checked_add(word)
+            .and_then(|e| self.data.get_mut(off..e))
+        {
+            dst.copy_from_slice(&bytes[..word]);
         }
     }
 
@@ -335,6 +540,10 @@ impl Image {
             mangled_imports: BTreeMap::new(),
             landing: BTreeMap::new(),
             relocated: Vec::new(),
+            pointers: Vec::new(),
+            bound: BTreeMap::new(),
+            texts: BTreeMap::new(),
+            placed: Vec::new(),
             program,
         }
     }
@@ -495,8 +704,11 @@ impl Image {
         let p = &self.program;
         for s in p.symbols.iter().filter(|s| s.defined && s.value != 0) {
             let code = self.regions.iter().any(|r| r.code && r.contains(s.value));
-            if matches!(s.kind, SymKind::File | SymKind::Section) || s.name.starts_with('$') {
-                continue; // ARM mapping symbols ($x, $d) aren't names
+            // ARM's mapping symbols ($x, $d) and an assembler's local labels
+            // (.L0) aren't names.
+            let label = s.name.starts_with('$') || s.name.starts_with(".L");
+            if matches!(s.kind, SymKind::File | SymKind::Section) || label {
+                continue;
             }
             let name = plain_name(p.format, &s.name);
             // Prefer a global name when several symbols share an address.
@@ -520,22 +732,56 @@ impl Image {
             self.seeds.push(e);
             self.names.entry(e).or_insert_with(|| "entry".into());
         }
-        // Constructor tables are code pointers the loader calls.
+        let started: Vec<u64> = self.startup().into_iter().map(|s| s.0).collect();
+        self.seeds.extend(started);
+    }
+
+    /// Code the loader runs by itself, and when: constructors, destructors
+    /// and thread-local storage callbacks. Malware likes to start there,
+    /// before a debugger stops at the entry point.
+    pub fn startup(&self) -> Vec<(u64, &'static str)> {
+        const BEFORE: &str = "runs before the entry point";
+        const AFTER: &str = "runs as the program ends";
+        let p = &self.program;
+        let mut out: Vec<(u64, &'static str)> = Vec::new();
+        let callback = "TLS callback: runs before the entry point, and for each thread";
+        out.extend(p.callbacks.iter().map(|&a| (a, callback)));
         let ptr = self.ptr_size() as u64;
-        let tables: Vec<(u64, u64)> = self
-            .regions
-            .iter()
-            .filter(|r| {
-                matches!(r.name.as_str(), ".init_array" | ".fini_array" | ".ctors")
-                    || r.name.ends_with("__mod_init_func")
-            })
-            .map(|r| (r.va, r.size / ptr))
-            .collect();
-        for (va, n) in tables {
-            for i in 0..n.min(4096) {
-                self.seeds.extend(self.ptr(va + i * ptr));
+        for r in &self.regions {
+            let name = r.name.rsplit(',').next().unwrap_or(&r.name);
+            let (when, step) = match name {
+                ".init" if r.code => {
+                    out.push((r.va, BEFORE));
+                    continue;
+                }
+                ".fini" if r.code => {
+                    out.push((r.va, AFTER));
+                    continue;
+                }
+                ".init_array" | ".preinit_array" | ".ctors" | "__mod_init_func" => (BEFORE, ptr),
+                ".fini_array" | ".dtors" | "__mod_term_func" => (AFTER, ptr),
+                // Offsets from the header, which newer Mach-O linkers write.
+                "__init_offsets" => (BEFORE, 4),
+                _ => continue,
+            };
+            let text = p.segments.iter().find(|s| s.name == "__TEXT");
+            let base = text.map_or(0, |s| s.vaddr);
+            for i in 0..(r.len as u64 / step).min(4096) {
+                let at = r.va + i * step;
+                let to = if name == "__init_offsets" {
+                    self.u32(at).map(|o| base.wrapping_add(u64::from(o)))
+                } else {
+                    self.ptr(at)
+                };
+                // The low bit of an ARM address says which mode it is in.
+                let to = to.map(|t| match p.arch {
+                    Arch::Arm | Arch::ArmBe | Arch::Thumb | Arch::ThumbBe => t & !1,
+                    _ => t,
+                });
+                out.extend(to.filter(|t| self.is_code(*t)).map(|t| (t, when)));
             }
         }
+        out
     }
 
     /// The region containing `va`.
@@ -623,15 +869,37 @@ impl Image {
         }
     }
 
-    /// The printable NUL-terminated string at `va`, if there is one.
+    /// The printable string at `va`, if there is one: up to its NUL, or as
+    /// long as the program says.
     pub fn string(&self, va: u64) -> Option<String> {
         let b = self.bytes(va);
+        if let Some(t) = self.texts.get(&va) {
+            let s = b.get(..t.len as usize).filter(|_| t.fine())?;
+            return std::str::from_utf8(s).ok().map(str::to_string);
+        }
         let n = b.iter().take(4096).position(|&c| c == 0)?;
         let s = std::str::from_utf8(&b[..n]).ok()?;
         let fine = n >= 2
             && s.chars()
                 .all(|c| !c.is_control() || matches!(c, '\n' | '\t' | '\r' | '\x1b'));
-        fine.then(|| s.to_string())
+        // An address may read as text, but never is.
+        let end = va.saturating_add(n as u64);
+        (fine && self.pointer_in(va, end).is_none()).then(|| s.to_string())
+    }
+
+    /// Whether an instruction can start at an address: most processors want
+    /// theirs aligned.
+    pub fn may_start(&self, va: u64) -> bool {
+        use Arch::*;
+        let step = match self.program.arch {
+            AArch64 | PowerPc | PowerPcLe | PowerPc64 | PowerPc64Le | Sparc | Sparc64 | Hexagon => {
+                4
+            }
+            RiscV32 | RiscV64 | S390 | SuperH | SuperHLe | M68k | Msp430 | Avr => 2,
+            // On ARM and MIPS an odd address means the shorter instructions.
+            _ => 1,
+        };
+        va % step == 0
     }
 
     /// Give every loadable section an address, high enough that ordinary
@@ -659,6 +927,7 @@ impl Image {
             self.add(&s.name, (next, s.size), (s.offset, file), s.perms, code(s));
             next = next.saturating_add(s.size).saturating_add(0x1f) & !0xf;
         }
+        self.placed.clone_from(&at);
         (at, next)
     }
 
@@ -733,26 +1002,11 @@ impl Image {
         };
         let mut patches = Vec::new();
         for (i, &base) in at.iter().enumerate().filter(|(_, a)| **a != 0) {
-            let h = l.sections + i * 40;
-            let word = |o: usize| u32_at(&b, h + o, Endianness::Little).unwrap_or(0) as usize;
-            let (data, table) = (word(20), word(24));
-            let mut count = u16_at(&b, h + 32, Endianness::Little).unwrap_or(0) as usize;
-            let mut first = 0;
-            if count == 0xffff && word(36) & 0x0100_0000 != 0 {
-                // More relocations than fit: the first entry holds the count.
-                count = u32_at(&b, table, Endianness::Little).unwrap_or(0) as usize;
-                first = 1;
-            }
-            for k in first..count.min(MAX_RELOCATIONS) {
-                let r = table + k * 10;
-                let (Some(off), Some(sym), Some(ty)) = (
-                    u32_at(&b, r, Endianness::Little),
-                    u32_at(&b, r + 4, Endianness::Little),
-                    u16_at(&b, r + 8, Endianness::Little),
-                ) else {
-                    break;
-                };
-                let (Some(value), file) = (resolve(sym as usize), data + off as usize) else {
+            let data = u32_at(&b, l.sections + i * 40 + 20, Endianness::Little);
+            let data = data.unwrap_or(0) as usize;
+            for r in l.relocations(&b, i) {
+                let (off, ty) = (r.offset, r.ty);
+                let (Some(value), file) = (resolve(r.symbol as usize), data + off as usize) else {
                     continue;
                 };
                 let old = u32_at(&b, file, Endianness::Little).unwrap_or(0) as i32 as i64;

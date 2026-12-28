@@ -593,6 +593,8 @@ mod tests {
             starts: vec![],
             slots: vec![],
             slot_library: Vec::new(),
+            pointers: Vec::new(),
+            callbacks: Vec::new(),
             notes: vec![],
         }
     }

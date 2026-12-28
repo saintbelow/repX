@@ -1135,3 +1135,61 @@ fn pcode_prints_ghidras_pcode() {
     let j = stdout(&repx(&["pcode", FIXTURE, "--json"]));
     assert!(j.contains("\"language\": \"x86:LE:64:default\""), "{j}");
 }
+
+#[test]
+fn table_shows_sorts_filters_and_writes_tables() {
+    // What there is, and what a table can show.
+    let o = repx(&["tables"]);
+    let s = stdout(&o);
+    for t in ["functions", "symbols", "relocations", "memory", "bookmarks"] {
+        assert!(s.lines().any(|l| l.starts_with(t)), "{t} in {s}");
+    }
+    assert!(stdout(&repx(&["tables", "functions"])).contains("complexity"));
+    // Which tables a file fills.
+    let s = stdout(&repx(&["table", FIXTURE]));
+    assert!(s.lines().any(|l| l.contains("2  functions")), "{s}");
+    // Sorted, filtered, with the columns asked for, as CSV.
+    let base = ["table", FIXTURE, "functions"];
+    let csv = |more: &[&str]| {
+        let o = repx(&[&base[..], more, &["--format", "csv"]].concat());
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        stdout(&o)
+    };
+    assert_eq!(
+        csv(&["--columns", "name,size", "--sort", "size"]),
+        "Name,Size\nhelper,13\nmain,50\n"
+    );
+    assert_eq!(
+        csv(&["size>20", "--columns", "name,callees"]),
+        "Name,Callees\nmain,2\n"
+    );
+    // Of a place, by its name.
+    let o = repx(&["table", FIXTURE, "refs", "--of", "helper", "--json"]);
+    let s = stdout(&o);
+    assert!(s.contains("\"function\":\"main\""), "{s}");
+    // To a file, never over one that is there.
+    let dir = scratch("table");
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("f.md");
+    let path = out.to_str().unwrap();
+    assert!(repx(&["table", FIXTURE, "functions", "-o", path])
+        .status
+        .success());
+    let s = std::fs::read_to_string(&out).unwrap();
+    assert!(s.starts_with("| Name | Address |"), "{s}");
+    assert!(!repx(&["table", FIXTURE, "functions", "-o", path])
+        .status
+        .success());
+    std::fs::remove_dir_all(&dir).ok();
+    // Mistakes are said, not passed over.
+    for (args, why) in [
+        (&["nothing"][..], "no table"),
+        (&["functions", "--columns", "nope"], "no column"),
+        (&["functions", "name>3"], "in the filter"),
+        (&["refs", "--of", "nobody"], "nobody"),
+    ] {
+        let o = repx(&[&["table", FIXTURE], args].concat());
+        let e = String::from_utf8_lossy(&o.stderr).into_owned();
+        assert!(!o.status.success() && e.contains(why), "{args:?}: {e}");
+    }
+}

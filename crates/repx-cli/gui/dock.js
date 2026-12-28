@@ -123,13 +123,14 @@ export class Dock {
     this.changed();
   }
 
-  /** Beside the whole layout, at an edge of the host. */
-  edge(id, side) {
+  /** Beside the whole layout, at an edge of the host, with a share of it. */
+  edge(id, side, share = 0.25) {
     this._remove(id);
+    this.prune();
     const s = side === "left" || side === "right" ? "row" : "col", before = side === "left" || side === "top", fresh = { t: [id], a: id };
     const r = this.tree.root;
-    if (r.s === s) { r.k.splice(before ? 0 : r.k.length, 0, fresh); r.w.splice(before ? 0 : r.w.length, 0, 0.25); }
-    else this.tree.root = { s, w: before ? [0.25, 0.75] : [0.75, 0.25], k: before ? [fresh, r] : [r, fresh] };
+    if (r.s === s) { r.k.splice(before ? 0 : r.k.length, 0, fresh); r.w.splice(before ? 0 : r.w.length, 0, (share / (1 - share)) * r.w.reduce((a, b) => a + b, 0)); }
+    else this.tree.root = { s, w: before ? [share, 1 - share] : [1 - share, share], k: before ? [fresh, r] : [r, fresh] };
     this.changed();
   }
 
@@ -169,6 +170,8 @@ export class Dock {
     for (const f of this.tree.floats) this.host.append(this.floating(f));
     // A maximized panel stays so; if this layout lacks it, nothing is.
     if (was) { const g = [...this.host.querySelectorAll(".dock-group")].find((x) => x.node.t.includes(was)); g?.classList.add("max"); if (!g) this.host.classList.remove("has-max"); }
+    // With more tabs than fit, the one in front stays in sight.
+    for (const t of this.host.querySelectorAll('.dock-tabs > [aria-selected="true"]')) { const bar = t.parentElement, end = t.offsetLeft - bar.offsetLeft + t.offsetWidth + 60; if (end > bar.clientWidth) bar.scrollLeft = end - bar.clientWidth; }
     for (const g of this.groups()) if (g.a) this.onShow(g.a);
     for (const f of this.tree.floats) this.onShow(f.id);
   }
@@ -217,8 +220,11 @@ export class Dock {
   groupMenu(g, at) {
     const id = g.node.a;
     if (!id || !this.menu) return;
-    const r = at.getBoundingClientRect();
+    const r = at.getBoundingClientRect(), bar = at.parentElement;
+    // Tabs that don't fit can be picked here too.
+    const more = bar.scrollWidth > bar.clientWidth + 2 ? [...g.node.t.map((t) => ({ icon: t === id ? "check" : this.panels.get(t).pic, name: this.panels.get(t).title, act: () => this.show(t) })), null] : [];
     this.menu({ x: r.left, y: r.bottom }, [
+      ...more,
       { icon: "window", name: g.classList.contains("max") ? "Restore" : "Maximize", act: () => (g.classList.contains("max") ? this.unmax() : this.max(g)) },
       { icon: "external", name: `Float ${this.panels.get(id).title}`, act: () => this.float(id) },
       { icon: "close", name: `Close ${this.panels.get(id).title}`, act: () => this.close(id) },

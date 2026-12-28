@@ -12,24 +12,24 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,386 ready, 191 planned so far, toward 10,000.**
+**1,449 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 456 | 24 | 1800 |
-| Windows, columns and filters | 79 | 6 | 700 |
-| Formats and structures | 181 | 20 | 1200 |
+| Commands and actions | 486 | 24 | 1800 |
+| Windows, columns and filters | 98 | 6 | 700 |
+| Formats and structures | 184 | 20 | 1200 |
 | CPUs and instruction sets | 251 | 23 | 1700 |
-| Analysis | 109 | 8 | 700 |
+| Analysis | 115 | 8 | 700 |
 | Decompiler | 21 | 95 | 500 |
 | Debugger | 125 | 7 | 900 |
 | Types and data | 33 | 1 | 600 |
-| Scripting | 10 | 0 | 800 |
+| Scripting | 11 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
-| Search and diff | 13 | 0 | 250 |
+| Search and diff | 17 | 0 | 250 |
 | Interface | 63 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,386** | **191** | **10,000** |
+| **All** | **1,449** | **191** | **10,000** |
 
 ## Commands and actions
 
@@ -156,49 +156,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Bytes | ready | IDA Hex View-1; Ghidra Bytes; x64dbg Dump |
 | View ▸ Debug | ready | x64dbg CPU view |
 | View ▸ Overview board | ready | IDA Overview navigator; Ghidra Program summary |
-| View ▸ Panels ▸ Lists | ready | IDA Functions window; Ghidra Symbol Tree |
-| View ▸ Panels ▸ Listing | ready | Ghidra Listing; x64dbg Disassembly |
-| View ▸ Panels ▸ Pseudo-C | ready | IDA Pseudocode; Ghidra Decompiler |
-| View ▸ Panels ▸ Graph | ready |  |
-| View ▸ Panels ▸ Bytes | ready |  |
-| View ▸ Panels ▸ Details | ready |  |
-| View ▸ Panels ▸ Types | ready | IDA Local types; Ghidra Data Type Manager |
-| View ▸ Panels ▸ Structures | ready | IDA Structures window; Ghidra Structure Editor |
-| View ▸ Panels ▸ Enums | ready | IDA Enums window; Ghidra Enum Editor |
-| View ▸ Panels ▸ Calls | ready |  |
-| View ▸ Panels ▸ Found | ready |  |
-| View ▸ Panels ▸ Findings | ready |  |
-| View ▸ Panels ▸ Undo history | ready |  |
-| View ▸ Panels ▸ Project | ready |  |
-| View ▸ Panels ▸ Debugger | ready |  |
-| View ▸ Panels ▸ Registers | ready |  |
-| View ▸ Panels ▸ Call stack | ready | x64dbg Call Stack |
-| View ▸ Panels ▸ Memory | ready | x64dbg Dump |
-| View ▸ Panels ▸ Stack | ready |  |
-| View ▸ Panels ▸ Output | ready | x64dbg Log |
-| View ▸ Panels ▸ Threads | ready | x64dbg Threads |
-| View ▸ Panels ▸ Modules | ready | x64dbg Symbols ▸ Modules; IDA Modules |
-| View ▸ Panels ▸ Breakpoints | ready | x64dbg Breakpoints |
-| View ▸ Panels ▸ Memory map | ready | x64dbg Memory Map |
-| View ▸ Panels ▸ Dump 2 | ready | x64dbg Dump 2 |
-| View ▸ Panels ▸ Dump 3 | ready | x64dbg Dump 3 |
-| View ▸ Panels ▸ Dump 4 | ready | x64dbg Dump 4 |
-| View ▸ Panels ▸ Dump 5 | ready | x64dbg Dump 5 |
-| View ▸ Panels ▸ All registers | ready | x64dbg Registers: FPU, SSE, AVX |
-| View ▸ Panels ▸ Handles | ready | x64dbg Handles |
-| View ▸ Panels ▸ Watch | ready | x64dbg Watch |
-| View ▸ Panels ▸ Locals | ready | IDA Debugger ▸ Locals |
-| View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
-| View ▸ Panels ▸ Log | ready | x64dbg Log |
-| View ▸ Panels ▸ Constants | ready | IDA FindCrypt plugin; Ghidra FindCrypt script |
-| View ▸ Panels ▸ Panic locations | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
-| View ▸ Panels ▸ Hidden strings and APIs | ready | FLARE FLOSS stack strings; FLARE shellcode_hashes |
-| View ▸ Panels ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
-| View ▸ Panels ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
-| View ▸ Panels ▸ Script | ready | IDA Output window; Ghidra Console |
-| View ▸ Panels ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
-| View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
-| View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
 | View ▸ Lists ▸ Functions | ready | IDA Functions window |
 | View ▸ Lists ▸ Strings | ready | IDA Strings window; Ghidra Defined Strings |
 | View ▸ Lists ▸ Imports | ready | IDA Imports |
@@ -296,6 +253,94 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Debug ▸ Threads ▸ Load a library's symbols… | ready | x64dbg Symbols ▸ Download symbols for this module |
 | Debug ▸ Debugger command line | ready | x64dbg command bar |
 | Debug ▸ Watch an expression… | ready | x64dbg Watch ▸ Add |
+| Window ▸ Every window… | ready | Ghidra Window; IDA View ▸ Open subviews; x64dbg View |
+| Window ▸ Code ▸ Program | ready | Ghidra Window ▸ Listing |
+| Window ▸ Code ▸ Listing | ready | Ghidra Listing; x64dbg Disassembly |
+| Window ▸ Code ▸ Second listing | ready | IDA View ▸ Open subviews ▸ Disassembly (a new IDA View) |
+| Window ▸ Code ▸ Pseudo-C | ready | IDA Pseudocode; Ghidra Decompiler |
+| Window ▸ Code ▸ Graph | ready | Ghidra Function Graph; IDA Graph view; x64dbg Graph |
+| Window ▸ Code ▸ Bytes | ready | Ghidra Bytes; IDA Hex View; x64dbg Dump |
+| Window ▸ Code ▸ Details | ready |  |
+| Window ▸ Code ▸ Lists | ready | IDA Functions window; Ghidra Symbol Tree |
+| Window ▸ Code ▸ Program tree | ready | Ghidra Program Trees |
+| Window ▸ Code ▸ Symbol tree | ready | Ghidra Symbol Tree |
+| Window ▸ Code ▸ Stack frame | ready | IDA Stack frame window |
+| Window ▸ Names ▸ Function table | ready | Ghidra Window ▸ Functions; IDA Functions window |
+| Window ▸ Names ▸ Symbol table | ready | Ghidra Window ▸ Symbol Table; IDA Names; x64dbg Symbols |
+| Window ▸ Names ▸ Import table | ready | Ghidra External Programs; IDA Imports |
+| Window ▸ Names ▸ Export table | ready | IDA Exports; Ghidra Symbol Tree ▸ Exports |
+| Window ▸ Names ▸ Entry points | ready | Ghidra Symbol Table ▸ Entry Points; IDA Jump ▸ Jump to entry point |
+| Window ▸ Names ▸ Libraries | ready | Ghidra Window ▸ External Programs |
+| Window ▸ Names ▸ Class table | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Window ▸ Names ▸ Function tags | ready | Ghidra Window ▸ Function Tags; IDA function folders |
+| Window ▸ Names ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Window ▸ Names ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
+| Window ▸ Data ▸ Defined strings | ready | Ghidra Window ▸ Defined Strings; IDA Strings; x64dbg Memory map strings |
+| Window ▸ Data ▸ Data table | ready | Ghidra Window ▸ Defined Data |
+| Window ▸ Data ▸ Undefined bytes | ready | Ghidra Navigation ▸ Next Undefined; IDA unexplored bytes |
+| Window ▸ Data ▸ Numbers in code | ready | Ghidra Search ▸ For Scalars; IDA Search ▸ Immediate value |
+| Window ▸ Data ▸ Known constants | ready | IDA FindCrypt plugin; Ghidra FindCrypt script |
+| Window ▸ Data ▸ Data types | ready | Ghidra Window ▸ Data Type Manager; IDA Local Types |
+| Window ▸ Data ▸ Equates | ready | Ghidra Equates Table |
+| Window ▸ Data ▸ Equate uses | ready | Ghidra Equates Table ▸ References |
+| Window ▸ Data ▸ Switches | ready | Ghidra Search ▸ switch tables; IDA switch information |
+| Window ▸ Data ▸ Types | ready | IDA Local types; Ghidra Data Type Manager |
+| Window ▸ Data ▸ Structures | ready | IDA Structures window; Ghidra Structure Editor |
+| Window ▸ Data ▸ Enums | ready | IDA Enums window; Ghidra Enum Editor |
+| Window ▸ Data ▸ Type libraries | ready | IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives |
+| Window ▸ Data ▸ Hidden strings and APIs | ready | FLARE FLOSS stack strings; FLARE shellcode_hashes |
+| Window ▸ References ▸ Cross references | ready | Ghidra Location References; IDA Cross references; x64dbg References |
+| Window ▸ References ▸ Outgoing references | ready | Ghidra References ▸ From; IDA Cross references from |
+| Window ▸ References ▸ Call sites | ready | Ghidra Function Call Trees; x64dbg Intermodular calls |
+| Window ▸ References ▸ Uses of strings | ready | x64dbg Search for ▸ String references; IDA string cross references |
+| Window ▸ References ▸ Calls | ready |  |
+| Window ▸ References ▸ Found | ready | IDA search results; x64dbg References |
+| Window ▸ References ▸ Proximity browser | ready | IDA View ▸ Open subviews ▸ Proximity browser |
+| Window ▸ References ▸ Call graph | ready | IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph |
+| Window ▸ References ▸ References to, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs to |
+| Window ▸ References ▸ References from, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs from |
+| Window ▸ Memory and file ▸ Memory blocks | ready | Ghidra Window ▸ Memory Map; IDA Segments |
+| Window ▸ Memory and file ▸ Section table | ready | IDA Segments; CFF Explorer Section Headers |
+| Window ▸ Memory and file ▸ Segments | ready | Ghidra Program Trees ▸ segments; readelf -l |
+| Window ▸ Memory and file ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
+| Window ▸ Memory and file ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
+| Window ▸ Source ▸ Source files | ready | Ghidra Window ▸ Source Files and Transforms |
+| Window ▸ Source ▸ Source lines | ready | Ghidra Window ▸ Source Map; IDA source line numbers |
+| Window ▸ Source ▸ Exception table | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| Window ▸ Source ▸ Panic table | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
+| Window ▸ Source ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| Window ▸ Source ▸ Panic locations | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
+| Window ▸ Yours ▸ Bookmark table | ready | Ghidra Window ▸ Bookmarks; IDA Jump ▸ Jump to marked position; x64dbg Bookmarks |
+| Window ▸ Yours ▸ Comment table | ready | Ghidra Window ▸ Comments; x64dbg Comments |
+| Window ▸ Yours ▸ Patched bytes | ready | IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P) |
+| Window ▸ Yours ▸ Selected ranges | ready | Ghidra Select ▸ Create Table From Ranges |
+| Window ▸ Yours ▸ Notepad | ready | IDA View ▸ Notepad; x64dbg Notes |
+| Window ▸ Yours ▸ Undo history | ready |  |
+| Window ▸ Yours ▸ Snapshots | ready | IDA View ▸ Database snapshot manager |
+| Window ▸ Yours ▸ Project | ready | Ghidra Front End ▸ Active Project |
+| Window ▸ Analysis ▸ Problems | ready | IDA View ▸ Open subviews ▸ Problems |
+| Window ▸ Analysis ▸ Findings | ready |  |
+| Window ▸ Analysis ▸ Script | ready | IDA Output window; Ghidra Console |
+| Window ▸ Debugger ▸ Debugger | ready | x64dbg CPU; IDA Debugger windows |
+| Window ▸ Debugger ▸ Registers | ready | x64dbg Registers; IDA General registers |
+| Window ▸ Debugger ▸ All registers | ready | x64dbg Registers: FPU, SSE, AVX |
+| Window ▸ Debugger ▸ Call stack | ready | x64dbg Call Stack |
+| Window ▸ Debugger ▸ Threads | ready | x64dbg Threads |
+| Window ▸ Debugger ▸ Modules | ready | x64dbg Symbols ▸ Modules; IDA Modules |
+| Window ▸ Debugger ▸ Locals | ready | IDA Debugger ▸ Locals |
+| Window ▸ Debugger ▸ Watch | ready | x64dbg Watch |
+| Window ▸ Debugger ▸ Memory | ready | x64dbg Dump |
+| Window ▸ Debugger ▸ Memory map | ready | x64dbg Memory Map |
+| Window ▸ Debugger ▸ Stack | ready | x64dbg Stack; IDA Stack view |
+| Window ▸ Debugger ▸ Dump 2 | ready | x64dbg Dump 2 |
+| Window ▸ Debugger ▸ Dump 3 | ready | x64dbg Dump 3 |
+| Window ▸ Debugger ▸ Dump 4 | ready | x64dbg Dump 4 |
+| Window ▸ Debugger ▸ Dump 5 | ready | x64dbg Dump 5 |
+| Window ▸ Debugger ▸ Breakpoints | ready | x64dbg Breakpoints |
+| Window ▸ Debugger ▸ Signals | ready | x64dbg Options ▸ Exceptions |
+| Window ▸ Debugger ▸ Handles | ready | x64dbg Handles |
+| Window ▸ Debugger ▸ Log | ready | x64dbg Log |
+| Window ▸ Debugger ▸ Output | ready | x64dbg Log |
 | Help ▸ Command palette… | ready | IDA Quick command palette (Ctrl Shift P) |
 | Help ▸ What repX can do | ready | IDA Help ▸ Contents; Ghidra Help ▸ Contents |
 | Help ▸ Keyboard shortcuts | ready |  |
@@ -308,7 +353,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search ▸ Text hidden by a key… | ready | XORSearch; FLOSS |
 | Search ▸ Search every file of the project… | ready | Ghidra Search all programs |
 | File ▸ Take a snapshot… | ready | IDA File ▸ Take database snapshot (Ctrl Shift W) |
-| View ▸ Panels ▸ Snapshots | ready | IDA View ▸ Database snapshot manager |
 | Help ▸ About repX | ready |  |
 | Edit ▸ Comments ▸ Repeatable comment… | ready | IDA Edit ▸ Comments ▸ Enter repeatable comment (;) |
 | Edit ▸ Comments ▸ Comment before… | ready | IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment |
@@ -378,19 +422,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search ▸ More ▸ Direct references… | ready | Ghidra Search ▸ For Direct References |
 | Search ▸ More ▸ Encoded strings | ready | Ghidra Search ▸ For Encoded Strings |
 | Search ▸ More ▸ Instructions like this one | ready | Ghidra Search ▸ For Matching Instructions |
-| View ▸ Panels ▸ Stack frame | ready | IDA Stack frame window |
-| View ▸ Panels ▸ Patched bytes | ready | IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P) |
-| View ▸ Panels ▸ Problems | ready | IDA View ▸ Open subviews ▸ Problems |
-| View ▸ Panels ▸ Program tree | ready | Ghidra Program Trees |
-| View ▸ Panels ▸ Symbol tree | ready | Ghidra Symbol Tree |
-| View ▸ Panels ▸ Equates | ready | Ghidra Equates Table |
-| View ▸ Panels ▸ Type libraries | ready | IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives |
-| View ▸ Panels ▸ Notepad | ready | IDA View ▸ Notepad; x64dbg Notes |
-| View ▸ Graphs ▸ Proximity browser | ready | IDA View ▸ Open subviews ▸ Proximity browser |
-| View ▸ Graphs ▸ Call graph | ready | IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph |
-| View ▸ Graphs ▸ References to, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs to |
-| View ▸ Graphs ▸ References from, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs from |
-| View ▸ Panels ▸ Second listing | ready | IDA View ▸ Open subviews ▸ Disassembly (a new IDA View) |
 | View ▸ Graphs ▸ Lay the graph out again | ready | IDA Graph ▸ Layout graph |
 | View ▸ Graphs ▸ Zoom the graph to fit | ready | IDA Graph ▸ Fit window |
 | View ▸ Graphs ▸ Graph overview | ready | IDA Graph overview |
@@ -428,7 +459,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Analysis ▸ Analyse the program again | ready | IDA Options ▸ General ▸ Reanalyze program; Ghidra Analysis ▸ Auto Analyze |
 | Analysis ▸ Analyse this function again | ready | Ghidra Analysis ▸ Analyze Function |
 | View ▸ Program | ready | Ghidra Listing: the whole program as one listing |
-| View ▸ Panels ▸ Program | ready | Ghidra Window ▸ Listing |
 | View ▸ Listing ▸ Fold every function | ready | Ghidra Function ▸ Collapse All Functions |
 | View ▸ Listing ▸ Open every structure and array | ready | Ghidra Expand All Data |
 | View ▸ Listing ▸ Fold or open what is here | ready | Ghidra Toggle Expand/Collapse Data (Space) |
@@ -599,6 +629,25 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Every target of an instruction, a switch's cases included | ready | Ghidra Instruction Info |
 | Bytes read as numbers in the program's byte order | ready | ImHex Data Inspector |
 | Data's type, value, references and comments in one place | ready | Ghidra Data Type Preview |
+| Tables: 34 windows of one kind, each opened, sorted and filtered | ready | Ghidra table windows |
+| Every table opens, sorts and writes on every file | ready | Ghidra table windows |
+| Tables that open beside each other, measured in any theme | ready | Ghidra docking windows |
+| Every window as a card, found by what other tools call it | ready | Ghidra Window menu |
+| A column says what it holds: each value and how often, or how its numbers spread | ready | IDA Quick filter |
+| Rows with nothing in a column sort last either way | ready |  |
+| Sizes in filters as people write them: 4k, 0x20, 1M | ready |  |
+| Many rows bookmarked, tagged, coloured or commented as one step to undo | ready | Ghidra Function Tags; Ghidra Bookmarks |
+| Rows made a selection of the program, chosen with the mouse or keys | ready | Ghidra Make Selection |
+| Several patches put back together, or none of them | ready | x64dbg Patches |
+| Functions with their callers, callees, blocks, size and complexity | ready | Ghidra Functions window |
+| Strings with the code that uses them, words told from noise | ready | Ghidra Defined Strings |
+| A string's chance of being words | ready | Ghidra Search ▸ For Strings ▸ Is Word |
+| Exports by the name in the file, and the name given here | ready | Ghidra Symbol Table |
+| Entry points say what starts them: the loader, a constructor or a TLS callback | ready | Ghidra Symbol Table ▸ Entry Points |
+| Source files and lines from debug information | ready | Ghidra Source Files; Ghidra Source Map |
+| Memory blocks with their entropy, what they hold and their file offsets | ready | Ghidra Memory Map |
+| Comments, bookmarks, equates, tags and patches in tables | ready | Ghidra Comments; Ghidra Bookmarks; Ghidra Equates Table |
+| A number in code shown as text where its bytes spell something | ready | Ghidra Scalar Search |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
@@ -791,6 +840,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | The language and compiler Ghidra's loader picks for an ELF, PE, Mach-O or COFF file (.opinion) | ready | Ghidra loader opinions |
 | Damaged .ldefs, .pspec, .cspec, .opinion and pattern files are errors, not crashes | ready |  |
 | ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4) | ready | Ghidra opinions |
+| COFF objects: headers, sections, relocations, symbols and linker directives | ready | Ghidra COFF loader |
+| COFF relocations where each section was put | ready | Ghidra Relocation Table |
+| Relocations of sections that aren't loaded left out of the table | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
 | YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem |
 | Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem |
@@ -1204,6 +1256,12 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Functions that never return, by Ghidra's lists of names: ELF | ready | Ghidra Non-Returning Functions - Known |
 | Functions that never return, by Ghidra's lists of names: PE | ready | Ghidra Non-Returning Functions - Known |
 | 32-bit x86 conventions by the registers of the .cspec's __fastcall and __thiscall | ready | Ghidra prototype models |
+| Pointers in data counted as references | ready | Ghidra Data Reference Analyzer |
+| Words a PE's loader rewrites read as pointers | ready | Ghidra Relocation Table |
+| Mach-O fixups applied, so its pointers read as in memory | ready | Ghidra Mach-O loader |
+| The loader's pointers listed, for every format | ready | Ghidra Relocation Table |
+| A library's calls to its own exports lead to them | ready | Ghidra ELF loader |
+| Rust and Go literals read at their own length | ready | Ghidra Rust String Analyzer; Ghidra Go String Analyzer |
 | Go function names from pclntab | phase 4 | GoReSym |
 | Swift demangling | phase 4 |  |
 | Delphi metadata | phase 4 | IDR |
@@ -1524,6 +1582,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Workbench requests languages and language: a file's or any language's specification | ready |  |
 | Workbench request `emulate-function`, on either engine | ready | Ghidra EmulatorHelper |
 | Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named | ready | Ghidra Instruction.getPcode |
+| Tables on the command line, filtered, sorted and written as CSV, TSV, Markdown or JSON | ready | Ghidra Export to CSV |
 
 ## Import and export
 
@@ -1590,6 +1649,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Select what the analyst changed | ready | Ghidra Select ▸ Program Changes |
 | A highlight that outlives the selection | ready | Ghidra Select ▸ Program Highlight |
 | The next and previous place of a kind, or not of it | ready | Ghidra Next/Previous toolbar |
+| Table filters: words, phrases, regular expressions, not and either | ready | Ghidra table filter |
+| Table filters that compare a column with a number, a size or an address | ready | Ghidra Column Filters |
+| Table filters with a list of values | ready | Ghidra Column Filters |
+| Filters offered for each table, and those used lately | ready | Ghidra Column Filters ▸ Saved |
 
 ## Interface
 

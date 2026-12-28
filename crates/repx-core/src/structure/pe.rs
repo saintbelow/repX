@@ -204,7 +204,7 @@ pub fn machine_name(m: u16) -> &'static str {
     }
 }
 
-const FILE_FLAGS: &[(u64, &str)] = &[
+pub(crate) const FILE_FLAGS: &[(u64, &str)] = &[
     (0x1, "RELOCS_STRIPPED"),
     (0x2, "EXECUTABLE_IMAGE"),
     (0x4, "LINE_NUMS_STRIPPED"),
@@ -236,7 +236,7 @@ const DLL_FLAGS: &[(u64, &str)] = &[
     (0x8000, "TERMINAL_SERVER_AWARE"),
 ];
 
-const SECTION_FLAGS: &[(u64, &str)] = &[
+pub(crate) const SECTION_FLAGS: &[(u64, &str)] = &[
     (0x8, "TYPE_NO_PAD"),
     (0x20, "CODE"),
     (0x40, "INITIALIZED_DATA"),

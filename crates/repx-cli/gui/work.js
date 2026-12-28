@@ -258,6 +258,19 @@ export class Work {
     box.replaceChildren(...out);
   }
 
+  /** Open a type where it can be changed; one from a library is only shown. */
+  async openType(name) {
+    const t = await this.ui.ask({ do: "types" }), d = t.declared.find((x) => x.name === name), enums = d?.kind === "enum";
+    if (d && ["struct", "union", "enum"].includes(d.kind)) {
+      (this.opened ||= new Set()).add(`${d.kind} ${name}`);
+      const box = this.ui.show(enums ? "enums" : "structs");
+      await this.showRecords(enums);
+      return [...box.querySelectorAll("details.rec")].find((x) => x.querySelector("summary b")?.textContent === clean(name))?.scrollIntoView({ block: "nearest" });
+    }
+    const r = await this.ui.ask({ do: "describe", name });
+    dialog(name, [el("pre", "mono layout", clean(r.text))], [["Close", null, true]]);
+  }
+
   // ---- structures and enums, as IDA's and Ghidra's editors have them ----
 
   /** The Structures panel (`enums` false) or the Enums panel. */

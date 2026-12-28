@@ -59,6 +59,7 @@ pub mod parse;
 pub mod pcode;
 pub mod pdb;
 pub mod pemu;
+pub mod pool;
 pub mod read;
 pub mod regex;
 pub mod rtti;

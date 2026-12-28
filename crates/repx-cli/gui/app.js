@@ -23,6 +23,8 @@ import { Tools } from "./tools.js"; // phase 5
 import { Ops } from "./ops.js"; // design: the console around the code
 import { ProgramView, Ranges } from "./program.js"; // the whole program as one listing
 import { Here } from "./here.js"; // one place in full
+import { gallery, TABLES, Tables } from "./tables.js"; // the table windows
+import { PARTS } from "./parts.js"; // parts in files of their own
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
@@ -150,17 +152,25 @@ let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "
 const status = (s) => { $("status").textContent = s; };
 /** The whole program's listing, once the page has made it. */
 let program = null;
+/** The table windows, likewise (tables.js). */
+let tables = null;
 /** The tools follow what is shown and picked, once the page has settled. */
 let toolsDue = 0;
 async function ask(request, quietly) {
   const r = await api.call(request);
   if (r.error) { if (!quietly) { status(r.error); toast(r.error, { icon: "warn", kind: "bad" }); } throw new Error(r.error); }
   // The engine says when an answer changed what the whole program shows.
-  if (r.redraw) program?.stale();
+  if (r.redraw) { program?.stale(); tables?.stale(); tell("changed", request); }
   return r;
 }
 const quiet = (p) => p.catch(() => {});
 const big = (a) => BigInt(a);
+/** Tell the parts (parts.js) that something happened: `file` (another is open,
+    or none), `function` (another is shown), `place` (the caret moved),
+    `selection` (ranges were selected) or `changed` (an edit was made, or the
+    program was analysed again). */
+const heard = {};
+function tell(what, x) { for (const f of heard[what] || []) try { f(x); } catch (e) { console.error(e); } }
 
 // ---- left: lists ----
 
@@ -333,7 +343,8 @@ function endOf(a) {
 }
 /** Show the selection everywhere, and say what it is. */
 function selected(said) {
-  listing.paint(); hex.paint(); program.selection();
+  listing.paint(); hex.paint(); program.selection(); tables.selection();
+  tell("selection", picked);
   toolsSoon();
   if (said !== undefined) { if (said) status(said); return; }
   const [a, b] = picked.list[0] || [];
@@ -711,6 +722,7 @@ async function load(addr, at) {
   if (dock.visible("calls")) quiet(work.showCalls());
   quiet(showPatches());
   choose(listing.rows.some((r) => r.a === at || r.at === at) || hiddenAt(at) ? at : fn.addr, "load");
+  tell("function", fn);
 }
 /** Phase 6: each instruction's p-code, with registers named, by address. */
 async function pcodeOf(f) {
@@ -866,10 +878,9 @@ async function onData(a, how) {
 }
 /** The place at the caret, in Details. The catalog's commands act on it, each
     named and drawn as in the menus. */
-const place = new Here($("here"), {
-  ask, jump: (a, name) => jump(a, name),
-  act: (id) => { const c = C[id]; return c && !c.off?.() ? button(c.label?.() || c.name, () => quiet(c.act()), c.icon) : null; },
-});
+const place = new Here($("here"), { ask, jump: (a, name) => jump(a, name), act: (id) => command(id) });
+/** A command as a button with its name, or nothing while it can't be used. */
+function command(id) { const c = C[id]; return c && !c.off?.() ? button(c.label?.() || c.name, () => quiet(Promise.resolve(c.act())), c.icon) : null; }
 let detailsDue = 0;
 /** Moving the caret describes where it lands, once it rests there. */
 function details() { clearTimeout(detailsDue); if (info && dock.visible("details")) detailsDue = setTimeout(() => quiet(place.show(sel)), 60); }
@@ -903,9 +914,9 @@ async function rename(addr, name) {
 // More panels beside Details, each filled when shown.
 const PANES = [["types", "Types", "type", () => work.showTypes()], ["calls", "Calls", "tree", () => work.showCalls()], ["results", "Found", "search", () => work.showResults()], ["findings", "Findings", "shield", () => work.showFindings()], ["history", "Undo history", "clock", () => work.showHistory()], ["project", "Project", "project", () => home.render($("pane-project"))], ["threads", "Threads", "thread", () => work.showThreads()], ["modules", "Modules", "module", () => work.showModules()], ["structs", "Structures", "struct", () => work.showRecords(false)], ["enums", "Enums", "enum", () => work.showRecords(true)],
   // Phase 1's windows.
-  ["frame", "Stack frame", "stack", () => views.frame()], ["patches", "Patched bytes", "patch", () => views.patches()], ["problems", "Problems", "warn", () => views.problems()],
-  ["tree", "Program tree", "segments", () => views.tree()], ["symbols", "Symbol tree", "tree", () => views.symbols()], ["equates", "Equates", "hash", () => views.equates()],
-  ["typelibs", "Type libraries", "library", () => views.typeLibraries()], ["notepad", "Notepad", "note", () => views.notepad()], ["relocs", "Relocations", "link", () => views.relocations()],
+  ["frame", "Stack frame", "stack", () => views.frame()],
+  ["tree", "Program tree", "segments", () => views.tree()], ["symbols", "Symbol tree", "tree", () => views.symbols()],
+  ["typelibs", "Type libraries", "library", () => views.typeLibraries()], ["notepad", "Notepad", "note", () => views.notepad()],
   ["proximity", "Proximity", "graph", () => views.graph("proximity", "proximity")], ["callgraph", "Call graph", "graph", () => views.graph("callgraph", "calls")],
   ["xrefsto", "References to", "xref", () => views.graph("xrefsto", "xrefs-to")], ["xrefsfrom", "References from", "xref", () => views.graph("xrefsfrom", "xrefs-from")]];
 // formats: the File structure panel (structure.js).
@@ -917,7 +928,7 @@ const analyzers = new Analyzers({
   go: (a) => quiet(go(a)), edit: (r) => work.edit(r), prompt: (q, v, then) => prompt(q, v, then),
   kept: () => kept.ui, keep: (patch) => ui(patch),
 });
-PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["consts", "Constants", "key", () => analyzers.constants()], ["panics", "Panic locations", "file", () => analyzers.panics()], ["hidden", "Hidden strings and APIs", "eye", () => analyzers.hidden()], ["script", "Script", "terminal", () => analyzers.script()]);
+PANES.push(["classes", "Classes", "struct", () => analyzers.classes()], ["exceptions", "Exceptions", "exception", () => analyzers.exceptions()], ["panics", "Panic locations", "file", () => analyzers.panics()], ["hidden", "Hidden strings and APIs", "eye", () => analyzers.hidden()], ["script", "Script", "terminal", () => analyzers.script()]);
 // Phase 5: the tools.
 const tools = new Tools({
   ask: (r, q) => ask(r, q), edit: (r, said) => work.edit(r, said), pane: (n) => $("pane-" + n), show: (n) => pane(n), jump: (a, t) => jump(a, t),
@@ -944,9 +955,9 @@ const PANELS = [
   ["debugger", "Debugger", "debug", "pane-debugger"], ["registers", "Registers", "registers", "pane-registers"], ["callstack", "Call stack", "calls", "pane-callstack"], ["memory", "Memory", "memory", "panel-memory"], ["stack", "Stack", "stack", "panel-stack"], ["output", "Output", "output", "panel-output"],
   ["history", "Undo history", "clock", "pane-history"], ["project", "Project", "project", "pane-project"], ["threads", "Threads", "thread", "pane-threads"], ["modules", "Modules", "module", "pane-modules"],
   ["structs", "Structures", "struct", "pane-structs"], ["enums", "Enums", "enum", "pane-enums"],
-  ["frame", "Stack frame", "stack", "pane-frame"], ["patches", "Patched bytes", "patch", "pane-patches"], ["problems", "Problems", "warn", "pane-problems"],
-  ["tree", "Program tree", "segments", "pane-tree"], ["symbols", "Symbol tree", "tree", "pane-symbols"], ["equates", "Equates", "hash", "pane-equates"],
-  ["typelibs", "Type libraries", "library", "pane-typelibs"], ["notepad", "Notepad", "note", "pane-notepad"], ["relocs", "Relocations", "link", "pane-relocs"], ["proximity", "Proximity", "graph", "pane-proximity"],
+  ["frame", "Stack frame", "stack", "pane-frame"],
+  ["tree", "Program tree", "segments", "pane-tree"], ["symbols", "Symbol tree", "tree", "pane-symbols"],
+  ["typelibs", "Type libraries", "library", "pane-typelibs"], ["notepad", "Notepad", "note", "pane-notepad"], ["proximity", "Proximity", "graph", "pane-proximity"],
   ["callgraph", "Call graph", "graph", "pane-callgraph"], ["xrefsto", "References to", "xref", "pane-xrefsto"], ["xrefsfrom", "References from", "xref", "pane-xrefsfrom"],
   ["listing2", "Second listing", "read", "listing2"],
 ];
@@ -954,21 +965,91 @@ const HOMES = { program: "listing", listing: "program", pseudo: "listing", graph
 // formats: the File structure panel docks beside Details.
 PANELS.push(["structure", "File structure", "segments", "pane-structure"]);
 HOMES.structure = "details";
-PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["consts", "Constants", "key", "pane-consts"], ["panics", "Panic locations", "file", "pane-panics"], ["hidden", "Hidden strings and APIs", "eye", "pane-hidden"], ["script", "Script", "terminal", "pane-script"]);
+PANELS.push(["classes", "Classes", "struct", "pane-classes"], ["exceptions", "Exceptions", "exception", "pane-exceptions"], ["panics", "Panic locations", "file", "pane-panics"], ["hidden", "Hidden strings and APIs", "eye", "pane-hidden"], ["script", "Script", "terminal", "pane-script"]);
 PANELS.push(["calc", "Calculator", "hash", "pane-calc"], ["checksums", "Checksums", "hash", "pane-checksums"], ["entropy", "Entropy", "graph", "pane-entropy"],
   ["snapshots", "Snapshots", "clock", "pane-snapshots"], ["compare", "Compare", "compare", "pane-compare"], ["projsearch", "Search the project", "search", "pane-projsearch"],
   ["sigs", "Signatures", "library", "pane-sigs"], ["convert", "Converter", "hash", "pane-convert"], ["xorsearch", "XOR search", "key", "pane-xorsearch"]);
 // Beside Details, so pseudo-C and the listing stay in view.
 HOMES.calc = HOMES.checksums = HOMES.snapshots = HOMES.entropy = HOMES.compare = HOMES.projsearch = HOMES.sigs = HOMES.convert = HOMES.xorsearch = "details";
-HOMES.classes = HOMES.exceptions = HOMES.consts = HOMES.panics = HOMES.hidden = "details";
+HOMES.classes = HOMES.exceptions = HOMES.panics = HOMES.hidden = "details";
 HOMES.script = "pseudo";
 // design: the overview board opens over the listing.
 PANELS.push(["overview", "Overview", "map", "pane-overview"]);
 HOMES.overview = "listing";
+// Ghidra's table windows, one component for them all.
+tables = new Tables({
+  ask, copy: (t) => copy(t), prompt, tool: (id) => toolButton(C[id]), key: (id) => command(id),
+  edit: async (r, said, patches = 0) => {
+    if (!patches) return work.edit(r, said);
+    const x = await ask(r);
+    for (let k = 0; k < patches; k++) work.forget("patch");
+    await work.ui.reload();
+    toast(patches === 1 ? "The bytes are as they were" : `${patches} patches taken back`, { icon: "undo", kind: "good" });
+    return x;
+  },
+  open: () => !!info, visible: (p) => dock.visible(p) && $("desk")?.hidden === false, show: (p) => openTable(p),
+  here: () => sel, fn: () => fn, isCode: (a) => !!fnAt(a) || fn?.addr === a,
+  // What an address is part of: the open function, or the data that is there.
+  thing: (a) => fnAt(a)?.addr || a,
+  span: () => new Ranges(fn.blocks.map((b) => { const l = b.insns.at(-1); return [b.a, big(l.a) + BigInt(l.b.length / 2)]; })).wire(),
+  visit, go: (a, how) => quiet(go(a, how)), refs: (a) => { tables.open("refs", { of: a }); },
+  picked: () => picked,
+  select: (list, said) => { selectRanges(list, said); if (picked.size && dock.visible("program") && !program.shows(picked)) quiet(program.show(hexOf(picked.list[0][0]))); },
+  colours: () => COLORS, taken: (k) => COMMAND_LIST.some((c) => c.keys === k), type: (name) => quiet(work.openType(name)),
+  kept: (id) => kept.ui?.tables?.[id], keep: (id, v) => ui({ tables: { ...(kept.ui?.tables || {}), [id]: v } }),
+});
+for (const t of TABLES) {
+  $("stash").append(tables.box(t));
+  PANELS.push([t.panel, t.name, t.pic, `tb-${t.id}`]);
+}
+// ---- parts in files of their own (parts.js) ----
+
+/** What parts add: commands by id, and lines for the context menus. */
+const partCommands = {}, partMenus = [];
+/** What the workspace lends its parts. */
+const app = {
+  // What is open, shown and picked. `sel` is the caret's address.
+  info: () => info, fn: () => fn, sel: () => sel, picked: () => picked, server: () => !!api?.server, row: () => (dock.visible("program") && program.row(program.caret)) || row(),
+  // Asking the engine, and changing the project: `edit` can be undone, says
+  // `said`, and brings every view up to date.
+  ask: (r, quietly) => ask(r, quietly), edit: (r, said) => work.edit(r, said), reload: () => work.ui.reload(),
+  // Going somewhere, and links and buttons that do.
+  go: (a, how) => go(a, how), jump: (a, text) => jump(a, text), refs: (a) => tables.open("refs", { of: a }), select: (ranges, said) => selectRanges(ranges, said),
+  // Talking to the analyst.
+  status: (t) => status(t), toast, menu, prompt: (q, v, then) => prompt(q, v, then), dialog, button, copy: (t) => copy(t),
+  // Making elements. Text from the file goes through `clean` and is set as text.
+  el, icon, clean, quiet, VList,
+  // What the page keeps between visits, by a name of the part's own.
+  kept: (k) => kept.ui?.[k], keep: (k, v) => ui({ [k]: v }),
+  /** Hear of what happens: see `tell`. */
+  on: (what, f) => { (heard[what] ||= []).push(f); },
+  /** Add a window: its panel's id, title and icon, `shown`, called each time it
+      comes into view, and `home`, the panel it opens beside. Gives its box. */
+  window(id, title, pic, { shown = () => {}, home = "details" } = {}) {
+    const box = el("div", "pane");
+    box.id = "pane-" + id;
+    $("stash").append(box);
+    PANES.push([id, title, pic, () => shown(box)]);
+    PANELS.push([id, title, pic, box.id]);
+    HOMES[id] = home;
+    return box;
+  },
+  /** Open a window, or bring it forward; whether it is in view; close it. */
+  open: (id) => pane(id), visible: (id) => dock.visible(id), close: (id) => dock.close(id),
+  table: (id, how) => tables.open(id, how),
+  /** What commands do, by id: { act, off, on, label }. */
+  commands: (more) => { Object.assign(partCommands, more); },
+  run: (id) => window.repxCommand(id),
+  /** Lines for context menus: a function given where it opens (listing,
+      program, pseudo, hex or item) and its row, that gives items or nothing. */
+  menus: (f) => { partMenus.push(f); },
+};
+for (const part of PARTS) part(app);
 const dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
     PANES.find((x) => x[0] === id)?.[3]();
+    tables.shown(id);
     if (id === "graph" && fn) { graph.home(); if (sel) graph.reveal(sel); }
     if (id === "hex" && info) quiet(showHex(sel || hexAt || fn?.addr || info.regions[0]?.addr));
     if (id === "program" && info) requestAnimationFrame(() => quiet(program.wake()));
@@ -977,9 +1058,23 @@ const dock = new Dock($("dockhost"), {
 });
 dock.menu = menu;
 for (const [id, title, pic, elId] of PANELS) dock.add(id, { title, pic, el: $(elId), home: HOMES[id] });
+/** Open a table: beside the others there are, else under the listing or along
+    the bottom, where there is width for its columns. */
+function openTable(panel) {
+  if (!dock.isOpen(panel)) {
+    const mate = TABLES.find((t) => t.panel !== panel && dock.where(t.panel)), found = dock.where("results"), split = found && dock.parentOf(found);
+    if (mate) dock.place(panel, dock.where(mate.panel));
+    else if (split?.s === "col") {
+      const i = split.k.indexOf(found), sum = split.w.reduce((a, b) => a + b, 0), more = 0.4 * sum - split.w[i];
+      if (more > 0) split.w = split.w.map((w, k) => (k === i ? w + more : w * (1 - more / (sum - split.w[i]))));
+      dock.place(panel, found);
+    } else dock.edge(panel, "bottom", 0.36);
+  }
+  dock.show(panel);
+}
 /** Bring a panel forward; it returns the panel's box. */
 function pane(name) {
-  dock.show(name);
+  if (tables.has(name)) openTable(name); else dock.show(name);
   return $(PANELS.find((p) => p[0] === name)?.[3] || "pane-" + name);
 }
 // ---- prompts and keys ----
@@ -1041,6 +1136,8 @@ const dbg = new Debugger({
   },
 });
 function where(addr) {
+  tables.here(addr);
+  tell("place", addr);
   const r = addr && info.regions.findLast((r) => big(r.addr) <= big(addr) && big(addr) < big(r.addr) + BigInt(r.size));
   $("where").textContent = r ? `${r.name}  ${addr}` : addr || "";
 }
@@ -1069,6 +1166,26 @@ function picks({ row: r, addr, fn: f, how, link, event, grown }) {
   }
   const to = how === "link" ? link.dataset.go : how === "follow" ? r.t || r.to : null;
   if (to) { clearTimeout(following); quiet(go(to)); }
+}
+/** The open function, if an address is one of its instructions. */
+const fnAt = (a) => (fn && !!a && listing.rows.some((r) => r.a === a || r.at === a) ? fn : null);
+/** The views that show follow a row picked in a table, and none opens. Back
+    returns to where going through the table began. */
+let visited = null, visiting = 0;
+function visit(a, how) {
+  clearTimeout(visiting);
+  visiting = setTimeout(() => quiet(visitNow(a)), how === "key" ? 150 : 0);
+}
+async function visitNow(a) {
+  const was = here(), w = await ask({ do: "locate", q: a }, true);
+  if (was && sel !== visited) { trail.push(was); ahead = []; }
+  if (fnAt(a)) choose(a, "table");
+  else if (w.kind === "code") await load(w.addr, w.addr);
+  else {
+    await onData(a);
+    if (dock.visible("hex")) await showHex(a);
+  }
+  visited = sel;
 }
 /** Selecting in the program listing: a range, a row more or less, or a drag. */
 let dragging = false;
@@ -1164,9 +1281,6 @@ const views = new Views({
   sel: () => sel,
   edit: (r, said) => work.edit(r, said),
   reload: () => work.ui.reload(),
-  unpatched: () => work.forget("patch"),
-  exportDif: () => quiet(work.export("dif")),
-  importDif: () => importDif(),
 });
 /** Searches keep to the selection while Search ▸ Within the selection is on. */
 let withinSel = false;
@@ -1400,7 +1514,7 @@ $("welcome").append(projectBox);
 function toWelcome() {
   info = null; fn = null; sel = null; selVar = null;
   picked.set([]); high.set([]);
-  program.reset();
+  program.reset(); tables.reset(); tell("file", null);
   ops?.closed(); // design
   for (const v of [listing, pseudo, list]) v.set([]);
   $("desk").hidden = $("band").hidden = true;
@@ -1471,18 +1585,6 @@ function highlight(act) {
   listing.paint();
   status(high.size ? `Highlighted ${high.size.toLocaleString()} range${high.size === 1 ? "" : "s"}` : "Nothing highlighted");
 }
-/** The selection as a list of places in the Found panel, as Ghidra's Create
-    Table From Selection. */
-async function tableOf() {
-  const list = picked.list.slice(0, 1000), rows = [];
-  for (const [a, b] of list) {
-    const p = await ask({ do: "locate", q: hexOf(a) }, true).catch(() => null);
-    rows.push({ addr: hexOf(a), where: p?.name || hexOf(a), text: `${(b - a).toLocaleString()} byte${b - a === 1n ? "" : "s"}, to ${hexOf(b - 1n)}` });
-  }
-  work.results = { what: "ranges", q: "", rows, more: picked.size > list.length, at: 0 };
-  pane("results");
-  program.strip.remark();
-}
 /** Which way the arrows look, and whether for what isn't that. */
 let seekBack = false, seekNot = false;
 const SEEKS = { seekInsn: ["insn", "instructions"], seekData: ["data", "data"], seekUndef: ["undefined", "undefined bytes"], seekLabel: ["label", "label"], seekFunc: ["function", "function"], seekNonFunc: ["nonfunction", "code or data outside functions"], seekByte: ["byte", "different byte"], seekMark: ["bookmark", "bookmark"], seekString: ["string", "string"], seekPointer: ["pointer", "pointer"], seekNote: ["comment", "comment"], seekColour: ["color", "colour"], seekSection: ["section", "section"] };
@@ -1504,10 +1606,11 @@ const foldsAt = () => { const r = program.row(program.caret), f = r && program.o
 // Every command's behaviour, by its id in design/features/commands.json. The
 // catalog gives names, menus, icons, toolbars and keys; this gives `act`,
 // `off` (unavailable now), `on` (ticked) and, where it changes, a `label`.
-const panelCmd = (id) => ({ on: () => dock.isOpen(id), off: noFile, act: () => (dock.visible(id) ? dock.close(id) : dock.show(id)) });
+const panelCmd = (id) => ({ on: () => dock.isOpen(id), off: noFile, act: () => (dock.visible(id) ? dock.close(id) : pane(id)) });
 const textOf = (rows) => rows.map((r) => "    ".repeat(r.i || 0) + r.t).join("\n");
 const C = {
   about: { act: () => prefs.open("about") },
+  windows: { act: () => gallery(COMMAND_LIST.filter((c) => c.menu.startsWith("Window/")).map((c) => ({ name: c.name.replace("…", ""), icon: c.icon, group: c.menu.split("/")[1], like: c.m || "", on: !!c.on?.(), off: !!c.off?.(), act: () => (c.id.startsWith("p.") ? pane(c.id.slice(2)) : c.act()) }))) },
   iconSettings: { act: () => prefs.open("icons") },
   preferences: { act: () => prefs.open() },
   appearance: { act: () => prefs.open("appearance") },
@@ -1785,7 +1888,7 @@ const C = {
   selBytes: { off: noSel, act: () => promptPickBytes() },
   selColour: { off: noFile, act: () => pickColour() },
   selTag: { off: noFile, act: () => quiet(pickTag()) },
-  selTable: { off: () => !picked.size, act: () => quiet(tableOf()) },
+  selTable: { off: () => !picked.size, act: () => { tables.open("ranges"); } },
   selNext: { off: () => !picked.size, act: () => quiet(stepRange(picked, false, "selected range")) },
   selPrev: { off: () => !picked.size, act: () => quiet(stepRange(picked, true, "selected range")) },
   highSet: { off: () => !picked.size, act: () => highlight("set") },
@@ -1806,6 +1909,7 @@ Object.assign(C, debugWindows({ ask, dbg, dock, PANES, el, clean, jump, prompt, 
 // design: the overview board, filling the desk.
 C.overview = { off: noFile, on: () => dock.visible("overview"), act: () => ops.boardUp() };
 for (const [id] of PANELS) C["p." + id] = panelCmd(id);
+Object.assign(C, partCommands);
 // Catalog entries gain their behaviour; the menus, toolbars and keys below
 // come from the catalog, so a command reads the same everywhere.
 for (const e of CATALOG) {
@@ -1832,7 +1936,8 @@ window.repxToolbar = (id, on) => showToolbar(id, on);
 window.repxGo = (q, how) => go(q, how);
 window.repxLayouts = () => Object.keys(layouts);
 window.repxLayout = (n) => useLayout(n);
-window.repxShow = (id) => dock.show(id);
+window.repxShow = (id) => void pane(id);
+window.repxTable = (id, how) => tables.open(id, how);
 window.repxTheme = (id) => setTheme(id, true);
 window.repxGraph = (z) => { if (z) graph.zoom(z); return { z: graph.z, nodes: graph.g.nodes.length, overview: !!graph.overview }; };
 
@@ -1920,10 +2025,10 @@ const recentMenu = [{ name: "None yet", off: () => true }];
 const sectionsMenu = [];
 const toolbarMenu = TOOLBARS.map(([id, label]) => ({ name: label, on: () => toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) }));
 const SUBS = { themes: themeMenu, icons: iconMenu, recent: recentMenu, keymaps: keymapMenu, toolbars: toolbarMenu, sections: sectionsMenu, layouts: layoutMenu };
-const TOP = ["repX", "File", "Edit", "Select", "Jump", "Search", "View", "Analysis", "Debug", "Tools", "Help"];
+const TOP = ["repX", "File", "Edit", "Select", "Jump", "Search", "View", "Analysis", "Debug", "Tools", "Window", "Help"];
 function buildMenus() {
   const menus = TOP.map((name) => ({ name, items: [], ...(name === "repX" ? { app: true } : {}), ...(name === "Help" ? { search: true } : {}) }));
-  const ICONS_ = { File: "file", Edit: "rename", Select: "select", Jump: "goto", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Tools: "options", Help: "info" };
+  const ICONS_ = { File: "file", Edit: "rename", Select: "select", Jump: "goto", Search: "search", View: "window", Analysis: "zap", Debug: "debug", Tools: "toolbox", Window: "dock", Help: "info" };
   for (const m of menus) m.icon = ICONS_[m.name];
   const subOf = (items, name, pic) => { let s = items.find((x) => x?.name === name && x.sub && !x.id); if (!s) { s = { name, icon: pic, sub: [] }; items.push(s); } return s.sub; };
   for (const c of COMMAND_LIST) {
@@ -1986,7 +2091,7 @@ async function operandAs(how) {
 async function pickType(kind, act) {
   const t = await ask({ do: "types" });
   const names = t.declared.filter((d) => (kind === "enum" ? d.kind === "enum" : d.kind === "struct" || d.kind === "union")).map((d) => `${d.kind} ${d.name}`);
-  if (!names.length) return toast(kind === "enum" ? "No enums yet: View ▸ Panels ▸ Enums makes one" : "No structures yet: View ▸ Panels ▸ Structures makes one", { icon: "warn" });
+  if (!names.length) return toast(kind === "enum" ? "No enums yet: Window ▸ Data ▸ Enums makes one" : "No structures yet: Window ▸ Data ▸ Structures makes one", { icon: "warn" });
   const at = listing.root.querySelector(".row.sel")?.getBoundingClientRect() || { x: innerWidth / 2, y: innerHeight / 3 };
   menu(at, names.map((n) => ({ icon: kind, name: n, act: () => quiet(act(n)) })), kind === "enum" ? "Enums" : "Structures");
 }
@@ -2097,6 +2202,7 @@ function zoom(d) {
   for (const v of [list, listing, pseudo, hex]) v.paint();
   program.scroll(program.top);
   program.redraw();
+  tables.sized();
   ui({ codeSize });
 }
 
@@ -2245,7 +2351,12 @@ function codeMenu(at, where = "listing", r = row()) {
     if (top !== group) { items.push(null); group = top; }
     items.push({ icon: c.icon, name: c.name.replace("…", ""), keys: c.keys, act: c.act });
   }
-  menu(at, items, { pseudo: "Pseudo-C", hex: "Bytes", program: PROGRAM_KINDS[r?.w] || "Place" }[where] || "Instruction");
+  menu(at, withParts(items, where, r), { pseudo: "Pseudo-C", hex: "Bytes", program: PROGRAM_KINDS[r?.w] || "Place" }[where] || "Instruction");
+}
+/** A context menu's items, with what the parts add for this place. */
+function withParts(items, where, r) {
+  for (const f of partMenus) { const more = f(where, r)?.filter((x) => x !== undefined); if (more?.length) items.push(null, ...more); }
+  return items;
 }
 const PROGRAM_KINDS = { sec: "Section", fn: "Function", fnx: "Function", label: "Label", note: "Comment", folded: "Function", data: "Data", field: "Field", str: "String", ptr: "Pointer", bytes: "Bytes", fill: "Bytes", align: "Padding", bss: "Bytes", hidden: "Hidden" };
 /** What a row that isn't an instruction can do, before the commands. */
@@ -2331,7 +2442,7 @@ async function itemMenu(at, r, w) {
     null,
     { icon: "options", name: "When I click an item…", act: () => prefs.open("workspace") },
   );
-  menu(at, items, isText ? "String" : code ? "Function" : w.kind === "import" ? "Import" : "Item");
+  menu(at, withParts(items, "item", { ...r, a, code }), isText ? "String" : code ? "Function" : w.kind === "import" ? "Import" : "Item");
 }
 for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]) v.root.addEventListener("contextmenu", (e) => {
   const i = v.at(e), r = v.rows[i >= 0 ? i : v.sel];
@@ -2374,6 +2485,8 @@ async function show(i) {
   picked.set([]); high.set([]); before = []; anchor = null;
   program.reset();
   program.selection();
+  tables.reset();
+  tell("file", i);
   dbg.reset();
   $("welcome").hidden = true;
   const first = $("desk").hidden;

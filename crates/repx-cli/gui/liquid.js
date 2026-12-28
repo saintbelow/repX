@@ -268,6 +268,23 @@ export function menu(at, items, label = "Actions") {
   list.querySelector("button:enabled")?.focus({ preventScroll: true });
 }
 
+/** Anything in a popover beside `rect`, one of each `cls` at a time. */
+const pops = new Map();
+export function popup(rect, content, cls = "") {
+  let pop = pops.get(cls);
+  if (!pop) {
+    pops.set(cls, (pop = floating(cls)));
+    // What it shows may grow: it stays beside its place, and in the window.
+    new ResizeObserver(() => { if (pop.matches(":popover-open")) place(pop, pop.beside); }).observe(pop);
+  }
+  pop.beside = rect;
+  fill(pop, ...[content].flat());
+  if (!pop.matches(":popover-open")) { pop.showPopover(); play("popup"); }
+  place(pop, rect);
+  pour(pop, rect);
+  return pop;
+}
+
 /** Tooltips from `title`, in repX's own style. A key in brackets becomes a keycap. */
 export function tips() {
   const tip = el("div", "rx-tip");

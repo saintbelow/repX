@@ -127,6 +127,28 @@ fn pe_base_relocations() {
         .any(|p| p.value.contains("HIGHLOW")));
 }
 
+/// Each word a base relocation adjusts holds an address, and so does each slot
+/// of an import: the image knows them all, as `llvm-readobj` lists them.
+#[test]
+fn pe_words_the_loader_writes_are_pointers() {
+    use repx_core::image::Image;
+    for b in [X64, X86] {
+        let im = Image::load(b).unwrap();
+        let fixed = &im.program.pointers;
+        assert!(fixed.len() > 10, "{} base relocations", fixed.len());
+        let data = |a: &&u64| im.region(**a).is_some_and(|r| !r.code);
+        for a in fixed.iter().filter(data) {
+            assert!(im.pointers.binary_search(a).is_ok(), "0x{a:x}");
+            let to = im.ptr(*a).unwrap();
+            assert!(im.region(to).is_some(), "0x{a:x} holds 0x{to:x}");
+        }
+        for a in im.imports.keys().filter(data) {
+            assert!(im.pointers.binary_search(a).is_ok(), "import at 0x{a:x}");
+        }
+        assert_eq!(im.pointer_in(0, u64::MAX), im.pointers.first().copied());
+    }
+}
+
 #[test]
 fn pe_tls_directory_and_callbacks() {
     for (b, cb) in [(X64, "0x180001020"), (X86, "0x10001020")] {

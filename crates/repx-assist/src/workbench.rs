@@ -16,6 +16,7 @@ use repx_core::image::Image;
 use repx_core::ir::EdgeKind;
 use repx_core::{decompile, Arch, Format, Json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
 mod edit;
 mod more;
@@ -41,6 +42,9 @@ mod program;
 mod select;
 // Phase 6: one place in full, as Ghidra's Instruction Info window has it.
 mod about;
+// Phase 6: every table of the workspace, and what each holds.
+mod sheets;
+mod table;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -62,7 +66,9 @@ pub struct Workbench {
     /// Where the file is on disk, if the host read it from there. Only the
     /// host sets this, so a request can't name a program to run.
     path: Option<String>,
-    debug: Option<repx_debug::Session>,
+    /// The program being debugged. Never locked by two: the lock lets tables
+    /// be worked out on several threads, which leave the session alone.
+    debug: Mutex<Option<repx_debug::Session>>,
     /// Earlier states of the project, for undo, and undone ones, for redo.
     past: Vec<Project>,
     future: Vec<Project>,
@@ -78,12 +84,16 @@ pub struct Workbench {
     folds: BTreeSet<u64>,
     fold_all: bool,
     opened: BTreeSet<u64>,
+    /// Rows of tables, and the orders they were put in, by what was asked for;
+    /// kept as long as the listing.
+    tables: Vec<(String, std::sync::Arc<Vec<sheets::Row>>)>,
+    orders: Vec<(String, std::sync::Arc<Vec<u32>>)>,
 }
 
 /// Requests that change nothing the whole program's listing shows, unless
 /// they say they edited something. Any other request drops the listing, and
 /// its reply says so with `redraw`.
-const READS: [&str; 56] = [
+const READS: &[&str] = &[
     "info",
     "list",
     "function",
@@ -141,7 +151,26 @@ const READS: [&str; 56] = [
     "select",
     "seek",
     "about",
+    "tables",
+    "table",
+    "table-text",
+    "table-ranges",
+    "table-values",
 ];
+
+/// What a module of its own answers: `None` for a request it doesn't know.
+type Part = fn(&mut Workbench, &str, &Json) -> Option<Reply>;
+
+/// The modules that answer requests of their own, each with those of its
+/// requests that, like [`READS`], change nothing the listing shows.
+const PARTS: &[(&[&str], Part)] = &[];
+
+/// Whether a request leaves the listing as it is.
+fn reads(what: &str) -> bool {
+    READS.contains(&what) || PARTS.iter().any(|(r, _)| r.contains(&what))
+}
+
+pub use table::tables;
 
 type Reply = Result<Json, String>;
 
@@ -246,7 +275,7 @@ impl Workbench {
             patches: vec![],
             slices,
             path: None,
-            debug: None,
+            debug: Mutex::default(),
             past: Vec::new(),
             future: Vec::new(),
             edited: false,
@@ -255,12 +284,14 @@ impl Workbench {
             folds: BTreeSet::new(),
             fold_all: false,
             opened: BTreeSet::new(),
+            tables: Vec::new(),
+            orders: Vec::new(),
         })
     }
 
     /// Use saved names, comments and types.
     pub fn attach(&mut self, project: Project) {
-        self.listing = None;
+        self.forget();
         self.project = project;
         self.past.clear();
         self.future.clear();
@@ -269,6 +300,13 @@ impl Workbench {
         } else {
             self.reanalyze(self.a.image.clone());
         }
+    }
+
+    /// Drop what was worked out for the listing and the tables.
+    fn forget(&mut self) {
+        self.listing = None;
+        self.tables.clear();
+        self.orders.clear();
     }
 
     /// Whether the project changed since this was last asked: the host saves
@@ -365,16 +403,23 @@ impl Workbench {
             "select" => self.select(r),
             "seek" => self.seek(r),
             "about" => self.about(r),
+            "tables" => Ok(tables()),
+            "table" => self.table(r),
+            "table-text" => self.table_text(r),
+            "table-ranges" => self.table_ranges(r),
+            "table-values" => self.table_values(r),
+            "table-edit" => self.table_edit(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
+                .or_else(|| PARTS.iter().find_map(|(_, call)| call(self, other, r)))
                 .unwrap_or_else(|| Err(format!("unknown request {other:?}"))),
         };
         let edited = self.edited;
         self.edited |= was;
-        let redraw = edited || !READS.contains(&text(r, "do"));
+        let redraw = edited || !reads(text(r, "do"));
         if redraw {
-            self.listing = None;
+            self.forget();
         }
         match result {
             Ok(Json::Object(mut v)) => {
@@ -532,7 +577,7 @@ impl Workbench {
                     .map(|(k, v)| (k.to_string(), v.to_string()))
                     .collect();
                 let entry = !matches!(r.get("entry"), Some(Json::Bool(false)));
-                self.debug = None; // ends an earlier process first
+                self.debug = Mutex::default(); // ends an earlier process first
                 let path = self.path.clone().unwrap_or_default();
                 repx_debug::Session::launch_with(&self.a, &path, &words, &env, entry)?
             }
@@ -544,26 +589,27 @@ impl Workbench {
                     .get("pid")
                     .and_then(|p| p.as_u64().or_else(|| p.as_str()?.trim().parse().ok()))
                     .ok_or("pid is missing")?;
-                self.debug = None;
+                self.debug = Mutex::default();
                 repx_debug::Session::attach(&self.a, pid as u32)?
             }
             #[cfg(not(target_family = "wasm"))]
             "processes" => return Ok(self.processes()),
             #[cfg(not(target_family = "wasm"))]
             "connect" => {
-                self.debug = None;
+                self.debug = Mutex::default();
                 repx_debug::Session::connect(&self.a, text(r, "to").trim())?
             }
             "stop" => {
-                self.debug = None;
+                self.debug = Mutex::default();
                 return Ok(obj(vec![("mode", Json::Null)]));
             }
             act => {
-                return match &mut self.debug {
+                let session = self.debug.get_mut();
+                return match session.unwrap_or_else(|e| e.into_inner()) {
                     Some(s) => s.request(&self.a, r),
                     None if act == "state" => Ok(obj(vec![("mode", Json::Null)])),
                     None => Err("nothing is being debugged".into()),
-                }
+                };
             }
         };
         for b in r.get("breakpoints").and_then(Json::as_array).unwrap_or(&[]) {
@@ -583,7 +629,7 @@ impl Workbench {
             }
         }
         let state = s.state(&self.a);
-        self.debug = Some(s);
+        self.debug = Mutex::new(Some(s));
         Ok(state)
     }
 
@@ -1095,7 +1141,14 @@ impl Workbench {
                 obj(vec![
                     ("from", hex(x.from)),
                     ("func", hex(x.func)),
-                    ("name", Json::str(self.name(x.func))),
+                    // A pointer in data is in no function: where it is, then.
+                    (
+                        "name",
+                        Json::str(match x.kind {
+                            RefKind::Pointer => self.place(x.from),
+                            _ => self.name(x.func),
+                        }),
+                    ),
                     ("offset", Json::U64(x.from.wrapping_sub(x.func))),
                     ("kind", Json::str(x.kind.label())),
                 ])
@@ -1510,17 +1563,23 @@ impl Workbench {
     }
 
     fn write(&mut self, at: u64, b: &[u8]) -> Result<(), String> {
-        let off = self
-            .a
-            .image
-            .file_offset(at)
-            .ok_or("those bytes aren't stored in the file")?;
+        self.write_all(&[(at, b)])
+    }
+
+    /// Write bytes at several places, then analyze the program once. Where one
+    /// of them isn't in the file, nothing is written.
+    fn write_all(&mut self, all: &[(u64, &[u8])]) -> Result<(), String> {
         let mut image = self.a.image.clone();
-        for data in [&mut self.file, &mut image.data] {
-            data.get_mut(off..off + b.len())
-                .ok_or("those bytes aren't stored in the file")?
-                .copy_from_slice(b);
+        let mut file = self.file.clone();
+        for &(at, b) in all {
+            let off = image.file_offset(at);
+            for data in [&mut file, &mut image.data] {
+                off.and_then(|o| data.get_mut(o..o.checked_add(b.len())?))
+                    .ok_or("those bytes aren't stored in the file")?
+                    .copy_from_slice(b);
+            }
         }
+        self.file = file;
         self.reanalyze(image);
         Ok(())
     }

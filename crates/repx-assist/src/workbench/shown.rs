@@ -50,6 +50,19 @@ impl Shown {
     }
 }
 
+/// What an instruction does to the flow, as the page colours it: nothing for
+/// most.
+pub(super) fn flow_name(i: &Insn) -> &'static str {
+    match i.flow {
+        Flow::Next => "",
+        Flow::Jump => "jump",
+        Flow::Branch => "branch",
+        Flow::Call => "call",
+        Flow::Return => "return",
+        Flow::Stop => "stop",
+    }
+}
+
 impl Workbench {
     pub(super) fn shown(&self, f: &Function, r: &Json) -> Shown {
         let stack = if self
@@ -125,14 +138,7 @@ impl Workbench {
             let (m, o) = shown.split_once(' ').unwrap_or((&shown, ""));
             (m.to_string(), o.to_string())
         };
-        let flow = match i.flow {
-            Flow::Next => "",
-            Flow::Jump => "jump",
-            Flow::Branch => "branch",
-            Flow::Call => "call",
-            Flow::Return => "return",
-            Flow::Stop => "stop",
-        };
+        let flow = flow_name(i);
         let target = i
             .target
             .or_else(|| f.refs.iter().find(|r| r.from == i.addr).map(|r| r.to));
@@ -438,17 +444,74 @@ impl Workbench {
             .and_then(Json::as_u64)
             .unwrap_or(3)
             .clamp(1, 1000) as usize;
-        let all = matches!(r.get("all"), Some(Json::Bool(true)));
-        let wide = matches!(r.get("wide"), Some(Json::Bool(true)));
+        let on = |k: &str| r.get(k).and_then(Json::as_bool).unwrap_or(false);
+        self.found_strings(min, on("all"), on("wide"))
+            .into_iter()
+            .filter(|(_, (s, _))| keep(s))
+            .map(|(a, (s, k))| {
+                obj(vec![
+                    ("addr", hex(a)),
+                    ("name", Json::str(s)),
+                    ("refs", num(self.a.xrefs_to(a).len())),
+                    ("kind", Json::str(k)),
+                ])
+            })
+            .collect()
+    }
+
+    /// Strings by address, each with its kind: `C` or `UTF-16`.
+    /// A run of characters that may be several texts, one after another with
+    /// nothing between, as Rust and Go keep them.
+    fn split_text(
+        &self,
+        at: u64,
+        run: &str,
+        min: usize,
+        found: &mut BTreeMap<u64, (String, &'static str)>,
+    ) {
         let im = &self.a.image;
-        let mut found: BTreeMap<u64, (String, &str)> = BTreeMap::new();
+        let end = at + run.len() as u64;
+        let mut rest = |from: u64, to: u64| {
+            let s = run.get((from - at) as usize..(to.min(end) - at) as usize);
+            if let Some(s) = s.filter(|s| s.chars().count() >= min) {
+                found.insert(from, (s.to_string(), "C"));
+            }
+        };
+        let mut next = at;
+        let mut whole = Vec::new();
+        for (&a, t) in im.texts.range(at..end) {
+            if a > next {
+                rest(next, a);
+            }
+            if let Some(s) = im.string(a).filter(|s| s.chars().count() >= min) {
+                whole.push((a, s));
+            }
+            next = next.max(a + u64::from(t.len));
+        }
+        if next < end {
+            rest(next, end);
+        }
+        found.extend(whole.into_iter().map(|(a, s)| (a, (s, "C"))));
+    }
+
+    pub(super) fn found_strings(
+        &self,
+        min: usize,
+        all: bool,
+        wide: bool,
+    ) -> BTreeMap<u64, (String, &'static str)> {
+        let im = &self.a.image;
+        let mut found: BTreeMap<u64, (String, &'static str)> = BTreeMap::new();
         if all {
             for g in im.regions.iter().filter(|g| !g.code) {
                 let data = im.data.get(g.off..g.off + g.len).unwrap_or(&[]);
                 for s in repx_core::strings::extract(data, min) {
                     let kind = if s.encoding == "ascii" { "C" } else { "UTF-16" };
-                    if kind == "C" || wide {
-                        found.insert(g.va + s.offset as u64, (s.text, kind));
+                    let at = g.va + s.offset as u64;
+                    if kind == "C" && !im.texts.is_empty() {
+                        self.split_text(at, &s.text, min, &mut found);
+                    } else if kind == "C" || wide {
+                        found.insert(at, (s.text, kind));
                     }
                 }
             }
@@ -474,16 +537,5 @@ impl Workbench {
             }
         }
         found
-            .into_iter()
-            .filter(|(_, (s, _))| keep(s))
-            .map(|(a, (s, k))| {
-                obj(vec![
-                    ("addr", hex(a)),
-                    ("name", Json::str(s)),
-                    ("refs", num(self.a.xrefs_to(a).len())),
-                    ("kind", Json::str(k)),
-                ])
-            })
-            .collect()
     }
 }

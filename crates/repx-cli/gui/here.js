@@ -60,7 +60,7 @@ export class Here {
       if (j.decl || j.name) out.push(el("p", "code-line", clean(j.decl || j.name)));
       if (j.value) out.push(el("pre", "value", clean(j.value)));
       else if (j.text) out.push(el("pre", "value", JSON.stringify(j.text)));
-      if (j.to) fact("Points to", link(j.to, j.toName));
+      if (j.to) fact("Points to", link(j.to, j.toName)); else if (j.toName) fact("Points to", clean(j.toName));
     }
     fact("Bytes", el("span", "mono", spaced(j.bytes) || "none in the file"), j.size * 2 > j.bytes.length && j.bytes ? el("span", "dim", " …") : null);
     fact("Size", many(j.size, "byte"));

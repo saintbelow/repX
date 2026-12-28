@@ -67,3 +67,36 @@ fn c_programs_have_no_panic_locations() {
         assert!(repx_core::panics::locations(&a.image).is_empty(), "{f}");
     }
 }
+
+/// Rust keeps its literals end to end, with no zero between them. Each is as
+/// long as the word beside its address says, and no longer.
+#[test]
+fn literals_end_where_the_program_says() {
+    let a = Analysis::run(Image::load(&file("libpanics_a64.dylib")).unwrap());
+    let im = &a.image;
+    // One that a zero happens to follow is read as C's are.
+    let mut all: Vec<String> = a.xrefs.keys().filter_map(|&t| im.string(t)).collect();
+    all.sort();
+    for s in [
+        "panics.rs",
+        "too big",
+        "range end index ",
+        "slice index starts at ",
+        " but ends at ",
+        "range start index ",
+        " out of range for slice of length ",
+        "called `Option::unwrap()` on a `None` value",
+        "attempt to divide by zero",
+    ] {
+        assert!(all.iter().any(|t| t == s), "{s:?} is missing: {all:?}");
+    }
+    // One ends before another begins, or they share their beginning.
+    let mut end = 0;
+    for (&t, x) in im.texts.iter().filter(|t| t.1.sure) {
+        assert!(t >= end, "0x{t:x} is inside the one before it");
+        end = t + u64::from(x.len);
+    }
+    // C's strings are read as before.
+    let c = Analysis::run(Image::load(&file("hello_x64.o")).unwrap());
+    assert!(c.image.texts.is_empty());
+}

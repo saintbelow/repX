@@ -14,7 +14,7 @@
 // A ready feature in design/features/*.json may name a scenario here as its
 // test, as "gui:<id>"; tools/design.py checks that it exists.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, existsSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, existsSync, readdirSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -1236,7 +1236,7 @@ scenario("operands.more", async (p) => {
   await p.answer("STATE_BUSY");
   await listingHas(p, ", STATE_BUSY");
   await p.command("p.equates");
-  await p.wait("document.getElementById('pane-equates').innerText.includes('STATE_BUSY')");
+  await p.wait("document.getElementById('tb-equates').innerText.includes('STATE_BUSY')");
   await p.command("opManual");
   await p.answer("c->state, BUSY");
   await listingHas(p, "c->state, BUSY");
@@ -1357,7 +1357,7 @@ scenario("pseudo.actions", async (p) => {
 
 scenario("windows.more", async (p) => {
   await openFileAt(p, "types_x64.o", "announce");
-  for (const [id, pane, has] of [["p.problems", "problems", "Problems"], ["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "announce"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
+  for (const [id, pane, has] of [["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "announce"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
     await p.command(id);
     await p.wait(`document.getElementById('pane-${pane}').textContent.includes(${JSON.stringify(has)})`);
   }
@@ -1382,10 +1382,11 @@ scenario("patches.more", async (p) => {
   await p.answer("2 90");
   await p.wait("!document.getElementById('save').hidden");
   await p.command("p.patches");
-  await p.wait("document.getElementById('pane-patches').innerText.includes('9090')");
+  await p.wait("document.getElementById('tb-patches').innerText.includes('90 90')");
   await p.command("exportDif");
   await p.wait("document.getElementById('status').textContent.includes('.dif')");
-  await p.click("#pane-patches button", "Revert");
+  await pressTable(p, "patches", "90 90");
+  await p.press("Delete");
   await p.wait("document.getElementById('save').hidden");
 });
 
@@ -1777,15 +1778,16 @@ scenario("relocations", async (p) => {
   // relocations, placed where repX laid out .text.
   await openFileAt(p, "types_x64.o");
   await p.command("p.relocs");
-  await p.wait("document.getElementById('pane-relocs')?.innerText.includes('R_X86_64')");
+  await p.wait("document.getElementById('tb-relocations').innerText.includes('R_X86_64')");
   // As llvm-readelf -r lists them: two references to g_config, one call.
-  const rows = await p.js("[...document.querySelectorAll('#pane-relocs li')].map((l) => l.textContent)");
+  const rows = await tableRows(p, "relocations");
   assert(rows.length === 3, `${rows.length} relocations`);
-  assert(rows.filter((r) => r.includes("R_X86_64_PC32 g_config")).length === 2 && rows.some((r) => r.includes("R_X86_64_PLT32 send_hdr")), rows.join(" | "));
+  const is = (r, ...all) => all.every((x) => r.includes(x));
+  assert(rows.filter((r) => is(r, "R_X86_64_PC32", "g_config")).length === 2 && rows.some((r) => is(r, "R_X86_64_PLT32", "send_hdr")), rows.join(" | "));
   // A filter narrows them; a row goes to where it applies.
-  await p.js("(() => { const i = document.querySelector('#pane-relocs .rel-filter'); i.value = 'send_hdr'; i.dispatchEvent(new Event('input')); })()");
-  await p.wait("(() => { const l = [...document.querySelectorAll('#pane-relocs li')]; return l.length === 1 && l[0].textContent.includes('send_hdr'); })()");
-  await p.js("document.querySelector('#pane-relocs li [data-go]').click()");
+  await filterTable(p, "relocations", "send_hdr");
+  await tableCount(p, "relocations", "1 of 3");
+  await pressTable(p, "relocations", "send_hdr");
   await p.wait("document.getElementById('name').textContent === 'announce'");
 });
 
@@ -2031,10 +2033,12 @@ scenario("conventions", async (p) => {
 scenario("constants", async (p) => {
   await dropFixture(p, "mind_a64.o", "mind_a64.o");
   await p.command("p.consts");
-  await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('FNV-1a 64-bit offset basis')");
-  await p.wait("(document.querySelector('#pane-consts')?.innerText || '').includes('CRC-32 table')");
-  await p.js("[...document.querySelectorAll('#pane-consts [data-go]')].find((b) => b.textContent === 'checksum').click()");
-  await p.wait("document.getElementById('name').textContent === 'checksum'");
+  await p.wait("document.getElementById('tb-constants').innerText.includes('FNV-1a 64-bit offset basis')");
+  await p.wait("document.getElementById('tb-constants').innerText.includes('CRC-32 table')");
+  // It names who uses the table, and goes to where the number is.
+  assert((await tableRows(p, "constants")).some((r) => r.includes("CRC-32 table") && r.includes("checksum")), "checksum uses the CRC table");
+  await pressTable(p, "constants", "FNV-1a 64-bit offset basis");
+  await p.wait("document.getElementById('name').textContent === 'hash_name'");
 });
 
 scenario("panics", async (p) => {
@@ -2187,6 +2191,18 @@ const openProgram = async (p, fn) => {
 };
 const caretAt = (p, a) => p.wait(`document.querySelector('#program .row.sel')?.textContent.includes(${JSON.stringify(a)})`);
 const picked_ = (p, n) => p.wait(`document.querySelector('#program .pg-bar').hidden ? ${n} === 0 : document.querySelector('#program .pg-count b').textContent.startsWith('${n} ')`);
+
+/** What the rows of a table say, and doing things to them. */
+const tableRows = (p, id) => p.js(`[...document.querySelectorAll('#tb-${id} .tb-row:not([data-wait])')].map((r) => r.textContent)`);
+const tableCount = (p, id, text) => p.wait(`document.querySelector('#tb-${id} .tb-count')?.textContent === ${JSON.stringify(text)}`);
+const filterTable = (p, id, q) => p.js(`(() => { const i = document.querySelector('#tb-${id} .tb-q'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); })()`);
+const pressTable = async (p, id, text, modifiers = 0) => {
+  const row = `[...document.querySelectorAll('#tb-${id} .tb-row')].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+  await p.wait(`!!${row}`);
+  const [x, y] = await p.js(`(() => { const b = ${row}.getBoundingClientRect(); return [b.left + 60, b.top + b.height / 2]; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, modifiers });
+  await sleep(150);
+};
 
 scenario("program.rows", async (p) => {
   await openProgram(p, "main");
@@ -2346,8 +2362,7 @@ scenario("program.select", async (p) => {
   await p.command("selPrev");
   await p.wait(`document.querySelector('#program .row.sel').textContent === ${JSON.stringify(first)}`);
   await p.command("selTable");
-  await p.wait("document.getElementById('pane-results').innerText.toLowerCase().includes('ranges selected')");
-  assert(await p.js("document.querySelectorAll('#pane-results .results li').length >= 3"), "a row for each range");
+  await p.wait("document.querySelectorAll('#tb-ranges .tb-row:not([data-wait])').length >= 3");
   await p.command("selectNone");
   await picked_(p, 0);
   await p.command("read");
@@ -2439,6 +2454,181 @@ scenario("details.place", async (p) => {
   await p.command("read");
 });
 
+scenario("tables", async (p) => {
+  await openProgram(p, "main");
+  await p.command("program");
+  // Every table opens, and shows what the engine has for it.
+  const all = await p.js("import('/tables.js').then((m) => m.TABLES.map(({ id, panel, name, quick, of }) => ({ id, panel, name, quick, of })))");
+  assert(all.length >= 34, `${all.length} tables`);
+  const have = await p.js("window.repxAsk({ do: 'tables' }).then((r) => r.tables.map((t) => t.id))");
+  assert(have.every((id) => all.some((t) => t.id === id)) && all.every((t) => have.includes(t.id)), "the page has a window for each table of the engine's");
+  for (const t of all) {
+    await p.command(`p.${t.panel}`);
+    const box = `document.getElementById('tb-${t.id}')`;
+    await p.wait(`${box}.isConnected && !document.getElementById('stash').contains(${box}) && (${box}.querySelector('.tb-row:not([data-wait])') || !${box}.querySelector('.tb-empty')?.hidden)`);
+    assert(await p.js(`${box}.querySelectorAll('.tb-h').length > 0 || !${box}.querySelector('.tb-empty').hidden`), `${t.name} has headings`);
+    assert(await p.js(`${box}.querySelector('.tb-wrong').hidden`), `${t.name} reads its filter`);
+    // The filters it offers all mean something.
+    for (const [name, q] of t.quick || []) {
+      const r = await p.js(`window.repxAsk({ do: 'table', what: ${JSON.stringify(t.id)}, count: 1, filter: ${JSON.stringify(q)}, ${t.id === "refs" ? "of: '0x400000'" : ""} }).then((r) => r.problem || '', (e) => e.message)`);
+      assert(!r, `${t.name}, ${name}: ${r}`);
+    }
+    await p.command(`p.${t.panel}`);
+  }
+  // They open beside each other, in one place under the listing.
+  await p.command("p.t-functions");
+  await p.command("p.t-imports");
+  assert(await p.js("document.querySelector('#tb-imports').closest('.dock-group').textContent.includes('Functions')"), "tables share a group");
+  await p.wait("document.querySelector('#tb-imports .tb-row')?.textContent.includes('printf')");
+  assert((await p.text("#tb-imports .tb-count")) === "1", "one import");
+  // A table behind another when the letters change is measured when it shows.
+  const heads = (id) => p.js(`[...document.querySelectorAll('#tb-${id} .tb-h')].map((h) => h.clientWidth)`);
+  const before = await heads("imports");
+  await p.command("p.t-functions");
+  await p.js("window.repxTheme('analog/bench')");
+  await p.js("window.repxTheme('ops')");
+  await p.command("p.t-imports");
+  await p.wait("document.querySelector('#tb-imports').getBoundingClientRect().height > 0");
+  await sleep(200);
+  const after = await heads("imports");
+  assert(before.every((w, i) => Math.abs(w - after[i]) <= 2), `columns keep their widths: ${before} then ${after}`);
+});
+
+scenario("tables.filter", async (p) => {
+  await openProgram(p, "main");
+  await p.js("window.repxTable('functions')");
+  await tableCount(p, "functions", "2");
+  // Words, as they are typed; what they matched is lit up.
+  await filterTable(p, "functions", "help");
+  await tableCount(p, "functions", "1 of 2");
+  assert((await p.text("#tb-functions mark")).toLowerCase() === "help", "the match is lit");
+  // A filter that can't be read says why.
+  await filterTable(p, "functions", "name~[");
+  await p.wait("!document.querySelector('#tb-functions .tb-wrong').hidden");
+  assert((await p.text("#tb-functions .tb-wrong")).includes("["), "and names what is wrong");
+  await p.js("document.querySelector('#tb-functions .tb-q').focus()");
+  await p.press("Escape");
+  await tableCount(p, "functions", "2");
+  assert(await p.js("document.querySelector('#tb-functions .tb-wrong').hidden"), "the note goes with the filter");
+  // Click a heading to sort by it, again for the other way, again for none.
+  const names = () => p.js("[...document.querySelectorAll('#tb-functions .tb-row')].sort((a, b) => a.dataset.i - b.dataset.i).map((r) => r.querySelector('.c-name').textContent)");
+  const head = (id) => `#tb-functions .tb-h[data-c=${id}]`;
+  await p.click(head("name"));
+  await p.wait(`document.querySelector('${head("name")}').getAttribute('aria-sort') === 'ascending'`);
+  const up = await names();
+  assert(up.join() === [...up].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1).join(), `from A: ${up}`);
+  await p.click(head("name"));
+  await p.wait(`document.querySelector('${head("name")}').getAttribute('aria-sort') === 'descending'`);
+  assert((await names()).join() === [...up].reverse().join(), "from Z");
+  await p.click(head("name"));
+  await p.wait(`document.querySelector('${head("name")}').getAttribute('aria-sort') === 'none'`);
+  // A heading's menu: how the sizes spread, and each value to pick.
+  await p.click(`${head("refs")} .tb-more`);
+  await p.wait("document.querySelector('.tb-popup:popover-open .tb-val')");
+  assert(await p.js("document.querySelectorAll('.tb-popup .tb-chart button').length > 1"), "a bar for each doubling");
+  const [value, rows] = await p.js("(() => { const b = document.querySelector('.tb-popup .tb-val'); return [b.querySelector('span').textContent, b.querySelector('.tb-n').textContent]; })()");
+  await p.click(".tb-popup .tb-val");
+  await tableCount(p, "functions", `${rows} of 2`);
+  assert((await p.js("document.querySelector('#tb-functions .tb-q').value")) === `refs=${value}`, "it is written in the filter");
+  await p.click(".tb-popup .tb-val");
+  await tableCount(p, "functions", "2");
+  await p.press("Escape");
+  // Another column, and away with it.
+  await p.click("#tb-functions .tb-tools button[aria-label=Columns]");
+  await p.wait("document.querySelector('.tb-popup:popover-open .tb-picks')");
+  await p.click(".tb-popup .tb-pick b", "Bytes");
+  await p.wait("document.querySelector('#tb-functions .tb-h[data-c=bytes]') && document.querySelector('#tb-functions .tb-row .c-bytes')?.textContent.length >= 2");
+  await p.click(".tb-popup .rx-key", "As it comes");
+  await p.wait("!document.querySelector('#tb-functions .tb-h[data-c=bytes]')");
+  await p.press("Escape");
+  // Only what is in the function at the caret, wherever that goes.
+  await p.js("window.repxTable('scalars')");
+  await p.wait("document.querySelector('#tb-scalars .tb-row .c-at')");
+  const whole = Number((await p.text("#tb-scalars .tb-count")).replace(/\D/g, ""));
+  await p.click("#tb-scalars .tb-scope");
+  await p.click(".rx-menu button", "The function at the caret");
+  await p.wait(`Number(document.querySelector('#tb-scalars .tb-count').textContent.replace(/\\D/g, '')) < ${whole}`);
+  assert((await p.text("#tb-scalars .tb-scope")).includes("main"), "it says which");
+  await p.js("window.repxGo('helper')");
+  await p.wait("document.querySelector('#tb-scalars .tb-scope').textContent.includes('helper')");
+  await p.click("#tb-scalars .tb-scope");
+  await p.click(".rx-menu button", "The whole program");
+  await p.wait(`Number(document.querySelector('#tb-scalars .tb-count').textContent.replace(/\\D/g, '')) === ${whole}`);
+});
+
+scenario("tables.rows", async (p) => {
+  await openProgram(p, "main");
+  await p.js("window.repxTable('functions')");
+  await tableCount(p, "functions", "2");
+  // The caret's function is marked, and the caret follows a row picked.
+  await p.wait("document.querySelector('#tb-functions .tb-row.at')?.textContent.includes('main')");
+  await pressTable(p, "functions", "helper");
+  await p.wait("document.querySelector('#program .row.sel')?.textContent.includes('helper') || document.getElementById('name').textContent === 'helper'");
+  await p.js("window.repxGo('main')");
+  await p.wait("document.querySelector('#tb-functions .tb-row.at')?.textContent.includes('main')");
+  // Several rows: one change to them all is one step to undo.
+  await pressTable(p, "functions", "main");
+  await pressTable(p, "functions", "helper", ADD);
+  await p.wait("document.querySelector('#tb-functions .tb-many')?.textContent === '2 chosen'");
+  await p.click("#tb-functions .tb-foot button[aria-label^=Bookmark]");
+  await p.answer("look here");
+  await p.js("window.repxTable('bookmarks')");
+  await tableCount(p, "bookmarks", "2");
+  await p.command("editUndo");
+  await p.wait("!document.querySelector('#tb-bookmarks .tb-empty').hidden");
+  await p.command("editRedo");
+  await tableCount(p, "bookmarks", "2");
+  // Text is changed where it is, and rows go with Delete.
+  await pressTable(p, "bookmarks", "main");
+  await p.press("F2");
+  await p.wait("document.querySelector('#tb-bookmarks .tb-edit')");
+  await p.js("document.querySelector('#tb-bookmarks .tb-edit').value = 'the start'");
+  await p.press("Enter");
+  await p.wait("document.getElementById('tb-bookmarks').innerText.includes('the start')");
+  await pressTable(p, "bookmarks", "the start");
+  await p.press("Delete");
+  await tableCount(p, "bookmarks", "1");
+  // The memory of the rows chosen, selected in the listing.
+  await p.js("window.repxTable('functions')");
+  await p.js("document.querySelector('#tb-functions .tb-view').focus()");
+  await p.press(process.platform === "darwin" ? "Meta A" : "Ctrl A");
+  await p.wait("document.querySelector('#tb-functions .tb-many')?.textContent === '2 chosen'");
+  await p.click("#tb-functions .tb-foot button[aria-label^=Select]");
+  await p.wait("!document.querySelector('#program .pg-bar').hidden");
+  await p.command("selectNone");
+  // A right click offers what a row can do, and to filter by the cell.
+  const [x, y] = await p.js("(() => { const b = [...document.querySelectorAll('#tb-functions .tb-row')].find((r) => r.textContent.includes('main')).querySelector('.c-name').getBoundingClientRect(); return [b.left + 12, b.top + 8]; })()");
+  await p.press("Escape");
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: "right", clickCount: 1 });
+  await p.wait("document.querySelector('.rx-menu:popover-open')?.textContent.includes('What refers to it')");
+  await p.click(".rx-menu button", "Only name main");
+  await tableCount(p, "functions", "1 of 2");
+  // What refers to a place stays with it while the caret goes on.
+  await p.js("window.repxGo('helper')");
+  await p.js("window.repxTable('refs', { of: '0x400000' })");
+  await p.wait("document.querySelector('#tb-refs .tb-scope')?.textContent === 'to main'");
+  await p.js("window.repxGo('main')");
+  await p.js("window.repxGo('helper')");
+  await sleep(300);
+  assert((await p.text("#tb-refs .tb-scope")) === "to main", "the references stay with their place");
+  // Followed again, the table shows what refers to where the caret is.
+  await p.click("#tb-refs .tb-tools button[aria-label^=Follow]");
+  await p.wait("document.querySelector('#tb-refs .tb-scope').textContent === 'to helper' && document.querySelectorAll('#tb-refs .tb-row').length === 1");
+});
+
+scenario("tables.gallery", async (p) => {
+  await openProgram(p, "main");
+  await p.command("windows");
+  await p.wait("document.querySelectorAll('dialog.gal[open] .gal-card').length > 60");
+  // Found by the name another tool has for it.
+  await p.js("(() => { const q = document.querySelector('dialog.gal input'); q.value = 'findcrypt'; q.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('dialog.gal .gal-card').length === 1");
+  assert((await p.text("dialog.gal .gal-card b")) === "Known constants", "IDA's FindCrypt is Known constants here");
+  await p.js("document.querySelector('dialog.gal input').focus()");
+  await p.press("Enter");
+  await p.wait("!document.getElementById('stash').contains(document.getElementById('tb-constants')) && !document.querySelector('dialog.gal[open]')");
+});
+
 scenario("quit.ask", async (p) => {
   // Two questions; cancelling either keeps repX running.
   for (const cancelAt of [1, 2]) {
@@ -2482,6 +2672,19 @@ scenario("quit", async (p) => {
     again.kill();
   }
 });
+
+// Parts of the workspace bring scenarios of their own: each file of tools/gui/
+// exports a function given this. They run before "quit", which ends the page.
+const KIT = {
+  scenario, assert, sleep, loaded, FIX, ROOT, ask1, openFileAt, openProgram, openFile, gotoFn, closeDialogs, dropFixture, dropBytes,
+  programRows, programRow, pressRow, caretAt, tableRows, tableCount, filterTable, pressTable, listingRow, pickLine, listingHas, pseudoHas, menuSays, menuPick, dialogButton, off,
+};
+{
+  const quit = SCENARIOS.get("quit"), own = join(HERE, "gui");
+  SCENARIOS.delete("quit");
+  for (const f of readdirSync(own).filter((f) => f.endsWith(".mjs")).sort()) (await import(pathToFileURL(join(own, f)))).default(KIT);
+  SCENARIOS.set("quit", quit);
+}
 
 const argv = process.argv.slice(2);
 const SHOTS = argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null;

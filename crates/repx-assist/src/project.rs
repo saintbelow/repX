@@ -758,15 +758,23 @@ impl Project {
 
     /// Give a global a type; empty text removes it.
     pub fn data(&mut self, a: &mut Analysis, addr: u64, text: &str) -> Result<(), String> {
+        self.data_at(a, &[addr], text)
+    }
+
+    /// [`data`](Self::data) of one type at every one of these addresses.
+    pub fn data_at(&mut self, a: &mut Analysis, at: &[u64], text: &str) -> Result<(), String> {
         let text = text.trim().trim_end_matches(';').trim();
         if text.is_empty() {
-            self.data.remove(&addr);
+            at.iter().for_each(|at| {
+                self.data.remove(at);
+            });
         } else {
             let t = a.types.lib.parse_type(text)?;
             if a.types.lib.size_of(&t).is_none() {
                 return Err(format!("{} has no size", a.types.lib.name(&t)));
             }
-            self.data.insert(addr, a.types.lib.name(&t));
+            let name = a.types.lib.name(&t);
+            self.data.extend(at.iter().map(|at| (*at, name.clone())));
         }
         self.apply_types(a);
         Ok(())

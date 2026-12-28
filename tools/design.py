@@ -190,7 +190,7 @@ def rust(t):
 # What each area aims for; docs/FEATURES.md shows progress against it.
 TARGETS = {"commands": 1800, "windows": 700, "formats": 1200, "cpus": 1700, "analysis": 700, "decompiler": 500, "debugger": 900, "types": 600, "scripting": 800, "interop": 250, "search": 250, "ui": 300, "repx": 300}
 AREA_NAMES = {"commands": "Commands and actions", "windows": "Windows, columns and filters", "formats": "Formats and structures", "cpus": "CPUs and instruction sets", "analysis": "Analysis", "decompiler": "Decompiler", "debugger": "Debugger", "types": "Types and data", "scripting": "Scripting", "interop": "Import and export", "search": "Search and diff", "ui": "Interface", "repx": "repX's own"}
-MENUS = ["repX", "File", "Edit", "Select", "Jump", "Search", "View", "Debug", "Help", "Analysis", "Tools"]
+MENUS = ["repX", "File", "Edit", "Select", "Jump", "Search", "View", "Debug", "Help", "Analysis", "Tools", "Window"]
 # A badge is drawn small in the corner of an icon: "function.plus".
 BADGES = {"plus": "plus", "minus": "minus", "x": "close", "check": "check", "in": "into", "out": "external", "up": "up", "down": "down", "edit": "rename", "clock": "clock", "bolt": "zap", "eye": "eye", "search": "search", "right": "right", "left": "left"}
 
@@ -204,9 +204,9 @@ def tests():
             if f.endswith(".rs"):
                 t = open(os.path.join(d, f), encoding="utf-8").read()
                 rust.update(re.findall(r"#\[test\]\s*(?:#\[[^\]]*\]\s*)*fn ([a-z0-9_]+)\(", t))
-    g = os.path.join(ROOT, "tools", "gui_check.mjs")
-    if os.path.exists(g):
-        gui.update(re.findall(r'scenario\("([\w.-]+)"', open(g).read()))
+    mine = os.path.join(ROOT, "tools", "gui")
+    for g in [os.path.join(ROOT, "tools", "gui_check.mjs")] + sorted(os.path.join(mine, f) for f in os.listdir(mine) if f.endswith(".mjs")):
+        gui.update(re.findall(r'scenario\("([\w.-]+)"', open(g, encoding="utf-8").read()))
     # A CI job proves what only a real machine can show, as a desktop window.
     ci = os.path.join(ROOT, ".github", "workflows", "ci.yml")
     if os.path.exists(ci):
@@ -217,6 +217,12 @@ def catalog(icon_names):
     """Check design/features and make the page's catalog and the feature list."""
     base = os.path.join(ROOT, "design", "features")
     c = json.load(open(os.path.join(base, "commands.json")))
+    # Parts of the workspace list what is theirs in files of their own.
+    parts = os.path.join(base, "parts")
+    theirs = sorted(os.listdir(parts))
+    for f in theirs:
+        if f.endswith(".json"):
+            c["commands"] += json.load(open(os.path.join(parts, f), encoding="utf-8"))
     rust, gui = tests()
     bad, seen, keys = [], set(), {k: {} for k, _ in c["keymaps"] + [["web", ""]]}
     def proven(t):
@@ -242,12 +248,13 @@ def catalog(icon_names):
             if key:
                 keys[k][key] = i
     rows = []
-    for line in open(os.path.join(base, "features.txt"), encoding="utf-8"):
+    lines = [line for f in [os.path.join(base, "features.txt")] + [os.path.join(parts, f) for f in theirs if f.endswith(".txt")] for line in open(f, encoding="utf-8")]
+    for line in lines:
         if not line.strip() or line.startswith("#"):
             continue
-        parts = [x.strip() for x in line.split("|")]
-        area, name, how = parts[0], parts[1], parts[2]
-        mirrors = parts[3] if len(parts) > 3 else ""
+        said = [x.strip() for x in line.split("|")]
+        area, name, how = said[0], said[1], said[2]
+        mirrors = said[3] if len(said) > 3 else ""
         if area not in TARGETS:
             bad.append(f"features.txt: unknown area {area} for {name}")
         if how.startswith("phase "):

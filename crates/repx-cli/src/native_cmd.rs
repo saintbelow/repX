@@ -516,6 +516,18 @@ pub fn run_cfg(bytes: &[u8], args: &Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Where a reference is: in a function, or in data by its name or section.
+pub(crate) fn place(a: &Analysis, at: u64, func: u64) -> String {
+    if let Some(f) = a.functions.get(&func) {
+        return format!("{}+0x{:x}", f.name, at.wrapping_sub(func));
+    }
+    match (a.name_of(at), a.image.region(at)) {
+        (Some(n), _) => n.to_string(),
+        (_, Some(r)) => format!("{}+0x{:x}", r.name, at - r.va),
+        _ => format!("0x{at:x}"),
+    }
+}
+
 /// `repx xrefs <file> <name|0xaddr>`: who refers to it.
 pub fn run_xrefs(bytes: &[u8], args: &Args) -> ExitCode {
     let Some(q) = args.at(2) else {
@@ -559,12 +571,11 @@ pub fn run_xrefs(bytes: &[u8], args: &Args) -> ExitCode {
     let mut n = 0;
     for t in targets {
         for x in a.xrefs_to(t) {
-            let f = a.functions.get(&x.func).map_or("?", |f| f.name.as_str());
             println!(
-                "{:>16x}  {:<9} {f}+0x{:x}",
+                "{:>16x}  {:<9} {}",
                 x.from,
                 x.kind.label(),
-                x.from.wrapping_sub(x.func)
+                place(&a, x.from, x.func)
             );
             n += 1;
         }

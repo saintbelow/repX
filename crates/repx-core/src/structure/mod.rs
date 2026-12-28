@@ -16,6 +16,7 @@ use core::fmt::Write as _;
 pub mod android;
 pub mod axml;
 pub mod cfi;
+pub mod coff;
 pub mod der;
 pub mod dex;
 pub mod dotnet;
@@ -564,6 +565,7 @@ pub fn of(b: &[u8]) -> Node {
     let det = crate::format::detect(b);
     match det.format {
         Format::Pe => pe::structure(b),
+        Format::Coff => coff::structure(b),
         Format::Elf => elf::structure(b),
         Format::MachO => macho::structure(b),
         Format::MachOFat => macho::fat_structure(b),
