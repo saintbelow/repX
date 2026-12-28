@@ -97,25 +97,6 @@ fn nan(neg: bool) -> f64 {
     f64::from_bits(QNAN | (neg as u64) << 63)
 }
 
-/// The result of an x86-64 SSE operation on `a` and `b` that gave `r`: a NaN
-/// operand passes through (the first if both are), and an invalid
-/// operation makes the default NaN, which is negative.
-fn sse(a: f64, b: f64, r: f64) -> f64 {
-    if !r.is_nan() {
-        r
-    } else if a.is_nan() {
-        nan(a.is_sign_negative())
-    } else if b.is_nan() {
-        nan(b.is_sign_negative())
-    } else {
-        nan(true)
-    }
-}
-
-fn sse1(a: f64, r: f64) -> f64 {
-    sse(a, a, r)
-}
-
 /// x86-64's `cvttsd2si`: NaN and values out of range give the most
 /// negative integer.
 fn cvttsd2si(v: f64) -> i64 {
@@ -349,6 +330,21 @@ impl FloatFormat {
         self.host_float(a).0
     }
 
+    /// The result of an x86-64 SSE operation on `a` and `b` that gave `r`: a
+    /// NaN operand passes through (the first if both are), and an invalid
+    /// operation makes the default NaN, which is negative.
+    ///
+    /// The sign comes from the encodings and never from `r`: which NaN an
+    /// operation makes is up to the host (ARM's is positive), and the
+    /// compiler may fold away a choice between NaNs made on `f64`s.
+    fn sse(&self, a: u64, b: u64, r: f64) -> u64 {
+        if !r.is_nan() {
+            return self.encoding(r);
+        }
+        let from = [a, b].into_iter().find(|&x| self.op_nan(x) != 0);
+        self.nan_encoding(from.map_or(true, |x| self.extract_sign(x)))
+    }
+
     pub fn op_equal(&self, a: u64, b: u64) -> u64 {
         (self.host(a) == self.host(b)) as u64
     }
@@ -370,23 +366,19 @@ impl FloatFormat {
     }
 
     pub fn op_add(&self, a: u64, b: u64) -> u64 {
-        let (x, y) = (self.host(a), self.host(b));
-        self.encoding(sse(x, y, x + y))
+        self.sse(a, b, self.host(a) + self.host(b))
     }
 
     pub fn op_div(&self, a: u64, b: u64) -> u64 {
-        let (x, y) = (self.host(a), self.host(b));
-        self.encoding(sse(x, y, x / y))
+        self.sse(a, b, self.host(a) / self.host(b))
     }
 
     pub fn op_mult(&self, a: u64, b: u64) -> u64 {
-        let (x, y) = (self.host(a), self.host(b));
-        self.encoding(sse(x, y, x * y))
+        self.sse(a, b, self.host(a) * self.host(b))
     }
 
     pub fn op_sub(&self, a: u64, b: u64) -> u64 {
-        let (x, y) = (self.host(a), self.host(b));
-        self.encoding(sse(x, y, x - y))
+        self.sse(a, b, self.host(a) - self.host(b))
     }
 
     pub fn op_neg(&self, a: u64) -> u64 {
@@ -398,8 +390,7 @@ impl FloatFormat {
     }
 
     pub fn op_sqrt(&self, a: u64) -> u64 {
-        let x = self.host(a);
-        self.encoding(sse1(x, x.sqrt()))
+        self.sse(a, a, self.host(a).sqrt())
     }
 
     pub fn op_int2float(&self, a: u64, sizein: usize) -> u64 {
@@ -418,19 +409,16 @@ impl FloatFormat {
     }
 
     pub fn op_ceil(&self, a: u64) -> u64 {
-        let x = self.host(a);
-        self.encoding(sse1(x, x.ceil()))
+        self.sse(a, a, self.host(a).ceil())
     }
 
     pub fn op_floor(&self, a: u64) -> u64 {
-        let x = self.host(a);
-        self.encoding(sse1(x, x.floor()))
+        self.sse(a, a, self.host(a).floor())
     }
 
     /// Rounds half away from zero, as C's `round`.
     pub fn op_round(&self, a: u64) -> u64 {
-        let x = self.host(a);
-        self.encoding(sse1(x, x.round()))
+        self.sse(a, a, self.host(a).round())
     }
 
     // ---- FloatFormat.java, for encodings of up to 8 bytes ----
@@ -467,7 +455,7 @@ impl FloatFormat {
                     f64::INFINITY
                 };
             }
-            return f64::NAN;
+            return nan(false);
         }
         exp -= self.bias;
         let fs = self.frac_size as i32;
@@ -575,11 +563,12 @@ impl FloatFormat {
     }
 
     /// The JVM's results on AArch64: a NaN an operation makes is positive.
-    fn arm(r: f64) -> f64 {
+    /// Its encoding is written directly, for the reasons in [`Self::sse`].
+    fn arm(&self, r: f64) -> u64 {
         if r.is_nan() {
-            f64::NAN
+            self.j_nan(false)
         } else {
-            r
+            self.j_encoding(r)
         }
     }
 
@@ -604,19 +593,19 @@ impl FloatFormat {
     }
 
     pub fn j_op_add(&self, a: u64, b: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a) + self.jh(b)))
+        self.arm(self.jh(a) + self.jh(b))
     }
 
     pub fn j_op_sub(&self, a: u64, b: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a) - self.jh(b)))
+        self.arm(self.jh(a) - self.jh(b))
     }
 
     pub fn j_op_div(&self, a: u64, b: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a) / self.jh(b)))
+        self.arm(self.jh(a) / self.jh(b))
     }
 
     pub fn j_op_mult(&self, a: u64, b: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a) * self.jh(b)))
+        self.arm(self.jh(a) * self.jh(b))
     }
 
     /// Negation flips a NaN's sign too.
@@ -629,7 +618,7 @@ impl FloatFormat {
     }
 
     pub fn j_op_sqrt(&self, a: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a).sqrt()))
+        self.arm(self.jh(a).sqrt())
     }
 
     pub fn j_op_int2float(&self, a: u64, sizein: usize) -> u64 {
@@ -654,16 +643,16 @@ impl FloatFormat {
     }
 
     pub fn j_op_ceil(&self, a: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a).ceil()))
+        self.arm(self.jh(a).ceil())
     }
 
     pub fn j_op_floor(&self, a: u64) -> u64 {
-        self.j_encoding(Self::arm(self.jh(a).floor()))
+        self.arm(self.jh(a).floor())
     }
 
     /// `Math.floor(val + 0.5)`.
     pub fn j_op_round(&self, a: u64) -> u64 {
-        self.j_encoding(Self::arm((self.jh(a) + 0.5).floor()))
+        self.arm((self.jh(a) + 0.5).floor())
     }
 }
 

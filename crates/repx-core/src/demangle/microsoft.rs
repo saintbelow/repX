@@ -929,7 +929,7 @@ impl<'a> P<'a> {
                     _ => None,
                 }
             }
-            b'T' | b'U' | b'V' => {
+            b'T'..=b'V' => {
                 let kind = match c {
                     b'T' => "union",
                     b'U' => "struct",
@@ -1055,7 +1055,7 @@ impl<'a> P<'a> {
             b'B' => CONST,
             b'C' => VOLATILE,
             b'D' => CONST | VOLATILE,
-            b'Q' | b'R' | b'S' | b'T' => {
+            b'Q'..=b'T' => {
                 // A pointer to a data member: the class follows.
                 let (first, _, scopes) = self.qualified()?;
                 let mut class = scopes.join("::");

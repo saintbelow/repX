@@ -372,6 +372,12 @@
 
 ### Fixed
 
+- The emulators give the NaN of the CPU they emulate, whatever repX runs on.
+  Before, an invalid operation gave the host's: emulated x86 on an ARM Mac had
+  the wrong sign, and so did AArch64 on an x86 machine. `fneg` and `fabs` no
+  longer quiet a signalling NaN, and `minsd` and `maxsd` pass theirs through
+  untouched. All 10,320 results recorded from both CPUs (`tools/nan_table.c`)
+  agree.
 - Windows: a hardware breakpoint's stop was passed to the program, which died of
   it, because registers read for an earlier debug event were reused.
 - With gdbserver, a signal the server passes itself now shows in the log.

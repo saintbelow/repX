@@ -113,8 +113,9 @@ fn every_opcode_agrees_with_ghidras_cpp_opbehavior() {
             });
         }
     }
-    eprintln!("{} rows from Ghidra's C++, all agree", t.rows);
+    let rows = t.rows;
     t.check(100_000);
+    eprintln!("{rows} rows from Ghidra's C++, all agree");
 }
 
 /// A hex number as `size` little-endian bytes.
@@ -163,8 +164,9 @@ fn wide_values_and_other_floats_agree_with_ghidras_java_emulator() {
             });
         }
     }
-    eprintln!("{} rows from Ghidra's Java, all agree", t.rows);
+    let rows = t.rows;
     t.check(100_000);
+    eprintln!("{rows} rows from Ghidra's Java, all agree");
 }
 
 // ---- whole programs ----

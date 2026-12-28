@@ -176,52 +176,6 @@ impl PcodeSource for Arc<DumpSource> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::pcode::{Space, SpaceKind};
-
-    #[test]
-    fn dumps_read_back_into_ops() {
-        let mut sp = Spaces::new(false);
-        for n in ["ram", "register"] {
-            sp.add(Space {
-                name: n.into(),
-                kind: SpaceKind::Processor,
-                addr_size: 8,
-                word_size: 1,
-                big_endian: false,
-            });
-        }
-        let text = "0x1007 1 RET\n  (register,0x288,8) = LOAD [ram], (register,0x20,8)\n  (register,0x20,8) = INT_ADD (register,0x20,8), (const,0x8,8)\n  RETURN (register,0x288,8)\n0x1008 1 bad\n0x1009 2 unimpl XGETBV\n";
-        let mut d = DumpSource::parse(text, &sp).unwrap();
-        let i = d.insn(0x1007, &NoCode).unwrap();
-        assert_eq!(
-            crate::pcode::show(&i, &sp),
-            text.split("0x1008").next().unwrap()
-        );
-        assert!(d.insn(0x1008, &NoCode).unwrap_err().contains("decode"));
-        assert!(d.insn(0x1009, &NoCode).unwrap_err().contains("XGETBV"));
-        assert!(d.insn(0x2000, &NoCode).is_err());
-        for bad in [
-            "(nospace,0x0,1) = COPY (const,0x1,1)",
-            "COPY (ram,zz,1)",
-            "NOPE",
-            "LOAD ram, (ram,0x0,8)",
-            "(ram,0x0) = COPY (ram,0x0,1)",
-        ] {
-            assert!(parse_op(bad, &sp).is_err(), "{bad}");
-        }
-    }
-
-    struct NoCode;
-    impl CodeBytes for NoCode {
-        fn code(&self, _: u64, buf: &mut [u8]) {
-            buf.fill(0);
-        }
-    }
-}
-
 /// P-code from repX's own SLEIGH: each instruction translated when the
 /// machine first reaches it, its spaces renumbered as the machine's
 /// [`Lang`](super::Lang) numbers them. A mode the machine switched
@@ -331,5 +285,51 @@ impl PcodeSource for SleighSource {
     fn insn(&mut self, addr: u64, code: &dyn CodeBytes) -> Result<Arc<Insn>, String> {
         let mut live = self.0.lock().map_err(|_| "the translator failed earlier")?;
         live.insn(addr, code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pcode::{Space, SpaceKind};
+
+    #[test]
+    fn dumps_read_back_into_ops() {
+        let mut sp = Spaces::new(false);
+        for n in ["ram", "register"] {
+            sp.add(Space {
+                name: n.into(),
+                kind: SpaceKind::Processor,
+                addr_size: 8,
+                word_size: 1,
+                big_endian: false,
+            });
+        }
+        let text = "0x1007 1 RET\n  (register,0x288,8) = LOAD [ram], (register,0x20,8)\n  (register,0x20,8) = INT_ADD (register,0x20,8), (const,0x8,8)\n  RETURN (register,0x288,8)\n0x1008 1 bad\n0x1009 2 unimpl XGETBV\n";
+        let mut d = DumpSource::parse(text, &sp).unwrap();
+        let i = d.insn(0x1007, &NoCode).unwrap();
+        assert_eq!(
+            crate::pcode::show(&i, &sp),
+            text.split("0x1008").next().unwrap()
+        );
+        assert!(d.insn(0x1008, &NoCode).unwrap_err().contains("decode"));
+        assert!(d.insn(0x1009, &NoCode).unwrap_err().contains("XGETBV"));
+        assert!(d.insn(0x2000, &NoCode).is_err());
+        for bad in [
+            "(nospace,0x0,1) = COPY (const,0x1,1)",
+            "COPY (ram,zz,1)",
+            "NOPE",
+            "LOAD ram, (ram,0x0,8)",
+            "(ram,0x0) = COPY (ram,0x0,1)",
+        ] {
+            assert!(parse_op(bad, &sp).is_err(), "{bad}");
+        }
+    }
+
+    struct NoCode;
+    impl CodeBytes for NoCode {
+        fn code(&self, _: u64, buf: &mut [u8]) {
+            buf.fill(0);
+        }
     }
 }
