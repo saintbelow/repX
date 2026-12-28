@@ -45,6 +45,7 @@ const cell = (k, label, ...kids) => { const c = el("span", "os-cell", el("em", "
 // wherever a session is running.
 const CONTEXT = {
   none: ["file", "layout"],
+  program: ["file", "nav", "seek", "edit", "search", "view", "types", "data", "operand", "layout"],
   read: ["file", "nav", "edit", "search", "view", "types", "operand", "layout"],
   graph: ["file", "nav", "edit", "search", "view", "types", "layout"],
   hex: ["file", "nav", "edit", "search", "view", "data", "layout"],
@@ -374,6 +375,8 @@ export class Ops {
   context() {
     const v = this.info || this.ui.info() ? this.ui.view() : "none";
     const want = new Set(CONTEXT[v] || CONTEXT.read);
+    // Beside the whole program, the tools for data or for an operand.
+    if (v === "program") want.delete(this.ui.onCode() ? "data" : "operand");
     if (document.body.dataset.session) want.add("debug");
     let changed = false;
     for (const g of document.querySelectorAll("#toolbar .group")) {

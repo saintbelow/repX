@@ -184,6 +184,9 @@ fn parse_imports(b: &[u8], p: &mut Program, import_rva: u32, sect_base: usize, n
                 .unwrap_or(0)
                 .wrapping_add(iat as u64 + k * step);
             p.slots.push((slot, name.clone()));
+            if dll.is_some() {
+                p.slot_library.push((slot, p.libraries.len() as u32 - 1));
+            }
             p.symbols.push(Symbol {
                 name,
                 value: slot,
@@ -250,6 +253,7 @@ fn parse_delay_imports(b: &[u8], p: &mut Program, rva: u32, at: RvaMap) {
             };
             let slot = base.wrapping_add(iat as u64 + (k * step) as u64);
             p.slots.push((slot, name.clone()));
+            p.slot_library.push((slot, p.libraries.len() as u32 - 1));
             p.symbols.push(Symbol {
                 name,
                 value: slot,

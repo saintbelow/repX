@@ -84,6 +84,9 @@ def spring(stiffness, damping, points=28):
 def icons():
     d = json.loads(source("icons.json"))
     d.pop("about")
+    for name, (_, _, *hue) in d.items():
+        if hue and hue[0] not in COLORS:
+            sys.exit(f"icons.json: {name} is drawn in {hue[0]}, which no palette has")
     return d
 
 def pixels(names):
@@ -130,7 +133,7 @@ def sounds():
     return {k: d[k] for k in ("on", "volume", "events")}, bad
 
 def svg(name, d):
-    stroke, tint = d[name]
+    stroke, tint = d[name][:2]
     return (f'<path class="t" d="{tint}"/>' if tint else "") + f'<path d="{stroke}"/>'
 
 def page(path, d):
@@ -187,7 +190,7 @@ def rust(t):
 # What each area aims for; docs/FEATURES.md shows progress against it.
 TARGETS = {"commands": 1800, "windows": 700, "formats": 1200, "cpus": 1700, "analysis": 700, "decompiler": 500, "debugger": 900, "types": 600, "scripting": 800, "interop": 250, "search": 250, "ui": 300, "repx": 300}
 AREA_NAMES = {"commands": "Commands and actions", "windows": "Windows, columns and filters", "formats": "Formats and structures", "cpus": "CPUs and instruction sets", "analysis": "Analysis", "decompiler": "Decompiler", "debugger": "Debugger", "types": "Types and data", "scripting": "Scripting", "interop": "Import and export", "search": "Search and diff", "ui": "Interface", "repx": "repX's own"}
-MENUS = ["repX", "File", "Edit", "Jump", "Search", "View", "Debug", "Help", "Analysis", "Tools"]
+MENUS = ["repX", "File", "Edit", "Select", "Jump", "Search", "View", "Debug", "Help", "Analysis", "Tools"]
 # A badge is drawn small in the corner of an icon: "function.plus".
 BADGES = {"plus": "plus", "minus": "minus", "x": "close", "check": "check", "in": "into", "out": "external", "up": "up", "down": "down", "edit": "rename", "clock": "clock", "bolt": "zap", "eye": "eye", "search": "search", "right": "right", "left": "left"}
 

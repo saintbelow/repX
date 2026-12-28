@@ -4,6 +4,7 @@
 mod common;
 
 use common::{hostile, node_with, read_png};
+use repx_core::image::Image;
 use repx_core::structure::{self, Node};
 
 const X64: &[u8] = include_bytes!("fixtures/formats/pe_full_x64.dll");
@@ -33,6 +34,30 @@ fn pe_imports_by_name_and_ordinal() {
     // The program view names the ordinal slot too.
     let p = repx_core::parse::parse(X64).unwrap();
     assert!(p.slots.iter().any(|(_, n)| n == "ORDLIB.dll#7"));
+}
+
+#[test]
+fn pe_imports_know_their_library() {
+    for b in [X64, X86] {
+        let im = Image::load(b).unwrap();
+        let of = im.import_libraries();
+        let mut v: Vec<(&str, &str)> = im
+            .imports
+            .iter()
+            .map(|(a, n)| (n.as_str(), of.get(a).copied().unwrap_or("none")))
+            .collect();
+        v.sort_unstable();
+        // USER32 is loaded late, and ORDLIB's export has only a number.
+        assert_eq!(
+            v,
+            [
+                ("GetTickCount", "KERNEL32.dll"),
+                ("MessageBeep", "USER32.dll"),
+                ("ORDLIB.dll#7", "ORDLIB.dll"),
+                ("Sleep", "KERNEL32.dll"),
+            ]
+        );
+    }
 }
 
 #[test]

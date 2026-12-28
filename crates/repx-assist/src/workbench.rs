@@ -35,6 +35,12 @@ mod language;
 mod pemu;
 // Phase 6: p-code.
 mod pcode;
+// Phase 6: the whole program as one listing.
+mod program;
+// Phase 6: Ghidra's Select menu and its next and previous arrows.
+mod select;
+// Phase 6: one place in full, as Ghidra's Instruction Info window has it.
+mod about;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -66,7 +72,76 @@ pub struct Workbench {
     seeds: Vec<u64>,
     /// Signature files applied this session: library, and what each named.
     sigs_applied: Vec<(String, Vec<(u64, String)>)>,
+    /// The whole program's listing, until something changes, and how it is
+    /// folded: functions closed (or, with `fold_all`, open) and data opened.
+    listing: Option<std::sync::Arc<program::Program>>,
+    folds: BTreeSet<u64>,
+    fold_all: bool,
+    opened: BTreeSet<u64>,
 }
+
+/// Requests that change nothing the whole program's listing shows, unless
+/// they say they edited something. Any other request drops the listing, and
+/// its reply says so with `redraw`.
+const READS: [&str; 56] = [
+    "info",
+    "list",
+    "function",
+    "locate",
+    "hex",
+    "map",
+    "peek",
+    "xrefs",
+    "calls",
+    "search",
+    "history",
+    "xrefs-from",
+    "info-file",
+    "types",
+    "describe",
+    "type-info",
+    "findings",
+    "export",
+    "calc",
+    "checksum",
+    "entropy-map",
+    "convert",
+    "xor-search",
+    "signatures",
+    "project",
+    "patches",
+    "structure",
+    "relocations",
+    "classes",
+    "exceptions",
+    "constants",
+    "panics",
+    "hidden",
+    "languages",
+    "language",
+    "emulate-function",
+    "pcode",
+    "debug",
+    "diff",
+    "data",
+    "frame",
+    "problems",
+    "tree",
+    "symbol-tree",
+    "graph",
+    "next",
+    "file-offset",
+    "field-refs",
+    // The listing's own; `fold` renews it itself.
+    "rows",
+    "row-at",
+    "rows-of",
+    "fold",
+    "overview",
+    "select",
+    "seek",
+    "about",
+];
 
 type Reply = Result<Json, String>;
 
@@ -176,11 +251,16 @@ impl Workbench {
             future: Vec::new(),
             edited: false,
             sigs_applied: Vec::new(),
+            listing: None,
+            folds: BTreeSet::new(),
+            fold_all: false,
+            opened: BTreeSet::new(),
         })
     }
 
     /// Use saved names, comments and types.
     pub fn attach(&mut self, project: Project) {
+        self.listing = None;
         self.project = project;
         self.past.clear();
         self.future.clear();
@@ -277,6 +357,14 @@ impl Workbench {
             "language" => self.language(r),
             "emulate-function" => self.emulate_function(r),
             "pcode" => self.pcode(r),
+            "rows" => self.rows(r),
+            "row-at" => self.row_at(r),
+            "rows-of" => self.rows_of(r),
+            "fold" => self.fold(r),
+            "overview" => self.overview(r),
+            "select" => self.select(r),
+            "seek" => self.seek(r),
+            "about" => self.about(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
@@ -284,11 +372,20 @@ impl Workbench {
         };
         let edited = self.edited;
         self.edited |= was;
+        let redraw = edited || !READS.contains(&text(r, "do"));
+        if redraw {
+            self.listing = None;
+        }
         match result {
-            Ok(Json::Object(mut v)) if edited => {
-                v.push(("edited".into(), Json::Bool(true)));
-                v.push(("undo".into(), num(self.past.len())));
-                v.push(("redo".into(), num(self.future.len())));
+            Ok(Json::Object(mut v)) => {
+                if edited {
+                    v.push(("edited".into(), Json::Bool(true)));
+                    v.push(("undo".into(), num(self.past.len())));
+                    v.push(("redo".into(), num(self.future.len())));
+                }
+                if redraw {
+                    v.push(("redraw".into(), Json::Bool(true)));
+                }
                 Json::Object(v)
             }
             Ok(j) => j,
@@ -822,8 +919,13 @@ impl Workbench {
                     .find(|(_, n)| *n == q)
                     .map(|x| *x.0)
             });
+        // What the listing and the pseudo-C call a place without a name.
+        let spelled = ["sub_", "loc_", "g_", "0x"]
+            .iter()
+            .find_map(|p| q.strip_prefix(p))
+            .unwrap_or(q);
         let at = by_name
-            .or_else(|| u64::from_str_radix(q.strip_prefix("0x").unwrap_or(q), 16).ok())
+            .or_else(|| u64::from_str_radix(spelled, 16).ok())
             .ok_or_else(|| format!("nothing is called {q:?}"))?;
         let kind = if self.a.image.imports.contains_key(&at) && !self.a.functions.contains_key(&at)
         {

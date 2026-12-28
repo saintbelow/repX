@@ -1,0 +1,80 @@
+/* The whole program as one listing (program.js): its rows, the strip beside
+   them that shows the program at once, and the bar for a selection. Every
+   colour is a role of the palette, so it follows any theme. */
+#program { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: var(--panel); }
+
+/* ---- the head: where this is, and what the listing shows ---- */
+.pg-head { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; height: 28px; padding: 0 6px 0 8px; border-bottom: 1px solid var(--line); }
+.pg-where { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow: hidden; }
+.pg-crumb { display: inline-flex; align-items: center; gap: 6px; min-width: 0; padding: 2px 6px; border: 0; border-radius: var(--radius-s, 4px); background: none; color: var(--text); font: 12px/1.4 var(--mono); cursor: pointer; }
+.pg-crumb:first-child { flex: none; color: var(--dim); } .pg-crumb:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+.pg-crumb > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pg-crumb .ic { width: 14px; height: 14px; }
+.pg-sep { color: var(--dim); font-style: normal; }
+.pg-tools { display: flex; align-items: center; gap: 1px; flex: none; }
+.pg-split { flex: none; width: 1px; height: 14px; margin: 0 4px; background: var(--line); }
+.pg-tools .tool, .pg-bar .tool { display: inline-grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-s, 4px); background: none; box-shadow: none; color: var(--dim); }
+.pg-tools .tool .ic, .pg-bar .tool .ic { width: 15px; height: 15px; }
+.pg-tools .tool:hover:enabled, .pg-bar .tool:hover:enabled { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.pg-tools .tool.on, .pg-bar .tool.on { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); }
+.pg-tools .tool:disabled, .pg-bar .tool:disabled { opacity: .35; }
+
+/* ---- the rows ---- */
+.pg-main { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.pg-view { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: auto hidden; contain: strict; outline-offset: -2px; font: 12px/var(--row) var(--mono); scrollbar-color: var(--line) transparent; touch-action: pan-x; user-select: none; }
+.pg-view:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.pg-rows, .pg-under { position: absolute; top: 0; left: 0; min-width: 100%; will-change: transform; } .pg-under { right: 0; }
+#program .row { padding-left: 0; border-radius: 0; }
+#program .g { position: relative; display: inline-block; width: 24px; height: 100%; vertical-align: top; text-align: center; color: var(--ret); border-right: 1px solid var(--line); margin-right: 8px; }
+#program .row[data-w="insn"] .g { cursor: pointer; } #program .row[data-w="insn"] .g:hover::before { content: "○"; } #program .row[data-w="insn"] .g.on::before { content: "●"; }
+#program .row.pc .g::after { content: "▶"; color: var(--text); margin-left: 1px; } #program .row.pc .g.on::before { content: ""; } #program .row.pc .g.on::after { color: var(--ret); }
+#program .g .pg-fold { position: absolute; inset: 0; color: var(--dim); cursor: pointer; } #program .row:hover .pg-fold { color: var(--text); }
+span.pg-fold.note { cursor: pointer; font-style: italic; } span.pg-fold.note:hover { text-decoration: underline; }
+#program .a { color: var(--dim); } #program .row.sel .a { color: var(--text); }
+#program .ob, #program .sp { font-variant-numeric: tabular-nums; }
+.pg-wait { position: absolute; left: 34px; top: 7px; width: min(46%, 320px); height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 7%, transparent); }
+.pg-type { color: var(--kw); } #program .var { color: var(--second); }
+#program .row .ic { width: 14px; height: 14px; margin-right: 7px; }
+
+/* A section begins: a band across the listing. */
+#program .row[data-w="sec"] { background: color-mix(in srgb, var(--text) 7%, var(--panel)); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+#program .row[data-w="sec"] .ic { color: var(--second); --tone: var(--second); }
+/* A function's header, set off from what is before it. */
+#program .row[data-w="fn"] { background: linear-gradient(90deg, color-mix(in srgb, var(--call) 13%, transparent), transparent 62%); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--call) 42%, var(--line)); }
+#program .row[data-w="fn"] .ic { color: var(--call); --tone: var(--call); }
+.pg-name { font-weight: 650; color: var(--text); } #program .row[data-w="fn"] .pg-name { color: var(--call); }
+.pg-chip { display: inline-block; height: 15px; margin-left: 9px; padding: 0 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--dim); font: 10.5px/14px var(--mono); vertical-align: middle; }
+.pg-chip.tag { border-color: color-mix(in srgb, var(--second) 45%, var(--line)); color: var(--second); }
+.pg-named { font-weight: 600; }
+.pg-plate { font-weight: 600; }
+/* Who refers here. */
+.pg-xrefs { display: inline-flex; align-items: center; gap: 9px; margin-left: 18px; height: var(--row); vertical-align: top; font-size: 11px; }
+.pg-refs { display: inline-flex; align-items: center; color: var(--dim); cursor: pointer; } #program .row .pg-refs .ic { width: 11px; height: 11px; margin-right: 3px; } .pg-refs:hover { color: var(--text); }
+#program .pg-ref { color: var(--dim); } #program .pg-ref.call { color: color-mix(in srgb, var(--call) 78%, var(--dim)); } #program .pg-ref.jump { color: color-mix(in srgb, var(--jump) 72%, var(--dim)); } #program .pg-ref:hover { color: var(--text); }
+
+/* Selected, highlighted, and just gone to. */
+#program .row.ranged, #program .ranged { background: color-mix(in srgb, var(--selected, var(--second)) 24%, transparent); }
+#program .row.high, #listing .row.high { box-shadow: inset 3px 0 0 var(--caution, var(--jump)); background: color-mix(in srgb, var(--caution, var(--jump)) 12%, transparent); }
+#program .row.high.ranged { background: color-mix(in srgb, var(--selected, var(--second)) 24%, transparent); }
+#program .picked { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 2px; }
+#program .row.marked { box-shadow: inset 2px 0 0 var(--second); }
+#program .mark { display: inline-flex; align-items: center; gap: 3px; height: 20px; margin-left: 14px; vertical-align: top; color: var(--second); font: 11px/20px var(--ui); } #program .mark .ic { width: 11px; height: 11px; margin: 0; --tone: var(--second); }
+.pg-flash { animation: pg-flash .9s ease-out; } @keyframes pg-flash { from { background: color-mix(in srgb, var(--accent) 45%, transparent); } }
+[data-motion="off"] .pg-flash { animation: none; } @media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) .pg-flash { animation: none; } }
+
+/* ---- the strip: the whole program, and what shows of it ---- */
+.pg-strip { position: relative; flex: none; width: 30px; border-left: 1px solid var(--line); background: var(--bg); cursor: ns-resize; touch-action: none; }
+.pg-map { display: block; width: 100%; height: 100%; }
+.pg-tip { position: absolute; right: calc(100% + 6px); z-index: 4; padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--radius-s, 4px); background: var(--raise); color: var(--text); font: 11px/1.5 var(--mono); white-space: pre; pointer-events: none; box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
+
+/* ---- the selection's bar ---- */
+.pg-bar { position: absolute; left: 50%; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 60px); padding: 3px 5px 3px 12px; border: 1px solid color-mix(in srgb, var(--selected, var(--accent)) 55%, var(--line)); border-radius: var(--radius, 6px); background: var(--raise); box-shadow: 0 10px 34px rgb(0 0 0 / .42); transform: translateX(calc(-50% - 15px)); animation: pg-rise .28s cubic-bezier(.2, .9, .3, 1.15); }
+.pg-bar[hidden] { display: none; }
+@keyframes pg-rise { from { opacity: 0; transform: translateX(calc(-50% - 15px)) translateY(10px); } }
+[data-motion="off"] .pg-bar { animation: none; } @media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) .pg-bar { animation: none; } }
+.pg-count { margin-right: 6px; color: var(--dim); font: 11.5px/1.4 var(--ui); white-space: nowrap; font-variant-numeric: tabular-nums; } .pg-count b { color: var(--text); font-weight: 600; }
+
+/* ---- the themes ---- */
+[data-theme="ops"] .pg-crumb, [data-theme="ops"] .pg-tools .tool, [data-theme="ops"] .pg-bar .tool, [data-theme="ops"] .pg-tip, [data-theme="ops"] .pg-bar, [data-theme="ops"] .pg-chip { border-radius: 2px; }
+[data-theme="crt"] .pg-crumb, [data-theme="crt"] .pg-tools .tool, [data-theme="crt"] .pg-bar .tool, [data-theme="crt"] .pg-tip, [data-theme="crt"] .pg-bar, [data-theme="crt"] .pg-chip { border-radius: 0; }
+[data-theme="crt"] #program .row.pc { color: var(--ink); } [data-theme="crt"] #program .row.pc span { color: inherit; }
+@media (max-width: 1100px) { .pg-xrefs .pg-ref:nth-of-type(n + 4) { display: none; } }

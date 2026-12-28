@@ -110,6 +110,14 @@ kbd { font: 10.5px/1.5 var(--mono); color: var(--dim); border: 1px solid var(--l
 .ic.set-hairline { stroke-width: calc(var(--stroke) * .58); } .ic.set-hairline .t { display: none; }
 .ic .tile { fill: var(--tone, var(--accent)); fill-opacity: calc(var(--tint) + .14); stroke: none; } .ic .tiled { stroke-width: calc(var(--stroke) * 1.3); } .ic .tiled .t { fill-opacity: calc(var(--tint) + .3); }
 .ic.set-pixel { stroke: none; shape-rendering: crispEdges; } .ic.set-pixel .on { fill: currentColor; } .ic.set-pixel .t { fill: var(--tone, var(--accent)); fill-opacity: calc(var(--tint) + .12); }
+/* Colour: every icon in the palette's colour for what it is about, except on
+   a ground that is already coloured. */
+.ic.set-colour [data-hue] { --hue: currentColor; stroke: var(--hue); }
+.ic.set-colour [data-hue="accent"] { --hue: var(--accent); } .ic.set-colour [data-hue="second"] { --hue: var(--second); } .ic.set-colour [data-hue="call"] { --hue: var(--call); } .ic.set-colour [data-hue="jump"] { --hue: var(--jump); }
+.ic.set-colour [data-hue="ret"] { --hue: var(--ret); } .ic.set-colour [data-hue="str"] { --hue: var(--str); } .ic.set-colour [data-hue="num"] { --hue: var(--num); } .ic.set-colour [data-hue="kw"] { --hue: var(--kw); }
+.ic.set-colour [data-hue="note"] { --hue: var(--note); }
+.ic.set-colour .t { fill: var(--hue); fill-opacity: calc(var(--tint) + .1); }
+:is(.primary, .hot) > .ic.set-colour [data-hue] { --hue: currentColor; }
 /* Each icon moves the way it points. */
 .ic { transition: transform .5s var(--spring); } :is(button, a, label, summary):hover > .ic { transform: scale(1.12); }
 :is(button, a):hover > .ic:is([data-ic="go"], [data-ic="right"], [data-ic="run"], [data-ic="over"], [data-ic="import"]) { transform: translateX(2px) scale(1.06); } :is(button, a):hover > .ic:is([data-ic="back"], [data-ic="rewind"], [data-ic="left"], [data-ic="undo"], [data-ic="xref"]) { transform: translateX(-2px) scale(1.06); }

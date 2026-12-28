@@ -1621,6 +1621,7 @@ pub fn to_program(b: &[u8]) -> Option<Program> {
         file_base: 0,
         starts: Vec::new(),
         slots: Vec::new(),
+        slot_library: Vec::new(),
         notes: m.notes.clone(),
     };
     match m.start {

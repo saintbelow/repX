@@ -173,11 +173,11 @@ body { grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto !importa
 [data-theme="ops"] #toolbar .group { position: relative; align-items: flex-end; gap: 0; padding: 12px 4px 2px; border-right: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
 [data-theme="ops"] .tb-cap { display: block; position: absolute; top: 4px; left: 8px; right: 2px; overflow: hidden; color: var(--dim); font: 600 8.5px/9px var(--ui); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
 [data-theme="ops"] #toolbar .tool { width: 26px; height: 24px; border-radius: 2px; color: color-mix(in srgb, var(--text) 82%, var(--dim)); }
-[data-theme="ops"] #toolbar .tool .ic { width: 15px; height: 15px; font-size: 15px; }
+[data-theme="ops"] #toolbar .tool .ic { width: 16px; height: 16px; font-size: 16px; }
 [data-theme="ops"] #toolbar .tool:hover:not(:disabled) { background: var(--hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
 [data-theme="ops"] #toolbar .tool:disabled { opacity: 1; color: color-mix(in srgb, var(--dim) 62%, var(--panel)); }
 [data-theme="ops"] #toolbar .tool.on { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
-[data-theme="ops"] #toolbar .more { align-self: center; }
+[data-theme="ops"] #toolbar .tool:disabled .ic { opacity: .38; filter: grayscale(.6); }
 
 /* The map of the file: a strip of colour, at full strength. */
 [data-theme="ops"] #band { padding: 4px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }

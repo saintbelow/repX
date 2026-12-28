@@ -385,7 +385,8 @@ impl Workbench {
             .unwrap_or(500)
             .min(5000) as usize;
         // Within a selection, look further, then keep what lies inside.
-        let ranged = r.get("from").is_some() || r.get("to").is_some();
+        let picked = super::select::ranges_of(r, "ranges");
+        let ranged = r.get("from").is_some() || r.get("to").is_some() || !picked.is_empty();
         let limit = if ranged { 100_000 } else { wanted };
         let im = &self.a.image;
         let preview = |a: u64, n: usize| -> String {
@@ -504,6 +505,17 @@ impl Workbench {
                     from.map_or(true, |f| a >= f) && to.map_or(true, |t| a < t)
                 })
                 .collect(),
+        };
+        // A selection of several pieces: `"ranges":[["0x1000","0x1010"],…]`.
+        let rows: Vec<Json> = if r.get("ranges").is_some() {
+            rows.into_iter()
+                .filter(|h| {
+                    let a = addr(h, "addr").unwrap_or(0);
+                    super::select::overlaps(&picked, a, a.saturating_add(1))
+                })
+                .collect()
+        } else {
+            rows
         };
         let full = rows.len() >= wanted;
         let rows: Vec<Json> = rows.into_iter().take(wanted).collect();

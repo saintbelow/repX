@@ -114,6 +114,13 @@ body:not([data-session]) :is(#regs, #chain), body[data-session] :is(#start, .no-
 .claim { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; } .claim .ic { color: var(--second); --tone: var(--second); }
 .peek-head { display: flex; align-items: center; gap: 9px; } .peek-head b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; } .peek-head .dim { margin-left: auto; white-space: nowrap; font: 11.5px/1.5 var(--ui); } .peek-head .ic { color: var(--call); --tone: var(--call); }  .peek-code { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); white-space: pre; } .claim b { flex: 1; font-weight: 600; } .claim span:last-child { color: var(--dim); font-variant-numeric: tabular-nums; }
 .evidence { margin: 0 0 12px !important; padding-left: 11px !important; border-left: 2px solid var(--line); }
+/* One place in full: facts in two columns, and its bytes read as numbers. */
+#here .rx-label .exact { margin-left: auto; text-transform: none; font: 12px/1.5 var(--mono); color: var(--dim); letter-spacing: 0; }
+#here .code-line { margin: 0 0 4px; font: 13px/1.5 var(--mono); overflow-wrap: anywhere; } #here .code-line b { color: var(--kw); font-weight: 600; } #here .does { margin: 0 0 8px; color: var(--dim); }
+#here .value { margin: 0 0 8px; padding: 6px 9px; max-height: 9.5em; overflow: auto; font: 12px/1.5 var(--mono); color: var(--str); white-space: pre-wrap; overflow-wrap: anywhere; background: color-mix(in srgb, var(--raise) 60%, transparent); border-radius: var(--radius-s); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 0; } .facts dt { color: var(--dim); } .facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts .chip { display: inline-block; margin: 0 4px 2px 0; padding: 0 6px; font: 11.5px/17px var(--mono); border: 1px solid var(--line); border-radius: var(--radius-s); } .said-here { color: var(--note); white-space: pre-wrap; }
+.reads { width: 100%; margin-top: 10px; border-collapse: collapse; font: 11.5px/19px var(--mono); } .reads th { font: 11px/17px var(--ui); color: var(--dim); text-align: left; padding: 0 10px 0 0; white-space: nowrap; } .reads td { padding: 0 10px 0 0; color: var(--num); overflow-wrap: anywhere; } .reads tbody tr { border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
 .mono { font: 12px/1.5 var(--mono); } .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .go { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: 12px/1.5 var(--mono); color: var(--call); } .go:hover { text-decoration: underline; }
 
@@ -259,7 +266,7 @@ main#desk { display: flex; flex-direction: column; gap: var(--gap); min-height: 
 [data-theme="modern"] #toolbar { border: 0; padding: 0 16px; }
 #toolbar .group { display: flex; gap: 1px; padding-right: 10px; border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent); } #toolbar .group:last-of-type { border-right: 0; } #toolbar .group[hidden] { display: none; }
 #toolbar .tool { width: 28px; height: 28px; min-width: 0; padding: 0; justify-content: center; } #toolbar .tool .ic { font-size: 16px; width: 16px; height: 16px; } #toolbar .tool:disabled { opacity: .32; } #toolbar .tool.on { color: var(--accent); }
-#toolbar .tool.over { visibility: hidden; } #toolbar .more { margin-left: auto; flex: none; } #toolbar .more[hidden] { display: none; }
+#toolbar :is(.tool, .group).over { visibility: hidden; } #toolbar { position: relative; } #toolbar .more { position: absolute; right: 6px; top: 50%; translate: 0 -50%; } #toolbar .more[hidden] { display: none; }
 [data-theme]:not([data-theme="analog"]) #toolbar .tool { border-color: transparent; background: none; color: var(--dim); box-shadow: none; } [data-theme]:not([data-theme="analog"]) #toolbar .tool::before { display: none; }
 [data-theme]:not([data-theme="analog"]) #toolbar .tool:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
 [data-theme="crt"] #toolbar .tool:hover:not(:disabled) { background: var(--text); color: var(--bg); }
@@ -316,6 +323,8 @@ ol.history { margin: 0; padding-left: 20px; } ol.history li { padding: 2px 0; } 
 .pane details.rec[open] > summary::before { transform: rotate(90deg); }
 .pane details.rec > summary .ic { width: 15px; height: 15px; color: var(--kw); }
 .pane details.rec > summary .grow { margin-left: auto; }
+/* In a narrow panel the details give way, not the name or the count. */
+.pane details.rec > summary > :is(b, .dim) { white-space: nowrap; } .pane details.rec > summary > .dim:not(.grow) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rec-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .rec-table th { text-align: left; font: 600 11px/1.6 var(--ui); color: var(--dim); padding: 2px 6px; border-bottom: 1px solid var(--line); }
 .rec-table td { padding: 2px 6px; white-space: nowrap; } .rec-table td.type { color: var(--kw); }

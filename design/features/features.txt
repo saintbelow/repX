@@ -1144,3 +1144,29 @@ cpus | P-code: PIC-16(C,CR)XXX (PIC-16:LE:16:PIC-16), waiting on a reference: Gh
 cpus | P-code: PIC-16(L)FXXX (PIC-16:LE:16:PIC-16F), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH
 cpus | P-code: PIC-16C5x (PIC-16:LE:16:PIC-16C5x), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH
 cpus | P-code: PIC-17C7xx (PIC-17:LE:16:PIC-17C7xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH
+
+# ---- phase 6: Ghidra's Listing, Select menu and next/previous arrows ----
+windows | Program: every section, function, string, pointer and byte in one listing | gui:program.rows | Ghidra Listing
+windows | Each byte of the program is on exactly one row | test:every_byte_is_on_one_row_of_the_whole_program | Ghidra Listing
+windows | Functions, labels, strings, pointers and padding told apart | test:functions_labels_strings_and_padding_are_told_apart | Ghidra Listing
+windows | Pointers in data shown with what they lead to | test:pointers_in_data_lead_somewhere | Ghidra Listing
+windows | Data's own references beside its label | gui:program.rows | Ghidra Listing XREF field
+windows | Structures and arrays opened into their fields in the listing | test:a_structure_opens_into_its_fields | Ghidra Toggle Expand/Collapse Data
+windows | Functions folded to their headers, one or all, as an outline | gui:program.fold | Ghidra Collapse Function
+windows | Jumps drawn in lanes beside the code, the same on every page | test:jumps_keep_their_own_lanes_on_every_page | Ghidra Flow Arrows
+windows | File offsets in a column | gui:program.columns | Ghidra File Offset field
+windows | The whole program as a strip that scrolls it | gui:program.rows | Ghidra Overview bar; IDA navigator
+windows | The place at the caret in full: an instruction's operands, flow and registers | gui:details.place | Ghidra Instruction Info
+windows | An instruction's registers used and set, from its p-code | test:an_instruction_says_what_it_uses_and_sets | Ghidra Instruction Info
+windows | Every target of an instruction, a switch's cases included | test:flow_leads_to_its_targets | Ghidra Instruction Info
+windows | Bytes read as numbers in the program's byte order | test:numbers_read_the_way_the_program_stores_them | ImHex Data Inspector
+windows | Data's type, value, references and comments in one place | test:data_says_its_type_its_value_and_who_uses_it | Ghidra Data Type Preview
+search | Selections of any number of ranges, by mouse, keys or menu | gui:program.select | Ghidra Selection
+search | Select by kind: every byte is in one kind | test:select_by_kind_covers_the_program_once | Ghidra Select menu
+search | Select along control flow, both ways | test:select_follows_control_flow_and_references | Ghidra Select ▸ All Flows
+search | Select a loop, and what always leads somewhere | test:select_a_loop_and_what_always_leads_somewhere | Ghidra Select ▸ Scoped Flow
+search | Select what the analyst changed | test:select_what_the_analyst_did | Ghidra Select ▸ Program Changes
+search | A highlight that outlives the selection | gui:program.highlight | Ghidra Select ▸ Program Highlight
+search | The next and previous place of a kind, or not of it | test:seek_steps_over_runs_both_ways | Ghidra Next/Previous toolbar
+ui | A name taken back gives the file's own name back | test:a_name_taken_back_leaves_the_files_own | Ghidra Undo
+ui | Colour icons, each hue from the theme's palette | gui:icons |

@@ -71,6 +71,7 @@ export class Views {
 
   async revert(index) {
     await this.ui.ask({ do: "revert", index });
+    this.ui.unpatched();
     await this.ui.reload();
     toast("Patch reverted", { icon: "undo", kind: "good", ms: 1800 });
     await this.patches();

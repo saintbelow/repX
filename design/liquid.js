@@ -16,8 +16,9 @@ export const calm = () => root.dataset.motion === "off" || (reduce.matches && ro
 
 const NS = "http://www.w3.org/2000/svg";
 
-/** Icon sets: the same icons drawn six ways. Each is [id, label, about]. */
+/** Icon sets: the same icons drawn seven ways. Each is [id, label, about]. */
 export const ICON_SETS = [
+  ["colour", "Colour", "Each in the colour of what it is about: code, text, numbers, types, links."],
   ["outline", "Outline", "Rounded strokes over a faint tinted shape: repX's own."],
   ["solid", "Solid", "Filled shapes, with the inner strokes cut out of them."],
   ["duotone", "Duotone", "Two colours: a strong tinted shape under lighter strokes."],
@@ -25,11 +26,11 @@ export const ICON_SETS = [
   ["pixel", "Pixel", "Redrawn on a 16-pixel grid, square and crisp."],
   ["hairline", "Hairline", "Fine single strokes and nothing filled."],
 ];
-let iconSet = "outline", cuts = 0;
+let iconSet = "colour", cuts = 0;
 export const currentIcons = () => iconSet;
 /** Use another icon set, and redraw every icon already on the page in it. */
 export function setIcons(id) {
-  iconSet = ICON_SETS.some((x) => x[0] === id) ? id : "outline";
+  iconSet = ICON_SETS.some((x) => x[0] === id) ? id : "colour";
   root.dataset.icons = iconSet;
   for (const old of document.querySelectorAll("svg.ic[data-ic]:not([data-set])")) {
     const now = icon(old.dataset.ic);
@@ -54,8 +55,8 @@ function mask(into, ...kids) {
   return `url(#${id})`;
 }
 
-/** One glyph, [strokes, tinted shape], drawn into `g` in the current set. */
-function glyph(g, defs, [line, fill], name) {
+/** One glyph, [strokes, tinted shape, role], drawn into `g` in the current set. */
+function glyph(g, defs, [line, fill, hue = ""], name) {
   if (iconSet === "pixel") {
     const [on, tint] = PIXELS[name] || PIXELS.info;
     if (tint) g.append(path(tint, "t"));
@@ -69,6 +70,11 @@ function glyph(g, defs, [line, fill], name) {
     const keep = mask(defs, path(fill, "", { fill: "black" }), path(fill, "edge"));
     g.append(path(fill, "solid", { mask: cut }), path(line, "", { mask: keep }));
     return;
+  }
+  if (iconSet === "colour") {
+    const c = node("g", { "data-hue": hue || "text" });
+    g.append(c);
+    g = c;
   }
   if (iconSet === "tiles") {
     const t = node("g", { class: "tiled", transform: "translate(12 12) scale(.72) translate(-12 -12)" });
@@ -91,9 +97,10 @@ export function icon(name, cls = "") {
   if (!mark) { glyph(s, defs, ICONS[known], known); return s; }
   // Cut a round hole where the badge sits, then draw the badge in it.
   const k = side / 24, under = node("g", { mask: mask(defs, node("circle", { cx: 18 * k, cy: 18 * k, r: 7.5 * k, fill: "black" })) });
+  const said = { plus: "str", check: "str", x: "ret", minus: "ret", edit: "jump", clock: "jump", bolt: "jump" }[badge];
   const over = node("g", { class: "badge", transform: `translate(${12.2 * k} ${12.2 * k}) scale(.48)` });
   glyph(under, defs, ICONS[known], known);
-  glyph(over, defs, ICONS[mark], mark);
+  glyph(over, defs, [...ICONS[mark].slice(0, 2), said], mark);
   s.append(under, over);
   return s;
 }

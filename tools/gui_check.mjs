@@ -154,6 +154,8 @@ scenario("commands", async (p) => {
   for (const id of ["funcNoReturn", "deleteFunc", "hide", "unhide", "makeCode", "makePascal", "align", "splitVar", "resetPtr", "mapVar", "collapse", "expandAll", "optBytes", "optPrefix", "optSp", "optAuto", "optAtt", "optUpper", "optHighlight", "syncViews", "hexW8", "hexW16", "hexW32", "hexW64", "hexBytes", "hexWords", "hexDwords", "hexQwords", "hexFloats", "hexAscii", "hexLatin1", "hexUtf16", "hexEbcdic", "hexEdit", "graphOverview", "selectRange", "searchWithin", "selectAll", "selectFunc", "reanalyze", "reanalyzeFunc", "fill", "importDif", "secondListing", "jumpNewWindow", "graphImage", "exportDif", "saveLayout", "deleteLayout"]) skip.add(id);
   // Phase 6: the listing's p-code lines, a listing option like those above.
   skip.add("optPcode");
+  // And the program listing's toggles, which other scenarios try one by one.
+  for (const id of ["program", "outline", "openData", "foldHere", "optOffset", "selAdd", "seekBack", "seekNot", "searchWithin", "selectRange"]) skip.add(id);
   let ran = 0;
   for (const id of ids) {
     if (skip.has(id) || id.startsWith("p.")) continue;
@@ -195,9 +197,9 @@ const openSettings = async (p, command = "preferences") => {
 };
 scenario("icons", async (p) => {
   await openSettings(p, "iconSettings");
-  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 6");
-  const look = { solid: "path.solid[mask]", tiles: "rect.tile", pixel: "path.on", duotone: "path.t", hairline: "path", outline: "path" };
-  for (const set of ["solid", "duotone", "tiles", "pixel", "hairline", "outline"]) {
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 7");
+  const look = { colour: "g[data-hue=call] path", solid: "path.solid[mask]", tiles: "rect.tile", pixel: "path.on", duotone: "path.t", hairline: "path", outline: "path" };
+  for (const set of ["colour", "solid", "duotone", "tiles", "pixel", "hairline", "outline"]) {
     await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').click()`);
     await sleep(120);
     const [n, all] = await p.js(`[[...document.querySelectorAll('#toolbar svg.ic[data-ic]')].filter((s) => s.classList.contains('set-${set}')).length, document.querySelectorAll('#toolbar svg.ic[data-ic]').length]`);
@@ -221,7 +223,7 @@ scenario("icons", async (p) => {
   await closeDialogs(p);
   await p.js("window.repxTheme(" + JSON.stringify(was) + ")");
   await openSettings(p, "iconSettings");
-  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 6");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 7");
   await p.js("document.querySelector('dialog.prefs .pv-set[data-set=duotone]').click()");
   await sleep(500);
   const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
@@ -435,6 +437,17 @@ scenario("patches", async (p) => {
   await p.wait("!document.getElementById('save').hidden");
   await p.command("undo");
   await p.wait("document.getElementById('save').hidden");
+  // Undoing goes on from there: the edit before the patch is next.
+  await p.command("comment");
+  await p.answer("first");
+  await p.command("nop");
+  await p.wait("!document.getElementById('save').hidden");
+  await p.command("undo");
+  await p.wait("document.getElementById('save').hidden");
+  const kept = "window.repxAsk({ do: 'project' }).then((j) => Object.values(j.comments || {}).includes('first'))";
+  assert(await p.js(kept), "the comment outlives the patch");
+  await p.command("editUndo");
+  await p.wait(`${kept}.then((x) => !x)`);
 });
 
 scenario("copy", async (p) => {
@@ -1779,8 +1792,9 @@ scenario("relocations", async (p) => {
 // ---- formats: the File structure panel ----
 // ---- phase 4: the analyzers ----
 /** Drop a fixture into the project, as a person drags a file in. */
-async function dropFixture(p, rel, name) {
-  const b64 = readFileSync(join(FIX, rel)).toString("base64");
+const dropFixture = (p, rel, name) => dropBytes(p, readFileSync(join(FIX, rel)), name);
+async function dropBytes(p, content, name) {
+  const b64 = content.toString("base64");
   await p.js(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], ${JSON.stringify(name)})); dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return true; })()`);
   await p.wait(`document.getElementById('file').textContent.includes(${JSON.stringify(name)})`);
 }
@@ -2141,6 +2155,288 @@ scenario("structure", async (p) => {
     await p.js("[...document.querySelectorAll('#pane-structure details')].find((d) => d.querySelector('summary').textContent.startsWith('MANIFEST')).querySelectorAll('details:not([open]) > summary').forEach((s) => s.click())");
   }
   await p.wait("[...document.querySelectorAll('#pane-structure pre.st-text')].some((x) => x.textContent.includes('asInvoker'))");
+});
+
+// ---- phase 6: the whole program as one listing (program.js) ----
+
+/** Rows of the program listing on screen, as text; `w` keeps one kind. */
+const programRows = (p, w = "") => p.js(`[...document.querySelectorAll('#program .row${w ? `[data-w="${w}"]` : ""}')].map((r) => r.textContent)`);
+const programRow = (text, w = "") => `[...document.querySelectorAll('#program .row${w ? `[data-w="${w}"]` : ""}')].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+/** A click on a row at its middle, with keys held: Shift, or the key that adds
+    to a selection (a Mac opens a menu on Ctrl and a click). */
+const SHIFT = 8, ADD = process.platform === "darwin" ? 4 : 2;
+const pressRow = async (p, text, modifiers = 0, w = "") => {
+  await p.wait(`!!${programRow(text, w)}`);
+  const [x, y] = await p.js(`(() => { const b = ${programRow(text, w)}.getBoundingClientRect(); return [b.left + 90, b.top + b.height / 2]; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, modifiers });
+  await sleep(120);
+};
+let copies = 0;
+/** The program listing of a hello_x64.o nobody has worked on: a header byte
+    that nothing reads tells each copy apart, so it has work of its own. */
+const openProgram = async (p, fn) => {
+  const content = readFileSync(join(FIX, "hello_x64.o"));
+  content[15] = ++copies;
+  await dropBytes(p, content, `listing${copies}.o`);
+  await gotoFn(p, fn);
+  await p.command("program");
+  await p.wait("document.querySelectorAll('#program .row:not([data-wait])').length > 5");
+  await p.command("selectNone").catch(() => {});
+  await p.js(`window.repxGo(${JSON.stringify(fn)})`);
+  await p.wait(`!!document.querySelector('#program .row.sel')`);
+};
+const caretAt = (p, a) => p.wait(`document.querySelector('#program .row.sel')?.textContent.includes(${JSON.stringify(a)})`);
+const picked_ = (p, n) => p.wait(`document.querySelector('#program .pg-bar').hidden ? ${n} === 0 : document.querySelector('#program .pg-count b').textContent.startsWith('${n} ')`);
+
+scenario("program.rows", async (p) => {
+  await openProgram(p, "main");
+  // Sections, functions under their headers, instructions, strings and
+  // padding, one after another.
+  const all = await programRows(p);
+  for (const [what, text] of [["a section", ".text"], ["a function's header", "main(void)"], ["its size", "14 instructions"], ["an instruction", "push     rbp"], ["a call by name", "call     helper"], ["padding", "align"], ["who calls it", "main+0x15"]]) {
+    assert(all.some((r) => r.includes(text)), `the listing shows ${what} (${text})`);
+  }
+  // A call leads to what it calls, and the other views follow.
+  await p.js(`${programRow("call     helper")}.querySelector('.link').click()`);
+  await caretAt(p, "400040");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+  await p.wait("document.getElementById('pseudo').innerText.includes('helper')");
+  // Escape comes back.
+  await p.command("back");
+  await p.wait("document.getElementById('name').textContent === 'main'");
+  // The keys move the caret; the end of the program is a key away.
+  await p.js("document.querySelector('#program .pg-view').focus()");
+  await p.press("End");
+  await p.wait("!!document.querySelector('#program .row.sel[data-w=bss]')");
+  const at = await p.js("(() => { const s = document.querySelector('#program .pg-strip'); return [s.getAttribute('aria-valuenow'), s.getAttribute('aria-valuemax')]; })()");
+  assert(Number(at[1]) > 0 && Number(at[0]) >= Number(at[1]) - 1, `the strip says the end shows: ${at}`);
+  await p.press("ArrowUp");
+  await p.wait("document.querySelector('#program .row.sel')?.textContent.includes('printf')");
+  await p.press("Home");
+  await p.wait("document.querySelector('#program .row.sel')?.dataset.w === 'sec'");
+  // The wheel scrolls it, and so does the strip.
+  const [x, y] = await p.js("(() => { const b = document.querySelector('#program .pg-view').getBoundingClientRect(); return [b.left + 200, b.top + 200]; })()");
+  await p.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 200 });
+  await p.wait("Number(document.querySelector('#program .pg-strip').getAttribute('aria-valuenow')) >= 9");
+  const [sx, sy] = await p.js("(() => { const b = document.querySelector('#program .pg-strip').getBoundingClientRect(); return [b.left + 10, b.top + 3]; })()");
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x: sx, y: sy, button: "left", clickCount: 1 });
+  await p.wait("document.querySelector('#program .pg-strip').getAttribute('aria-valuenow') === '0'");
+  // Data shows here at its own address, and says what refers to it.
+  await p.js("window.repxGo('global_counter')");
+  await caretAt(p, "400060");
+  assert((await programRows(p, "label")).some((r) => r.includes("global_counter") && r.includes("main+0xf")), "data says who uses it");
+  assert((await programRows(p, "str")).some((r) => r.includes("repX elf probe")), "a string reads as text");
+  // Behind another panel, its own command brings it back.
+  await p.js("window.repxShow('hex')");
+  await p.wait("!document.querySelector('#program .pg-view').clientHeight");
+  await p.command("program");
+  await p.wait("document.querySelector('#program .pg-view').clientHeight > 100");
+  // A new name shows at once.
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400060', name: 'hits' })");
+  await p.wait(`!!${programRow("hits:", "label")}`);
+  await p.command("editUndo");
+  await p.wait(`!!${programRow("global_counter:", "label")}`);
+  await p.command("read");
+});
+
+scenario("program.columns", async (p) => {
+  await openProgram(p, "main");
+  const line = () => p.js(`${programRow("mov      rbp, rsp", "insn")}.textContent`);
+  assert(!(await line()).includes("48 89 e5"), "opcode bytes are off at first");
+  await p.command("optBytes");
+  await p.wait(`${programRow("mov      rbp, rsp", "insn")}.textContent.includes('48 89 e5')`);
+  // Where the file holds it: .text starts at 0x40.
+  await p.command("optOffset");
+  await p.wait(`/400001\\s+41\\s/.test(${programRow("mov      rbp, rsp", "insn")}.textContent)`);
+  await p.command("optSp");
+  await p.wait(`/400001\\s+41\\s+-?0008\\s/.test(${programRow("mov      rbp, rsp", "insn")}.textContent)`);
+  for (const id of ["optBytes", "optOffset", "optSp"]) await p.command(id);
+  await p.wait(`!${programRow("mov      rbp, rsp", "insn")}.textContent.includes('48 89 e5')`);
+  // Its own head has the same tools, each saying what it does.
+  assert(await p.js("[...document.querySelectorAll('#program .pg-tools .tool')].every((b) => b.getAttribute('aria-label') && b.querySelector('svg'))"), "the listing's tools have names and icons");
+  await p.command("read");
+});
+
+scenario("program.fold", async (p) => {
+  await openProgram(p, "main");
+  // One function folds to its header, and opens again.
+  await p.js(`${programRow("main(void)", "fn")}.querySelector('.pg-fold').click()`);
+  await p.wait(`!!${programRow("50 bytes of main, folded", "folded")}`);
+  assert((await programRows(p, "insn")).every((r) => !r.includes("0x10")), "its instructions are out of sight");
+  await p.js(`${programRow("50 bytes of main", "folded")}.querySelector('.pg-fold').click()`);
+  await p.wait(`!!${programRow("push     rbp", "insn")}`);
+  // Every function at once, as an outline of the program.
+  await p.command("outline");
+  await p.wait("document.querySelectorAll('#program .row[data-w=folded]').length === 2 && !document.querySelector('#program .row[data-w=insn]')");
+  await p.command("outline");
+  await p.wait("!!document.querySelector('#program .row[data-w=insn]')");
+  await p.command("foldHere");
+  await p.wait("document.querySelectorAll('#program .row[data-w=folded]').length === 1");
+  await p.command("foldHere");
+  await p.wait("!document.querySelector('#program .row[data-w=folded]')");
+  // A structure opens into its fields.
+  await p.js("window.repxAsk({ do: 'declare', c: 'struct two { short lo; short hi; };' })");
+  await p.js("window.repxAsk({ do: 'data', addr: '0x400060', type: 'struct two' })");
+  await p.js("window.repxGo('global_counter')");
+  await p.wait(`!!${programRow("struct two", "data")}`);
+  await p.command("openData");
+  await p.wait("document.querySelectorAll('#program .row[data-w=field]').length === 2");
+  assert((await programRows(p, "field"))[0].includes("lo"), "with their names");
+  await p.command("openData");
+  await p.wait("!document.querySelector('#program .row[data-w=field]')");
+  await p.command("editUndo");
+  await p.command("editUndo");
+  await p.command("read");
+});
+
+scenario("program.select", async (p) => {
+  await openProgram(p, "main");
+  // Dragging over rows selects them all.
+  const [x, y, y2] = await p.js(`(() => { const a = ${programRow("push     rbp", "insn")}.getBoundingClientRect(), b = ${programRow("sub      rsp", "insn")}.getBoundingClientRect(); return [a.left + 90, a.top + 10, b.top + 10]; })()`);
+  await p.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 6; i++) await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: y + ((y2 - y) * i) / 6, button: "left", buttons: 1 });
+  await p.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y: y2, button: "left", clickCount: 1 });
+  await picked_(p, 1);
+  assert((await p.text("#program .pg-count")).includes("8 bytes"), "three instructions, eight bytes");
+  assert(await p.js("document.querySelectorAll('#program .row[data-w=insn].ranged').length === 3"), "and they are marked");
+  // Ctrl adds a row elsewhere, and takes it away; Shift reaches to a row.
+  await pressRow(p, "xor      eax, eax", ADD, "insn");
+  await picked_(p, 2);
+  await pressRow(p, "xor      eax, eax", ADD, "insn");
+  await picked_(p, 1);
+  await pressRow(p, "pop      rbp", 0, "insn");
+  await picked_(p, 0);
+  await pressRow(p, "ret", SHIFT, "insn");
+  assert((await p.text("#program .pg-count")).includes("2 bytes"), "Shift reaches from one row to the next");
+  // The Select menu finds things by what they are and by how they relate.
+  await p.command("selectNone");
+  await p.command("selStrings");
+  await picked_(p, 1);
+  await p.wait("document.querySelectorAll('#program .row[data-w=str].ranged').length === 1");
+  await p.command("selComplement");
+  await p.wait("!document.querySelector('#program .row[data-w=str].ranged') && document.querySelectorAll('#program .row[data-w=insn].ranged').length > 3");
+  await p.command("selRestore");
+  await p.wait("document.querySelectorAll('#program .row[data-w=str].ranged').length === 1");
+  // Added to, not replaced, while that is on.
+  await p.command("selAdd");
+  await p.command("selUndefined");
+  await p.wait("document.querySelectorAll('#program .row[data-w=str].ranged').length === 1 && Number(document.querySelector('#program .pg-count b').textContent.split(' ')[0]) > 1");
+  await p.command("selAdd");
+  await p.command("selectNone");
+  await p.js("window.repxGo('main')");
+  await caretAt(p, "400000");
+  await p.command("selCallees");
+  await p.wait("[...document.querySelectorAll('#program .row[data-w=insn].ranged')].length === 6");
+  await p.command("selectNone");
+  await p.js("window.repxGo('main')");
+  await p.command("selFlowFrom");
+  await p.wait("document.getElementById('status').textContent.startsWith('Selected')");
+  // So many bytes from here, by hand.
+  await p.command("selectNone");
+  await p.command("selBytes");
+  await p.answer("4");
+  await p.wait("document.querySelector('#program .pg-count').textContent.includes('4 bytes')");
+  // From range to range, and all of them as a table.
+  await p.command("selectNone");
+  await p.command("selUndefined");
+  await p.command("selNext");
+  const first = await p.js("document.querySelector('#program .row.sel').textContent");
+  await p.command("selNext");
+  assert((await p.js("document.querySelector('#program .row.sel').textContent")) !== first, "the next range");
+  await p.command("selPrev");
+  await p.wait(`document.querySelector('#program .row.sel').textContent === ${JSON.stringify(first)}`);
+  await p.command("selTable");
+  await p.wait("document.getElementById('pane-results').innerText.toLowerCase().includes('ranges selected')");
+  assert(await p.js("document.querySelectorAll('#pane-results .results li').length >= 3"), "a row for each range");
+  await p.command("selectNone");
+  await picked_(p, 0);
+  await p.command("read");
+});
+
+scenario("program.highlight", async (p) => {
+  await openProgram(p, "main");
+  const lit = (n) => p.wait(`document.querySelectorAll('#program .row[data-w=insn].high').length === ${n}`);
+  await pressRow(p, "push     rbp", 0, "insn");
+  await pressRow(p, "mov      rbp, rsp", SHIFT, "insn");
+  await p.command("highSet");
+  await lit(2);
+  // It stays while the selection comes and goes.
+  await p.command("selectNone");
+  await lit(2);
+  await pressRow(p, "pop      rbp", 0, "insn");
+  await pressRow(p, "ret", SHIFT, "insn");
+  await p.command("highAdd");
+  await lit(4);
+  // From inside a range to its start, then to the one before.
+  await p.command("highPrev");
+  await caretAt(p, "400030");
+  await p.command("highPrev");
+  await caretAt(p, "400000");
+  await p.command("highNext");
+  await caretAt(p, "400030");
+  await p.command("selectNone");
+  await p.command("highPick");
+  await picked_(p, 2);
+  await p.command("selectNone");
+  await pressRow(p, "mov      rbp, rsp", ADD, "insn");
+  await p.command("highCut");
+  await lit(3);
+  await p.command("highClear");
+  await lit(0);
+  await p.command("selectNone");
+  await p.command("read");
+});
+
+scenario("program.seek", async (p) => {
+  await openProgram(p, "main");
+  const step = async (id, a) => { await p.command(id); await caretAt(p, a); };
+  await step("seekFunc", "400040");
+  await step("seekLabel", "400060");
+  await step("seekString", "400080");
+  await step("seekUndef", "4000b0");
+  // Backwards, then for what isn't one.
+  await p.command("seekBack");
+  assert(await p.js("document.querySelector('#toolbar .tool[aria-label=\"Look backwards\"]').classList.contains('on')"), "the toolbar says which way");
+  await step("seekString", "400080");
+  await step("seekFunc", "400040");
+  await p.command("seekBack");
+  await p.command("seekNot");
+  await step("seekInsn", "400060");
+  await p.command("seekNot");
+  // Where it has been, and forgetting it.
+  await p.command("back");
+  await caretAt(p, "400040");
+  await p.command("forgetPlaces");
+  assert(await p.js("window.repxCommandList().back"), "nothing to go back to");
+  await p.command("read");
+});
+
+scenario("details.place", async (p) => {
+  await openProgram(p, "main");
+  await p.js("window.repxShow('details')");
+  const here = () => p.text("#here");
+  const says = (what) => p.wait(`document.getElementById('here').innerText.includes(${JSON.stringify(what)})`);
+  // An instruction: what it does, uses and sets, and where it leads.
+  await pressRow(p, "push     rbp", 0, "insn");
+  await says("0x400000");
+  let t = await here();
+  for (const want of ["push rbp", "RBP", "RSP", "writes", ".text"]) assert(t.includes(want), `the push says ${want}: ${t}`);
+  await pressRow(p, "call     helper", 0, "insn");
+  await says("Calls");
+  assert(await p.js("[...document.querySelectorAll('#here .go')].some((b) => b.textContent === 'helper')"), "with what it calls, to follow");
+  // Data: its bytes read as numbers, and who uses it. Its type is a click away.
+  await p.js("window.repxGo('global_counter')");
+  await says("0x400060");
+  t = await here();
+  for (const want of ["32 bits", "0x00000007", "main+0xf", ".data"]) assert(t.includes(want), `the counter says ${want}: ${t}`);
+  await p.click("#here .actions button", "Set the type");
+  await p.answer("int");
+  await says("int global_counter");
+  assert((await p.text("#here .value")).trim() === "7", "and its value");
+  // Text says what it reads.
+  await p.js("window.repxGo('0x400080')");
+  await says("repX elf probe");
+  await p.command("read");
 });
 
 scenario("quit.ask", async (p) => {

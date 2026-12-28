@@ -139,6 +139,9 @@ pub struct Program {
     /// Import slots and stubs: virtual address -> imported name (GOT, IAT,
     /// Mach-O symbol pointers and stubs).
     pub slots: Vec<(u64, String)>,
+    /// Which of [`libraries`](Self::libraries) fills an import slot, by the
+    /// slot's address, where the format says (PE).
+    pub slot_library: Vec<(u64, u32)>,
     /// Heuristics used, caveats, and reasons a field is missing.
     pub notes: Vec<String>,
 }
@@ -161,6 +164,7 @@ impl Program {
             file_base: 0,
             starts: Vec::new(),
             slots: Vec::new(),
+            slot_library: Vec::new(),
             notes: Vec::new(),
         }
     }

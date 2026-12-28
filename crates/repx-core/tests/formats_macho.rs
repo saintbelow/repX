@@ -5,6 +5,7 @@
 mod common;
 
 use common::{hostile_with, node_with};
+use repx_core::image::Image;
 use repx_core::structure::{self, Node};
 
 const OBJC: &[u8] = include_bytes!("fixtures/formats/macho_objc_arm64");
@@ -57,6 +58,30 @@ fn macho_chained_fixups() {
         })
         .collect();
     assert_eq!(mine, reference(OBJC_FIXUPS));
+}
+
+/// Two-level names say which library an import comes from: the same one
+/// dyld_info binds each slot to.
+#[test]
+fn macho_imports_know_their_library() {
+    let mut checked = 0;
+    for (b, said) in [(OBJC, OBJC_FIXUPS), (DYLD, DYLD_FIXUPS)] {
+        let im = Image::load(b).unwrap();
+        let mine = im.import_libraries();
+        // Stubs come from where the slots they jump through do.
+        assert_eq!(mine.len(), im.imports.len());
+        for (at, kind, target) in reference(said) {
+            let at = u64::from_str_radix(at.trim_start_matches("0x"), 16).unwrap();
+            let (Some(l), true) = (mine.get(&at), kind.ends_with("bind")) else {
+                continue;
+            };
+            let leaf = l.rsplit('/').next().unwrap().to_lowercase();
+            let leaf = leaf.split('.').next().unwrap();
+            assert_eq!(Some(leaf), target.split('/').next(), "{at:#x} {target}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 15, "only {checked} imports compared");
 }
 
 #[test]

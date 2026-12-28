@@ -569,6 +569,12 @@ impl Project {
     }
 
     fn apply_one(&self, a: &mut Analysis, addr: u64) {
+        // First as the file has it, then as the analyst does.
+        match a.image.renamed.remove(&addr) {
+            Some(Some(n)) => _ = a.image.names.insert(addr, n),
+            Some(None) => _ = a.image.names.remove(&addr),
+            None => {}
+        }
         let given = self.names.get(&addr);
         let original = || a.image.names.get(&addr).cloned();
         if let Some(f) = a.functions.get(&addr) {
@@ -579,7 +585,8 @@ impl Project {
                 (f.name, f.named) = (name, named);
             }
         } else if let Some(n) = given {
-            a.image.names.insert(addr, n.clone());
+            let was = a.image.names.insert(addr, n.clone());
+            a.image.renamed.insert(addr, was);
         }
     }
 

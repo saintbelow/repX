@@ -46,6 +46,9 @@ pub struct Image {
     pub entry: Option<u64>,
     /// Names for addresses, from symbols (leading Mach-O `_` removed).
     pub names: BTreeMap<u64, String>,
+    /// What the file calls the places whose names an analyst's have taken in
+    /// `names`, or that it has no name for them: to go back to.
+    pub renamed: BTreeMap<u64, Option<String>>,
     /// Import slots and stubs -> imported name.
     pub imports: HashMap<u64, String>,
     /// Function starts recorded by the format or its symbols.
@@ -94,6 +97,7 @@ impl Image {
             regions: Vec::new(),
             entry: program.entry,
             names: BTreeMap::new(),
+            renamed: BTreeMap::new(),
             imports: HashMap::new(),
             seeds: Vec::new(),
             mangled: BTreeMap::new(),
@@ -324,6 +328,7 @@ impl Image {
             }],
             entry: Some(base),
             names: BTreeMap::from([(base, "start".into())]),
+            renamed: BTreeMap::new(),
             imports: HashMap::new(),
             seeds: vec![base],
             mangled: BTreeMap::new(),
@@ -555,6 +560,38 @@ impl Image {
                 self.data.get(r.off.checked_add(d)?..r.off + r.len)
             })
             .unwrap_or(&[])
+    }
+
+    /// The library each import comes from, by the address of its slot or
+    /// stub, where the format says: a PE's import tables, a Mach-O's
+    /// two-level names. ELF finds names in any library it loads.
+    pub fn import_libraries(&self) -> HashMap<u64, &str> {
+        let p = &self.program;
+        let mut out: HashMap<u64, &str> = HashMap::new();
+        for &(va, k) in &p.slot_library {
+            if let Some(l) = p.libraries.get(k as usize) {
+                out.insert(va, l);
+            }
+        }
+        let bound: HashMap<&str, &str> = p
+            .symbols
+            .iter()
+            .filter(|s| !s.defined)
+            .filter_map(|s| {
+                let l = crate::parse::import_library(p, s)?;
+                Some((plain_name(p.format, &s.name), l))
+            })
+            .collect();
+        if !bound.is_empty() {
+            for (&va, n) in &self.imports {
+                // Names may show demangled; the file has the other spelling.
+                let n = self.mangled_imports.get(&va).unwrap_or(n);
+                if let Some(l) = bound.get(n.as_str()) {
+                    out.entry(va).or_insert(l);
+                }
+            }
+        }
+        out
     }
 
     /// Where `va` lives in the file.

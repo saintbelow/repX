@@ -27,7 +27,7 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 32] = assets![
+const ASSETS: [(&str, &str, &str); 35] = assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
@@ -66,6 +66,11 @@ const ASSETS: [(&str, &str, &str); 32] = assets![
     "ops.js": JS,
     "board.js": JS,
     "ops.css": CSS,
+    // Phase 6: the whole program as one listing.
+    "program.js": JS,
+    "program.css": CSS,
+    // One place in full, in the Details panel.
+    "here.js": JS,
 ];
 
 /// Largest file the page can send.

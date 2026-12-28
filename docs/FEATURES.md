@@ -12,12 +12,12 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,302 ready, 191 planned so far, toward 10,000.**
+**1,386 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 396 | 24 | 1800 |
-| Windows, columns and filters | 64 | 6 | 700 |
+| Commands and actions | 456 | 24 | 1800 |
+| Windows, columns and filters | 79 | 6 | 700 |
 | Formats and structures | 181 | 20 | 1200 |
 | CPUs and instruction sets | 251 | 23 | 1700 |
 | Analysis | 109 | 8 | 700 |
@@ -26,10 +26,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Types and data | 33 | 1 | 600 |
 | Scripting | 10 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
-| Search and diff | 6 | 0 | 250 |
-| Interface | 61 | 1 | 300 |
+| Search and diff | 13 | 0 | 250 |
+| Interface | 63 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,302** | **191** | **10,000** |
+| **All** | **1,386** | **191** | **10,000** |
 
 ## Commands and actions
 
@@ -344,10 +344,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit ▸ Patch ▸ Revert a patch… | ready | IDA Patched bytes ▸ Revert; x64dbg Patches ▸ Restore selected |
 | File ▸ Take patches from a DIF file… | ready | x64dbg Patches ▸ Import; IDA Edit ▸ Patch program ▸ Apply DIF |
 | File ▸ Export ▸ Patches (.dif) | ready | IDA File ▸ Produce file ▸ Create DIF file; x64dbg Patches ▸ Export |
-| Edit ▸ Select ▸ Select all | ready | Ghidra Select ▸ All (Ctrl A) |
-| Edit ▸ Select ▸ Select the function | ready | Ghidra Select ▸ Function |
-| Edit ▸ Select ▸ Anchor a selection | ready | IDA Edit ▸ Begin selection (Alt L) |
-| Edit ▸ Select ▸ Clear the selection | ready | Ghidra Select ▸ Clear Selection |
 | Edit ▸ Pseudo-C ▸ Split the variable here | ready | IDA Pseudocode ▸ Split variable (Shift S) |
 | Edit ▸ Pseudo-C ▸ Map to another variable… | ready | IDA Pseudocode ▸ Map to another variable (=) |
 | Edit ▸ Pseudo-C ▸ Reset pointer type | ready | IDA Pseudocode ▸ Reset pointer type |
@@ -431,6 +427,70 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Layout ▸ Delete a layout… | ready | IDA Windows ▸ Delete desktop |
 | Analysis ▸ Analyse the program again | ready | IDA Options ▸ General ▸ Reanalyze program; Ghidra Analysis ▸ Auto Analyze |
 | Analysis ▸ Analyse this function again | ready | Ghidra Analysis ▸ Analyze Function |
+| View ▸ Program | ready | Ghidra Listing: the whole program as one listing |
+| View ▸ Panels ▸ Program | ready | Ghidra Window ▸ Listing |
+| View ▸ Listing ▸ Fold every function | ready | Ghidra Function ▸ Collapse All Functions |
+| View ▸ Listing ▸ Open every structure and array | ready | Ghidra Expand All Data |
+| View ▸ Listing ▸ Fold or open what is here | ready | Ghidra Toggle Expand/Collapse Data (Space) |
+| View ▸ Listing ▸ File offsets | ready | Ghidra Listing ▸ File Offset field; IDA Options ▸ General |
+| Select ▸ All | ready | Ghidra Select ▸ All in View; IDA Edit ▸ Select all |
+| Select ▸ Everything else | ready | Ghidra Select ▸ Complement |
+| Select ▸ Nothing | ready | Ghidra Select ▸ Clear Selection |
+| Select ▸ What was selected before | ready | Ghidra Select ▸ Restore Selection |
+| Select ▸ Add to what is selected | ready | Ghidra Select ▸ Instructions, with a selection |
+| Select ▸ Function | ready | Ghidra Select ▸ Subroutine; IDA Edit ▸ Select |
+| Select ▸ Block of code | ready | Ghidra Select ▸ Bytes; Function Graph's block |
+| Select ▸ Loop | ready | repX: the loop here, by its back edge |
+| Select ▸ Bytes… | ready | Ghidra Select ▸ Bytes… |
+| Select ▸ From here to the next pick | ready | IDA Edit ▸ Begin selection (Alt L); x64dbg selection by address |
+| Select ▸ Flow ▸ What runs from here | ready | Ghidra Select ▸ Forward Flows |
+| Select ▸ Flow ▸ What runs to here | ready | Ghidra Select ▸ Back Flows |
+| Select ▸ Flow ▸ What runs from here, in this function | ready | Ghidra Select ▸ Limited Forward Flows |
+| Select ▸ Flow ▸ What runs to here, in this function | ready | Ghidra Select ▸ Limited Back Flows |
+| Select ▸ Flow ▸ Only reached through here | ready | Ghidra Select ▸ Scoped Flow ▸ Forward Scoped Flow |
+| Select ▸ Flow ▸ Always leading here | ready | Ghidra Select ▸ Scoped Flow ▸ Reverse Scoped Flow |
+| Select ▸ References ▸ What this refers to | ready | Ghidra Select ▸ Forward Refs |
+| Select ▸ References ▸ What refers to this | ready | Ghidra Select ▸ Back Refs |
+| Select ▸ References ▸ Functions that call this one | ready | Ghidra Function Call Trees ▸ Select source |
+| Select ▸ References ▸ Functions this one calls | ready | Ghidra Function Call Trees ▸ Select destination |
+| Select ▸ By kind ▸ Instructions | ready | Ghidra Select ▸ Instructions |
+| Select ▸ By kind ▸ Data | ready | Ghidra Select ▸ Data |
+| Select ▸ By kind ▸ Undefined bytes | ready | Ghidra Select ▸ Undefined |
+| Select ▸ By kind ▸ Strings | ready | Ghidra Defined Strings ▸ Make Selection |
+| Select ▸ By kind ▸ Pointers | ready | Ghidra Select ▸ Data, pointers only |
+| Select ▸ By kind ▸ Functions nothing calls | ready | Ghidra Select ▸ Dead Subroutines |
+| Select ▸ By kind ▸ Patched bytes | ready | Ghidra Select ▸ Program Changes |
+| Select ▸ By kind ▸ Everything I changed | ready | Ghidra Select ▸ Program Changes |
+| Select ▸ By kind ▸ Bookmarked places | ready | Ghidra Bookmarks ▸ Select Bookmark Locations |
+| Select ▸ By kind ▸ Commented places | ready | Ghidra Comments ▸ Make Selection |
+| Select ▸ By kind ▸ What is coloured… | ready | Ghidra Listing ▸ Colors ▸ Select Color |
+| Select ▸ By kind ▸ Functions with a tag… | ready | Ghidra Function Tags ▸ Select |
+| Select ▸ Highlight ▸ Highlight what is selected | ready | Ghidra Highlight ▸ Set from Selection (Ctrl H) |
+| Select ▸ Highlight ▸ Add what is selected | ready | Ghidra Highlight ▸ Add Selection |
+| Select ▸ Highlight ▸ Take what is selected away | ready | Ghidra Highlight ▸ Subtract Selection |
+| Select ▸ Highlight ▸ Select what is highlighted | ready | Ghidra Select ▸ From Highlight |
+| Select ▸ Highlight ▸ Next highlighted place | ready | Ghidra Navigation ▸ Next Highlighted Range (Ctrl 0) |
+| Select ▸ Highlight ▸ Previous highlighted place | ready | Ghidra Navigation ▸ Previous Highlighted Range (Ctrl 9) |
+| Select ▸ Highlight ▸ Clear the highlight | ready | Ghidra Highlight ▸ Clear |
+| Select ▸ Next selected range | ready | Ghidra Navigation ▸ Next Selected Range (Ctrl Shift [) |
+| Select ▸ Previous selected range | ready | Ghidra Navigation ▸ Previous Selected Range (Ctrl Shift ]) |
+| Select ▸ As a table | ready | Ghidra Select ▸ Create Table From Selection |
+| Jump ▸ Next of a kind ▸ Look backwards | ready | Ghidra Navigation ▸ Toggle Code Unit Search Direction (Ctrl Alt T) |
+| Jump ▸ Next of a kind ▸ Look for what isn't one | ready | Ghidra Navigation ▸ Invert Search Logic |
+| Jump ▸ Next of a kind ▸ Instruction | ready | Ghidra Navigation ▸ Next Instruction (Ctrl Alt I) |
+| Jump ▸ Next of a kind ▸ Data | ready | Ghidra Navigation ▸ Next Data (Ctrl Alt D) |
+| Jump ▸ Next of a kind ▸ Undefined bytes | ready | Ghidra Navigation ▸ Next Undefined (Ctrl Alt U) |
+| Jump ▸ Next of a kind ▸ Label | ready | Ghidra Navigation ▸ Next Label (Ctrl Alt L) |
+| Jump ▸ Next of a kind ▸ Function | ready | Ghidra Navigation ▸ Next Function (Ctrl Alt F) |
+| Jump ▸ Next of a kind ▸ Code in no function | ready | Ghidra Navigation ▸ Next Non-Function (Ctrl Alt N) |
+| Jump ▸ Next of a kind ▸ A different byte | ready | Ghidra Navigation ▸ Next Different Byte Value (Ctrl Alt V) |
+| Jump ▸ Next of a kind ▸ Bookmark | ready | Ghidra Navigation ▸ Next Bookmark (Ctrl Alt B) |
+| Jump ▸ Next of a kind ▸ String | ready | repX: the same arrows for strings |
+| Jump ▸ Next of a kind ▸ Pointer | ready | repX: the same arrows for pointers |
+| Jump ▸ Next of a kind ▸ Comment | ready | repX: the same arrows for comments |
+| Jump ▸ Next of a kind ▸ Coloured place | ready | Ghidra Listing ▸ Colors ▸ Next Color Range |
+| Jump ▸ Next of a kind ▸ Section | ready | repX: the next section |
+| Jump ▸ Forget where I've been | ready | Ghidra Navigation ▸ Clear History |
 | View ▸ Relocations window | phase 1 | Ghidra Relocation Table |
 | Debug/Breakpoint ▸ Memory execute breakpoint | phase 2 | x64dbg Memory ▸ Execute |
 | Debug/Breakpoint ▸ Memory write breakpoint | phase 2 | x64dbg Memory ▸ Write |
@@ -524,6 +584,21 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums | ready | Ghidra Checksum Generator |
 | Entropy graph along the file, over its sections | ready | Ghidra Entropy |
 | Compare: this file's functions beside another's, how alike | ready | BinDiff; Ghidra Version Tracking |
+| Program: every section, function, string, pointer and byte in one listing | ready | Ghidra Listing |
+| Each byte of the program is on exactly one row | ready | Ghidra Listing |
+| Functions, labels, strings, pointers and padding told apart | ready | Ghidra Listing |
+| Pointers in data shown with what they lead to | ready | Ghidra Listing |
+| Data's own references beside its label | ready | Ghidra Listing XREF field |
+| Structures and arrays opened into their fields in the listing | ready | Ghidra Toggle Expand/Collapse Data |
+| Functions folded to their headers, one or all, as an outline | ready | Ghidra Collapse Function |
+| Jumps drawn in lanes beside the code, the same on every page | ready | Ghidra Flow Arrows |
+| File offsets in a column | ready | Ghidra File Offset field |
+| The whole program as a strip that scrolls it | ready | Ghidra Overview bar; IDA navigator |
+| The place at the caret in full: an instruction's operands, flow and registers | ready | Ghidra Instruction Info |
+| An instruction's registers used and set, from its p-code | ready | Ghidra Instruction Info |
+| Every target of an instruction, a switch's cases included | ready | Ghidra Instruction Info |
+| Bytes read as numbers in the program's byte order | ready | ImHex Data Inspector |
+| Data's type, value, references and comments in one place | ready | Ghidra Data Type Preview |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
@@ -1508,6 +1583,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Text in ASCII and UTF-16, and numbers in data | ready | IDA text search |
 | Bytes, text, numbers and instruction text by request | ready |  |
 | Search every file of a project: text, bytes or a number | ready | Ghidra Search all programs |
+| Selections of any number of ranges, by mouse, keys or menu | ready | Ghidra Selection |
+| Select by kind: every byte is in one kind | ready | Ghidra Select menu |
+| Select along control flow, both ways | ready | Ghidra Select ▸ All Flows |
+| Select a loop, and what always leads somewhere | ready | Ghidra Select ▸ Scoped Flow |
+| Select what the analyst changed | ready | Ghidra Select ▸ Program Changes |
+| A highlight that outlives the selection | ready | Ghidra Select ▸ Program Highlight |
+| The next and previous place of a kind, or not of it | ready | Ghidra Next/Previous toolbar |
 
 ## Interface
 
@@ -1574,6 +1656,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
 | Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
 | Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | ready | Ghidra Listing ▸ Display PCode |
+| A name taken back gives the file's own name back | ready | Ghidra Undo |
+| Colour icons, each hue from the theme's palette | ready |  |
 | Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window |
 
 ## repX's own

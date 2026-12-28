@@ -23,6 +23,29 @@
   - A pane with nothing to show says what it will show, how to fill it, and
     the places visited lately. Panel tabs carry short IDs.
   - `{"do":"info"}` counts every cross-reference.
+- **View ▸ Program** (`5`): the whole program as one listing, as Ghidra's
+  Listing shows it. Every section in address order, with its functions under
+  their headers, strings, pointers, typed data, padding and plain bytes; each
+  byte is on exactly one row. A label says who refers to it. Jumps run in lanes
+  beside the code. `Space` folds a function to its header or opens a structure
+  into its fields, and **View ▸ Listing** does the same for all of them. The
+  strip at the right is the whole program, and scrolls it. repX itself, 1.7
+  million rows, scrolls like a small file.
+- The **Select** menu, as Ghidra's: everything, a function, a block, a loop,
+  the flow from or to a place, what refers here and what this refers to,
+  strings, pointers, undefined bytes, dead code, what you changed, a colour or a
+  tag. A selection is any number of ranges, made with the mouse, the keyboard or
+  the menu, added to or turned round. A highlight stays while selections come and
+  go. Any selection can become a table, and searches can keep to it.
+- **Jump ▸ Next of a kind** and its toolbar: the next instruction, data,
+  function, label, string, pointer, bookmark, note, colour or section, backwards
+  or for what isn't one, as Ghidra's arrows.
+- Details describe the place at the caret: what an instruction uses and sets
+  (from its p-code) and where it leads; what data is, and how its bytes read as
+  numbers.
+- 115 new icons, and a seventh icon set, Colour, now the default: each icon in
+  the hue of what it stands for, taken from the theme's palette. Most commands
+  have an icon of their own.
 - Phase 6 begins: Ghidra's engine, in Rust.
   - The p-code emulator runs on repX's own SLEIGH: each instruction is
     translated as the machine reaches it, with no Ghidra p-code at hand. On

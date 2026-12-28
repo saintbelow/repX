@@ -134,10 +134,13 @@ export class Work {
   /** After any reply: note an edit, so Ctrl Z can undo it. */
   note(r, kind = "edit") { if (r?.edited || kind === "patch") this.done.push(kind); }
 
+  /** Something was undone by its own command: Ctrl Z goes on from there. */
+  forget(kind) { const i = this.done.lastIndexOf(kind); if (i >= 0) this.done.splice(i, 1); }
+
   async undo() {
-    const kind = this.done.pop() || "edit";
-    if (kind === "patch") return this.ui.undoPatch();
+    if (this.done.at(-1) === "patch") return this.ui.undoPatch();
     await this.ui.ask({ do: "edit-undo" });
+    this.forget("edit");
     await this.ui.reload();
     this.ui.status("Undone");
   }
@@ -218,7 +221,8 @@ export class Work {
     const d = await this.ui.ask({ do: "data", addr });
     this.ui.prompt(`Type of ${d.name} at ${addr}, as C (empty removes it)`, d.type || "", async (t) => {
       const r = await this.edit({ do: "data", addr, type: t });
-      if (r.value) this.showValue(r);
+      // Details show the value too, where they are in sight.
+      if (r.value && !this.ui.detailed()) this.showValue(r);
     });
   }
 
@@ -379,7 +383,7 @@ export class Work {
     this.results = { what, q: q || request.q || "", ...r, at: 0 };
     this.ui.show("results");
     if (r.rows.length) await this.ui.go(r.rows[0].addr).catch(() => {});
-    this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found${within.from ? " in the selection" : ""}`);
+    this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found${within.ranges ? " in the selection" : ""}`);
     return r;
   }
 
@@ -394,7 +398,7 @@ export class Work {
   showResults() {
     const box = this.ui.pane("results"), r = this.results;
     if (!r) return box.replaceChildren(el("p", "dim", "Search for bytes (Alt B), text (Alt T), a number (Alt I) or instruction text from the Search menu."));
-    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from", regex: "pattern", scalars: "scalars", tables: "address tables", direct: "references to", encoded: "encoded strings", like: "instructions like", notfunc: "code outside functions", suspicious: "suspicious operands", errors: "error operands", all: "everywhere", fields: "the field" }[r.what] || r.what;
+    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from", regex: "pattern", scalars: "scalars", tables: "address tables", direct: "references to", encoded: "encoded strings", like: "instructions like", notfunc: "code outside functions", suspicious: "suspicious operands", errors: "error operands", all: "everywhere", fields: "the field", ranges: "ranges selected" }[r.what] || r.what;
     const rows = r.rows.slice(0, 1000).map((h, i) => {
       const b = this.ui.jump(h.addr, h.where, i === r.at ? "here" : "");
       b.addEventListener("click", () => { r.at = i; });

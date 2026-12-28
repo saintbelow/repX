@@ -1674,9 +1674,14 @@ mod tests {
         assert!(rows(&r).iter().any(|h| s(h, "text") == "count_busy"));
         let r = ask(
             &mut w,
-            r#"{"do":"search","what":"regex","in":"pseudo","q":"return .*->fd"}"#,
+            r#"{"do":"search","what":"regex","in":"pseudo","q":"^return \\*\\(u32 \\*\\)a1;"}"#,
         );
-        assert!(!rows(&r).is_empty() || true);
+        assert!(
+            rows(&r)
+                .iter()
+                .any(|h| s(h, "where").starts_with("conn_fd")),
+            "{r}"
+        );
         assert!(w
             .call_text(r#"{"do":"search","what":"regex","q":"("}"#)
             .contains("error"));
@@ -1691,6 +1696,33 @@ mod tests {
             ),
         );
         assert_eq!(rows(&inside).len(), 1, "{inside}");
+        // A selection of several pieces: conn_fd's, and the bytes after it,
+        // but not what lies between two pieces.
+        let pieces =
+            |list: &str| format!(r#"{{"do":"search","what":"insn","q":"ret","ranges":[{list}]}}"#);
+        let all = ask(&mut w, r#"{"do":"search","what":"insn","q":"ret"}"#);
+        let both = ask(
+            &mut w,
+            &pieces(&format!(
+                r#"["{fd}","0x{:x}"],["0x{:x}","0xffffffff"]"#,
+                a + 4,
+                a + 46
+            )),
+        );
+        let near = |r: &Json| {
+            let v = rows(r).iter().map(|h| s(h, "addr").to_string());
+            v.collect::<Vec<_>>()
+        };
+        let want: Vec<String> = near(&all)
+            .into_iter()
+            .filter(|x| {
+                let x = u64::from_str_radix(&x[2..], 16).unwrap();
+                (a..a + 4).contains(&x) || (a + 46..0xffff_ffff).contains(&x)
+            })
+            .collect();
+        assert!(want.len() > 1 && want.len() < near(&all).len(), "{all}");
+        assert_eq!(near(&both), want);
+        assert!(rows(&ask(&mut w, &pieces(""))).is_empty());
         // The same instruction, whatever the constant.
         let like = ask(
             &mut w,

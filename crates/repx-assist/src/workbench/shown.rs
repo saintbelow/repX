@@ -42,6 +42,14 @@ fn replace_word(text: &str, from: &str, to: &str) -> String {
     out
 }
 
+impl Shown {
+    /// Worked out for the same syntax and comments a request asks for.
+    pub(super) fn same_look(&self, r: &Json) -> bool {
+        self.att == (text(r, "syntax") == "att")
+            && self.auto == matches!(r.get("auto"), Some(Json::Bool(true)))
+    }
+}
+
 impl Workbench {
     pub(super) fn shown(&self, f: &Function, r: &Json) -> Shown {
         let stack = if self

@@ -6,7 +6,7 @@ take their colours and shared parts from `design/`.
 | File | Holds |
 |---|---|
 | `design/tokens.json` | every theme, palette and spring |
-| `design/icons.json` | every icon, as two paths |
+| `design/icons.json` | every icon: its lines, its tint, and the hue it has in the Colour set |
 | `design/shared.css` | buttons, popups, lamps, gauges, fields and the theme picker |
 | `design/liquid.js` | how things move, and popups, menus, tooltips and notices |
 | `design/fluid.js` | the liquid behind opening screens |

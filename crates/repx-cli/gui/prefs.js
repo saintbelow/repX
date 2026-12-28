@@ -253,7 +253,7 @@ export class Prefs {
     }
     wall();
     return el("div", "pv-page",
-      card("Icon set", "The same icons, drawn six ways. Every icon in menus, toolbars and lists changes at once.", sets),
+      card("Icon set", "The same icons, drawn seven ways. Every icon in menus, toolbars and lists changes at once.", sets),
       card(null, null, row("theme", "Follow the theme", "Outline in Modern, Pixel in CRT, Duotone in Analog.", followBox)),
       card("Preview", "Icons as the toolbars and lists show them.", big));
   }

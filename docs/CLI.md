@@ -106,6 +106,26 @@ Structures** and **Enums** edit types field by field: add, rename, change type,
 move or remove a field, add or renumber a member, or make a new one. Each edit is
 declared again as C, refused if it wouldn't compile, and undone like any other.
 
+**View ▸ Program** (`5`) is the whole program as one listing, as Ghidra shows it:
+every section in address order, with its functions, strings, pointers, typed data and
+bytes. The strip at its right is the whole program at once: click it to go there.
+Drag over rows to select them, or use the **Select** menu, which finds things by what
+they are and by how they relate; a selection can be any number of ranges. **Jump ▸
+Next of a kind** steps from one function, string or bookmark to the next.
+
+| Key | Action |
+|---|---|
+| `Space` | fold a function to its header, or open a structure into its fields |
+| `Shift` and a click, `Shift` and an arrow | select from here to there |
+| `Ctrl` (`⌘` on a Mac) and a click | add a row to the selection, or take it out |
+| `Ctrl Alt H` | keep the selection highlighted while others come and go |
+| `Ctrl Alt [`, `Ctrl Alt ]` | the range before, the range after |
+| `Ctrl Alt` and `D` `U` `L` `F` `N` `V` | the next data, undefined bytes, label, function, code in no function, different byte |
+| `Ctrl Alt T` | look backwards, or forwards again |
+
+In Ghidra's keyboard map these have Ghidra's keys, `Ctrl Alt I` and `Ctrl Alt B` for
+the next instruction and bookmark among them.
+
 The rest of IDA's, Ghidra's and x64dbg's analysis commands are in **Edit**, **Jump**,
 **Search**, **View** and **Analysis**, with these keys in repX's keymap (IDA's map has
 IDA's own where they differ, such as `:` for a comment and `Ctrl K` for the frame):
