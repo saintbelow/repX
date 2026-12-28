@@ -71,6 +71,9 @@ windows at once:
    with the test that proves it. Then run `python3 tools/design.py`.
 4. `tools/gui/NAME.mjs`: its scenarios, run by `node tools/gui_check.mjs NAME.what`.
 
+The page is built into the binary. To see edits without building again, name its
+folder: `REPX_GUI_DIR=crates/repx-cli/gui repx gui FILE`, and reload.
+
 ## Add an assembly primitive
 
 1. Write the portable Rust version in a `reference` module.

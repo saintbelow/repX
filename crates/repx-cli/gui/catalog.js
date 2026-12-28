@@ -11017,6 +11017,24 @@ export const FEATURES = [
 "m": ""
 },
 {
+"area": "ui",
+"name": "Context menus with menus inside them, by pointer and by keyboard",
+"test": "gui:shell.submenus",
+"m": "Ghidra: popup menu groups; IDA: popup submenus"
+},
+{
+"area": "ui",
+"name": "Ticks in context menus for what is on",
+"test": "gui:shell.submenus",
+"m": "Ghidra: toggle actions"
+},
+{
+"area": "ui",
+"name": "A letter picks the next item that starts with it in a menu",
+"test": "gui:shell.submenus",
+"m": "Any desktop program"
+},
+{
 "area": "commands",
 "name": "View ▸ Relocations window",
 "phase": 1,

@@ -30,11 +30,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function browser(url, { width = 1480, height = 920, scale = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "repx-chrome-"));
-  const port = 9300 + Math.floor(Math.random() * 600);
-  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", ...(process.env.CI ? ["--no-sandbox"] : []), `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", ...(process.env.CI ? ["--no-sandbox"] : []), `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+  // Chrome picks a free port and says which in its folder, so runs side by side don't meet.
   let tabs = [];
-  for (let i = 0; i < 150 && !tabs.length; i++) {
-    try { tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page"); } catch { /* not up yet */ }
+  for (let i = 0; i < 300 && !tabs.length; i++) {
+    try {
+      const port = readFileSync(join(dir, "DevToolsActivePort"), "utf8").split("\n")[0];
+      tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page");
+    } catch { /* not up yet */ }
     if (!tabs.length) await sleep(100);
   }
   if (!tabs.length) throw new Error("Chrome did not start");

@@ -36,6 +36,9 @@ rust-version = "1.80"
 # Tests analyze whole binaries, repX's own included.
 [profile.dev]
 opt-level = 1
+# Panics still say which line they came from; the rest of the debug
+# information made builds much slower and larger.
+debug = "line-tables-only"
 
 # repx-core's build script compiles the vendored SLEIGH specifications.
 [profile.dev.build-override]

@@ -1006,6 +1006,12 @@ for (const t of TABLES) {
 
 /** What parts add: commands by id, and lines for the context menus. */
 const partCommands = {}, partMenus = [];
+/** The windows' own buttons and menus, by panel. */
+const HEADS = {};
+const told = (x) => (typeof x === "function" ? x() : x);
+/** A command as a button for a window's header. */
+const toolOf = (id) => { const c = C[id]; return c && { icon: c.icon, name: c.name.replace("…", ""), keys: c.keys, act: () => c.act(), on: c.on, off: c.off }; };
+let dock = null;
 /** What the workspace lends its parts. */
 const app = {
   // What is open, shown and picked. `sel` is the caret's address.
@@ -1024,16 +1030,28 @@ const app = {
   /** Hear of what happens: see `tell`. */
   on: (what, f) => { (heard[what] ||= []).push(f); },
   /** Add a window: its panel's id, title and icon, `shown`, called each time it
-      comes into view, and `home`, the panel it opens beside. Gives its box. */
-  window(id, title, pic, { shown = () => {}, home = "details" } = {}) {
+      comes into view, and `home`, the panel it opens beside; `tools` and `menu`
+      as `dress` has them. Gives its box. */
+  window(id, title, pic, { shown = () => {}, home = "details", tools = null, menu = null } = {}) {
     const box = el("div", "pane");
     box.id = "pane-" + id;
     $("stash").append(box);
     PANES.push([id, title, pic, () => shown(box)]);
     PANELS.push([id, title, pic, box.id]);
     HOMES[id] = home;
+    if (tools || menu) app.dress(id, { tools, menu });
     return box;
   },
+  /** A window's header, one of repX's own too: `tools` are its buttons, each
+      { icon, name, keys, act, on, off }, a command's id, or null for a gap;
+      `menu` gives lines for its ▾ menu. Either may be a function. `retool`
+      asks again which are on and off. */
+  dress(id, { tools = null, menu = null }) {
+    const list = tools && (() => told(tools).map((t) => (typeof t === "string" ? toolOf(t) : t)).filter((t) => t !== undefined));
+    HEADS[id] = { tools: list, menu };
+    dock?.dress(id, HEADS[id]);
+  },
+  retool: (id) => dock?.retool(id),
   /** Open a window, or bring it forward; whether it is in view; close it. */
   open: (id) => pane(id), visible: (id) => dock.visible(id), close: (id) => dock.close(id),
   table: (id, how) => tables.open(id, how),
@@ -1045,7 +1063,7 @@ const app = {
   menus: (f) => { partMenus.push(f); },
 };
 for (const part of PARTS) part(app);
-const dock = new Dock($("dockhost"), {
+dock = new Dock($("dockhost"), {
   onChange: () => saveDesks(),
   onShow: (id) => {
     PANES.find((x) => x[0] === id)?.[3]();
@@ -1058,6 +1076,7 @@ const dock = new Dock($("dockhost"), {
 });
 dock.menu = menu;
 for (const [id, title, pic, elId] of PANELS) dock.add(id, { title, pic, el: $(elId), home: HOMES[id] });
+for (const [id, head] of Object.entries(HEADS)) dock.dress(id, head);
 /** Open a table: beside the others there are, else under the listing or along
     the bottom, where there is width for its columns. */
 function openTable(panel) {
@@ -2268,7 +2287,7 @@ function fitToolbar() {
 }
 new ResizeObserver(fitToolbar).observe(bar);
 /** What each tool can do now, and which are on. Once repX has quit, the page has none. */
-function refreshTools() { if (bar.isConnected) for (const b of [...toolButtons, ...otherTools]) { b.disabled = !!b.cmd.off?.(); b.classList.toggle("on", !!b.cmd.on?.()); } }
+function refreshTools() { dock?.retool(); if (bar.isConnected) for (const b of [...toolButtons, ...otherTools]) { b.disabled = !!b.cmd.off?.(); b.classList.toggle("on", !!b.cmd.on?.()); } }
 function toolsSoon() { toolsDue ||= requestAnimationFrame(() => { toolsDue = 0; if (bar.isConnected) { refreshTools(); ops?.context(); } }); }
 program.dress((id) => toolButton(C[id]));
 for (const e of ["pointerup", "keyup"]) addEventListener(e, toolsSoon);

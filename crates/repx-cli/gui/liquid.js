@@ -243,29 +243,84 @@ export function openDialog(d, from) {
   pour(d, from?.getBoundingClientRect ? from.getBoundingClientRect() : from);
 }
 
-/** A menu at a point: `items` are {icon, name, keys, act, off} or null for a line. */
+/**
+ * A menu at a point. An item is null for a line, or
+ * { icon, name, keys, act, off, on, sub }: `off` greys it out, `on` (true or
+ * false) makes it one that is ticked, and `sub` opens more items beside it.
+ * Each may be a function, asked as the menu opens; `sub` when it is reached.
+ */
 let menuPop = null;
 export function menu(at, items, label = "Actions") {
   menuPop ||= floating("rx-menu");
-  const list = el("ul"), back = document.activeElement;
-  list.setAttribute("role", "menu"); list.setAttribute("aria-label", label);
-  for (const i of items.filter((x, k, all) => x || (k && k < all.length - 1 && all[k - 1]))) {
-    if (!i) { const li = el("li", "line"); li.setAttribute("role", "separator"); list.append(li); continue; }
-    const b = el("button", "", icon(i.icon), el("span", "", i.name), i.keys ? el("kbd", "", i.keys) : null), li = el("li", "", b);
-    li.setAttribute("role", "none"); b.setAttribute("role", "menuitem"); b.disabled = !!i.off;
-    b.addEventListener("click", () => { menuPop.hidePopover(); back?.focus?.({ preventScroll: true }); i.act(); });
-    list.append(li);
-  }
-  list.addEventListener("keydown", (e) => {
-    const all = [...list.querySelectorAll("button:enabled")], step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + all.length) % all.length]?.focus(); }
-  });
+  for (const f of menuPop.querySelectorAll(":scope > .rx-fly")) f.remove();
+  const back = document.activeElement;
+  const shut = () => { menuPop.hidePopover(); back?.focus?.({ preventScroll: true }); };
+  const list = menuList(items, label, 0, (i) => { shut(); i.act?.(); }, shut);
   fill(menuPop, list);
   if (!menuPop.matches(":popover-open")) { menuPop.showPopover(); play("menu"); }
   const rect = at.width === undefined ? { left: at.x - 6, top: at.y - 6, width: 12, height: 12 } : at;
   place(menuPop, rect);
   pour(menuPop, rect);
   list.querySelector("button:enabled")?.focus({ preventScroll: true });
+}
+const told = (x) => (typeof x === "function" ? x() : x);
+/** One list of a menu. `depth` counts from the menu itself, at 0. */
+function menuList(items, label, depth, chosen, shut) {
+  const list = el("ul");
+  let due = 0;
+  list.setAttribute("role", "menu"); list.setAttribute("aria-label", label);
+  const kept = items.filter((x, k, all) => x || (k && k < all.length - 1 && all[k - 1]));
+  if (kept.some((i) => i?.on !== undefined)) list.classList.add("ticks");
+  const shutFrom = (n) => { for (const f of menuPop.querySelectorAll(":scope > .rx-fly")) if (Number(f.dataset.depth) >= n) f.remove(); for (const b of list.querySelectorAll('[aria-expanded="true"]')) b.setAttribute("aria-expanded", "false"); };
+  /** Open an item's own items beside it. */
+  const fly = (b, i, focus) => {
+    clearTimeout(due);
+    if (b.getAttribute("aria-expanded") !== "true") {
+      shutFrom(depth + 1);
+      b.setAttribute("aria-expanded", "true");
+      const f = el("div", "rx-fly", menuList(told(i.sub) || [], i.name, depth + 1, chosen, shut)), r = b.getBoundingClientRect();
+      f.dataset.depth = depth + 1;
+      f.back = b;
+      menuPop.append(f);
+      const w = f.offsetWidth, h = f.offsetHeight, right = r.right + 3 + w <= innerWidth - 8;
+      f.style.left = `${right ? r.right + 3 : Math.max(8, r.left - w - 3)}px`;
+      f.style.top = `${Math.max(8, Math.min(r.top - 7, innerHeight - h - 8))}px`;
+      f.addEventListener("pointerenter", () => clearTimeout(due));
+      f.style.transformOrigin = right ? "0 0" : "100% 0";
+      if (!calm()) f.animate([{ opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 110, easing: "ease-out" });
+    }
+    if (focus) menuPop.querySelector(`:scope > .rx-fly[data-depth="${depth + 1}"] button:enabled`)?.focus({ preventScroll: true });
+  };
+  for (const i of kept) {
+    if (!i) { const li = el("li", "line"); li.setAttribute("role", "separator"); list.append(li); continue; }
+    const on = told(i.on), b = el("button", "", el("i", "chk", on ? "✓" : ""), icon(i.icon), el("span", "", i.name), i.keys ? el("kbd", "", i.keys) : null, i.sub ? el("i", "more", "▸") : null), li = el("li", "", b);
+    li.setAttribute("role", "none"); b.setAttribute("role", i.on === undefined ? "menuitem" : "menuitemcheckbox"); b.disabled = !!told(i.off);
+    if (i.on !== undefined) b.setAttribute("aria-checked", String(!!on));
+    if (i.sub) { b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); }
+    b.addEventListener("click", () => (i.sub ? fly(b, i, true) : chosen(i)));
+    // A moment's grace, so a pointer can cut the corner to the items beside.
+    b.addEventListener("pointerenter", () => { clearTimeout(due); due = setTimeout(() => (i.sub && !b.disabled ? fly(b, i) : shutFrom(depth + 1)), 130); });
+    b.fly = i.sub ? () => fly(b, i, true) : null;
+    list.append(li);
+  }
+  list.addEventListener("keydown", (e) => {
+    const all = [...list.querySelectorAll("button:enabled")], at = all.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], end = { Home: 0, End: all.length - 1 }[e.key];
+    let to = step ? (at + step + all.length) % all.length : end;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return shut(); }
+    if ((e.key === "Enter" || e.key === " ") && at >= 0) { e.preventDefault(); e.stopPropagation(); return all[at].click(); }
+    if (e.key === "ArrowRight" && all[at]?.fly) { e.preventDefault(); e.stopPropagation(); return all[at].fly(); }
+    if (e.key === "ArrowLeft" && depth) { e.preventDefault(); e.stopPropagation(); const f = list.closest(".rx-fly"); f.back.focus({ preventScroll: true }); f.back.setAttribute("aria-expanded", "false"); return shutFrom(depth); }
+    // A letter goes to the next item that starts with it.
+    if (e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const said = (b) => b.querySelector("span:not(.ic)")?.textContent.toLowerCase().startsWith(e.key.toLowerCase());
+      to = all.findIndex((b, k) => k > at && said(b));
+      if (to < 0) to = all.findIndex(said);
+      e.preventDefault(); e.stopPropagation();
+    }
+    if (to >= 0) { e.preventDefault(); all[to]?.focus(); }
+  });
+  return list;
 }
 
 /** Anything in a popover beside `rect`, one of each `cls` at a time. */

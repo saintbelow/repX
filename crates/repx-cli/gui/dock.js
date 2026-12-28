@@ -30,7 +30,7 @@ export class Dock {
     this.zone.hidden = true;
     document.body.append(this.zone);
     host.classList.add("dock-host");
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && this.host.querySelector(".dock-group.max")) { this.unmax(); e.stopPropagation(); } }, true);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && this.host.querySelector(".dock-group.max") && !document.querySelector(".rx-pop:popover-open, dialog[open]")) { this.unmax(); e.stopPropagation(); } }, true);
   }
 
   /** Make a view available as a panel. `home` names a panel to open beside. */
@@ -39,6 +39,41 @@ export class Dock {
     this.panels.set(id, { id, title, pic, el: body, home });
     this.stash.append(body);
   }
+
+  /**
+   * Give a panel a header of its own: `tools`, buttons at the end of its tabs
+   * while it is in front, and `menu`, lines at the top of its ▾ menu. Tools
+   * are { icon, name, keys, act, on, off }, or null for a gap; `on` and `off`
+   * are asked again by `retool`. Both may be functions that give the list.
+   */
+  dress(id, { tools = null, menu = null } = {}) { const p = this.panels.get(id); if (p) Object.assign(p, { tools, menu }); }
+
+  /** The buttons of the panel in front. */
+  tools(id) {
+    const box = el("span", "dock-tools"), list = this.panels.get(id)?.tools;
+    box.dataset.of = id || "";
+    box.setAttribute("role", "toolbar");
+    for (const t of (typeof list === "function" ? list() : list) || []) {
+      if (!t) { box.append(el("i", "dock-gap")); continue; }
+      const b = el("button", "dock-tool", icon(t.icon));
+      b.type = "button";
+      b.title = t.keys ? `${t.name} (${t.keys})` : t.name;
+      b.setAttribute("aria-label", t.name);
+      b.tool = t;
+      b.addEventListener("click", () => { t.act(b); this.retool(id); });
+      box.append(b);
+    }
+    this.state(box);
+    return box;
+  }
+  state(box) {
+    for (const b of box.querySelectorAll(".dock-tool")) {
+      b.disabled = !!b.tool.off?.();
+      if (b.tool.on) b.setAttribute("aria-pressed", String(!!b.tool.on()));
+    }
+  }
+  /** Ask a panel's buttons again whether they are on or off; all, without `id`. */
+  retool(id) { for (const box of this.host.querySelectorAll(".dock-tools")) if (!id || box.dataset.of === id) this.state(box); }
 
   // ---- the tree ----
 
@@ -211,7 +246,7 @@ export class Dock {
     more.type = "button";
     more.title = "Float, maximize or close";
     more.addEventListener("click", () => this.groupMenu(g, more));
-    bar.append(el("span", "dock-fill"), more);
+    bar.append(el("span", "dock-fill"), this.tools(node.a), more);
     if (node.a) body.append(this.panels.get(node.a).el);
     g.append(bar, body);
     return g;
@@ -223,8 +258,10 @@ export class Dock {
     const r = at.getBoundingClientRect(), bar = at.parentElement;
     // Tabs that don't fit can be picked here too.
     const more = bar.scrollWidth > bar.clientWidth + 2 ? [...g.node.t.map((t) => ({ icon: t === id ? "check" : this.panels.get(t).pic, name: this.panels.get(t).title, act: () => this.show(t) })), null] : [];
+    const own = this.panels.get(id).menu, mine = (typeof own === "function" ? own() : own) || [];
     this.menu({ x: r.left, y: r.bottom }, [
       ...more,
+      ...(mine.length ? [...mine, null] : []),
       { icon: "window", name: g.classList.contains("max") ? "Restore" : "Maximize", act: () => (g.classList.contains("max") ? this.unmax() : this.max(g)) },
       { icon: "external", name: `Float ${this.panels.get(id).title}`, act: () => this.float(id) },
       { icon: "close", name: `Close ${this.panels.get(id).title}`, act: () => this.close(id) },
@@ -266,7 +303,7 @@ export class Dock {
     x.title = "Close";
     back.addEventListener("click", () => { this._remove(f.id); this.show(f.id); });
     x.addEventListener("click", () => this.close(f.id));
-    head.append(el("span", "dock-fill"), back, x);
+    head.append(el("span", "dock-fill"), this.tools(f.id), back, x);
     Object.assign(w.style, { left: f.x + "px", top: f.y + "px", width: f.w + "px", height: f.h + "px" });
     const body = el("div", "dock-body", p.el);
     w.append(head, body);

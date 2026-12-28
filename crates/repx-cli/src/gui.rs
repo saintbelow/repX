@@ -79,6 +79,13 @@ const ASSETS: &[(&str, &str, &str)] = &assets![
     "parts.js": JS,
 ];
 
+/// For work on the page itself: `REPX_GUI_DIR` names a folder whose files are
+/// served in place of the ones built in, so an edit shows without a build.
+/// Only names in [`ASSETS`] are ever read from it.
+fn page_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("REPX_GUI_DIR").map(Into::into)
+}
+
 /// Largest file the page can send.
 const MAX_FILE: usize = 1 << 30;
 
@@ -305,7 +312,9 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
         } else {
             "DENY"
         };
-        return crate::serve::respond_framed(&mut s, "200 OK", kind, body.as_bytes(), frames);
+        let edited = page_dir().and_then(|d| std::fs::read(d.join(&path[1..])).ok());
+        let body = edited.as_deref().unwrap_or(body.as_bytes());
+        return crate::serve::respond_framed(&mut s, "200 OK", kind, body, frames);
     }
     if !req.path.starts_with("/api/") {
         return respond(&mut s, "404 Not Found", "text/plain", b"not found");

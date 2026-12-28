@@ -1,0 +1,4 @@
+# The shell around the windows (tools/gui/shell.mjs).
+ui | Context menus with menus inside them, by pointer and by keyboard | gui:shell.submenus | Ghidra: popup menu groups; IDA: popup submenus
+ui | Ticks in context menus for what is on | gui:shell.submenus | Ghidra: toggle actions
+ui | A letter picks the next item that starts with it in a menu | gui:shell.submenus | Any desktop program

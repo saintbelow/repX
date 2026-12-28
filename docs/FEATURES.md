@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,449 ready, 191 planned so far, toward 10,000.**
+**1,452 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -27,9 +27,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 11 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 17 | 0 | 250 |
-| Interface | 63 | 1 | 300 |
+| Interface | 66 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,449** | **191** | **10,000** |
+| **All** | **1,452** | **191** | **10,000** |
 
 ## Commands and actions
 
@@ -1721,6 +1721,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | ready | Ghidra Listing ▸ Display PCode |
 | A name taken back gives the file's own name back | ready | Ghidra Undo |
 | Colour icons, each hue from the theme's palette | ready |  |
+| Context menus with menus inside them, by pointer and by keyboard | ready | Ghidra: popup menu groups; IDA: popup submenus |
+| Ticks in context menus for what is on | ready | Ghidra: toggle actions |
+| A letter picks the next item that starts with it in a menu | ready | Any desktop program |
 | Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window |
 
 ## repX's own
