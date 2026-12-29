@@ -12,7 +12,7 @@ import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClic
 import { onTheme, setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
 import { dialog, Work } from "./work.js";
-import { DESKTOP, hosted, look as hostLook, post, serveHost } from "./native.js"; // the desktop window
+import { DESKTOP, hostCopy, hosted, hostMenus, look as hostLook, menusSoon, picked as hostPicked, post, serveHost } from "./native.js"; // the desktop window
 import { Dock } from "./dock.js";
 import { AREAS, COMMANDS as CATALOG, FEATURES, KEYMAPS, TARGETS, TOOLBARS } from "./catalog.js";
 import { Prefs } from "./prefs.js";
@@ -2164,7 +2164,7 @@ function fullScreen() {
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); refreshTools(); });
 /** What the desktop window's program asks of the page. */
 const forHost = {
-  run: (id) => window.repxCommand(id),
+  run: (id) => hostPicked(id, window.repxCommand),
   open: (files) => openAll(work.project ? files : files.slice(0, 1)),
   full: (on) => { shellFull = on; refreshTools(); },
   said: (m) => toast(m, { icon: m.startsWith("Saved") ? "save" : "warn", kind: m.startsWith("Saved") ? "good" : "bad" }),
@@ -2311,7 +2311,7 @@ function fitToolbar() {
 }
 new ResizeObserver(fitToolbar).observe(bar);
 /** What each tool can do now, and which are on. Once repX has quit, the page has none. */
-function refreshTools() { dock?.retool(); if (bar.isConnected) for (const b of [...toolButtons, ...otherTools]) { b.disabled = !!b.cmd.off?.(); b.classList.toggle("on", !!b.cmd.on?.()); } }
+function refreshTools() { menusSoon(); dock?.retool(); if (bar.isConnected) for (const b of [...toolButtons, ...otherTools]) { b.disabled = !!b.cmd.off?.(); b.classList.toggle("on", !!b.cmd.on?.()); } }
 function toolsSoon() { toolsDue ||= requestAnimationFrame(() => { toolsDue = 0; if (bar.isConnected) { refreshTools(); ops?.context(); } }); }
 program.dress((id) => toolButton(C[id]));
 for (const e of ["pointerup", "keyup"]) addEventListener(e, toolsSoon);
@@ -2602,7 +2602,8 @@ try {
   onTheme(() => { hostLook(); setTimeout(hostLook, 900); });
   startSound({ sound: look.sound, volume: look.volume, typing: look.typing, save: remember });
   version = look.version || "";
-  menuBar(document.body, MENUS, { extras: [soundButton(icon)] });
+  if (!hostMenus(MENUS, clean)) menuBar(document.body, MENUS, { extras: [soundButton(icon)] });
+  hostCopy({ off: () => C.copyInsn.off?.() && !String(getSelection()), act: () => (String(getSelection()) ? copy(String(getSelection())) : C[document.activeElement?.closest?.("#pseudo") ? "copyLine" : "copyInsn"].act()) });
   $("find").querySelector("kbd").textContent = keys("Ctrl K");
   // What the page kept: keymap, toolbars, code size.
   if (look.ui?.keymap) setKeymap(look.ui.keymap); else setKeymap("repx");

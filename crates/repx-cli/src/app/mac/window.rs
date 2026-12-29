@@ -23,6 +23,11 @@ pub struct Win {
     pub unsaved: Cell<bool>,
     /// When the page was asked to close and hasn't answered yet.
     pub asked: Cell<Option<Instant>>,
+    /// A text field in the page has the keyboard.
+    pub field: Cell<bool>,
+    /// The page's menus, and how each line in them is.
+    pub menus: RefCell<Option<Json>>,
+    pub states: RefCell<super::menu::States>,
     /// Files to open once the page has started.
     waiting: RefCell<Vec<String>>,
     /// When WebKit's process ended, lately.
@@ -122,6 +127,7 @@ pub unsafe fn open(me: Id, server: Server) -> Rc<Win> {
     }
     let web = web::view(me, frame);
     send!(window, "setContentView:", web; Id => ());
+    send!(window, "makeFirstResponder:", web; Id => i8);
 
     let base = server.url.split(['?', '#']).next().unwrap_or("").into();
     let win = Rc::new(Win {
@@ -134,6 +140,9 @@ pub unsafe fn open(me: Id, server: Server) -> Rc<Win> {
         shown: Cell::new(false),
         unsaved: Cell::new(false),
         asked: Cell::new(None),
+        field: Cell::new(false),
+        menus: RefCell::default(),
+        states: RefCell::default(),
         waiting: RefCell::default(),
         ends: RefCell::default(),
     });

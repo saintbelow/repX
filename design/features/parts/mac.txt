@@ -2,3 +2,6 @@
 ui | Right-click never offers a browser's menu; a text field offers Cut, Copy, Paste and Select All | ci:desktop | Any desktop program
 ui | The Mac window has no reload, history, printing, page zoom, or links and text to drag out | ci:desktop | Any desktop program
 ui | The workspace comes back with its file if the process drawing it ends | ci:desktop | Any desktop program
+ui | The Mac's own menu bar holds every repX command, with its keys, ticks and what is off | ci:desktop | Any Mac program
+ui | About, Settings, Services, Hide and Quit in the repX menu, and the system's search in Help | ci:desktop | Any Mac program
+ui | Edit ▸ Select All, Cut, Copy and Paste reach the text field being typed in, and letters stay with it | ci:desktop | Any Mac program

@@ -126,5 +126,79 @@ export function serveHost(app, commands) {
   Object.assign(asked, { run: quiet(app.run), open: quiet(app.open), full: app.full, said: app.said, close: leave(false), quit: leave(true) });
   let told = null;
   setInterval(() => { const now = !!app.unsaved(); if (now !== told) post("state", { unsaved: (told = now) }); }, 1000);
-  post("ready", { commands });
+  if (bar) tellMenus(); // with the analyst's keys, chosen since
+  // The lines the Mac has its own of aren't counted, for its check.
+  post("ready", { commands, lines: [...lines.keys()].filter((k) => !["about", "aboutHelp", "preferences", "quit"].includes(k)).length });
 }
+
+// ---- the program's own menu bar ----
+
+/** What each line does, by the name the host knows it by, and how each was
+    when the host last heard. */
+let lines = new Map(), heard = {}, tree = "", bar = null, due = 0;
+const off = (x) => { try { return !!x.off?.(); } catch { return true; } };
+const on = (x) => { try { return !!x.on?.(); } catch { return false; } };
+
+/** Give the host the menus, `all`, instead of drawing them in the page: false
+    without a host to show them. `text` makes names from a file safe to show.
+    A line is a command, a submenu, or null for a rule, as `menuBar` has them. */
+export function hostMenus(all, text) {
+  if (!hosted) return false;
+  bar = { all, text };
+  root.dataset.menus = "host";
+  tellMenus();
+  const field = () => post("field", { on: !!document.activeElement?.matches?.(FIELD) });
+  addEventListener("focusin", field);
+  addEventListener("focusout", () => setTimeout(field));
+  asked.fresh = tellMenus;
+  return true;
+}
+
+/** Soon after something was done, say which lines are on and off now. */
+export function menusSoon() {
+  if (bar) due ||= setTimeout(() => { due = 0; tellMenus(); }, 150);
+}
+
+function tellMenus() {
+  const now = new Map(), states = {};
+  const walk = (items, path) => items.map((x, i) => {
+    if (!x) return {};
+    if (x.sub) return { name: bar.text(x.name), items: walk(typeof x.sub === "function" ? x.sub() : x.sub, `${path}/${i}`) };
+    const ref = x.id || `${path}/${i}`, name = bar.text(x.name);
+    now.set(ref, x);
+    states[ref] = [off(x), on(x), name];
+    // A command's name can follow its state (Show, Hide): it goes with that.
+    return { ref, name: x.id ? "" : name, keys: x.keys || "" };
+  });
+  const menus = bar.all.map((m) => ({ name: m.name, items: walk(m.items, m.name) }));
+  states.copy = [!bar.copy || off(bar.copy), false, ""];
+  lines = now;
+  const changed = Object.fromEntries(Object.entries(states).filter(([k, s]) => String(heard[k]) !== String(s)));
+  heard = states;
+  const shape = JSON.stringify(menus);
+  // Names left out above are filled in where the host first needs them.
+  if (shape !== tree) {
+    tree = shape;
+    const named = (items) => { for (const l of items) if (l.ref) l.name = states[l.ref][2]; else if (l.items) named(l.items); };
+    for (const m of menus) named(m.items);
+    post("states", { states });
+    post("menus", { menus });
+  } else if (Object.keys(changed).length) post("states", { states: changed });
+}
+
+/** Edit ▸ Copy when no field is being typed in: { act, off }. */
+export function hostCopy(copy) { if (bar) bar.copy = copy; }
+
+/** A menu line was picked: a command by its id, or a line of a list. */
+export function picked(ref, run) {
+  const x = lines.get(ref);
+  if (ref === "copy") return bar.copy?.act();
+  if (!x || x.id) return run(ref);
+  if (!off(x)) return x.act();
+}
+
+/** Command-M, Q, H and W are the Mac's: the page's own keys don't hear them,
+    and the menus do. Control with the same letter is repX's. */
+if (hosted) addEventListener("keydown", (e) => {
+  if (e.metaKey && !e.shiftKey && !e.ctrlKey && ["m", "q", "h", "w", "`"].includes(e.key.toLowerCase())) e.stopImmediatePropagation();
+}, true);

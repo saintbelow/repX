@@ -7,6 +7,7 @@
 //! What the page and this program say to each other is set out in `app.rs`.
 
 mod check;
+mod menu;
 mod objc;
 mod web;
 mod window;
@@ -78,6 +79,11 @@ extern "C" fn window_will_close(_: Id, _: Sel, note: Id) {
     unsafe { window::closed(send!(note, "object" => Id)) };
 }
 
+/// Another window came to the front: the menus are about it now.
+extern "C" fn window_in_front(_: Id, _: Sel, _: Id) {
+    unsafe { menu::build() };
+}
+
 /// Shows a window whose page never said it was ready to be seen.
 extern "C" fn show_window(_: Id, _: Sel, window: Id) {
     if let Some(w) = window::of_window(window) {
@@ -87,16 +93,6 @@ extern "C" fn show_window(_: Id, _: Sel, window: Id) {
 
 extern "C" fn menu_quit(_: Id, _: Sel, _: Id) {
     unsafe { quit() };
-}
-
-/// A menu item that runs one of the page's commands, named by the item.
-extern "C" fn menu_command(_: Id, _: Sel, item: Id) {
-    unsafe {
-        let id = text(send!(item, "representedObject" => Id));
-        if let Some(w) = window::front() {
-            w.tell("run", &Json::str(id));
-        }
-    }
 }
 
 unsafe fn full_screen(note: Id, on: bool) {
@@ -137,6 +133,9 @@ extern "C" fn message(me: Id, _: Sel, _: Id, msg: Id) {
             "link" => {
                 web::outside(field("url"));
             }
+            "menus" => menu::tree(&win, &j),
+            "states" => menu::states(&win, &j),
+            "field" => win.field.set(on("on")),
             "asking" => win.asked.set(None),
             "close" => send!(win.window, "close" => ()),
             "quit" => terminate(),
@@ -164,104 +163,6 @@ unsafe fn save(win: &window::Win, name: &str, data: &str) {
         Err(e) => format!("Couldn't save {path}: {e}"),
     };
     win.tell("said", &Json::str(said));
-}
-
-// ---- the menus ----
-
-const COMMAND: usize = 1 << 20;
-const SHIFT: usize = 1 << 17;
-const OPTION: usize = 1 << 19;
-const CONTROL: usize = 1 << 18;
-
-unsafe fn item(menu: Id, title: &str, action: &str, key: &str, mask: usize, target: Id) -> Id {
-    let i = send!(send!(class("NSMenuItem"), "alloc" => Id),
-        "initWithTitle:action:keyEquivalent:", ns(title); Id, sel(action); Sel, ns(key); Id => Id);
-    if !key.is_empty() {
-        send!(i, "setKeyEquivalentModifierMask:", mask; usize => ());
-    }
-    if !target.is_null() {
-        send!(i, "setTarget:", target; Id => ());
-    }
-    send!(menu, "addItem:", i; Id => ());
-    i
-}
-
-/// An item that runs the page's command `id`.
-unsafe fn command(menu: Id, title: &str, id: &str, key: &str, mask: usize, me: Id) {
-    let i = item(menu, title, "menuCommand:", key, mask, me);
-    send!(i, "setRepresentedObject:", ns(id); Id => ());
-}
-
-unsafe fn line(menu: Id) {
-    send!(menu, "addItem:", send!(class("NSMenuItem"), "separatorItem" => Id); Id => ());
-}
-
-unsafe fn submenu(bar: Id, title: &str) -> Id {
-    let holder = item(bar, title, "", "", 0, NIL);
-    let m = send!(send!(class("NSMenu"), "alloc" => Id), "initWithTitle:", ns(title); Id => Id);
-    send!(holder, "setSubmenu:", m; Id => ());
-    m
-}
-
-unsafe fn menus(app: Id, me: Id) {
-    let bar = new("NSMenu");
-    let a = submenu(bar, "repX");
-    command(a, "About repX", "about", "", 0, me);
-    line(a);
-    command(a, "Settings…", "preferences", ",", COMMAND, me);
-    line(a);
-    item(a, "Hide repX", "hide:", "h", COMMAND, NIL);
-    item(
-        a,
-        "Hide Others",
-        "hideOtherApplications:",
-        "h",
-        COMMAND | OPTION,
-        NIL,
-    );
-    item(a, "Show All", "unhideAllApplications:", "", 0, NIL);
-    line(a);
-    item(a, "Quit repX…", "menuQuit:", "q", COMMAND, me);
-
-    let f = submenu(bar, "File");
-    command(f, "Open…", "open", "o", COMMAND, me);
-    command(f, "New project…", "newProject", "", 0, me);
-    line(f);
-    item(f, "Close Window", "performClose:", "w", COMMAND, NIL);
-
-    // Text fields in the page need these to cut, copy and paste.
-    let e = submenu(bar, "Edit");
-    item(e, "Undo", "undo:", "z", COMMAND, NIL);
-    item(e, "Redo", "redo:", "z", COMMAND | SHIFT, NIL);
-    line(e);
-    item(e, "Cut", "cut:", "x", COMMAND, NIL);
-    item(e, "Copy", "copy:", "c", COMMAND, NIL);
-    item(e, "Paste", "paste:", "v", COMMAND, NIL);
-    item(e, "Select All", "selectAll:", "a", COMMAND, NIL);
-
-    let v = submenu(bar, "View");
-    command(v, "Command palette…", "find", "", 0, me);
-    line(v);
-    item(
-        v,
-        "Enter Full Screen",
-        "toggleFullScreen:",
-        "f",
-        COMMAND | CONTROL,
-        NIL,
-    );
-
-    let w = submenu(bar, "Window");
-    item(w, "Minimize", "performMiniaturize:", "m", COMMAND, NIL);
-    item(w, "Zoom", "performZoom:", "", 0, NIL);
-    send!(app, "setWindowsMenu:", w; Id => ());
-
-    let h = submenu(bar, "Help");
-    command(h, "Keyboard shortcuts", "shortcuts", "", 0, me);
-    command(h, "What repX can do", "catalog", "", 0, me);
-    send!(app, "setHelpMenu:", h; Id => ());
-
-    send!(app, "setMainMenu:", bar; Id => ());
 }
 
 /// Open a window on `first` and run until repX quits. `check` proves in the
@@ -306,9 +207,9 @@ pub fn run(first: Server, make: Make, icon: &[u8], check: bool, picture: Option<
                 "v@:@",
             ),
             ("windowDidExitFullScreen:", left_full_screen as Imp, "v@:@"),
+            ("windowDidBecomeKey:", window_in_front as Imp, "v@:@"),
             ("showWindow:", show_window as Imp, "v@:@"),
             ("menuQuit:", menu_quit as Imp, "v@:@"),
-            ("menuCommand:", menu_command as Imp, "v@:@"),
             (
                 "userContentController:didReceiveScriptMessage:",
                 message as Imp,
@@ -316,6 +217,7 @@ pub fn run(first: Server, make: Make, icon: &[u8], check: bool, picture: Option<
             ),
         ];
         methods.extend_from_slice(web::DELEGATE);
+        methods.extend_from_slice(menu::DELEGATE);
         methods.extend_from_slice(check::DELEGATE);
         let me_class = define(
             "RepxDelegate",
@@ -331,7 +233,7 @@ pub fn run(first: Server, make: Make, icon: &[u8], check: bool, picture: Option<
         );
         let me = send!(send!(me_class, "alloc" => Id), "init" => Id);
         send!(app, "setDelegate:", me; Id => ());
-        menus(app, me);
+        menu::start(me);
         window::open(me, first);
         if check {
             check::start(picture);

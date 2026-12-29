@@ -11036,6 +11036,24 @@ export const FEATURES = [
 },
 {
 "area": "ui",
+"name": "The Mac's own menu bar holds every repX command, with its keys, ticks and what is off",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
+"name": "About, Settings, Services, Hide and Quit in the repX menu, and the system's search in Help",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
+"name": "Edit ▸ Select All, Cut, Copy and Paste reach the text field being typed in, and letters stay with it",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
 "name": "Context menus with menus inside them, by pointer and by keyboard",
 "test": "gui:shell.submenus",
 "m": "Ghidra: popup menu groups; IDA: popup submenus"

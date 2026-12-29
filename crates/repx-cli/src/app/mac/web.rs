@@ -61,6 +61,65 @@ extern "C" fn will_open_menu(_: Id, _: Sel, menu: Id, _event: Id) {
     }
 }
 
+/// Edit ▸ Undo, Cut, Copy and the rest: a text field's while one is being
+/// typed in, and otherwise the command of repX's that does as much.
+const EDITS: &[(&str, &str)] = &[
+    ("undo:", "editUndo"),
+    ("redo:", "editRedo"),
+    ("cut:", ""),
+    ("copy:", "copy"),
+    ("paste:", ""),
+    ("selectAll:", "selectAll"),
+];
+
+extern "C" fn edit(me: Id, what: Sel, from: Id) {
+    unsafe {
+        let Some(win) = window::of_web(me) else {
+            return;
+        };
+        let Some((name, command)) = EDITS.iter().find(|e| sel(e.0) == what) else {
+            return;
+        };
+        if !win.field.get() {
+            if !command.is_empty() {
+                win.tell("run", &repx_core::Json::str(*command));
+            }
+            return;
+        }
+        let undo = send!(me, "undoManager" => Id);
+        match *name {
+            "undo:" => send!(undo, "undo" => ()),
+            "redo:" => send!(undo, "redo" => ()),
+            _ => send_super!(me, "WKWebView", name, from; Id => ()),
+        }
+    }
+}
+
+/// Whether one of those can be used now.
+extern "C" fn edit_is_on(me: Id, s: Sel, item: Id) -> i8 {
+    unsafe {
+        let action = send!(item, "action" => Sel);
+        let found = EDITS.iter().find(|e| sel(e.0) == action);
+        let (Some((name, command)), Some(win)) = (found, window::of_web(me)) else {
+            if s == sel("validateMenuItem:") {
+                return 1;
+            }
+            let to = "validateUserInterfaceItem:";
+            return send_super!(me, "WKWebView", to, item; Id => i8);
+        };
+        if win.field.get() {
+            let undo = send!(me, "undoManager" => Id);
+            return match *name {
+                "undo:" => send!(undo, "canUndo" => i8),
+                "redo:" => send!(undo, "canRedo" => i8),
+                _ => 1,
+            };
+        }
+        let states = win.states.borrow();
+        states.get(*command).is_some_and(|s| !s.off) as i8
+    }
+}
+
 /// Nothing in the page can be dragged to another program; inside it, as is.
 extern "C" fn drag_mask(me: Id, _: Sel, session: Id, context: isize) -> usize {
     if context == 0 {
@@ -236,6 +295,11 @@ pub unsafe fn view(me: Id, frame: Rect) -> Id {
             "Q@:@q",
         ),
         ("performDragOperation:", dropped as Imp, "c@:@"),
+    ]);
+    methods.extend(EDITS.iter().map(|e| (e.0, edit as Imp, "v@:@")));
+    methods.extend([
+        ("validateMenuItem:", edit_is_on as Imp, "c@:@"),
+        ("validateUserInterfaceItem:", edit_is_on as Imp, "c@:@"),
     ]);
     let view = define(VIEW, "WKWebView", &methods, &[]);
     let config = new("WKWebViewConfiguration");

@@ -3,6 +3,7 @@
 //! waits for the page to answer; the first that fails ends the check with
 //! what was wrong. `app.rs` gives up on a check that stops half way.
 
+use super::menu;
 use super::objc::*;
 use super::web;
 use super::window::{self, Win};
@@ -21,6 +22,8 @@ enum Step {
     Start,
     /// The page says how it treats right-clicks, keys and text.
     Manners,
+    /// A field has the keyboard, and a letter that is a command's key is typed.
+    Typing,
     /// It starts again after WebKit's process is ended.
     Return,
     Done,
@@ -70,6 +73,22 @@ const MANNERS: &str = r#"(async () => {
   window.webkit.messageHandlers.repx.postMessage(JSON.stringify(said));
 })()"#;
 
+/// Puts the caret in a field, and says so.
+const FIELD: &str = r#"(() => {
+  const f = Object.assign(document.createElement("input"), { id: "check-field", value: "abc" });
+  document.body.append(f);
+  f.focus();
+  f.setSelectionRange(3, 3);
+  setTimeout(() => window.webkit.messageHandlers.repx.postMessage('{"do":"focused"}'), 100);
+})()"#;
+
+/// What typing in it did.
+const TYPED: &str = r#"setTimeout(() => {
+  const f = document.getElementById("check-field");
+  window.webkit.messageHandlers.repx.postMessage(JSON.stringify({ do: "typed", value: f.value, all: f.selectionStart === 0 && f.selectionEnd === f.value.length, asked: !!document.querySelector("dialog[open]") }));
+  f.remove();
+}, 200)"#;
+
 /// The page said something, which the window has dealt with already.
 pub unsafe fn heard(me: Id, win: &Rc<Win>, what: &str, j: &Json) {
     let yes = |k: &str| matches!(j.get(k), Some(Json::Bool(true)));
@@ -78,6 +97,7 @@ pub unsafe fn heard(me: Id, win: &Rc<Win>, what: &str, j: &Json) {
             let n = j.get("commands").and_then(Json::as_u64).unwrap_or(0);
             println!("window ok: the workspace started in it, with {n} commands");
             menus_offer_nothing(win);
+            menu_bar(j.get("lines").and_then(Json::as_u64).unwrap_or(0) as usize);
             view_stays_put(win);
             STEP.set(Step::Manners);
             win.eval(&format!("void {MANNERS}"));
@@ -98,6 +118,34 @@ pub unsafe fn heard(me: Id, win: &Rc<Win>, what: &str, j: &Json) {
             }
             println!(
                 "page ok: no browser's menu, reload, printing, hand cursor or selected labels"
+            );
+            STEP.set(Step::Typing);
+            win.eval(FIELD);
+        }
+        (Step::Typing, "focused") => {
+            need(
+                win.field.get(),
+                "the page didn't say a field has the keyboard",
+            );
+            // N is Rename. The bar must leave it, and the field take it.
+            let n = press(win, "n", 0, 45);
+            let bar = send!(app(), "mainMenu" => Id);
+            let took = send!(bar, "performKeyEquivalent:", n; Id => i8);
+            need(took == 0, "the menu bar takes a letter being typed");
+            send!(win.window, "sendEvent:", n; Id => ());
+            send!(win.web, "selectAll:", NIL; Id => ());
+            win.eval(TYPED);
+        }
+        (Step::Typing, "typed") => {
+            let value = j.get("value").and_then(Json::as_str).unwrap_or("");
+            need(
+                value == "abcn",
+                &format!("typing n in a field gave {value:?}"),
+            );
+            need(!yes("asked"), "typing n in a field ran Rename");
+            need(yes("all"), "Edit ▸ Select All doesn't reach the field");
+            println!(
+                "keys ok: letters go to the field being typed in, and so does Edit ▸ Select All"
             );
             let pid = send!(win.web, "_webProcessIdentifier" => i32);
             need(pid > 0, "WebKit didn't say which process draws the page");
@@ -150,6 +198,93 @@ unsafe fn menus_offer_nothing(win: &Win) {
         &format!("right-click in a field offers {field:?}"),
     );
     println!("right-click ok: nothing of a browser's, and four lines in a field");
+}
+
+/// A key going down, as if typed.
+unsafe fn press(win: &Win, key: &str, mask: usize, code: u16) -> Id {
+    let at = Point { x: 0.0, y: 0.0 };
+    let number = send!(win.window, "windowNumber" => isize);
+    send!(class("NSEvent"),
+        "keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:",
+        10usize; usize, at; Point, mask; usize, 0.0f64; f64, number; isize, NIL; Id,
+        ns(key); Id, ns(key); Id, 0i8; i8, code; u16 => Id)
+}
+
+/// The line with this title, anywhere under `menu`.
+unsafe fn find(menu: Id, title: &str) -> Option<Id> {
+    for i in items(send!(menu, "itemArray" => Id)) {
+        if text(send!(i, "title" => Id)) == title {
+            return Some(i);
+        }
+        let sub = send!(i, "submenu" => Id);
+        if !sub.is_null() {
+            if let Some(i) = find(sub, title) {
+                return Some(i);
+            }
+        }
+    }
+    None
+}
+
+/// The Mac's menu bar holds every line of the page's, and the Mac's own.
+unsafe fn menu_bar(lines: usize) {
+    let bar = send!(app(), "mainMenu" => Id);
+    let tops: Vec<String> = items(send!(bar, "itemArray" => Id))
+        .iter()
+        .map(|&i| text(send!(i, "title" => Id)))
+        .collect();
+    let want = "repX File Edit Select Jump Search View Analysis Debug Tools Window Help";
+    need(tops.join(" ") == want, &format!("the menus are {tops:?}"));
+    let n = menu::count();
+    need(
+        lines > 400 && n == lines,
+        &format!("the menus hold {n} of the page's {lines} lines"),
+    );
+    for (title, action, key, mask) in [
+        ("About repX", "showAbout:", "", 0),
+        ("Settings…", "menuPicked:", ",", menu::COMMAND),
+        ("Hide repX", "hide:", "h", menu::COMMAND),
+        ("Quit repX", "menuQuit:", "q", menu::COMMAND),
+        ("Undo", "undo:", "z", menu::COMMAND),
+        ("Paste", "paste:", "v", menu::COMMAND),
+        ("Rename…", "menuPicked:", "n", 0),
+        ("Close Window", "performClose:", "w", menu::COMMAND),
+        ("Minimize", "performMiniaturize:", "m", menu::COMMAND),
+        ("Bring All to Front", "arrangeInFront:", "", 0),
+    ] {
+        let Some(i) = find(bar, title) else {
+            fail(&format!("no {title} in the menus"));
+        };
+        let k = text(send!(i, "keyEquivalent" => Id));
+        need(
+            send!(i, "action" => Sel) == sel(action)
+                && k == key
+                && (k.is_empty() || send!(i, "keyEquivalentModifierMask" => usize) == mask),
+            &format!(
+                "{title} in the menus has the key {k:?}, held {:x}",
+                send!(i, "keyEquivalentModifierMask" => usize)
+            ),
+        );
+    }
+    for (what, title) in [
+        ("servicesMenu", "Services"),
+        ("windowsMenu", "Window"),
+        ("helpMenu", "Help"),
+    ] {
+        let m = send!(app(), what => Id);
+        need(
+            text(send!(m, "title" => Id)) == title,
+            &format!("the system doesn't know the {title} menu"),
+        );
+    }
+    // No project is open, so this line is off; Settings always works.
+    let me = send!(app(), "delegate" => Id);
+    let on = |title: &str| {
+        find(bar, title).is_some_and(|i| send!(me, "validateMenuItem:", i; Id => i8) != 0)
+    };
+    need(!on("Close project"), "a line that is off can be picked");
+    need(on("Settings…"), "Settings can't be picked");
+    println!("menus ok: the Mac's menu bar has the page's {n} lines, with their keys");
 }
 
 /// No swiping back, zooming, previewing links, or dragging things out.

@@ -8,3 +8,5 @@
 :root[data-desktop] * { overscroll-behavior: none; }
 :root[data-desktop] :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
 :root[data-desktop] :is(img, a) { -webkit-user-drag: none; }
+/* The menu bar is the system's, so the page's own name goes with its bar. */
+:root[data-menus="host"] #bar .mark { display: none; }

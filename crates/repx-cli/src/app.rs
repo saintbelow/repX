@@ -24,12 +24,18 @@
 //!     fullscreen             go in or out of full screen
 //!     save {name, data}      ask where to save a file, given in base64
 //!     link {url}             open one of the author's pages in the browser
+//!     menus {menus}          the page's menus, for the host's menu bar: each has a
+//!                            name and items, an item being {} for a rule,
+//!                            {name, items} or {ref, name, keys}
+//!     states {states}        what changed of the lines, by ref: [off, on, name]
+//!     field {on}             a text field has the keyboard, or lost it
 //!     asking                 the analyst is being asked, after close or quit
 //!     close, quit            the analyst agreed: close the window, or all of them
 //!
 //! The host calls functions on the page's `repxHost`:
 //!
-//!     run(id)                run a command
+//!     run(ref)               run a menu's line, or a command by its id
+//!     fresh()                a menu is opening: say what changed now
 //!     open([{name, grant}])  open files; the server knows each `grant` once,
 //!                            so the page never names a path
 //!     full(on)               the window went in or out of full screen
