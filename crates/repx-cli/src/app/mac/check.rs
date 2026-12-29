@@ -57,6 +57,8 @@ const MANNERS: &str = r#"(async () => {
   await new Promise((r) => setTimeout(r, 300));
   const right = (on) => { const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true }); on.dispatchEvent(e); return e.defaultPrevented; };
   const press = (key, more) => { const e = new KeyboardEvent("keydown", { key, metaKey: true, bubbles: true, cancelable: true, ...more }); document.body.dispatchEvent(e); return e.defaultPrevented; };
+  // Before the fields below move anything.
+  const row = document.getElementById("bar"), box = row.getBoundingClientRect();
   const field = document.createElement("input"), label = document.createElement("button");
   document.body.append(field, label);
   await null; // the page tidies new fields as they come
@@ -67,7 +69,8 @@ const MANNERS: &str = r#"(async () => {
     select: getComputedStyle(label).webkitUserSelect === "none" && getComputedStyle(field).webkitUserSelect === "text",
     cursor: getComputedStyle(label).cursor !== "pointer",
     spelling: field.getAttribute("spellcheck") === "false",
-    title: document.title,
+    left: Math.round(parseFloat(getComputedStyle(row).paddingLeft)),
+    middle: Math.round(box.top + box.height / 2),
   };
   field.remove(); label.remove();
   window.webkit.messageHandlers.repx.postMessage(JSON.stringify(said));
@@ -119,6 +122,8 @@ pub unsafe fn heard(me: Id, win: &Rc<Win>, what: &str, j: &Json) {
             println!(
                 "page ok: no browser's menu, reload, printing, hand cursor or selected labels"
             );
+            let at = |k: &str| j.get(k).and_then(Json::as_u64).unwrap_or(0) as f64;
+            title_bar(win, at("left"), at("middle"));
             STEP.set(Step::Typing);
             win.eval(FIELD);
         }
@@ -285,6 +290,60 @@ unsafe fn menu_bar(lines: usize) {
     need(!on("Close project"), "a line that is off can be picked");
     need(on("Settings…"), "Settings can't be picked");
     println!("menus ok: the Mac's menu bar has the page's {n} lines, with their keys");
+}
+
+/// The page's top row is the window's title bar, with the file's name and icon.
+unsafe fn title_bar(win: &Win, left: f64, middle: f64) {
+    let window = win.window;
+    need(
+        send!(window, "styleMask" => usize) & 1 << 15 != 0
+            && send!(window, "titlebarAppearsTransparent" => i8) != 0,
+        "the page doesn't reach the window's top",
+    );
+    let zoom = send!(window, "standardWindowButton:", 2usize; usize => Id);
+    let b = rect(zoom, "frame");
+    need(
+        left > b.at.x + b.size.w,
+        &format!("the page's top row starts at {left}, under the window's buttons"),
+    );
+    // Its middle, from the window's top.
+    let holder = rect(send!(zoom, "superview" => Id), "bounds").size.h;
+    let centre = holder - b.at.y - b.size.h / 2.0;
+    need(
+        (centre - middle).abs() <= 3.0,
+        &format!("the window's buttons are {centre} down, and the page's top row {middle}"),
+    );
+    // A click between the buttons and the right edge is the page's.
+    let content = rect(window, "frame").size;
+    let at = Point {
+        x: content.w / 2.0,
+        y: content.h - middle,
+    };
+    let frame = send!(send!(window, "contentView" => Id), "superview" => Id);
+    let hit = send!(frame, "hitTest:", at; Point => Id);
+    need(
+        hit == win.web || send!(hit, "isDescendantOf:", win.web; Id => i8) != 0,
+        "clicks on the page's top row don't reach it",
+    );
+    let shown = text(send!(window, "title" => Id));
+    let file = send!(window, "representedURL" => Id);
+    let path = text(send!(file, "path" => Id));
+    need(
+        path.is_empty() || path.ends_with(&format!("/{shown}")),
+        &format!("the window is called {shown:?} for {path:?}"),
+    );
+    if !path.is_empty() {
+        let icon = win.icon.get();
+        need(
+            !icon.is_null() && send!(icon, "isHidden" => i8) == 0,
+            "the file's icon isn't in the title bar",
+        );
+        need(
+            rect(icon, "frame").at.x >= b.at.x + b.size.w,
+            "the file's icon is under the window's buttons",
+        );
+    }
+    println!("title bar ok: {shown} beside the window's buttons, {left} points in");
 }
 
 /// No swiping back, zooming, previewing links, or dragging things out.

@@ -100,8 +100,17 @@ struct Gui {
     connected: AtomicBool,
     /// Files a desktop host lets the page open by path: a word for each, good once.
     grants: Mutex<Vec<(String, String)>>,
+    /// Where the open file is, if it was opened by path. Kept apart from
+    /// `state`, which is busy while a file is analyzed.
+    at: Mutex<Option<String>>,
     /// The window has closed: stop listening.
     gone: AtomicBool,
+}
+
+impl Gui {
+    fn is_at(&self, path: Option<String>) {
+        *self.at.lock().unwrap_or_else(|e| e.into_inner()) = path;
+    }
 }
 
 /// The open project, if any, and the open file.
@@ -221,6 +230,13 @@ impl Served {
         }
     }
 
+    /// Where the open file is, if it was opened by path.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn path(&self) -> impl Fn() -> Option<String> + Send + Sync + 'static {
+        let g = self.gui.clone();
+        move || g.at.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     /// Whether the page has started and called the server.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn connected(&self) -> impl Fn() -> bool + Send + Sync + 'static {
@@ -269,6 +285,7 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
             Err(e) => return Err(fail(e)),
         },
     };
+    let mut at = None;
     let bench = match (args.at(1), &project) {
         (None, Some(ws)) => match ws.active.or_else(|| ws.files.first().map(|f| f.hash)) {
             Some(h) => match design::spin_while("analyzing", || load_member(ws, h)) {
@@ -293,6 +310,7 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
                     // A real file, not `archive!member`, can be run to debug it.
                     if let Ok(full) = std::fs::canonicalize(p) {
                         w.located(&full.to_string_lossy());
+                        at = Some(full.to_string_lossy().into_owned());
                     }
                     Some(w)
                 }
@@ -312,6 +330,7 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
         state: Mutex::new(State { bench, project }),
         connected: AtomicBool::new(false),
         grants: Mutex::default(),
+        at: Mutex::new(at),
         gone: AtomicBool::new(false),
     });
     Ok(Served { listener, gui })
@@ -442,6 +461,8 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                 Ok(mut w) => {
                     let info = w.call(&Json::Object(vec![("do".into(), Json::str("info"))]));
                     *bench = Some(w);
+                    // A project keeps a copy of its own.
+                    st.is_at(from.filter(|_| project.is_none()));
                     json(s, "200 OK", &info)
                 }
                 Err(e) => error(s, "200 OK", &e),
@@ -476,7 +497,12 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
             match project_request(&r, bench, project) {
-                Ok(j) => json(s, "200 OK", &j),
+                Ok(j) => {
+                    if project.is_some() || bench.is_none() {
+                        st.is_at(None);
+                    }
+                    json(s, "200 OK", &j)
+                }
                 Err(e) => error(s, "200 OK", &e),
             }
         }

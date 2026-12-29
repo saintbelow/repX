@@ -10,3 +10,7 @@
 :root[data-desktop] :is(img, a) { -webkit-user-drag: none; }
 /* The menu bar is the system's, so the page's own name goes with its bar. */
 :root[data-menus="host"] #bar .mark { display: none; }
+/* The top row is the window's title bar: room for its buttons, and for the
+   file's icon, which the window draws. */
+:root[data-desktop="mac"] #bar { padding-left: max(var(--host-left, 0px), 12px); }
+:root[data-proxy] #bar #file { padding-left: 22px; }

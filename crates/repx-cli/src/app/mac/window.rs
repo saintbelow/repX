@@ -25,6 +25,8 @@ pub struct Win {
     pub asked: Cell<Option<Instant>>,
     /// A text field in the page has the keyboard.
     pub field: Cell<bool>,
+    /// The open file's icon in the title bar, once there is one.
+    pub icon: Cell<Id>,
     /// The page's menus, and how each line in them is.
     pub menus: RefCell<Option<Json>>,
     pub states: RefCell<super::menu::States>,
@@ -122,7 +124,20 @@ pub unsafe fn open(me: Id, server: Server) -> Rc<Win> {
     send!(window, "setCollectionBehavior:", 1usize << 7; usize => ());
     send!(window, "setMinSize:", Size { w: 720.0, h: 480.0 }; Size => ());
     send!(window, "setBackgroundColor:", colour(first_colour()); Id => ());
-    if !super::checking() {
+    super::title::dress(window);
+    let before = all().into_iter().last();
+    if super::checking() {
+        // Leaves no trace in the analyst's settings.
+    } else if let Some(w) = before {
+        // Another window, a little down and to the right of the last.
+        let frame = rect(w.window, "frame");
+        send!(window, "setFrame:display:", frame; Rect, 0i8; i8 => ());
+        let top = Point {
+            x: frame.at.x + 24.0,
+            y: frame.at.y + frame.size.h - 24.0,
+        };
+        send!(window, "setFrameTopLeftPoint:", top; Point => ());
+    } else {
         send!(window, "setFrameAutosaveName:", ns("repX workspace"); Id => i8);
     }
     let web = web::view(me, frame);
@@ -141,6 +156,7 @@ pub unsafe fn open(me: Id, server: Server) -> Rc<Win> {
         unsaved: Cell::new(false),
         asked: Cell::new(None),
         field: Cell::new(false),
+        icon: Cell::new(NIL),
         menus: RefCell::default(),
         states: RefCell::default(),
         waiting: RefCell::default(),

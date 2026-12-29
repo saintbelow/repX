@@ -20,7 +20,11 @@
 //!
 //!     look {bg, dark}        the theme's colour is on: show the window in it
 //!     ready {commands}       the page has started and will answer
-//!     state {unsaved}        whether closing now would lose something
+//!     state {title, unsaved} the open file's name, and whether closing now
+//!                            would lose something
+//!     proxy {x, middle, shown}  where the title bar has room for the file's icon
+//!     drag, double           an empty part of the title bar was pressed, or
+//!                            double-clicked
 //!     fullscreen             go in or out of full screen
 //!     save {name, data}      ask where to save a file, given in base64
 //!     link {url}             open one of the author's pages in the browser
@@ -38,7 +42,9 @@
 //!     fresh()                a menu is opening: say what changed now
 //!     open([{name, grant}])  open files; the server knows each `grant` once,
 //!                            so the page never names a path
-//!     full(on)               the window went in or out of full screen
+//!     frame({left, full})    how much of the page's top row the window's
+//!                            buttons take, and whether it is full screen
+//!     proxy(on)              keep room before the file's name for its icon
 //!     said(text)             how saving a file went
 //!     close(n), quit(n)      ask to close this window, or repX and its n windows
 
@@ -62,6 +68,8 @@ struct Server {
     stop: Box<dyn Fn()>,
     /// Let the page open one file, by its path, once: gives the word for it.
     grant: Box<dyn Fn(&str) -> String>,
+    /// Where the open file is, if it was opened by path.
+    path: Box<dyn Fn() -> Option<String>>,
 }
 
 #[cfg(target_os = "macos")]
@@ -72,6 +80,7 @@ impl Server {
             url: served.url("?desktop=1"),
             stop: Box::new(served.stopper()),
             grant: Box::new(served.granter()),
+            path: Box::new(served.path()),
         };
         std::thread::spawn(move || served.serve());
         server

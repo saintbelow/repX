@@ -9,6 +9,7 @@
 mod check;
 mod menu;
 mod objc;
+mod title;
 mod web;
 mod window;
 
@@ -95,18 +96,25 @@ extern "C" fn menu_quit(_: Id, _: Sel, _: Id) {
     unsafe { quit() };
 }
 
-unsafe fn full_screen(note: Id, on: bool) {
-    if let Some(w) = window::of_window(send!(note, "object" => Id)) {
-        w.tell("full", &Json::Bool(on));
+/// File ▸ New Window, and the Dock's: another workspace, with its own project.
+extern "C" fn new_window(me: Id, _: Sel, _: Id) {
+    unsafe { another(me) };
+}
+
+unsafe fn another(me: Id) -> Option<std::rc::Rc<window::Win>> {
+    let server = MAKE.with(|m| m.get().and_then(|make| make()))?;
+    Some(window::open(me, server))
+}
+
+/// What the Dock's menu adds to the windows it lists itself.
+extern "C" fn dock_menu(me: Id, _: Sel, _: Id) -> Id {
+    unsafe {
+        let menu = new("NSMenu");
+        let i = send!(menu, "addItemWithTitle:action:keyEquivalent:",
+            ns("New Window"); Id, sel("newWindow:"); Sel, ns(""); Id => Id);
+        send!(i, "setTarget:", me; Id => ());
+        send!(menu, "autorelease" => Id)
     }
-}
-
-extern "C" fn entered_full_screen(_: Id, _: Sel, note: Id) {
-    unsafe { full_screen(note, true) };
-}
-
-extern "C" fn left_full_screen(_: Id, _: Sel, note: Id) {
-    unsafe { full_screen(note, false) };
 }
 
 /// What the page says: `window.webkit.messageHandlers.repx.postMessage(TEXT)`.
@@ -124,10 +132,20 @@ extern "C" fn message(me: Id, _: Sel, _: Id, msg: Id) {
         };
         let field = |k: &str| j.get(k).and_then(Json::as_str).unwrap_or("");
         let on = |k: &str| matches!(j.get(k), Some(Json::Bool(true)));
+        let number = |k: &str| j.get(k).and_then(Json::as_u64).map_or(0.0, |n| n as f64);
         match field("do") {
-            "look" => win.look(field("bg"), on("dark")),
+            "look" => {
+                title::inset(&win);
+                win.look(field("bg"), on("dark"));
+            }
             "ready" => win.started(),
-            "state" => win.unsaved.set(on("unsaved")),
+            "state" => {
+                win.unsaved.set(on("unsaved"));
+                title::name(&win, field("title"), on("unsaved"));
+            }
+            "proxy" => title::icon(&win, number("x"), number("middle"), on("shown")),
+            "drag" => title::drag(&win),
+            "double" => title::double_click(&win),
             "fullscreen" => send!(win.window, "toggleFullScreen:", NIL; Id => ()),
             "save" => save(&win, field("name"), field("data")),
             "link" => {
@@ -201,14 +219,10 @@ pub fn run(first: Server, make: Make, icon: &[u8], check: bool, picture: Option<
             ("applicationWillTerminate:", will_terminate as Imp, "v@:@"),
             ("windowShouldClose:", window_should_close as Imp, "c@:@"),
             ("windowWillClose:", window_will_close as Imp, "v@:@"),
-            (
-                "windowDidEnterFullScreen:",
-                entered_full_screen as Imp,
-                "v@:@",
-            ),
-            ("windowDidExitFullScreen:", left_full_screen as Imp, "v@:@"),
             ("windowDidBecomeKey:", window_in_front as Imp, "v@:@"),
             ("showWindow:", show_window as Imp, "v@:@"),
+            ("newWindow:", new_window as Imp, "v@:@"),
+            ("applicationDockMenu:", dock_menu as Imp, "@@:@"),
             ("menuQuit:", menu_quit as Imp, "v@:@"),
             (
                 "userContentController:didReceiveScriptMessage:",
@@ -218,6 +232,7 @@ pub fn run(first: Server, make: Make, icon: &[u8], check: bool, picture: Option<
         ];
         methods.extend_from_slice(web::DELEGATE);
         methods.extend_from_slice(menu::DELEGATE);
+        methods.extend_from_slice(title::DELEGATE);
         methods.extend_from_slice(check::DELEGATE);
         let me_class = define(
             "RepxDelegate",

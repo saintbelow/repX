@@ -98,7 +98,45 @@ if (DESKTOP) {
   if (hosted) {
     saving();
     window.repxHost = asked;
+    Object.assign(asked, { frame, proxy });
+    if (document.body) titleBar(); else addEventListener("DOMContentLoaded", titleBar);
   }
+}
+
+// ---- the title bar: the page's top row ----
+
+let framed = null, tellState = () => {};
+/** The window's buttons take `left` points of the row, or none in full screen. */
+function frame(f) {
+  framed = f;
+  root.style.setProperty("--host-left", f.left + "px");
+  root.toggleAttribute("data-full", f.full);
+  proxyAt();
+}
+/** The row's empty parts are the window's to drag. */
+const ROW = "#bar, [data-titlebar]";
+const BUSY = "button, input, select, textarea, a, label, summary, canvas, [role=button], [role=tab], [tabindex]";
+function titleBar() {
+  addEventListener("mousedown", (e) => {
+    if (e.button !== 0 || e.ctrlKey || !e.target.closest?.(ROW) || e.target.closest(BUSY)) return;
+    post(e.detail === 2 ? "double" : "drag");
+  });
+  const watch = new ResizeObserver(proxyAt);
+  for (const x of [document.body, document.getElementById("file")]) if (x) watch.observe(x);
+  // The icon is the window's, over the page, so it goes while a dialog is up.
+  new MutationObserver(proxyAt).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+}
+/** Where the file's icon goes: the room kept before its name. */
+let placed = "";
+function proxyAt() {
+  const r = document.getElementById("file")?.getBoundingClientRect(), kept = root.hasAttribute("data-proxy");
+  const at = kept && r?.width ? { x: Math.round(r.left), middle: Math.round(r.top + r.height / 2), shown: !document.querySelector("dialog[open]") } : { x: 0, middle: 0, shown: false };
+  if (JSON.stringify(at) !== placed) { placed = JSON.stringify(at); post("proxy", at); }
+}
+function proxy(on) {
+  root.toggleAttribute("data-proxy", on);
+  placed = ""; // the file may be another, in the same place
+  proxyAt();
 }
 
 /** The theme's colours are on: the window takes them, and shows. */
@@ -115,7 +153,7 @@ export function look() {
 
 /**
  * The page has started. `app` gives what the host asks for: `run(id)` a
- * command, `open(files)`, `full(on)`, `said(text)` from saving a file,
+ * command, `open(files)`, `full(on)`, `title()` of the open file, `said(text)` from saving a file,
  * `leave(all, windows)`, which asks before closing and answers whether to, and
  * `unsaved()`, whether closing now would lose something.
  */
@@ -123,9 +161,14 @@ export function serveHost(app, commands) {
   if (!hosted) return;
   const quiet = (f) => (...a) => { try { Promise.resolve(f(...a)).catch(() => {}); } catch { /* off just now */ } };
   const leave = (all) => (windows) => { post("asking"); quiet(app.leave)(all, windows, () => post(all ? "quit" : "close")); };
-  Object.assign(asked, { run: quiet(app.run), open: quiet(app.open), full: app.full, said: app.said, close: leave(false), quit: leave(true) });
-  let told = null;
-  setInterval(() => { const now = !!app.unsaved(); if (now !== told) post("state", { unsaved: (told = now) }); }, 1000);
+  Object.assign(asked, { run: quiet(app.run), open: quiet(app.open), said: app.said, close: leave(false), quit: leave(true) });
+  asked.frame = (f) => { frame(f); app.full(f.full); };
+  if (framed) app.full(framed.full);
+  let told = "";
+  tellState = () => { const s = { title: app.title(), unsaved: !!app.unsaved() }, now = JSON.stringify(s); if (now !== told) { told = now; post("state", s); } };
+  setInterval(tellState, 1000);
+  new MutationObserver(() => tellState()).observe(document.querySelector("title"), { childList: true });
+  tellState();
   if (bar) tellMenus(); // with the analyst's keys, chosen since
   // The lines the Mac has its own of aren't counted, for its check.
   post("ready", { commands, lines: [...lines.keys()].filter((k) => !["about", "aboutHelp", "preferences", "quit"].includes(k)).length });
@@ -156,7 +199,7 @@ export function hostMenus(all, text) {
 
 /** Soon after something was done, say which lines are on and off now. */
 export function menusSoon() {
-  if (bar) due ||= setTimeout(() => { due = 0; tellMenus(); }, 150);
+  if (bar) due ||= setTimeout(() => { due = 0; tellMenus(); tellState(); }, 150);
 }
 
 function tellMenus() {
@@ -197,8 +240,8 @@ export function picked(ref, run) {
   if (!off(x)) return x.act();
 }
 
-/** Command-M, Q, H and W are the Mac's: the page's own keys don't hear them,
+/** Command-M, N, Q, H and W are the Mac's: the page's own keys don't hear them,
     and the menus do. Control with the same letter is repX's. */
 if (hosted) addEventListener("keydown", (e) => {
-  if (e.metaKey && !e.shiftKey && !e.ctrlKey && ["m", "q", "h", "w", "`"].includes(e.key.toLowerCase())) e.stopImmediatePropagation();
+  if (e.metaKey && !e.shiftKey && !e.ctrlKey && ["m", "n", "q", "h", "w", "`"].includes(e.key.toLowerCase())) e.stopImmediatePropagation();
 }, true);

@@ -2166,7 +2166,8 @@ document.addEventListener("fullscreenchange", () => { if (!document.fullscreenEl
 const forHost = {
   run: (id) => hostPicked(id, window.repxCommand),
   open: (files) => openAll(work.project ? files : files.slice(0, 1)),
-  full: (on) => { shellFull = on; refreshTools(); },
+  full: (on) => { if (shellFull !== on) { shellFull = on; refreshTools(); } },
+  title: () => (info ? clean(info.title) : ""),
   said: (m) => toast(m, { icon: m.startsWith("Saved") ? "save" : "warn", kind: m.startsWith("Saved") ? "good" : "bad" }),
   leave: (all, windows, then) => leave(all, windows, then),
   unsaved: () => !$("save").hidden || dbg.active,

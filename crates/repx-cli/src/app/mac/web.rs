@@ -294,6 +294,7 @@ pub unsafe fn view(me: Id, frame: Rect) -> Id {
             drag_mask as Imp,
             "Q@:@q",
         ),
+        ("mouseDown:", super::title::pressed as Imp, "v@:@"),
         ("performDragOperation:", dropped as Imp, "c@:@"),
     ]);
     methods.extend(EDITS.iter().map(|e| (e.0, edit as Imp, "v@:@")));

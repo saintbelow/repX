@@ -39,7 +39,7 @@ thread_local! {
 }
 
 /// Keys as the page writes them, `Ctrl Shift Z`, as a menu item takes them.
-/// Command-M, Q, H and W belong to the Mac, so repX's commands on those keys
+/// Command-M, N, Q, H and W belong to the Mac, so repX's commands on those keys
 /// show and answer to Control.
 pub fn key(keys: &str) -> Option<(String, usize)> {
     let mut mask = 0;
@@ -53,7 +53,7 @@ pub fn key(keys: &str) -> Option<(String, usize)> {
             _ => return None,
         };
     }
-    if mask & COMMAND != 0 && matches!(last, "M" | "Q" | "H" | "W") && mask & SHIFT == 0 {
+    if mask & COMMAND != 0 && matches!(last, "M" | "N" | "Q" | "H" | "W") && mask & SHIFT == 0 {
         mask = mask & !COMMAND | CONTROL;
     }
     let function = last
@@ -259,6 +259,9 @@ pub unsafe fn build() {
             standard(m, "Minimize", "performMiniaturize:", "m", COMMAND, NIL);
             standard(m, "Zoom", "performZoom:", "", 0, NIL);
             line(m);
+        }
+        if name == "File" {
+            standard(m, "New Window", "newWindow:", "n", COMMAND, me);
         }
         add(m, of(name), 0);
         match name {

@@ -11054,6 +11054,12 @@ export const FEATURES = [
 },
 {
 "area": "ui",
+"name": "The page's top row is the window's title bar, with room for its buttons and the open file's icon",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
 "name": "Context menus with menus inside them, by pointer and by keyboard",
 "test": "gui:shell.submenus",
 "m": "Ghidra: popup menu groups; IDA: popup submenus"
