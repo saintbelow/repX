@@ -1,15 +1,40 @@
 //! `repx app`: the workspace in a window of its own, and repX as a desktop app.
 //!
 //! The page is the one `repx gui` serves, from this process. On macOS the
-//! window is AppKit's, with WebKit drawing the page ([`mac`]); it owns
-//! Escape and full screen, and quitting it asks the page first. On Windows
-//! and Linux the window is Edge, Chrome, Chromium or Brave in app mode, with
-//! a profile of its own, so it has no tabs or address bar.
+//! windows and menus are AppKit's, and the system's WebKit draws the page
+//! ([`mac`]). On Windows and Linux the window is Edge, Chrome, Chromium or
+//! Brave in app mode, with a profile of its own, so it has no tabs or address
+//! bar.
 //!
 //!     repx app [FILE | --project NAME]   open the workspace in its window
 //!     repx app --install                 add repX to Applications, or to the app menu
 //!     repx app --bundle DIR              make DIR/repX.app (macOS), for a release
-//!     repx app --check [-o PICTURE.png]  open it, wait for the page to start, close
+//!     repx app --check [-o PICTURE.png]  prove the window works, behind the others
+//!
+//! # What the page and its host say to each other
+//!
+//! The host, the program around the page, opens it with `?desktop=1`, and
+//! `gui/native.js` then puts away what belongs to a browser. A host that can
+//! hear the page takes JSON text through a message handler named `repx`; each
+//! message says what it is in `do`:
+//!
+//!     look {bg, dark}        the theme's colour is on: show the window in it
+//!     ready {commands}       the page has started and will answer
+//!     state {unsaved}        whether closing now would lose something
+//!     fullscreen             go in or out of full screen
+//!     save {name, data}      ask where to save a file, given in base64
+//!     link {url}             open one of the author's pages in the browser
+//!     asking                 the analyst is being asked, after close or quit
+//!     close, quit            the analyst agreed: close the window, or all of them
+//!
+//! The host calls functions on the page's `repxHost`:
+//!
+//!     run(id)                run a command
+//!     open([{name, grant}])  open files; the server knows each `grant` once,
+//!                            so the page never names a path
+//!     full(on)               the window went in or out of full screen
+//!     said(text)             how saving a file went
+//!     close(n), quit(n)      ask to close this window, or repX and its n windows
 
 use crate::{design, gui, Args};
 use std::path::{Path, PathBuf};
@@ -17,6 +42,35 @@ use std::process::ExitCode;
 
 #[cfg(target_os = "macos")]
 mod mac;
+
+/// The author's pages, the only addresses that open outside repX's window.
+#[cfg(target_os = "macos")]
+const LINKS: &[&str] = &["https://github.com/saintbelow"];
+
+/// The server behind one window, as the window needs it.
+#[cfg(target_os = "macos")]
+struct Server {
+    /// The page's address, with the word that lets it in.
+    url: String,
+    /// Put the file down as the window closes.
+    stop: Box<dyn Fn()>,
+    /// Let the page open one file, by its path, once: gives the word for it.
+    grant: Box<dyn Fn(&str) -> String>,
+}
+
+#[cfg(target_os = "macos")]
+impl Server {
+    /// Start serving `served` to a window.
+    fn of(served: gui::Served) -> Server {
+        let server = Server {
+            url: served.url("?desktop=1"),
+            stop: Box::new(served.stopper()),
+            grant: Box::new(served.granter()),
+        };
+        std::thread::spawn(move || served.serve());
+        server
+    }
+}
 
 /// The icon, drawn from crates/repx-cli/app/icon.svg by tools/app_icon.mjs.
 const ICON_512: &[u8] = include_bytes!("../app/icon-512.png");
@@ -40,8 +94,6 @@ pub fn run_app(args: &Args) -> ExitCode {
         Ok(s) => s,
         Err(code) => return code,
     };
-    let url = served.url("?desktop=1");
-    let (stop, connected) = (served.stopper(), served.connected());
     if !args.check {
         println!(
             "{} {}",
@@ -49,7 +101,6 @@ pub fn run_app(args: &Args) -> ExitCode {
             design::paint("muted", "the workspace is open in its own window")
         );
     }
-    std::thread::spawn(move || served.serve());
     if args.check {
         // A test: the page must start in the window, and soon.
         std::thread::spawn(move || {
@@ -58,14 +109,7 @@ pub fn run_app(args: &Args) -> ExitCode {
             std::process::exit(1);
         });
     }
-    let picture = args.out.as_deref().filter(|_| args.check);
-    window(
-        &url,
-        args.check,
-        picture,
-        Box::new(stop),
-        Box::new(connected),
-    )
+    window(served, args)
 }
 
 fn fail(m: &str) -> ExitCode {
@@ -74,25 +118,25 @@ fn fail(m: &str) -> ExitCode {
 }
 
 #[cfg(target_os = "macos")]
-fn window(
-    url: &str,
-    check: bool,
-    picture: Option<&str>,
-    stop: Box<dyn Fn() + Send + Sync>,
-    _connected: Box<dyn Fn() -> bool + Send>,
-) -> ExitCode {
-    mac::run(url, ICON_512, check, picture, stop)
+fn window(served: gui::Served, args: &Args) -> ExitCode {
+    let another = || gui::start(&Args::default()).ok().map(Server::of);
+    let picture = args.out.as_deref().filter(|_| args.check);
+    mac::run(
+        Server::of(served),
+        Box::new(another),
+        ICON_512,
+        args.check,
+        picture,
+    )
 }
 
 /// Edge, Chrome, Chromium or Brave in app mode: a window with only the page.
 #[cfg(not(target_os = "macos"))]
-fn window(
-    url: &str,
-    check: bool,
-    _picture: Option<&str>,
-    stop: Box<dyn Fn() + Send + Sync>,
-    connected: Box<dyn Fn() -> bool + Send>,
-) -> ExitCode {
+fn window(served: gui::Served, args: &Args) -> ExitCode {
+    let check = args.check;
+    let url = &served.url("?desktop=1");
+    let (stop, connected) = (served.stopper(), served.connected());
+    std::thread::spawn(move || served.serve());
     let Some(browser) = chromium() else {
         eprintln!(
             "{} no Edge, Chrome or Chromium here, so the workspace opens in your browser",

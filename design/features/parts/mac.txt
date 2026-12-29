@@ -1,0 +1,4 @@
+# repX as a desktop program (crates/repx-cli/src/app/mac/, gui/native.js). `repx app --check` proves these.
+ui | Right-click never offers a browser's menu; a text field offers Cut, Copy, Paste and Select All | ci:desktop | Any desktop program
+ui | The Mac window has no reload, history, printing, page zoom, or links and text to drag out | ci:desktop | Any desktop program
+ui | The workspace comes back with its file if the process drawing it ends | ci:desktop | Any desktop program

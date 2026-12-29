@@ -1,0 +1,10 @@
+/* The page in a desktop program's window (native.js sets data-desktop). It
+   behaves as a program's window does: labels and controls aren't text to
+   select, nothing springs past its ends, and the pointer stays an arrow. */
+:root[data-desktop], :root[data-desktop] body {
+  -webkit-user-select: none; user-select: none;
+  overscroll-behavior: none; -webkit-touch-callout: none;
+}
+:root[data-desktop] * { overscroll-behavior: none; }
+:root[data-desktop] :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
+:root[data-desktop] :is(img, a) { -webkit-user-drag: none; }

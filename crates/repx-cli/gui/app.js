@@ -9,9 +9,10 @@ import { fluid } from "./fluid.js";
 import { ICON_SETS, currentIcons, enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, setIcons, stagger, tips, toast } from "./liquid.js";
 import { keys, markingMenu, menuBar } from "./menubar.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
-import { setEffects, setMotion, setTheme, startThemes } from "./theme.js";
+import { onTheme, setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
 import { dialog, Work } from "./work.js";
+import { DESKTOP, hosted, look as hostLook, post, serveHost } from "./native.js"; // the desktop window
 import { Dock } from "./dock.js";
 import { AREAS, COMMANDS as CATALOG, FEATURES, KEYMAPS, TARGETS, TOOLBARS } from "./catalog.js";
 import { Prefs } from "./prefs.js";
@@ -41,7 +42,7 @@ class Server {
     return r.json();
   }
   async open(file) {
-    const r = await fetch("api/open?name=" + encodeURIComponent(file.name), { method: "POST", headers: { ...this.headers, "Content-Type": "application/octet-stream" }, body: file });
+    const r = await fetch("api/open?" + (file.grant ? "grant=" : "name=") + encodeURIComponent(file.grant || file.name), { method: "POST", headers: { ...this.headers, "Content-Type": "application/octet-stream" }, body: file.grant ? null : file });
     return r.json();
   }
   async exported() { return (await fetch("api/export", { headers: this.headers })).blob(); }
@@ -146,7 +147,6 @@ function ui(patch) {
   keeping = setTimeout(() => Promise.resolve(api?.keep(kept)).catch(() => {}), 300);
 }
 /** Opened by `repx app`: its window owns Escape and full screen. */
-const DESKTOP = new URLSearchParams(location.search).has("desktop"), SHELL = window.webkit?.messageHandlers?.repx;
 let shellFull = false;
 let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], ahead = [], hexAt = null, selVar = null;
 const status = (s) => { $("status").textContent = s; };
@@ -1766,7 +1766,7 @@ const C = {
   zoomIn: { act: () => zoom(1) },
   zoomOut: { act: () => zoom(-1) },
   zoomReset: { act: () => zoom(0) },
-  fullScreen: { on: () => (SHELL ? shellFull : !!document.fullscreenElement), act: () => fullScreen() },
+  fullScreen: { on: () => (hosted ? shellFull : !!document.fullscreenElement), act: () => fullScreen() },
   startDebug: { off: noFile, act: () => { setView("debug"); dock.show("debugger"); } },
   emulate: { off: noFn, act: () => { setView("debug"); return dbg.start("emulate"); } },
   go: { off: idle, act: debugging("go") },
@@ -2153,7 +2153,7 @@ async function makeArray() {
 
 function fullScreen() {
   // The desktop window goes full screen itself, and Escape stays repX's.
-  if (SHELL) return SHELL.postMessage(JSON.stringify({ do: "fullscreen" }));
+  if (hosted) return post("fullscreen");
   if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
   // Chrome and Edge let the page keep Escape: holding it leaves full screen.
   return document.documentElement.requestFullscreen?.({ navigationUI: "hide" })
@@ -2162,8 +2162,15 @@ function fullScreen() {
     .catch(() => {});
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) navigator.keyboard?.unlock?.(); refreshTools(); });
-window.repxShellState = (s) => { shellFull = !!s.full; refreshTools(); };
-window.repxShellSaid = (m) => toast(m, { icon: m.startsWith("Saved") ? "save" : "warn", kind: m.startsWith("Saved") ? "good" : "bad" });
+/** What the desktop window's program asks of the page. */
+const forHost = {
+  run: (id) => window.repxCommand(id),
+  open: (files) => openAll(work.project ? files : files.slice(0, 1)),
+  full: (on) => { shellFull = on; refreshTools(); },
+  said: (m) => toast(m, { icon: m.startsWith("Saved") ? "save" : "warn", kind: m.startsWith("Saved") ? "good" : "bad" }),
+  leave: (all, windows, then) => leave(all, windows, then),
+  unsaved: () => !$("save").hidden || dbg.active,
+};
 addEventListener("mouseup", (e) => {
   if ((e.button !== 3 && e.button !== 4) || !info) return;
   e.preventDefault();
@@ -2172,8 +2179,25 @@ addEventListener("mouseup", (e) => {
 
 // ---- quitting ----
 
+/** Close the desktop window, or every window and repX, asking as `quit` does. */
+async function leave(all, windows, then) {
+  const go = async () => { await keepNow({}); then(); };
+  if (kept.ui?.quietQuit) return go();
+  if (document.querySelector("dialog[open]")) return;
+  const last = all || windows < 2, name = last ? "Quit repX?" : "Close this window?", tick = el("input");
+  tick.type = "checkbox";
+  tick.id = "quiet-quit";
+  dialog(name, [
+    el("p", "", "Names, comments, types, bookmarks and layouts are already saved."),
+    $("save").hidden ? null : el("p", "warn", icon("warn"), " Your patches haven't been saved to a file. Use File ▸ Save patched copy first, or they are lost."),
+    all && windows > 1 ? el("p", "", `All ${windows} windows close.`) : null,
+    dbg.active ? el("p", "warn", icon("warn"), " The debugging session ends too.") : null,
+    el("label", "pv-check", tick, "Don't ask me again"),
+  ], [["Cancel"], [last ? "Quit repX" : "Close window", async () => { if (tick.checked) await keepNow({ quietQuit: true }); await go(); }, true]]);
+}
 /** Quit `repx gui`: asked twice, unless the analyst said not to ask again. */
 function quit() {
+  if (hosted) return leave(true, 1, () => post("quit"));
   if (kept.ui?.quietQuit) return stop();
   const patched = !$("save").hidden;
   dialog("Quit repX?", [
@@ -2575,6 +2599,7 @@ try {
   // Theme and sound choices are kept together, each without losing the other.
   const remember = (s) => { kept = { ...kept, ...s }; keep(); };
   startThemes({ theme: look.theme, effects: look.effects, motion: look.motion, save: remember }, api.server ? null : DEFAULT.site);
+  onTheme(() => { hostLook(); setTimeout(hostLook, 900); });
   startSound({ sound: look.sound, volume: look.volume, typing: look.typing, save: remember });
   version = look.version || "";
   menuBar(document.body, MENUS, { extras: [soundButton(icon)] });
@@ -2614,7 +2639,7 @@ try {
     quiet(work.welcome($("welcome").querySelector(".card")));
   }
   // The desktop window waits for this before closing asks the page.
-  SHELL?.postMessage(JSON.stringify({ do: "ready", commands: COMMAND_LIST.length }));
+  serveHost(forHost, COMMAND_LIST.length);
 } catch (e) {
   $("why").textContent = "The analysis engine could not start: " + e.message;
 }

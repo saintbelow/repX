@@ -11018,6 +11018,24 @@ export const FEATURES = [
 },
 {
 "area": "ui",
+"name": "Right-click never offers a browser's menu; a text field offers Cut, Copy, Paste and Select All",
+"test": "ci:desktop",
+"m": "Any desktop program"
+},
+{
+"area": "ui",
+"name": "The Mac window has no reload, history, printing, page zoom, or links and text to drag out",
+"test": "ci:desktop",
+"m": "Any desktop program"
+},
+{
+"area": "ui",
+"name": "The workspace comes back with its file if the process drawing it ends",
+"test": "ci:desktop",
+"m": "Any desktop program"
+},
+{
+"area": "ui",
 "name": "Context menus with menus inside them, by pointer and by keyboard",
 "test": "gui:shell.submenus",
 "m": "Ghidra: popup menu groups; IDA: popup submenus"

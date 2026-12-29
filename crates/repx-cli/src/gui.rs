@@ -31,6 +31,9 @@ const ASSETS: &[(&str, &str, &str)] = &assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
+    // What the page does for a desktop program's window.
+    "native.js": JS,
+    "native.css": CSS,
     "dock.js": JS,
     "debug.js": JS,
     // debugger: its windows and their styles
@@ -95,6 +98,10 @@ struct Gui {
     state: Mutex<State>,
     /// The page has asked for its settings: it is up and running.
     connected: AtomicBool,
+    /// Files a desktop host lets the page open by path: a word for each, good once.
+    grants: Mutex<Vec<(String, String)>>,
+    /// The window has closed: stop listening.
+    gone: AtomicBool,
 }
 
 /// The open project, if any, and the open file.
@@ -201,7 +208,21 @@ impl Served {
         )
     }
 
+    /// Let the page open a file by its path. It asks with the word given back,
+    /// which works once: the page itself can never name a path.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn granter(&self) -> impl Fn(&str) -> String + Send + Sync + 'static {
+        let g = self.gui.clone();
+        move |path| {
+            let word = token();
+            let mut all = g.grants.lock().unwrap_or_else(|e| e.into_inner());
+            all.push((word.clone(), path.to_string()));
+            word
+        }
+    }
+
     /// Whether the page has started and called the server.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn connected(&self) -> impl Fn() -> bool + Send + Sync + 'static {
         let g = self.gui.clone();
         move || g.connected.load(Ordering::Relaxed)
@@ -215,12 +236,18 @@ impl Served {
             let mut s = g.state.lock().unwrap_or_else(|e| e.into_inner());
             s.bench = None;
             s.project = None;
+            g.gone.store(true, Ordering::Relaxed);
+            // Wakes the listener, which then stops.
+            let _ = TcpStream::connect(("127.0.0.1", g.port));
         }
     }
 
-    /// Serve until the process ends.
+    /// Serve until the window closes or the process ends.
     pub(crate) fn serve(self) {
         for stream in self.listener.incoming().flatten() {
+            if self.gui.gone.load(Ordering::Relaxed) {
+                return;
+            }
             let st = self.gui.clone();
             std::thread::spawn(move || {
                 let _ = handle(&st, stream);
@@ -284,6 +311,8 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
         token: token(),
         state: Mutex::new(State { bench, project }),
         connected: AtomicBool::new(false),
+        grants: Mutex::default(),
+        gone: AtomicBool::new(false),
     });
     Ok(Served { listener, gui })
 }
@@ -379,15 +408,36 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
             json(s, "200 OK", &reply)
         }
         ("POST", "/api/open") if typed("application/octet-stream") => {
-            let name = query_param(&req.query, "name").unwrap_or_default();
+            let mut name = query_param(&req.query, "name").unwrap_or_default();
+            // A desktop host's window opens a file by path, with its word for it.
+            let mut from = None;
+            if let Some(word) = query_param(&req.query, "grant") {
+                match granted(st, &word) {
+                    Ok(path) => {
+                        name = path.clone();
+                        from = Some(path);
+                    }
+                    Err(e) => return error(s, "200 OK", &e),
+                }
+            }
+            let read = match &from {
+                Some(path) => read_file(path),
+                None => Ok(std::borrow::Cow::Borrowed(&req.body[..])),
+            };
             // With a project open, a file opened is a file added to it.
-            let loaded = match project.as_mut() {
+            let loaded = read.and_then(|bytes| match project.as_mut() {
                 Some(ws) => ws
-                    .add(base_name(&name), &req.body)
+                    .add(base_name(&name), &bytes)
                     .and_then(|h| ws.set_active(h).map(|()| h))
                     .and_then(|h| load_member(ws, h)),
-                None => load(base_name(&name), &req.body, None),
-            };
+                None => load(base_name(&name), &bytes, None).map(|mut w| {
+                    // It can be run where it is, to debug it.
+                    if let Some(p) = &from {
+                        w.located(p);
+                    }
+                    w
+                }),
+            });
             match loaded {
                 Ok(mut w) => {
                     let info = w.call(&Json::Object(vec![("do".into(), Json::str("info"))]));
@@ -456,6 +506,34 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         },
         _ => error(s, "404 Not Found", "no such API"),
     }
+}
+
+/// The path a word was given for, which is then used up.
+fn granted(st: &Gui, word: &str) -> Result<String, String> {
+    let mut all = st.grants.lock().unwrap_or_else(|e| e.into_inner());
+    let at = all.iter().position(|(w, _)| same(w, word));
+    at.map(|i| all.swap_remove(i).1)
+        .ok_or_else(|| "that file wasn't given to this window".into())
+}
+
+/// A file named by a desktop host, kept to what the page could send.
+fn read_file(path: &str) -> Result<std::borrow::Cow<'static, [u8]>, String> {
+    use std::io::Read;
+    let wrong = |e: std::io::Error| format!("cannot read {path}: {e}");
+    // Not a pipe or a device, which might never end.
+    if !std::fs::metadata(path).map_err(wrong)?.is_file() {
+        return Err(format!("{path} isn't a file"));
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .map_err(wrong)?
+        .take(MAX_FILE as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(wrong)?;
+    if bytes.len() > MAX_FILE {
+        return Err(format!("{path} is over {} MB", MAX_FILE >> 20));
+    }
+    Ok(bytes.into())
 }
 
 /// A project for the page: its name, folder and files.
