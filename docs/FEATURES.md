@@ -12,33 +12,40 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**820 ready, 92 planned so far, toward 10,000.**
+**1,466 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
-| Commands and actions | 358 | 38 | 1800 |
-| Windows, columns and filters | 40 | 7 | 700 |
-| Formats and structures | 144 | 1 | 1200 |
-| CPUs and instruction sets | 61 | 5 | 1700 |
-| Analysis | 28 | 17 | 700 |
-| Decompiler | 8 | 8 | 500 |
-| Debugger | 104 | 2 | 900 |
-| Types and data | 32 | 0 | 600 |
-| Scripting | 0 | 3 | 800 |
-| Import and export | 6 | 5 | 250 |
-| Search and diff | 3 | 1 | 250 |
-| Interface | 33 | 0 | 300 |
+| Commands and actions | 486 | 24 | 1800 |
+| Windows, columns and filters | 100 | 6 | 700 |
+| Formats and structures | 184 | 20 | 1200 |
+| CPUs and instruction sets | 251 | 23 | 1700 |
+| Analysis | 115 | 8 | 700 |
+| Decompiler | 21 | 95 | 500 |
+| Debugger | 125 | 7 | 900 |
+| Types and data | 33 | 1 | 600 |
+| Scripting | 11 | 0 | 800 |
+| Import and export | 42 | 1 | 250 |
+| Search and diff | 17 | 0 | 250 |
+| Interface | 78 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **820** | **92** | **10,000** |
+| **All** | **1,466** | **191** | **10,000** |
 
 ## Commands and actions
 
 | Feature | Status | Like |
 |---|---|---|
+| `repx members`, `extract` and every command open files inside file systems, through several layers | ready |  |
+| repx languages: every language variant, one's specification, and a file's language | ready | Ghidra Language dialog |
+| `repx emulate`: a function run to its return on any CPU, on the p-code or native engine | ready | Ghidra EmulatorHelper |
+| `repx emulate` on repX's own SLEIGH p-code, any CPU | ready |  |
+| repx pcode: each instruction's p-code as Ghidra's SLEIGH builds it, from an address or for a function, as text or JSON | ready | Ghidra pcode_dump; Ghidra Display PCode |
 | repX ▸ About repX | ready |  |
-| repX ▸ Preferences… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
+| repX ▸ Settings… | ready | IDA Options ▸ General; Ghidra Edit ▸ Tool Options; x64dbg Options ▸ Preferences |
 | repX ▸ Appearance… | ready |  |
 | repX ▸ Theme | ready |  |
+| repX ▸ Icon set | ready |  |
+| repX ▸ Icons… | ready |  |
 | repX ▸ Keyboard map | ready | IDA, Ghidra and x64dbg keys |
 | repX ▸ Sound | ready |  |
 | repX ▸ Typing clicks | ready |  |
@@ -60,9 +67,21 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File ▸ Export ▸ Listing (.asm) | ready | IDA File ▸ Produce file ▸ Create ASM file; Ghidra File ▸ Export Program (ASCII) |
 | File ▸ Export ▸ Address map (.map) | ready | IDA File ▸ Produce file ▸ Create MAP file |
 | File ▸ Export ▸ Names, comments and types (.json) | ready | IDA File ▸ Produce file ▸ Dump database to IDC |
+| File ▸ Export ▸ IDA script (.idc) | ready | IDA File ▸ Produce file ▸ Dump database to IDC |
+| File ▸ Export ▸ Ghidra script (.py) | ready | Ghidra Script Manager |
+| File ▸ Export ▸ x64dbg database (.dd64) | ready | x64dbg File ▸ Export database |
+| File ▸ Export ▸ radare2 script (.r2) | ready | radare2 . |
+| File ▸ Export ▸ Functions as a table (.csv) | ready |  |
+| File ▸ Export ▸ Report (.html) | ready | IDA File ▸ Produce file ▸ Create HTML file |
+| File ▸ Export ▸ Findings for code scanning (.sarif) | ready | SARIF 2.1.0 |
 | File ▸ Export ▸ Call graph (.dot) | ready | IDA File ▸ Produce file ▸ Create GDL file |
 | File ▸ Export ▸ Call graph (.graphml) | ready |  |
 | File ▸ Export ▸ This function's flow graph (.dot) | ready | IDA File ▸ Produce file ▸ Create flow chart GDL |
+| File ▸ Script command… | ready | IDA File ▸ Script command (Shift F2); Ghidra Python console |
+| File ▸ Script file… | ready | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
+| File ▸ Load a signature file… | ready | IDA File ▸ Load file ▸ FLIRT signature file; Ghidra Function ID |
+| File ▸ Load a PDB file… | ready | IDA File ▸ Load file ▸ PDB file; Ghidra Load PDB File |
+| File ▸ Take names and comments from IDA, x64dbg or radare2… | ready | IDA File ▸ Script file; IDA File ▸ Load file ▸ Map file; x64dbg File ▸ Import database |
 | File ▸ Take names and types from a file… | ready | IDA File ▸ Script file (IDC) |
 | File ▸ Copy file hash | ready |  |
 | Edit ▸ Undo | ready | IDA Edit ▸ Undo; Ghidra Edit ▸ Undo |
@@ -136,42 +155,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Graph | ready | IDA graph view; Ghidra Function Graph |
 | View ▸ Bytes | ready | IDA Hex View-1; Ghidra Bytes; x64dbg Dump |
 | View ▸ Debug | ready | x64dbg CPU view |
-| View ▸ Panels ▸ Lists | ready | IDA Functions window; Ghidra Symbol Tree |
-| View ▸ Panels ▸ Listing | ready | Ghidra Listing; x64dbg Disassembly |
-| View ▸ Panels ▸ Pseudo-C | ready | IDA Pseudocode; Ghidra Decompiler |
-| View ▸ Panels ▸ Graph | ready |  |
-| View ▸ Panels ▸ Bytes | ready |  |
-| View ▸ Panels ▸ Details | ready |  |
-| View ▸ Panels ▸ Types | ready | IDA Local types; Ghidra Data Type Manager |
-| View ▸ Panels ▸ Structures | ready | IDA Structures window; Ghidra Structure Editor |
-| View ▸ Panels ▸ Enums | ready | IDA Enums window; Ghidra Enum Editor |
-| View ▸ Panels ▸ Calls | ready |  |
-| View ▸ Panels ▸ Found | ready |  |
-| View ▸ Panels ▸ Findings | ready |  |
-| View ▸ Panels ▸ Undo history | ready |  |
-| View ▸ Panels ▸ Project | ready |  |
-| View ▸ Panels ▸ Debugger | ready |  |
-| View ▸ Panels ▸ Registers | ready |  |
-| View ▸ Panels ▸ Call stack | ready | x64dbg Call Stack |
-| View ▸ Panels ▸ Memory | ready | x64dbg Dump |
-| View ▸ Panels ▸ Stack | ready |  |
-| View ▸ Panels ▸ Output | ready | x64dbg Log |
-| View ▸ Panels ▸ Threads | ready | x64dbg Threads |
-| View ▸ Panels ▸ Modules | ready | x64dbg Symbols ▸ Modules; IDA Modules |
-| View ▸ Panels ▸ Breakpoints | ready | x64dbg Breakpoints |
-| View ▸ Panels ▸ Memory map | ready | x64dbg Memory Map |
-| View ▸ Panels ▸ Dump 2 | ready | x64dbg Dump 2 |
-| View ▸ Panels ▸ Dump 3 | ready | x64dbg Dump 3 |
-| View ▸ Panels ▸ Dump 4 | ready | x64dbg Dump 4 |
-| View ▸ Panels ▸ Dump 5 | ready | x64dbg Dump 5 |
-| View ▸ Panels ▸ All registers | ready | x64dbg Registers: FPU, SSE, AVX |
-| View ▸ Panels ▸ Handles | ready | x64dbg Handles |
-| View ▸ Panels ▸ Watch | ready | x64dbg Watch |
-| View ▸ Panels ▸ Locals | ready | IDA Debugger ▸ Locals |
-| View ▸ Panels ▸ Signals | ready | x64dbg Options ▸ Exceptions |
-| View ▸ Panels ▸ Log | ready | x64dbg Log |
-| View ▸ Panels ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
-| View ▸ Panels ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
+| View ▸ Overview board | ready | IDA Overview navigator; Ghidra Program summary |
 | View ▸ Lists ▸ Functions | ready | IDA Functions window |
 | View ▸ Lists ▸ Strings | ready | IDA Strings window; Ghidra Defined Strings |
 | View ▸ Lists ▸ Imports | ready | IDA Imports |
@@ -269,9 +253,106 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Debug ▸ Threads ▸ Load a library's symbols… | ready | x64dbg Symbols ▸ Download symbols for this module |
 | Debug ▸ Debugger command line | ready | x64dbg command bar |
 | Debug ▸ Watch an expression… | ready | x64dbg Watch ▸ Add |
+| Window ▸ Every window… | ready | Ghidra Window; IDA View ▸ Open subviews; x64dbg View |
+| Window ▸ Code ▸ Program | ready | Ghidra Window ▸ Listing |
+| Window ▸ Code ▸ Listing | ready | Ghidra Listing; x64dbg Disassembly |
+| Window ▸ Code ▸ Second listing | ready | IDA View ▸ Open subviews ▸ Disassembly (a new IDA View) |
+| Window ▸ Code ▸ Pseudo-C | ready | IDA Pseudocode; Ghidra Decompiler |
+| Window ▸ Code ▸ Graph | ready | Ghidra Function Graph; IDA Graph view; x64dbg Graph |
+| Window ▸ Code ▸ Bytes | ready | Ghidra Bytes; IDA Hex View; x64dbg Dump |
+| Window ▸ Code ▸ Details | ready |  |
+| Window ▸ Code ▸ Lists | ready | IDA Functions window; Ghidra Symbol Tree |
+| Window ▸ Code ▸ Program tree | ready | Ghidra Program Trees |
+| Window ▸ Code ▸ Symbol tree | ready | Ghidra Symbol Tree |
+| Window ▸ Code ▸ Stack frame | ready | IDA Stack frame window |
+| Window ▸ Names ▸ Function table | ready | Ghidra Window ▸ Functions; IDA Functions window |
+| Window ▸ Names ▸ Symbol table | ready | Ghidra Window ▸ Symbol Table; IDA Names; x64dbg Symbols |
+| Window ▸ Names ▸ Import table | ready | Ghidra External Programs; IDA Imports |
+| Window ▸ Names ▸ Export table | ready | IDA Exports; Ghidra Symbol Tree ▸ Exports |
+| Window ▸ Names ▸ Entry points | ready | Ghidra Symbol Table ▸ Entry Points; IDA Jump ▸ Jump to entry point |
+| Window ▸ Names ▸ Libraries | ready | Ghidra Window ▸ External Programs |
+| Window ▸ Names ▸ Class table | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Window ▸ Names ▸ Function tags | ready | Ghidra Window ▸ Function Tags; IDA function folders |
+| Window ▸ Names ▸ Classes | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Window ▸ Names ▸ Signatures | ready | IDA View ▸ Signatures (Shift F5) |
+| Window ▸ Data ▸ Defined strings | ready | Ghidra Window ▸ Defined Strings; IDA Strings; x64dbg Memory map strings |
+| Window ▸ Data ▸ Data table | ready | Ghidra Window ▸ Defined Data |
+| Window ▸ Data ▸ Undefined bytes | ready | Ghidra Navigation ▸ Next Undefined; IDA unexplored bytes |
+| Window ▸ Data ▸ Numbers in code | ready | Ghidra Search ▸ For Scalars; IDA Search ▸ Immediate value |
+| Window ▸ Data ▸ Known constants | ready | IDA FindCrypt plugin; Ghidra FindCrypt script |
+| Window ▸ Data ▸ Data types | ready | Ghidra Window ▸ Data Type Manager; IDA Local Types |
+| Window ▸ Data ▸ Equates | ready | Ghidra Equates Table |
+| Window ▸ Data ▸ Equate uses | ready | Ghidra Equates Table ▸ References |
+| Window ▸ Data ▸ Switches | ready | Ghidra Search ▸ switch tables; IDA switch information |
+| Window ▸ Data ▸ Types | ready | IDA Local types; Ghidra Data Type Manager |
+| Window ▸ Data ▸ Structures | ready | IDA Structures window; Ghidra Structure Editor |
+| Window ▸ Data ▸ Enums | ready | IDA Enums window; Ghidra Enum Editor |
+| Window ▸ Data ▸ Type libraries | ready | IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives |
+| Window ▸ Data ▸ Hidden strings and APIs | ready | FLARE FLOSS stack strings; FLARE shellcode_hashes |
+| Window ▸ References ▸ Cross references | ready | Ghidra Location References; IDA Cross references; x64dbg References |
+| Window ▸ References ▸ Outgoing references | ready | Ghidra References ▸ From; IDA Cross references from |
+| Window ▸ References ▸ Call sites | ready | Ghidra Function Call Trees; x64dbg Intermodular calls |
+| Window ▸ References ▸ Uses of strings | ready | x64dbg Search for ▸ String references; IDA string cross references |
+| Window ▸ References ▸ Calls | ready |  |
+| Window ▸ References ▸ Found | ready | IDA search results; x64dbg References |
+| Window ▸ References ▸ Proximity browser | ready | IDA View ▸ Open subviews ▸ Proximity browser |
+| Window ▸ References ▸ Call graph | ready | IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph |
+| Window ▸ References ▸ References to, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs to |
+| Window ▸ References ▸ References from, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs from |
+| Window ▸ Memory and file ▸ Memory blocks | ready | Ghidra Window ▸ Memory Map; IDA Segments |
+| Window ▸ Memory and file ▸ Section table | ready | IDA Segments; CFF Explorer Section Headers |
+| Window ▸ Memory and file ▸ Segments | ready | Ghidra Program Trees ▸ segments; readelf -l |
+| Window ▸ Memory and file ▸ Relocations | ready | Ghidra Window ▸ Relocation Table; IDA relocation info |
+| Window ▸ Memory and file ▸ File structure | ready | PE-bear; CFF Explorer; ImHex patterns; 010 Editor templates |
+| Window ▸ Source ▸ Source files | ready | Ghidra Window ▸ Source Files and Transforms |
+| Window ▸ Source ▸ Source lines | ready | Ghidra Window ▸ Source Map; IDA source line numbers |
+| Window ▸ Source ▸ Exception table | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| Window ▸ Source ▸ Panic table | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
+| Window ▸ Source ▸ Exceptions | ready | IDA exception handling; Ghidra Exception Handler analyzer |
+| Window ▸ Source ▸ Panic locations | ready | IDA Rust plugin; Ghidra RustStringAnalyzer |
+| Window ▸ Yours ▸ Bookmark table | ready | Ghidra Window ▸ Bookmarks; IDA Jump ▸ Jump to marked position; x64dbg Bookmarks |
+| Window ▸ Yours ▸ Comment table | ready | Ghidra Window ▸ Comments; x64dbg Comments |
+| Window ▸ Yours ▸ Patched bytes | ready | IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P) |
+| Window ▸ Yours ▸ Selected ranges | ready | Ghidra Select ▸ Create Table From Ranges |
+| Window ▸ Yours ▸ Notepad | ready | IDA View ▸ Notepad; x64dbg Notes |
+| Window ▸ Yours ▸ Undo history | ready |  |
+| Window ▸ Yours ▸ Snapshots | ready | IDA View ▸ Database snapshot manager |
+| Window ▸ Yours ▸ Project | ready | Ghidra Front End ▸ Active Project |
+| Window ▸ Analysis ▸ Problems | ready | IDA View ▸ Open subviews ▸ Problems |
+| Window ▸ Analysis ▸ Findings | ready |  |
+| Window ▸ Analysis ▸ Script | ready | IDA Output window; Ghidra Console |
+| Window ▸ Debugger ▸ Debugger | ready | x64dbg CPU; IDA Debugger windows |
+| Window ▸ Debugger ▸ Registers | ready | x64dbg Registers; IDA General registers |
+| Window ▸ Debugger ▸ All registers | ready | x64dbg Registers: FPU, SSE, AVX |
+| Window ▸ Debugger ▸ Call stack | ready | x64dbg Call Stack |
+| Window ▸ Debugger ▸ Threads | ready | x64dbg Threads |
+| Window ▸ Debugger ▸ Modules | ready | x64dbg Symbols ▸ Modules; IDA Modules |
+| Window ▸ Debugger ▸ Locals | ready | IDA Debugger ▸ Locals |
+| Window ▸ Debugger ▸ Watch | ready | x64dbg Watch |
+| Window ▸ Debugger ▸ Memory | ready | x64dbg Dump |
+| Window ▸ Debugger ▸ Memory map | ready | x64dbg Memory Map |
+| Window ▸ Debugger ▸ Stack | ready | x64dbg Stack; IDA Stack view |
+| Window ▸ Debugger ▸ Dump 2 | ready | x64dbg Dump 2 |
+| Window ▸ Debugger ▸ Dump 3 | ready | x64dbg Dump 3 |
+| Window ▸ Debugger ▸ Dump 4 | ready | x64dbg Dump 4 |
+| Window ▸ Debugger ▸ Dump 5 | ready | x64dbg Dump 5 |
+| Window ▸ Debugger ▸ Breakpoints | ready | x64dbg Breakpoints |
+| Window ▸ Debugger ▸ Signals | ready | x64dbg Options ▸ Exceptions |
+| Window ▸ Debugger ▸ Handles | ready | x64dbg Handles |
+| Window ▸ Debugger ▸ Log | ready | x64dbg Log |
+| Window ▸ Debugger ▸ Output | ready | x64dbg Log |
 | Help ▸ Command palette… | ready | IDA Quick command palette (Ctrl Shift P) |
 | Help ▸ What repX can do | ready | IDA Help ▸ Contents; Ghidra Help ▸ Contents |
 | Help ▸ Keyboard shortcuts | ready |  |
+| Tools ▸ Calculator… | ready | IDA View ▸ Calculator (?); x64dbg Calculator |
+| Tools ▸ Checksums of a range… | ready | Ghidra Checksum Generator |
+| Tools ▸ Entropy graph | ready | Ghidra Entropy |
+| Tools ▸ Compare with another file… | ready | Ghidra Version Tracking; BinDiff |
+| Tools ▸ Take names from the compared file | ready | Ghidra Version Tracking ▸ Apply markup; BinDiff Import symbols |
+| Tools ▸ Converter… | ready | x64dbg Calculator; CyberChef |
+| Search ▸ Text hidden by a key… | ready | XORSearch; FLOSS |
+| Search ▸ Search every file of the project… | ready | Ghidra Search all programs |
+| File ▸ Take a snapshot… | ready | IDA File ▸ Take database snapshot (Ctrl Shift W) |
 | Help ▸ About repX | ready |  |
 | Edit ▸ Comments ▸ Repeatable comment… | ready | IDA Edit ▸ Comments ▸ Enter repeatable comment (;) |
 | Edit ▸ Comments ▸ Comment before… | ready | IDA Edit ▸ Comments ▸ Enter anterior lines (Ins); Ghidra Set Pre Comment |
@@ -307,10 +388,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit ▸ Patch ▸ Revert a patch… | ready | IDA Patched bytes ▸ Revert; x64dbg Patches ▸ Restore selected |
 | File ▸ Take patches from a DIF file… | ready | x64dbg Patches ▸ Import; IDA Edit ▸ Patch program ▸ Apply DIF |
 | File ▸ Export ▸ Patches (.dif) | ready | IDA File ▸ Produce file ▸ Create DIF file; x64dbg Patches ▸ Export |
-| Edit ▸ Select ▸ Select all | ready | Ghidra Select ▸ All (Ctrl A) |
-| Edit ▸ Select ▸ Select the function | ready | Ghidra Select ▸ Function |
-| Edit ▸ Select ▸ Anchor a selection | ready | IDA Edit ▸ Begin selection (Alt L) |
-| Edit ▸ Select ▸ Clear the selection | ready | Ghidra Select ▸ Clear Selection |
 | Edit ▸ Pseudo-C ▸ Split the variable here | ready | IDA Pseudocode ▸ Split variable (Shift S) |
 | Edit ▸ Pseudo-C ▸ Map to another variable… | ready | IDA Pseudocode ▸ Map to another variable (=) |
 | Edit ▸ Pseudo-C ▸ Reset pointer type | ready | IDA Pseudocode ▸ Reset pointer type |
@@ -345,19 +422,6 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Search ▸ More ▸ Direct references… | ready | Ghidra Search ▸ For Direct References |
 | Search ▸ More ▸ Encoded strings | ready | Ghidra Search ▸ For Encoded Strings |
 | Search ▸ More ▸ Instructions like this one | ready | Ghidra Search ▸ For Matching Instructions |
-| View ▸ Panels ▸ Stack frame | ready | IDA Stack frame window |
-| View ▸ Panels ▸ Patched bytes | ready | IDA View ▸ Patched bytes; x64dbg Patches (Ctrl P) |
-| View ▸ Panels ▸ Problems | ready | IDA View ▸ Open subviews ▸ Problems |
-| View ▸ Panels ▸ Program tree | ready | Ghidra Program Trees |
-| View ▸ Panels ▸ Symbol tree | ready | Ghidra Symbol Tree |
-| View ▸ Panels ▸ Equates | ready | Ghidra Equates Table |
-| View ▸ Panels ▸ Type libraries | ready | IDA View ▸ Type libraries (Shift F11); Ghidra Data Type Manager archives |
-| View ▸ Panels ▸ Notepad | ready | IDA View ▸ Notepad; x64dbg Notes |
-| View ▸ Graphs ▸ Proximity browser | ready | IDA View ▸ Open subviews ▸ Proximity browser |
-| View ▸ Graphs ▸ Call graph | ready | IDA View ▸ Graphs ▸ Function calls; Ghidra Function Call Graph |
-| View ▸ Graphs ▸ References to, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs to |
-| View ▸ Graphs ▸ References from, as a graph | ready | IDA View ▸ Graphs ▸ Xrefs from |
-| View ▸ Panels ▸ Second listing | ready | IDA View ▸ Open subviews ▸ Disassembly (a new IDA View) |
 | View ▸ Graphs ▸ Lay the graph out again | ready | IDA Graph ▸ Layout graph |
 | View ▸ Graphs ▸ Zoom the graph to fit | ready | IDA Graph ▸ Fit window |
 | View ▸ Graphs ▸ Graph overview | ready | IDA Graph overview |
@@ -373,6 +437,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Listing ▸ AT&T syntax | ready | x64dbg Options ▸ Appearance ▸ AT&T |
 | View ▸ Listing ▸ Uppercase mnemonics | ready | x64dbg Options ▸ Uppercase |
 | View ▸ Listing ▸ Highlight what is picked | ready | IDA highlight on click; x64dbg Highlight mode |
+| View ▸ Listing ▸ P-code | ready | Ghidra Listing ▸ Display PCode |
 | View ▸ Listing ▸ Synchronised views | ready | IDA Synchronize with |
 | View ▸ Bytes ▸ 8 bytes a row | ready | IDA Hex view ▸ Columns |
 | View ▸ Bytes ▸ 16 bytes a row | ready | IDA Hex view ▸ Columns |
@@ -393,6 +458,69 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | View ▸ Layout ▸ Delete a layout… | ready | IDA Windows ▸ Delete desktop |
 | Analysis ▸ Analyse the program again | ready | IDA Options ▸ General ▸ Reanalyze program; Ghidra Analysis ▸ Auto Analyze |
 | Analysis ▸ Analyse this function again | ready | Ghidra Analysis ▸ Analyze Function |
+| View ▸ Program | ready | Ghidra Listing: the whole program as one listing |
+| View ▸ Listing ▸ Fold every function | ready | Ghidra Function ▸ Collapse All Functions |
+| View ▸ Listing ▸ Open every structure and array | ready | Ghidra Expand All Data |
+| View ▸ Listing ▸ Fold or open what is here | ready | Ghidra Toggle Expand/Collapse Data (Space) |
+| View ▸ Listing ▸ File offsets | ready | Ghidra Listing ▸ File Offset field; IDA Options ▸ General |
+| Select ▸ All | ready | Ghidra Select ▸ All in View; IDA Edit ▸ Select all |
+| Select ▸ Everything else | ready | Ghidra Select ▸ Complement |
+| Select ▸ Nothing | ready | Ghidra Select ▸ Clear Selection |
+| Select ▸ What was selected before | ready | Ghidra Select ▸ Restore Selection |
+| Select ▸ Add to what is selected | ready | Ghidra Select ▸ Instructions, with a selection |
+| Select ▸ Function | ready | Ghidra Select ▸ Subroutine; IDA Edit ▸ Select |
+| Select ▸ Block of code | ready | Ghidra Select ▸ Bytes; Function Graph's block |
+| Select ▸ Loop | ready | repX: the loop here, by its back edge |
+| Select ▸ Bytes… | ready | Ghidra Select ▸ Bytes… |
+| Select ▸ From here to the next pick | ready | IDA Edit ▸ Begin selection (Alt L); x64dbg selection by address |
+| Select ▸ Flow ▸ What runs from here | ready | Ghidra Select ▸ Forward Flows |
+| Select ▸ Flow ▸ What runs to here | ready | Ghidra Select ▸ Back Flows |
+| Select ▸ Flow ▸ What runs from here, in this function | ready | Ghidra Select ▸ Limited Forward Flows |
+| Select ▸ Flow ▸ What runs to here, in this function | ready | Ghidra Select ▸ Limited Back Flows |
+| Select ▸ Flow ▸ Only reached through here | ready | Ghidra Select ▸ Scoped Flow ▸ Forward Scoped Flow |
+| Select ▸ Flow ▸ Always leading here | ready | Ghidra Select ▸ Scoped Flow ▸ Reverse Scoped Flow |
+| Select ▸ References ▸ What this refers to | ready | Ghidra Select ▸ Forward Refs |
+| Select ▸ References ▸ What refers to this | ready | Ghidra Select ▸ Back Refs |
+| Select ▸ References ▸ Functions that call this one | ready | Ghidra Function Call Trees ▸ Select source |
+| Select ▸ References ▸ Functions this one calls | ready | Ghidra Function Call Trees ▸ Select destination |
+| Select ▸ By kind ▸ Instructions | ready | Ghidra Select ▸ Instructions |
+| Select ▸ By kind ▸ Data | ready | Ghidra Select ▸ Data |
+| Select ▸ By kind ▸ Undefined bytes | ready | Ghidra Select ▸ Undefined |
+| Select ▸ By kind ▸ Strings | ready | Ghidra Defined Strings ▸ Make Selection |
+| Select ▸ By kind ▸ Pointers | ready | Ghidra Select ▸ Data, pointers only |
+| Select ▸ By kind ▸ Functions nothing calls | ready | Ghidra Select ▸ Dead Subroutines |
+| Select ▸ By kind ▸ Patched bytes | ready | Ghidra Select ▸ Program Changes |
+| Select ▸ By kind ▸ Everything I changed | ready | Ghidra Select ▸ Program Changes |
+| Select ▸ By kind ▸ Bookmarked places | ready | Ghidra Bookmarks ▸ Select Bookmark Locations |
+| Select ▸ By kind ▸ Commented places | ready | Ghidra Comments ▸ Make Selection |
+| Select ▸ By kind ▸ What is coloured… | ready | Ghidra Listing ▸ Colors ▸ Select Color |
+| Select ▸ By kind ▸ Functions with a tag… | ready | Ghidra Function Tags ▸ Select |
+| Select ▸ Highlight ▸ Highlight what is selected | ready | Ghidra Highlight ▸ Set from Selection (Ctrl H) |
+| Select ▸ Highlight ▸ Add what is selected | ready | Ghidra Highlight ▸ Add Selection |
+| Select ▸ Highlight ▸ Take what is selected away | ready | Ghidra Highlight ▸ Subtract Selection |
+| Select ▸ Highlight ▸ Select what is highlighted | ready | Ghidra Select ▸ From Highlight |
+| Select ▸ Highlight ▸ Next highlighted place | ready | Ghidra Navigation ▸ Next Highlighted Range (Ctrl 0) |
+| Select ▸ Highlight ▸ Previous highlighted place | ready | Ghidra Navigation ▸ Previous Highlighted Range (Ctrl 9) |
+| Select ▸ Highlight ▸ Clear the highlight | ready | Ghidra Highlight ▸ Clear |
+| Select ▸ Next selected range | ready | Ghidra Navigation ▸ Next Selected Range (Ctrl Shift [) |
+| Select ▸ Previous selected range | ready | Ghidra Navigation ▸ Previous Selected Range (Ctrl Shift ]) |
+| Select ▸ As a table | ready | Ghidra Select ▸ Create Table From Selection |
+| Jump ▸ Next of a kind ▸ Look backwards | ready | Ghidra Navigation ▸ Toggle Code Unit Search Direction (Ctrl Alt T) |
+| Jump ▸ Next of a kind ▸ Look for what isn't one | ready | Ghidra Navigation ▸ Invert Search Logic |
+| Jump ▸ Next of a kind ▸ Instruction | ready | Ghidra Navigation ▸ Next Instruction (Ctrl Alt I) |
+| Jump ▸ Next of a kind ▸ Data | ready | Ghidra Navigation ▸ Next Data (Ctrl Alt D) |
+| Jump ▸ Next of a kind ▸ Undefined bytes | ready | Ghidra Navigation ▸ Next Undefined (Ctrl Alt U) |
+| Jump ▸ Next of a kind ▸ Label | ready | Ghidra Navigation ▸ Next Label (Ctrl Alt L) |
+| Jump ▸ Next of a kind ▸ Function | ready | Ghidra Navigation ▸ Next Function (Ctrl Alt F) |
+| Jump ▸ Next of a kind ▸ Code in no function | ready | Ghidra Navigation ▸ Next Non-Function (Ctrl Alt N) |
+| Jump ▸ Next of a kind ▸ A different byte | ready | Ghidra Navigation ▸ Next Different Byte Value (Ctrl Alt V) |
+| Jump ▸ Next of a kind ▸ Bookmark | ready | Ghidra Navigation ▸ Next Bookmark (Ctrl Alt B) |
+| Jump ▸ Next of a kind ▸ String | ready | repX: the same arrows for strings |
+| Jump ▸ Next of a kind ▸ Pointer | ready | repX: the same arrows for pointers |
+| Jump ▸ Next of a kind ▸ Comment | ready | repX: the same arrows for comments |
+| Jump ▸ Next of a kind ▸ Coloured place | ready | Ghidra Listing ▸ Colors ▸ Next Color Range |
+| Jump ▸ Next of a kind ▸ Section | ready | repX: the next section |
+| Jump ▸ Forget where I've been | ready | Ghidra Navigation ▸ Clear History |
 | View ▸ Relocations window | phase 1 | Ghidra Relocation Table |
 | Debug/Breakpoint ▸ Memory execute breakpoint | phase 2 | x64dbg Memory ▸ Execute |
 | Debug/Breakpoint ▸ Memory write breakpoint | phase 2 | x64dbg Memory ▸ Write |
@@ -413,24 +541,10 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Edit/Patch ▸ Assemble an instruction | phase 2 | IDA Patch program ▸ Assemble; x64dbg Assemble (Space) |
 | View ▸ Graph: group nodes | phase 4 | IDA Graph ▸ Group nodes |
 | Analysis ▸ Analysis options | phase 4 | Ghidra Analysis Options |
-| File ▸ Script file | phase 5 | IDA File ▸ Script file (Alt F7); Ghidra Script Manager |
-| File ▸ Script command | phase 5 | IDA File ▸ Script command (Shift F2) |
-| File ▸ Load PDB file | phase 5 | IDA File ▸ Load file ▸ PDB file |
-| File ▸ Load a symbol map | phase 5 | IDA File ▸ Load file ▸ Map file |
-| File ▸ Load a signature file | phase 5 | IDA File ▸ Load file ▸ FLIRT signature file |
 | File ▸ Load a type library | phase 5 | IDA File ▸ Load file ▸ Parse C header (Ctrl F9) |
-| File ▸ Produce an HTML report | phase 5 | IDA File ▸ Produce file ▸ Create HTML file |
 | File ▸ Produce an executable | phase 5 | IDA File ▸ Produce file ▸ Create EXE file |
-| File ▸ Take a database snapshot | phase 5 | IDA File ▸ Take database snapshot (Ctrl Shift W) |
-| File ▸ Snapshot manager | phase 5 | IDA View ▸ Database snapshot manager |
-| File ▸ Compare with another file | phase 5 | Ghidra Version Tracking; BinDiff |
-| File ▸ Apply names from a matched file | phase 5 | Ghidra Version Tracking ▸ Apply markup |
-| Tools ▸ Calculator | phase 5 | IDA View ▸ Calculator (?); Ghidra Hash Calculator |
-| Tools ▸ Checksums of a range | phase 5 | Ghidra Checksum Generator |
-| Tools ▸ Entropy graph | phase 5 | Ghidra Entropy |
-| Tools ▸ Hex converter | phase 5 | x64dbg Calculator |
-| View ▸ Signatures window | phase 5 | IDA View ▸ Signatures (Shift F5) |
 | View ▸ Selectors window | phase 5 | IDA View ▸ Selectors |
+| decompile --engine ghidra: Ghidra's decompiler for any file, once SLEIGH gives full p-code | phase 6 | Ghidra decompiler |
 
 ## Windows, columns and filters
 
@@ -470,19 +584,78 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Relocations at the program's addresses: object files by section, PE by image base | ready |  |
 | Columns chosen per list | ready |  |
 | Sort any list by any column | ready |  |
+| Script console | ready | IDA Output window; Ghidra Console |
 | File structure panel: the tree, pictures, text and a filter | ready | PE-bear; CFF Explorer; ImHex |
+| Signatures: the libraries applied and what each named | ready | IDA Signatures window |
+| Exceptions: Windows __try blocks, with their filters and handlers | ready | IDA exception handling |
+| Panic locations: Rust source files and where their code is | ready |  |
+| Details: a function's Rust source line | ready |  |
+| Details: a function's calling convention | ready | IDA function prototype |
+| Hidden strings and APIs: stack strings and functions found by hash | ready |  |
+| Constants: what code computes, with its tables and their readers | ready | IDA FindCrypt |
+| Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
+| Overview board: the whole file on one screen, in a window of its own | ready |  |
+| Overview: entropy across the file, with section boundaries | ready | Ghidra entropy overview |
+| Overview: section map, each section's make-up and how much is in functions | ready | IDA navigation band |
+| Overview: imports by capability | ready | capa |
+| Overview: findings by severity | ready |  |
+| Overview: hidden strings and API hashes | ready | FLARE FLOSS |
+| Overview: constants, exceptions and signatures matched | ready | IDA FindCrypt; IDA FLIRT |
+| Overview: largest functions | ready |  |
+| Every overview card opens its detail window | ready |  |
 | Names: everything named, with its kind | ready | IDA Names |
 | Defined data, with type and value | ready | Ghidra Defined Data |
 | Structures | ready | IDA Structures |
 | Enums | ready | IDA Enums |
 | Right-click menu in the bytes | ready |  |
+| Classes: every class from RTTI, its bases and its vtables' slots | ready | IDA ClassInformer; Ghidra Symbol Tree ▸ Classes |
+| Exceptions: try blocks, landing pads, and what each catch catches | ready | IDA exception handling |
+| Calculator: names and numbers, read at every width, as floats, bytes and text | ready | IDA Calculator; x64dbg Calculator |
+| Checksums of a range: CRC-32, Adler-32, MD5, SHA-1, SHA-256 and sums | ready | Ghidra Checksum Generator |
+| Entropy graph along the file, over its sections | ready | Ghidra Entropy |
+| Compare: this file's functions beside another's, how alike | ready | BinDiff; Ghidra Version Tracking |
+| Program: every section, function, string, pointer and byte in one listing | ready | Ghidra Listing |
+| Each byte of the program is on exactly one row | ready | Ghidra Listing |
+| Functions, labels, strings, pointers and padding told apart | ready | Ghidra Listing |
+| Pointers in data shown with what they lead to | ready | Ghidra Listing |
+| Data's own references beside its label | ready | Ghidra Listing XREF field |
+| Structures and arrays opened into their fields in the listing | ready | Ghidra Toggle Expand/Collapse Data |
+| Functions folded to their headers, one or all, as an outline | ready | Ghidra Collapse Function |
+| Jumps drawn in lanes beside the code, the same on every page | ready | Ghidra Flow Arrows |
+| File offsets in a column | ready | Ghidra File Offset field |
+| The whole program as a strip that scrolls it | ready | Ghidra Overview bar; IDA navigator |
+| The place at the caret in full: an instruction's operands, flow and registers | ready | Ghidra Instruction Info |
+| An instruction's registers used and set, from its p-code | ready | Ghidra Instruction Info |
+| Every target of an instruction, a switch's cases included | ready | Ghidra Instruction Info |
+| Bytes read as numbers in the program's byte order | ready | ImHex Data Inspector |
+| Data's type, value, references and comments in one place | ready | Ghidra Data Type Preview |
+| Tables: 34 windows of one kind, each opened, sorted and filtered | ready | Ghidra table windows |
+| Every table opens, sorts and writes on every file | ready | Ghidra table windows |
+| Tables that open beside each other, measured in any theme | ready | Ghidra docking windows |
+| Every window as a card, found by what other tools call it | ready | Ghidra Window menu |
+| A column says what it holds: each value and how often, or how its numbers spread | ready | IDA Quick filter |
+| Rows with nothing in a column sort last either way | ready |  |
+| Sizes in filters as people write them: 4k, 0x20, 1M | ready |  |
+| Many rows bookmarked, tagged, coloured or commented as one step to undo | ready | Ghidra Function Tags; Ghidra Bookmarks |
+| Rows made a selection of the program, chosen with the mouse or keys | ready | Ghidra Make Selection |
+| Several patches put back together, or none of them | ready | x64dbg Patches |
+| Functions with their callers, callees, blocks, size and complexity | ready | Ghidra Functions window |
+| Strings with the code that uses them, words told from noise | ready | Ghidra Defined Strings |
+| A string's chance of being words | ready | Ghidra Search ▸ For Strings ▸ Is Word |
+| Exports by the name in the file, and the name given here | ready | Ghidra Symbol Table |
+| Entry points say what starts them: the loader, a constructor or a TLS callback | ready | Ghidra Symbol Table ▸ Entry Points |
+| Source files and lines from debug information | ready | Ghidra Source Files; Ghidra Source Map |
+| Memory blocks with their entropy, what they hold and their file offsets | ready | Ghidra Memory Map |
+| Comments, bookmarks, equates, tags and patches in tables | ready | Ghidra Comments; Ghidra Bookmarks; Ghidra Equates Table |
+| A number in code shown as text where its bytes spell something | ready | Ghidra Scalar Search |
+| A file opens on trees, listing, pseudo-C and tables together | ready | Ghidra: CodeBrowser |
+| Layouts like Ghidra, IDA and x64dbg, one choice each | ready | IDA: Windows, Load desktop |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
 | Watch | phase 2 | x64dbg Watch |
 | Trace | phase 2 | x64dbg Trace |
 | Breakpoints table | phase 2 | x64dbg Breakpoints |
-| Script console | phase 5 | IDA Output window |
 
 ## Formats and structures
 
@@ -632,7 +805,66 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | XXH64 | ready |  |
 | Decompressors hostile input read safely | ready |  |
 | Zstandard and 7z hostile input read safely | ready |  |
+| Relative relocations applied in ELF libraries and programs (RELA, REL, RELR) | ready | IDA ELF loader |
+| cpio archives: new ASCII, portable ASCII and old binary forms, hard links resolved | ready | Ghidra CpioFileSystem; cpio -it |
+| cpio checksums (070702) checked | ready | GNU cpio |
+| ISO 9660 images with Rock Ridge, Joliet or plain names | ready | Ghidra ISO9660FileSystem; 7-Zip |
+| ISO 9660 El Torito boot catalog and boot images | ready | 7-Zip [BOOT] |
+| Android sparse images expanded | ready | Ghidra SparseImageFileSystem; simg2img |
+| Android boot and vendor boot images: their parts as members | ready | Ghidra BootImageFileSystem, VendorBootImageFileSystem; unpack_bootimg |
+| cpio, ISO 9660, sparse and boot images: hostile input read safely | ready |  |
+| SquashFS 4 images with gzip, LZMA, LZO, xz (with branch filters), LZ4 or Zstandard | ready | Ghidra SquashFileSystem; unsquashfs |
+| SquashFS stored blocks, fragments, sparse blocks and hard links | ready | unsquashfs |
+| LZ4 decompression: frames, linked blocks, block and content checksums, legacy format | ready | Ghidra LZ4FrameFileSystem, LZ4ArchiveFileSystem; lz4 -d |
+| LZO1X decompression, and lzop files with their checksums | ready | lzop -d |
+| SquashFS, LZ4 and lzop: hostile input read safely | ready |  |
+| ext2, ext3 and ext4 images: block maps, extent trees, hashed directories, 64-bit | ready | Ghidra Ext4FileSystem; debugfs |
+| ext4 inline data | ready | debugfs |
+| ext2/3/4: hostile input read safely | ready |  |
+| Image4 payloads (IM4P): type, description, payload, LZSS payloads opened in turn | ready | Ghidra Img4FileSystem; pyimg4 |
+| LZSS decompression, and Apple's complzss kernelcache header with its Adler-32 | ready | Ghidra CompLzssFileSystem, LzssCodec; pylzss |
+| img3 files: tags, and the DATA tag as a member | ready | Ghidra Img3FileSystem |
+| Apple 8900 files, decrypted with the 0x837 key | ready | Ghidra Apple8900FileSystem |
+| iBoot images (iBootIm) shown and extracted as PNG | ready | Ghidra iBootImFileSystem |
+| Apple firmware containers: hostile input read safely | ready |  |
+| xar archives (.pkg, .xip): zlib, bzip2 or stored files, hard links, TOC and file checksums checked | ready | 7-Zip, as Ghidra opens xar; xar -t |
+| Binary property lists decoded: every object type, as a tree and as text | ready | Ghidra BinaryPropertyListAnalyzer; plutil |
+| Device tree blobs shown as the source dtc writes back | ready | Ghidra DtbAnalyzer; dtc -I dtb |
+| Android DT and DTBO table images: their device trees as members | ready | Ghidra DtTableHeader; mkdtboimg dump |
+| xar, property lists and device trees: hostile input read safely | ready |  |
+| CaRT files: unpacked with the default key, hashes checked; private-key files listed as encrypted | ready | Ghidra CartFileSystem; cart |
+| LZFSE and LZVN decompression, as compression_tool writes them | ready | Ghidra LzfseFileSystem; compression_tool -decode |
+| cramfs images, little- and big-endian, CRC checked | ready | Ghidra CramFsFileSystem; 7-Zip |
+| Language variants from Ghidra's .ldefs: all 188, with their compilers, read as Ghidra reads them | ready | Ghidra language definitions |
+| Processor specifications (.pspec): context and tracked-register defaults as Ghidra sets them | ready | Ghidra processor specifications |
+| Stack pointer, return address, model aliases and prefer-split registers from .cspec | ready | Ghidra compiler specifications |
+| Call fixups and callother fixups from .cspec: names and the functions they stand for | ready | Ghidra call fixups |
+| The language and compiler Ghidra's loader picks for an ELF, PE, Mach-O or COFF file (.opinion) | ready | Ghidra loader opinions |
+| Damaged .ldefs, .pspec, .cspec, .opinion and pattern files are errors, not crashes | ready |  |
+| ELF and PE machine numbers of the newly embedded CPUs name their language (PA-RISC, TriCore, V850, NDS32, CR16, AVR32, M16C, HC08, PE RISC-V, LoongArch, PowerPC, SH-4) | ready | Ghidra opinions |
+| COFF objects: headers, sections, relocations, symbols and linker directives | ready | Ghidra COFF loader |
+| COFF relocations where each section was put | ready | Ghidra Relocation Table |
+| Relocations of sections that aren't loaded left out of the table | ready |  |
 | Raw firmware with a chosen base | phase 2 |  |
+| YAFFS2 flash images | phase 6 | Ghidra YAFFS2FileSystem |
+| Android OAT files: the DEX files inside | phase 6 | Ghidra OatFileSystem |
+| Android VDEX files: the DEX files inside | phase 6 | Ghidra VdexFileSystem |
+| Android ODEX files | phase 6 | Ghidra OdexFileSystem |
+| Android ART images: headers and sections | phase 6 | Ghidra ArtAnalyzer |
+| Android bootloader images (BOOTLDR!, FBPK) | phase 6 | Ghidra AndroidBootLoaderFileSystem, FBPK_FileSystem |
+| Android compressed kernels and profiles | phase 6 | Ghidra KernelFileSystem, ProfileFileSystem |
+| Apple disk images (DMG/UDIF): partitions as members | phase 6 | Ghidra DmgClientFileSystem |
+| HFS+ volumes | phase 6 | Ghidra HFSPlusFileSystem |
+| Mach-O file sets (kernel collections): each kext a member | phase 6 | Ghidra MachoFileSetFileSystem |
+| Prelinked kernelcaches: each kext a member | phase 6 | Ghidra MachoPrelinkFileSystem |
+| img2 files | phase 6 | Ghidra Img2FileSystem |
+| Crushed PNG (CgBI) to PNG | phase 6 | Ghidra CrushedPNGFileSystem |
+| OMF and OMF-51 libraries: each module a member | phase 6 | Ghidra OmfArchiveFileSystem, Omf51ArchiveFileSystem |
+| ext images with meta_bg | phase 6 | Ghidra Ext4FileSystem |
+| Encrypted Image4 payloads and img3 data, with a key given | phase 6 | Ghidra iOS_AesCrypto, CryptoKeyFactory |
+| CaRT files with a private key given | phase 6 | Ghidra CartFileSystem |
+| Register groups, default symbols, memory blocks and volatile ranges checked against Ghidra's Java | phase 6 | Ghidra processor specifications |
+| Call fixup p-code compiled and compared with Ghidra's | phase 6 | Ghidra call fixups |
 
 ## CPUs and instruction sets
 
@@ -699,11 +931,219 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Tensilica Xtensa little-endian (Xtensa:LE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Tensilica Xtensa big-endian (Xtensa:BE:32:default) | ready | IDA Xtensa; Ghidra Xtensa |
 | Classic BPF as Ghidra defines it, without ret A, len loads or txa (BPF:LE:32:default) | ready | Ghidra BPF |
+| Registers of repX's SLEIGH languages as Ghidra has them, for emulation | ready | Ghidra Translate |
+| P-code emulation of x86-64 programs | ready | Ghidra Emulator |
+| P-code emulation of 32-bit x86 programs | ready | Ghidra Emulator |
+| P-code emulation of AArch64 programs | ready | Ghidra Emulator |
+| P-code emulation of 32-bit ARM programs | ready | Ghidra Emulator |
+| P-code emulation of Thumb programs, with ARM's ISA mode switch | ready | Ghidra ARMEmulateInstructionStateModifier |
+| P-code emulation of MIPS32 and MIPS64 programs | ready | Ghidra Emulator |
+| P-code emulation of RISC-V 64 programs | ready | Ghidra Emulator |
+| P-code emulation of PowerPC and PowerPC64 programs | ready | Ghidra Emulator |
+| P-code templates compiled as Ghidra compiles them, temporaries' offsets and all | ready | Ghidra SLEIGH compiler |
+| P-code with delay slots woven in, as Ghidra builds it | ready | Ghidra delay slots |
+| P-code across Hexagon packets (crossbuild) | ready | Ghidra crossbuild |
+| Context flowing between instructions (globalset), as Ghidra's context database keeps it | ready | Ghidra context |
+| 32-bit variants of 64-bit specifications (truncated spaces), as Ghidra narrows them | ready | Ghidra truncate_space |
+| SLEIGH tables compressed (LZ77, then Huffman); damaged streams refused | ready |  |
+| Address spaces numbered, named and sized, and every register named, as Ghidra does, in all 188 languages | ready | Ghidra SleighBase |
+| P-code for random bytes in every language never panics | ready |  |
+| P-code random and damaged instruction bytes never panic | ready |  |
+| Every language variant of Ghidra 12.0.3 embedded: 181, and 7 more from 12.2 | ready | Ghidra .ldefs |
+| P-code: Generic ARM/Thumb v8 little endian (ARM:LE:32:v8) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 little endian (Thumb is default) (ARM:LE:32:v8T) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 big endian (ARM:BE:32:v8) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 big endian (Thumb is default) (ARM:BE:32:v8T) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, big endian, with mips16e (MIPS:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, little endian, with mips16e (MIPS:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, big endian, with mips16e (MIPS:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, little endian, with mips16e (MIPS:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little default (RISCV:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little default (RISCV:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 32-bit big endian w/Altivec, G2 (PowerPC:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 32-bit little endian w/Altivec, G2 (PowerPC:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit big endian w/Altivec, G2 (PowerPC:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit little endian w/Altivec, G2 (PowerPC:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/Altivec (PowerPC:BE:64:A2ALT) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Little Endian w/Altivec (PowerPC:LE:64:A2ALT) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Sparc V9 32-bit (sparc:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Sparc V9 64-bit (sparc:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: TI MSP430 16-Bit MicroController (TI_MSP430:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: TI MSP430X 20-Bit MicroController (TI_MSP430X:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Qualcomm Hexagon V69 processor (QDSP6) 32-bit little-endian (Hexagon:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Tensilica Xtensa 32-bit little-endian (Xtensa:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Tensilica Xtensa 32-bit big-endian (Xtensa:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-1 processor 32-bit big-endian (SuperH:BE:32:SH-1) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-2 processor 32-bit big-endian (SuperH:BE:32:SH-2) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH SH-2A processor 32-bit big-endian (SuperH:BE:32:SH-2A) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH-4(a) (SH4) big endian (SuperH4:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: SuperH-4(a) (SH4) little endian (SuperH4:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit 68040 (68000:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit 68030 (68000:BE:32:MC68030) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit 68020 (68000:BE:32:MC68020) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit Coldfire (68000:BE:32:Coldfire) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Motorola 32-bit CPU32 (MC68340) (68000:BE:32:CPU32) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z80 (z80:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z180 (z180:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 6502 Microcontroller Family (6502:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 65C02 Microcontroller Family (65C02:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 8051 Microcontroller Family (8051:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 80251 Microcontroller Family (80251:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 80390 in flat mode (80390:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: eBPF processor 64-bit little-endian (eBPF:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: eBPF processor 64-bit big-endian (eBPF:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: BPF processor 32-bit little-endian (BPF:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 32-bit with 64-bit FP (Loongarch:LE:32:ilp32d) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 64-bit with 64-bit FP (Loongarch:LE:64:lp64d) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 8048 Microcontroller Family (8048:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: NXP/Phillips MX51 (8051:BE:24:mx51) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Silicon Labs CIP-51 Microcontroller Family (8051:BE:24:cip-51) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel 8085 (8085:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, LE data, missing some 8.5 vector (AARCH64:LE:64:v8A) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, BE data, missing some 8.5 vector (AARCH64:BE:64:v8A) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, LE data, ilp32 (AARCH64:LE:32:ilp32) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM64 v8.5-A LE instructions, BE data, ilp32 (AARCH64:BE:32:ilp32) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: AppleSilicon ARM v8.5-A LE instructions, LE data, AMX extensions (AARCH64:LE:64:AppleSilicon) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v8 little endian instructions and big endian data (ARM:LEBE:32:v8LEInstruction) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v7 little endian (ARM:LE:32:v7) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v7 little endian instructions and big endian data (ARM:LEBE:32:v7LEInstruction) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v7 big endian (ARM:BE:32:v7) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex / Thumb little endian (ARM:LE:32:Cortex) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex / Thumb big endian (ARM:BE:32:Cortex) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex v8-m little endian (ARM:LE:32:v8-m) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: ARM Cortex v8-m big endian (ARM:BE:32:v8-m) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v6 little endian (ARM:LE:32:v6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v6 big endian (ARM:BE:32:v6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v5 little endian (T-variant) (ARM:LE:32:v5t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v5 big endian (T-variant) (ARM:BE:32:v5t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v5 little endian (ARM:LE:32:v5) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v5 big endian (ARM:BE:32:v5) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v4 little endian (T-variant) (ARM:LE:32:v4t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM/Thumb v4 big endian (T-variant) (ARM:BE:32:v4t) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v4 little endian (ARM:LE:32:v4) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic ARM v4 big endian (ARM:BE:32:v4) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic AVR32-A big-endian (avr32:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: National Semiconductor's CompactRISC CR16C little endian (CR16C:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Raw Data File (Little Endian) (DATA:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Raw Data File (Big Endian) (DATA:BE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik Base (Dalvik:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik Base (Dalvik:LE:32:DEX_Base) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX KitKat (Dalvik:LE:32:DEX_KitKat) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik ODEX KitKat (Dalvik:LE:32:ODEX_KitKat) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Lollipop (Dalvik:LE:32:DEX_Lollipop) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Marshmallow (Dalvik:LE:32:Marshmallow) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Nougat (Dalvik:LE:32:DEX_Nougat) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Oreo (Dalvik:LE:32:DEX_Oreo) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Pie (Dalvik:LE:32:DEX_Pie) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android10 (Dalvik:LE:32:DEX_Android10) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android11 (Dalvik:LE:32:DEX_Android11) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android12 (Dalvik:LE:32:DEX_Android12) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Dalvik DEX Android13 (Dalvik:LE:32:DEX_Android13) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC05 (6805) Microcontroller Family (HC05:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC05 (6805) Microcontroller Family - M68HC05TB (HC05:BE:16:M68HC05TB) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC08 Microcontroller Family (HC08:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC08 Microcontroller Family - MC68HC908QY4 (HC08:BE:16:MC68HC908QY4) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS08 Microcontroller Family (HCS08:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS08 Microcontroller Family - MC9S08GB60 (HCS08:BE:16:MC9S08GB60) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HC12 Microcontroller Family (HC-12:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS12 Microcontroller Family (HCS-12:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS12X Microcontroller Family (HCS-12X:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: HCS12X Microcontroller Family (HCS12:BE:24:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic JVM (JVM:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 32-bit with 32-bit FP (Loongarch:LE:32:ilp32f) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Loongson 3 64-bit with 32-bit FP (Loongarch:LE:64:lp64f) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Renesas M16C/60 16-Bit MicroComputer (M16C/60:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Renesas M16C/80 16-Bit MicroComputer (M16C/80:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Cypress M8C Microcontroller Family (M8C:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 6809 Microprocessor (6809:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Hitachi 6309 Microprocessor, extension of 6809, 6309 addressing modes, missing many instructions (H6309:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: 6805 Microcontroller Family (6805:BE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel MCS-96 Microcontroller Family (MCS96:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, big endian, in mips16e mode (MIPS:BE:32:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, little endian, in mips16e mode (MIPS:LE:32:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 Release-6 32-bit addresses, big endian, with microMIPS (MIPS:BE:32:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 Release-6 32-bit addresses, little endian, with microMIPS (MIPS:LE:32:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, big endian, in mips16e mode (MIPS:BE:64:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, little endian, in mips16e mode (MIPS:LE:64:16e) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, big endian, with microMIPS (MIPS:BE:64:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 64-bit addresses, little endian, with microMIPS (MIPS:LE:64:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 64-bit addresses, big endian, with microMIPS (MIPS:BE:64:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 64-bit addresses, little endian, with microMIPS (MIPS:LE:64:R6) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, big endian, with mips16e (MIPS:BE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, little endian, with mips16e (MIPS:LE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, little endian, with microMIPS (MIPS:LE:64:micro64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 32-bit addresses, big endian, with microMIPS (MIPS:BE:64:micro64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 big endian with 32 bit addressing and microMIPS (MIPS:BE:64:64-32R6addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS64 Release-6 with 32-bit addresses, little endian, with microMIPS (MIPS:LE:64:64-32R6addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, big endian, with microMIPS (MIPS:BE:32:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: MIPS32 32-bit addresses, little endian, with microMIPS (MIPS:LE:32:micro) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: NDS32 default processor 32-bit big-endian (NDS32:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: NDS32 default processor 32-bit little-endian (NDS32:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Generic PA-RISC 32-bit big endian (pa-risc:BE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PIC-18 (PIC-18:LE:24:PIC-18) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit big endian w/Altivec and 32 bit addressing, G2 (PowerPC:BE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 64-bit little endian w/Altivec and 32 bit addressing, G2 (PowerPC:LE:64:64-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 4xx 32-bit big endian embedded core (PowerPC:BE:32:4xx) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerPC 4xx 32-bit little endian embedded core (PowerPC:LE:32:4xx) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Freescale MPC8280 32-bit big endian family (PowerQUICC-III) (PowerPC:BE:32:MPC8270) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III 32-bit big endian family (PowerPC:BE:32:QUICC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III 32-bit little endian family (PowerPC:LE:32:QUICC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500 32-bit big-endian family (PowerPC:BE:32:e500) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500 32-bit little-endian family (PowerPC:LE:32:e500) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500mc 32-bit big-endian family (PowerPC:BE:32:e500mc) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: PowerQUICC-III e500mc 32-bit little-endian family (PowerPC:LE:32:e500mc) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/EVX and 32-bit Addressing (PowerPC:BE:64:A2-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Little Endian w/EVX and 32-bit Addressing (PowerPC:LE:64:A2-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/Altivec and 32-bit Addressing (PowerPC:BE:64:A2ALT-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Little Endian w/Altivec and 32-bit Addressing (PowerPC:LE:64:A2ALT-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/VLE, EVX and 32-bit Addressing (PowerPC:BE:64:VLE-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Power ISA 3.0 Big Endian w/VLE, Altivec and 32-bit Addressing (PowerPC:BE:64:VLEALT-32addr) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: AndeStar v5 RISC-V based 32 little default (RISCV:LE:32:AndeStar_v5) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little base (RISCV:LE:64:RV64I) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little base compressed (RISCV:LE:64:RV64IC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little general purpose (RISCV:LE:64:RV64G) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 64 little general purpose compressed (RISCV:LE:64:RV64GC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little base (RISCV:LE:32:RV32I) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little base compressed (RISCV:LE:32:RV32IC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little base compressed (RISCV:LE:32:RV32IMC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little general purpose (RISCV:LE:32:RV32G) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: RISC-V 32 little general purpose compressed (RISCV:LE:32:RV32GC) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Renesas V850 family (V850:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z8401x (IPC) microcontroller (z8401x:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Zilog Z182 (z182:LE:16:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor (tricore:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor TC29x (tricore:LE:32:tc29x) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor TC1724/TC1728 (tricore:LE:32:tc172x) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Siemens Tricore Embedded Processor TC1762/TC1766 (tricore:LE:32:tc176x) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 32-bit x86 (x86:LE:32:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 32-bit x86 System Management Mode (x86:LE:32:System Management Mode) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 16-bit x86 Real Mode (x86:LE:16:Real Mode) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 16-bit x86 Protected Mode (x86:LE:16:Protected Mode) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 64-bit x86 (x86:LE:64:default) agrees with Ghidra | ready | Ghidra SLEIGH |
+| P-code: Intel/AMD 64-bit x86 in 32-bit compatibility mode (long mode off) (x86:LE:64:compat32) agrees with Ghidra | ready | Ghidra SLEIGH |
 | RISC-V vector extension | phase 2 |  |
 | x86 AVX-512 | phase 2 |  |
 | x86 AMX | phase 2 |  |
 | AArch64 SVE and SVE2 | phase 2 |  |
 | AArch64 SME | phase 2 |  |
+| P-code emulation checked on SPARC, 68000, AVR, MSP430, Hexagon, LoongArch and the other SLEIGH languages | phase 6 | Ghidra Emulator |
+| P-code: AVR8 with 16-bit word addressable code space (avr8:LE:16:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: AVR8 with 22-bit word addressable with EIND code space (avr8:LE:16:extended), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: AVR8 for an Xmega (avr8:LE:24:xmega), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: AVR8 for an Atmega 256 (avr8:LE:16:atmega256), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: General Instruments CP1600 (CP1600:BE:16:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-24E (PIC-24E:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-24F (PIC-24F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-24H (PIC-24H:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC30F (dsPIC30F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC33F (dsPIC33F:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC33E (dsPIC33E:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: dsPIC33C (dsPIC33C:LE:24:default), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-12C5xx (PIC-12:LE:16:PIC-12C5xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-16(C,CR)XXX (PIC-16:LE:16:PIC-16), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-16(L)FXXX (PIC-16:LE:16:PIC-16F), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-16C5x (PIC-16:LE:16:PIC-16C5x), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
+| P-code: PIC-17C7xx (PIC-17:LE:16:PIC-17C7xx), waiting on a reference: Ghidra's C++ SLEIGH checks alignment in words and adds byte lengths to word addresses | phase 6 | Ghidra SLEIGH |
 
 ## Analysis
 
@@ -736,24 +1176,102 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | File graph: links across files | ready |  |
 | File graph: two-level namespace bindings | ready |  |
 | Function diff between builds | ready | BinDiff; Ghidra Version Tracking |
+| Library signatures: a static library's functions named in a stripped program | ready | IDA FLIRT; Ghidra Function ID |
+| Signatures leave the bytes a linker fills open, so calls still match | ready | IDA FLIRT |
+| Signatures name nothing in unrelated programs | ready |  |
+| Applying signatures is one edit to undo | ready |  |
+| Microsoft RTTI: classes, bases and vftables of DLLs and programs, 64- and 32-bit | ready | IDA ClassInformer |
+| Microsoft RTTI names vftables, type descriptors and virtual functions | ready | IDA ClassInformer |
+| Itanium RTTI: classes, bases, offsets and virtual bases, on x86-64 and AArch64 | ready | Ghidra RTTI analyzer |
+| Itanium vtables, primary and secondary, as llvm-cxxdump reads them | ready |  |
+| Construction vtables told apart from a class's own | ready |  |
+| A stripped library's typeinfo, vtables and virtual functions named from RTTI | ready | IDA ClassInformer |
+| Virtual functions found as functions, though nothing calls them | ready | IDA vtable analysis |
+| No classes made up where a file has no RTTI | ready |  |
+| Itanium C++ try blocks from LSDAs: code covered, landing pads, catch types (x86-64, AArch64) | ready | IDA exception handling; Ghidra GCC exception analyzer |
+| Microsoft x64 C++ try blocks from FuncInfo: states, catch types and catch funclets | ready | IDA exception handling |
+| Landing pads explored as part of their function, named for what they catch | ready |  |
+| Catch funclets found as functions and named for what they catch | ready |  |
+| Functions found from .eh_frame entries, with or without .eh_frame_hdr | ready |  |
+| No try blocks made up in C files | ready |  |
+| Windows __try / __except from x64 scope tables, with filter funclets and constant filters | ready | IDA SEH; Ghidra Windows x86 PE Exception Handling |
+| Windows __try / __finally: termination handlers found and named | ready |  |
+| __except blocks explored as part of their function | ready |  |
+| Scope records of one __try kept together; nested __try blocks | ready |  |
+| Language handlers known through import thunks (__C_specific_handler) | ready |  |
+| Exceptions in the workbench, __except and __finally included and filtered by | ready |  |
+| Rust v0 names demangled as LLVM does (646 of 646 real names) | ready | rustfilt |
+| Rust legacy names: escapes decoded, hash kept or dropped | ready | rustc-demangle |
+| Rust panic locations: file, line and column of code that can panic, stripped or not | ready | IDA Rust plugin |
+| Panic locations in Mach-O libraries and Windows objects | ready |  |
+| Panic locations stay quiet in C programs | ready |  |
+| Panic locations in the workbench, by file, filtered by file or function | ready |  |
+| Listing: the source line of Rust code without debug information | ready |  |
+| Itanium C++ names demangled as LLVM does (5,748 of 5,755 real names; none differ) | ready | IDA demangler; c++filt |
+| Microsoft C++ names demangled as llvm-undname does (168 of 168) | ready | IDA demangler; undname |
+| Short names, as IDA gives them: no parameters, return type or hash | ready | IDA Options ▸ Demangled names |
+| Demanglers never panic or run away on hostile names | ready |  |
+| Names shown short, in full, or as the file spells them | ready | IDA Options ▸ Demangled names |
+| A mangled name still finds its function | ready | IDA Jump to name |
+| Calling conventions of 32-bit x86 from the code: cdecl, stdcall, fastcall, thiscall | ready | IDA calling conventions; Ghidra Decompiler Parameter ID |
+| Stack arguments counted from what a function pops | ready |  |
+| Register arguments: ECX and EDX read before they're written | ready |  |
+| A function's convention in the workbench | ready |  |
 | Stack frame analysis | ready | IDA stack view |
-| Library function signatures | phase 4 | IDA FLIRT; Ghidra Function ID |
-| MSVC RTTI and vtables | phase 4 | IDA ClassInformer |
-| Itanium RTTI and vtables | phase 4 |  |
-| C++ exception handling (SEH, C++ EH, DWARF CFI) | phase 4 |  |
+| Functions that never return found from what they call, through tail jumps too | ready | IDA no-return analysis |
+| Switch tables in GCC and Clang code: absolute and position-independent, x86 and x86-64 | ready | IDA switch analysis |
+| Switch tables in MSVC code, 64- and 32-bit | ready | IDA switch analysis |
+| Switch tables on AArch64: offsets from an anchor | ready | Ghidra switch analysis |
+| Tail calls are calls, not jumps into another function | ready | IDA tail calls |
+| PLT stubs named after their imports, on x86-64 and AArch64 | ready | IDA thunks |
+| Import stubs that never return, as abort's and exit's | ready |  |
+| Stack strings: text written into the stack a piece at a time, read back on x86-64, x86 and AArch64 | ready | FLARE FLOSS |
+| Stack strings written a byte, a word or a whole register at a time | ready | FLARE FLOSS |
+| Stack strings in UTF-16 | ready | FLARE FLOSS |
+| Stack strings written through a register pointing into the stack | ready |  |
+| API hashing: constants that hash a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32) | ready | FLARE shellcode_hashes |
+| API hashes AArch64 builds in pieces | ready |  |
+| Stack strings and API hashes stay quiet in ordinary programs | ready |  |
+| Hidden strings and APIs in the workbench | ready |  |
+| Converter: bytes from hex (spaces, commas, 0x and \x allowed), text, C escapes or Base64 | ready | x64dbg Calculator; CyberChef |
+| Converter: bytes straight from the file at an address | ready | CyberChef |
+| Converter steps: XOR with a key of any length, add, subtract, rotate, NOT, reverse, byte swaps | ready | CyberChef |
+| Converter output as text, hex, UTF-16, Base64, a C array and Python bytes | ready | x64dbg Calculator |
+| Converter: mistakes in the input or a step are said, not guessed at | ready |  |
+| Known constants: hash, checksum, cipher and random-number magic numbers where code uses them | ready | IDA FindCrypt; Ghidra FindCrypt |
+| AArch64 constants built 16 bits at a time (mov, movk) put back together | ready |  |
+| Known tables in data: CRC-32, AES S-boxes, SHA-256 and MD5 constants, with the code that reads them | ready | IDA FindCrypt |
+| Known constants stay quiet in ordinary code | ready |  |
+| Constants in the workbench, with the function each is in | ready |  |
+| Functions found from tables of pointers in data | ready | IDA Create functions from pointers |
+| Lazy-binding GOT entries aren't taken for tables of functions | ready |  |
+| Compare with another build: functions paired by name, identical code, then likeness | ready | BinDiff |
+| Names taken from a compared build: a stripped file gets its symbols back | ready | BinDiff Import symbols; Ghidra Version Tracking |
+| Function-start patterns find functions nothing calls: x86-64 | ready | Ghidra Function Start Search |
+| Function-start patterns: 32-bit x86 | ready | Ghidra Function Start Search |
+| Function-start patterns: AArch64 | ready | Ghidra Function Start Search |
+| Function-start patterns: MIPS | ready | Ghidra Function Start Search |
+| Function-start patterns: PowerPC | ready | Ghidra Function Start Search |
+| Function-start patterns: Thumb, those that need nothing before them | ready | Ghidra Function Start Search |
+| No function-start patterns where Ghidra has none for the compiler | ready | Ghidra Function Start Search |
+| Function-start patterns on by default, off with --no-patterns | ready | Ghidra Analysis Options |
+| Functions that never return, by Ghidra's lists of names: ELF | ready | Ghidra Non-Returning Functions - Known |
+| Functions that never return, by Ghidra's lists of names: PE | ready | Ghidra Non-Returning Functions - Known |
+| 32-bit x86 conventions by the registers of the .cspec's __fastcall and __thiscall | ready | Ghidra prototype models |
+| Pointers in data counted as references | ready | Ghidra Data Reference Analyzer |
+| Words a PE's loader rewrites read as pointers | ready | Ghidra Relocation Table |
+| Mach-O fixups applied, so its pointers read as in memory | ready | Ghidra Mach-O loader |
+| The loader's pointers listed, for every format | ready | Ghidra Relocation Table |
+| A library's calls to its own exports lead to them | ready | Ghidra ELF loader |
+| Rust and Go literals read at their own length | ready | Ghidra Rust String Analyzer; Ghidra Go String Analyzer |
 | Go function names from pclntab | phase 4 | GoReSym |
-| Rust panic locations and demangling | phase 4 |  |
 | Swift demangling | phase 4 |  |
-| C++ demangling (Itanium and MSVC) | phase 4 | IDA demangler |
 | Delphi metadata | phase 4 | IDR |
-| Calling convention detection | phase 4 |  |
-| No-return functions from callees | phase 4 |  |
-| Switch tables of every compiler | phase 4 |  |
-| Tail calls | phase 4 |  |
-| Thunks and trampolines | phase 4 |  |
-| Constants and magic numbers | phase 4 |  |
-| Pointer tables in data | phase 4 |  |
 | Firmware base address discovery | phase 6 |  |
+| Function-start patterns on Thumb that need a function before them | phase 6 | Ghidra Function Start Search After Code |
+| Function-start patterns on the other processors with pattern files (68000, AVR8, LoongArch, NDS32, PA-RISC, SPARC, SuperH4, V850, Xtensa, TriCore, 16-bit x86, ARM mode, Windows on AArch64) | phase 6 | Ghidra Function Start Search |
+| Pre-disassembly patterns (prepatternconstraints.xml) | phase 6 | Ghidra Function Start Pre Search |
+| Functions that never return, by Ghidra's lists: Mach-O, Go and Rust programs | phase 6 | Ghidra Non-Returning Functions - Known |
 
 ## Decompiler
 
@@ -767,6 +1285,19 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Structures on the stack | ready | IDA stack variables |
 | Floating-point return values | ready |  |
 | Split and merge variables by hand | ready | IDA Split variable |
+| Prototypes from a PDB: parameter names and types in pseudo-C | ready | IDA PDB plugin |
+| Prototypes from DWARF: parameter names and types, members through them | ready | IDA DWARF plugin |
+| The analyst's prototype wins over the debug information's | ready |  |
+| Prototype models from .cspec: where parameters and return values go, registers preserved, killed and likely trash | ready | Ghidra prototype models |
+| Argument and preserved registers from the target's .cspec: x86-64, x86 and AArch64 | ready | Ghidra prototype models |
+| Ghidra's own regression tests run as Ghidra's runner runs them, every check counted | ready | Ghidra decomp_test |
+| Ghidra's flow following, basic blocks and heritage (SSA), identical to Ghidra's after its firstpass group | ready | Ghidra decompiler |
+| Ghidra's decompiler console commands, abbreviated as Ghidra's console takes them | ready | Ghidra decomp_opt |
+| Ghidra's integer and boolean p-code semantics, as its decompiler folds constants | ready | Ghidra decompiler |
+| Vector registers split into lanes, as Ghidra's decompiler splits them | ready | Ghidra decompiler |
+| C declarations Ghidra's decompiler reads: structures, unions, enums, typedefs and prototypes | ready | Ghidra Parse C Source |
+| Ghidra's main loop up to its first parameter recovery (heritage, direct writes, active parameters, model rules, declared prototypes), identical to Ghidra's wherever firstpass is; then its first rule pass for the tests recorded | ready | Ghidra decompiler |
+| Ghidra's datatest checks counted on the port's own output, file by file | ready | Ghidra decomp_test |
 | for loops | phase 4 |  |
 | Bit-field reads and writes | phase 4 |  |
 | Unions picked by use | phase 4 |  |
@@ -775,6 +1306,93 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Inline memcpy and memset as calls | phase 4 |  |
 | Ternary expressions | phase 4 |  |
 | Fewer gotos | phase 4 |  |
+| Prototype models of every other CPU in the decompiler | phase 6 | Ghidra prototype models |
+| Ghidra's floating-point p-code semantics (float.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's rules (ruleaction.cc), every one in Ghidra's pools | phase 6 | Ghidra decompiler |
+| Ghidra's data types and type propagation (type.cc, typeop.cc, coreaction ActionInferTypes) | phase 6 | Ghidra decompiler |
+| Ghidra's parameter and return recovery (fspec.cc ParamActive, modelrules.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's jump table recovery (jumptable.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's variable merging and naming (merge.cc, cover.cc, variable.cc, varmap.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's control-flow structuring (blockaction.cc) | phase 6 | Ghidra decompiler |
+| Ghidra's C output (printc.cc, printlanguage.cc, prettyprint.cc, cast.cc) | phase 6 | Ghidra decompiler |
+| Booleans read through a status register's high bit (datatest boolless) | phase 6 | Ghidra datatest boolless |
+| AArch64 conditional compares become one condition (datatest ccmp) | phase 6 | Ghidra datatest ccmp |
+| Structures built from PIECE and ZEXT show as fields (datatest concat) | phase 6 | Ghidra datatest concat |
+| Fields packed in registers before a store show as fields (datatest concatsplit) | phase 6 | Ghidra datatest concatsplit |
+| Values known to be constant on a path become constants (datatest condconst) | phase 6 | Ghidra datatest condconst |
+| Conditional constants flowing into joins (datatest condconst2) | phase 6 | Ghidra datatest condconst2 |
+| Conditional constants changed before the branch (datatest condconstsub) | phase 6 | Ghidra datatest condconstsub |
+| Predicated code collapses to one if (datatest condexesub) | phase 6 | Ghidra datatest condexesub |
+| Conditional constants along several paths (datatest condmulti) | phase 6 | Ghidra datatest condmulti |
+| Signed and unsigned constants printed as their types say (datatest convert) | phase 6 | Ghidra datatest convert |
+| An unused volatile read still shows (datatest deadvolatile) | phase 6 | Ghidra datatest deadvolatile |
+| Indirect calls sharing parameter setup (datatest deindirect) | phase 6 | Ghidra datatest deindirect |
+| An indirect call that resolves to an 8-byte return (datatest deindirect2) | phase 6 | Ghidra datatest deindirect2 |
+| Constants in the display format their symbol or type asks for (datatest displayformat) | phase 6 | Ghidra datatest displayformat |
+| Division and modulo by constants, undone from multiplications (datatest divopt) | phase 6 | Ghidra datatest divopt |
+| Values loaded and stored in two halves, used whole (datatest doublemove) | phase 6 | Ghidra datatest doublemove |
+| Pointer arithmetic with shared intermediate results (datatest dupptr) | phase 6 | Ghidra datatest dupptr |
+| Nested if/else, as else-if where it should be (datatest elseif) | phase 6 | Ghidra datatest elseif |
+| Enum values compared and printed by name (datatest enum) | phase 6 | Ghidra datatest enum |
+| Floating-point casts (datatest floatcast) | phase 6 | Ghidra datatest floatcast |
+| Integer to floating-point conversions (datatest floatconv) | phase 6 | Ghidra datatest floatconv |
+| Float and double constants printed (datatest floatprint) | phase 6 | Ghidra datatest floatprint |
+| A basic for-loop (datatest forloop1) | phase 6 | Ghidra datatest forloop1 |
+| A for-loop whose iterator loads the next value (datatest forloop_loaditer) | phase 6 | Ghidra datatest forloop_loaditer |
+| A for-loop whose increment crosses special operations (datatest forloop_thruspecial) | phase 6 | Ghidra datatest forloop_thruspecial |
+| A for-loop whose variable is used in the body (datatest forloop_varused) | phase 6 | Ghidra datatest forloop_varused |
+| A for-loop whose variable also steps in the body (datatest forloop_withskip) | phase 6 | Ghidra datatest forloop_withskip |
+| MIPS gp kept on the stack, propagated as a constant (datatest gp) | phase 6 | Ghidra datatest gp |
+| Strings built on the heap (datatest heapstring) | phase 6 | Ghidra datatest heapstring |
+| A switch nested in an if on the same variable (datatest ifswitch) | phase 6 | Ghidra datatest ifswitch |
+| A union field read from a packed structure parameter (datatest impliedfield) | phase 6 | Ghidra datatest impliedfield |
+| Indirect calls' prototypes from their parameter setup (datatest indproto) | phase 6 | Ghidra datatest indproto |
+| Calls that collapse to injected p-code (datatest injectoverride) | phase 6 | Ghidra datatest injectoverride |
+| Functions inlined into their callers (datatest inline) | phase 6 | Ghidra datatest inline |
+| A branch overridden as a call to an inlined function (datatest inlinetarget) | phase 6 | Ghidra datatest inlinetarget |
+| Long double values (datatest longdouble) | phase 6 | Ghidra datatest longdouble |
+| Comments on loop conditions placed with the loop (datatest loopcomment) | phase 6 | Ghidra datatest loopcomment |
+| Count-leading-zeros used as a zero test (datatest lzcount) | phase 6 | Ghidra datatest lzcount |
+| Mixed float and integer comparisons (datatest mixfloatint) | phase 6 | Ghidra datatest mixfloatint |
+| Optimized modulo calculations (datatest modulo) | phase 6 | Ghidra datatest modulo |
+| More signed modulo forms (datatest modulo2) | phase 6 | Ghidra datatest modulo2 |
+| Several return sizes without looping forever (datatest multiret) | phase 6 | Ghidra datatest multiret |
+| Symbols with the same name told apart by namespace (datatest namespace) | phase 6 | Ghidra datatest namespace |
+| NaN tests, removed where they don't matter (datatest nan) | phase 6 | Ghidra datatest nan |
+| An array index that holds a structure offset (datatest nestedoffset) | phase 6 | Ghidra datatest nestedoffset |
+| No for-loop when the variable may be aliased (datatest noforloop_alias) | phase 6 | Ghidra datatest noforloop_alias |
+| No for-loop when the variable is a global a call may change (datatest noforloop_globcall) | phase 6 | Ghidra datatest noforloop_globcall |
+| No for-loop when the variable is used after the step (datatest noforloop_iterused) | phase 6 | Ghidra datatest noforloop_iterused |
+| An array in a structure indexed with a negative offset (datatest offsetarray) | phase 6 | Ghidra datatest offsetarray |
+| Comparisons joined by or (datatest orcompare) | phase 6 | Ghidra datatest orcompare |
+| Fields of a packed structure in a register (datatest packstructaccess) | phase 6 | Ghidra datatest packstructaccess |
+| A structure field changed while the whole structure is used (datatest partialmerge) | phase 6 | Ghidra datatest partialmerge |
+| Several fields or elements read and written at once (datatest partialsplit) | phase 6 | Ghidra datatest partialsplit |
+| Varnodes that are part of a union (datatest partialunion) | phase 6 | Ghidra datatest partialunion |
+| Independent values concatenated into a structure (datatest piecestruct) | phase 6 | Ghidra datatest piecestruct |
+| Pointer comparisons (datatest pointercmp) | phase 6 | Ghidra datatest pointercmp |
+| Relative pointers into a structure's interior (datatest pointerrel) | phase 6 | Ghidra datatest pointerrel |
+| Relative pointers reaching the parent with ADJ (datatest pointersub) | phase 6 | Ghidra datatest pointersub |
+| Promoted comparisons (datatest promotecompare) | phase 6 | Ghidra datatest promotecompare |
+| Pointers to arrays (datatest ptrtoarray) | phase 6 | Ghidra datatest ptrtoarray |
+| A volatile read with an unused value (datatest readvolatile) | phase 6 | Ghidra datatest readvolatile |
+| A special register holding the return value's address (datatest retspecial) | phase 6 | Ghidra datatest retspecial |
+| A structure returned across several registers (datatest retstruct) | phase 6 | Ghidra datatest retstruct |
+| One global written at two sizes, one through a late alias (datatest revisit) | phase 6 | Ghidra datatest revisit |
+| A signed byte compared, not printed as char (datatest sbyte) | phase 6 | Ghidra datatest sbyte |
+| Values returned in the caller's stack (datatest stackreturn) | phase 6 | Ghidra datatest stackreturn |
+| Strings built on the stack (datatest stackstring) | phase 6 | Ghidra datatest stackstring |
+| A float compare read from the status word (datatest statuscmp) | phase 6 | Ghidra datatest statuscmp |
+| A switch on a local constant changed indirectly (datatest switchhide) | phase 6 | Ghidra datatest switchhide |
+| Switches through indirect tables (datatest switchind) | phase 6 | Ghidra datatest switchind |
+| A switch variable that is also the loop variable (datatest switchloop) | phase 6 | Ghidra datatest switchloop |
+| A switch in a loop on a local constant (datatest switchmulti) | phase 6 | Ghidra datatest switchmulti |
+| An indirect jump that is really a return (datatest switchreturn) | phase 6 | Ghidra datatest switchreturn |
+| A three-dimensional array (datatest threedim) | phase 6 | Ghidra datatest threedim |
+| A two-dimensional array (datatest twodim) | phase 6 | Ghidra datatest twodim |
+| Union data types (datatest union_datatype) | phase 6 | Ghidra datatest union_datatype |
+| Address-tied values not merged across aliased accesses (datatest varcross) | phase 6 | Ghidra datatest varcross |
+| An array in a structure indexed far off its start (datatest wayoffarray) | phase 6 | Ghidra datatest wayoffarray |
 
 ## Debugger
 
@@ -884,8 +1502,34 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Windows: attach, pause and detach, leaving nothing behind | ready | x64dbg Attach; Detach |
 | Windows: 32-bit programs under WOW64 | ready | x32dbg |
 | Windows: steps worked out here match the CPU | ready |  |
+| P-code integer arithmetic, 1 to 8 bytes, as Ghidra computes it: add, subtract, multiply, negate, and, or, xor | ready | Ghidra OpBehavior |
+| P-code comparisons, carries and signed overflow, 1 to 8 bytes | ready | Ghidra OpBehavior |
+| P-code shifts by any amount, past the width included | ready | Ghidra OpBehavior |
+| P-code division and remainder, signed and unsigned; by zero and overflow stop the machine as the CPU traps | ready | Ghidra OpBehavior |
+| P-code booleans, extensions, PIECE and SUBPIECE, POPCOUNT and LZCOUNT | ready | Ghidra OpBehavior |
+| P-code float arithmetic, comparisons, NaN tests and conversions, with Ghidra's rounding and NaN signs | ready | Ghidra FloatFormat |
+| P-code on values wider than 8 bytes (SSE, AVX, SVE registers), as Ghidra's Java emulator computes it | ready | Ghidra BytesPcodeArithmetic |
+| Single-precision floats, as Ghidra's testfloatemu checks them | ready | Ghidra FloatFormat |
+| Double-precision floats | ready | Ghidra FloatFormat |
+| Half-precision floats | ready | Ghidra FloatFormat |
+| x87 80-bit extended floats | ready | Ghidra BigFloat |
+| Quad-precision floats | ready | Ghidra BigFloat |
+| P-code machine state: memory, registers and temporaries as sparse pages over the program | ready | Ghidra MemoryState |
+| Branches within an instruction's p-code, and user-defined operations run by hooks | ready | Ghidra EmulatePcodeCache |
+| P-code emulation with breakpoints, hooks that replace an instruction, single p-code steps and run limits | ready | Ghidra PcodeThread |
+| The same results as Ghidra's own emulator, call for call, on ten CPUs | ready | Ghidra EmulatePcodeCache |
+| P-code snippets that write only temporaries, as Ghidra evaluates executable p-code | ready | Ghidra EmulateSnippet |
+| Hostile p-code stops the machine with a reason, never a crash | ready |  |
+| Ghidra's p-code and language descriptions read, damaged ones refused | ready |  |
+| P-code emulation from repX's own SLEIGH, without Ghidra's p-code at hand: every program call as on the real CPU | ready | Ghidra Emulator |
+| MIPS16 and microMIPS mode switches in the p-code emulator | ready | Ghidra MIPSEmulateInstructionStateModifier |
 | Patch memory, then the file | phase 2 | x64dbg Patches |
 | Live debugging on ARM64 Linux | phase 2 |  |
+| Calling conventions for emulated calls from the compiler specifications | phase 6 | Ghidra PrototypeModel |
+| AArch64's multi-precision and SIMD helper operations, PowerPC's vectorPermute and Xtensa's register windows | phase 6 | Ghidra EmulateInstructionStateModifier |
+| System calls in the p-code emulator | phase 6 | Ghidra EmuLinux |
+| The p-code engine in the debugger and the workspace, stepping back included | phase 6 | Ghidra Debugger Emulator |
+| Emulating the decompiler's own p-code (jump tables) | phase 6 | Ghidra EmulatePcodeOp |
 
 ## Types and data
 
@@ -923,44 +1567,100 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | New structures and enums from the panels | ready |  |
 | Structure layouts: offset, size and type of every field, bit-fields too | ready |  |
 | An edit that wouldn't compile is refused and changes nothing | ready |  |
+| Compiler specifications (.cspec): type sizes and alignment by size | ready | Ghidra data organization |
+| Type layouts from the .cspec's data organization | phase 6 | Ghidra data organization |
 
 ## Scripting
 
 | Feature | Status | Like |
 |---|---|---|
-| `repx pipe`: every workbench request as JSON-RPC | phase 5 | IDAPython; Ghidra scripting; r2pipe |
-| Script console in the workspace | phase 5 | IDA Output window |
-| Python client | phase 5 |  |
+| `repx pipe`: every workbench request as JSON lines or JSON-RPC 2.0 | ready | IDAPython; Ghidra scripting; r2pipe |
+| Edits a script makes are kept with the file | ready |  |
+| Script console in the workspace: JavaScript with a repx object | ready | IDA Script command; Ghidra Console |
+| Scripts run sandboxed, away from the workspace and its token | ready |  |
+| Script file: a .js file run from the File menu | ready | IDA Script file |
+| A script's edits can be undone, as the analyst's | ready |  |
+| Python client, with no dependencies | ready | IDAPython; r2pipe |
+| Workbench requests languages and language: a file's or any language's specification | ready |  |
+| Workbench request `emulate-function`, on either engine | ready | Ghidra EmulatorHelper |
+| Workbench request pcode: an instruction's p-code as Ghidra builds it, raw and with registers named | ready | Ghidra Instruction.getPcode |
+| Tables on the command line, filtered, sorted and written as CSV, TSV, Markdown or JSON | ready | Ghidra Export to CSV |
 
 ## Import and export
 
 | Feature | Status | Like |
 |---|---|---|
+| Signature files written and read back; damaged ones refused | ready | IDA sigmake |
+| `repx sigmake` from archives or objects, and --sig for every command | ready | IDA FLAIR sigmake |
+| `repx exceptions` shows __except filters and __finally handlers | ready |  |
+| `repx panics`: Rust source lines with the functions at each | ready |  |
+| `repx stackstrings` and `repx apihashes` | ready | FLOSS |
+| `repx xorsearch`: text hidden by a one-byte key | ready | XORSearch |
+| `repx constants`: what each constant belongs to, and where | ready |  |
 | JSON for every command | ready |  |
+| `repx demangle`: names, or a filter over text, as c++filt | ready | c++filt; llvm-undname |
+| `repx classes`: classes from RTTI on the command line | ready |  |
+| `repx exceptions`: try blocks and catches on the command line | ready |  |
 | Call graphs as JSON, DOT and GraphML | ready |  |
 | File graphs exported well formed | ready |  |
 | Projects as folders | ready | Ghidra projects |
 | Damaged project files stay inside their folder | ready |  |
 | Names, comments and types between copies | ready |  |
-| Import PDB symbols | phase 5 | IDA Load PDB |
-| Import DWARF | phase 5 | IDA DWARF plugin |
-| Import IDA and Ghidra name exports | phase 5 |  |
-| HTML report | phase 5 |  |
-| SARIF findings | phase 5 |  |
+| PDB files (MSF 7.0): functions with prototypes and parameter names, public symbols | ready | IDA Load PDB; Ghidra PDB analyzer |
+| PDB types as C: records, unions, enums, bit-fields, arrays, function pointers, typedefs | ready |  |
+| PDB types laid out as MSVC does | ready |  |
+| PDB globals named and typed | ready |  |
+| A PDB checked against the program's GUID and age | ready | IDA PDB plugin |
+| Damaged PDBs read safely | ready |  |
+| `repx pdb`, and --pdb for every command | ready |  |
+| DWARF 4 and 5 read from linked ELF files, on x86-64 and AArch64 | ready | IDA DWARF plugin; Ghidra DWARF analyzer |
+| DWARF line tables, row for row as llvm-dwarfdump reads them | ready | llvm-dwarfdump |
+| DWARF types as C: structures, unions, enums, typedefs, arrays, bit-fields, function pointers | ready |  |
+| DWARF types laid out as the compiler did | ready |  |
+| DWARF globals named, placed and typed | ready |  |
+| DWARF locals, static locals and inlined calls with their source line | ready | IDA DWARF plugin |
+| Damaged DWARF read safely | ready |  |
+| `repx dwarf`: units, functions with prototypes and source, types as C | ready | llvm-dwarfdump |
+| Import IDA scripts (IDC): names and comments, as one edit to undo | ready | IDA File ▸ Script file |
+| Import x64dbg databases: labels and comments at module offsets | ready | x64dbg File ▸ Import database |
+| Import radare2 scripts: flags and comments | ready | radare2 |
+| Import symbol maps: GNU ld's, and lists of addresses and names | ready | IDA Load file ▸ Map file |
+| Export an IDA script (IDC): functions, names and comments | ready | IDA Dump database to IDC |
+| Export a Ghidra script: functions, labels and comments | ready | Ghidra Script Manager |
+| Export an x64dbg database: labels, comments, bookmarks and functions | ready | x64dbg |
+| Export a radare2 script: flags, functions and comments | ready | radare2 |
+| Export functions as a table (CSV) | ready |  |
+| HTML report | ready | IDA Create HTML file |
+| SARIF findings, for code scanning | ready |  |
+| Import Ghidra name exports | phase 5 |  |
 
 ## Search and diff
 
 | Feature | Status | Like |
 |---|---|---|
+| Text hidden by a one-byte XOR, ADD or rotation, found and decoded | ready | XORSearch |
+| Hidden text in the workbench, with file offsets and addresses | ready | XORSearch |
 | Byte patterns with wildcards | ready | IDA binary search; x64dbg find pattern |
 | Text in ASCII and UTF-16, and numbers in data | ready | IDA text search |
 | Bytes, text, numbers and instruction text by request | ready |  |
-| Search all files of a project | phase 5 |  |
+| Search every file of a project: text, bytes or a number | ready | Ghidra Search all programs |
+| Selections of any number of ranges, by mouse, keys or menu | ready | Ghidra Selection |
+| Select by kind: every byte is in one kind | ready | Ghidra Select menu |
+| Select along control flow, both ways | ready | Ghidra Select ▸ All Flows |
+| Select a loop, and what always leads somewhere | ready | Ghidra Select ▸ Scoped Flow |
+| Select what the analyst changed | ready | Ghidra Select ▸ Program Changes |
+| A highlight that outlives the selection | ready | Ghidra Select ▸ Program Highlight |
+| The next and previous place of a kind, or not of it | ready | Ghidra Next/Previous toolbar |
+| Table filters: words, phrases, regular expressions, not and either | ready | Ghidra table filter |
+| Table filters that compare a column with a number, a size or an address | ready | Ghidra Column Filters |
+| Table filters with a list of values | ready | Ghidra Column Filters |
+| Filters offered for each table, and those used lately | ready | Ghidra Column Filters ▸ Saved |
 
 ## Interface
 
 | Feature | Status | Like |
 |---|---|---|
+| The workspace stays inside the window whatever a pane holds: long values wrap or scroll in their pane | ready |  |
 | Workspace in the browser, guarded by a token | ready |  |
 | Terminal workspace | ready |  |
 | Terminal: following and going back | ready |  |
@@ -990,10 +1690,55 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | repX.app for macOS, with its icon, signed ad hoc | ready |  |
 | A menu entry and icon for Linux desktops | ready |  |
 | Layouts saved by name | ready | IDA Save desktop |
+| Ops theme, the default: graphite surfaces, hairline rules, squared corners, tabular figures | ready |  |
+| Ops palettes: Console, High contrast and Day shift | ready |  |
+| The system's request for more contrast picks the high-contrast palette | ready | Windows high contrast; macOS Increase contrast |
+| Status bar: analysis state, where the file is read, its format and processor | ready |  |
+| Analysis state as it happens: reading, surveying with progress, complete | ready |  |
+| Status bar: functions, cross-references, coverage, warnings and the debugger's state | ready |  |
+| Readings count up to a new value | ready |  |
+| Toolbars show only the groups that apply to the view | ready | IDA toolbars per desktop |
+| Every group of tools labelled | ready |  |
+| A tool that can't be used says why, on hover and to screen readers | ready |  |
+| Panel headers carry short IDs | ready |  |
+| A pane with nothing to show says what it will show, how to fill it, and recent places | ready |  |
 | Two listings of one file side by side | ready | IDA new IDA View |
 | Synchronised views across panels | ready | IDA Synchronize with |
 | Font choice | ready |  |
 | Screen-reader labels for every tool | ready |  |
+| Settings: pages of cards under Look, Work and repX | ready | IDA Options; Ghidra Tool Options; x64dbg Preferences |
+| Search every setting by name | ready | Ghidra Tool Options filter |
+| Settings saved to a file and read back | ready |  |
+| Reset every setting, after a second click | ready |  |
+| Feature progress by area, in Settings | ready |  |
+| About: the version, the licence, the author and Ghidra's credit | ready | IDA Help ▸ About |
+| Icon set: Solid, filled shapes with the inner strokes cut out | ready |  |
+| Icon set: Duotone, a strong tinted shape under lighter strokes | ready |  |
+| Icon set: Tiles, each icon on a tile of its colour | ready |  |
+| Icon set: Pixel, redrawn on a 16-pixel grid | ready |  |
+| Icon set: Hairline, fine strokes and nothing filled | ready |  |
+| Icons follow the theme: Outline, Pixel or Duotone | ready |  |
+| The names setting: short, full, or as in the file | ready | IDA Options ▸ Demangled names |
+| Snapshots of the work, restored as an edit to undo | ready | IDA database snapshots |
+| Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | ready | Ghidra Listing ▸ Display PCode |
+| A name taken back gives the file's own name back | ready | Ghidra Undo |
+| Colour icons, each hue from the theme's palette | ready |  |
+| Right-click never offers a browser's menu; a text field offers Cut, Copy, Paste and Select All | ready | Any desktop program |
+| The Mac window has no reload, history, printing, page zoom, or links and text to drag out | ready | Any desktop program |
+| The workspace comes back with its file if the process drawing it ends | ready | Any desktop program |
+| The Mac's own menu bar holds every repX command, with its keys, ticks and what is off | ready | Any Mac program |
+| About, Settings, Services, Hide and Quit in the repX menu, and the system's search in Help | ready | Any Mac program |
+| Edit ▸ Select All, Cut, Copy and Paste reach the text field being typed in, and letters stay with it | ready | Any Mac program |
+| The page's top row is the window's title bar, with room for its buttons and the open file's icon | ready | Any Mac program |
+| Context menus with menus inside them, by pointer and by keyboard | ready | Ghidra: popup menu groups; IDA: popup submenus |
+| Ticks in context menus for what is on | ready | Ghidra: toggle actions |
+| A letter picks the next item that starts with it in a menu | ready | Any desktop program |
+| A ring of eight actions at the pointer on code, each chosen by a flick in its direction | ready | Maya: marking menus |
+| A second ring behind each action of the radial menu, with the rest of its kind | ready | Maya: nested marking menus |
+| The radial menu by keyboard: arrows go round, Space opens the second ring, digits choose | ready | - |
+| Both rings of the radial menu stay inside the window at its edges | ready | - |
+| Right-click the toolbar to choose its groups | ready | IDA: toolbar context menu |
+| Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window |
 
 ## repX's own
 

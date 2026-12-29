@@ -1,0 +1,31 @@
+
+uint8 getval(uint4 param_1,int4 param_2)
+
+{
+  uint8 uVar1;
+  int8 in_FS_OFFSET;
+  uint4 uStack_14;
+  int8 iStack_10;
+  
+  iStack_10 = *(int8 *)(in_FS_OFFSET + 0x28);
+  if (param_2 == 1) {
+    uStack_14 = CONCAT31(uStack_14._1_3_,0x61);
+    func_0x00101008(&uStack_14);
+    uVar1 = (uint8)uStack_14;
+  }
+  else if (param_2 == 2) {
+    uStack_14 = CONCAT22(uStack_14._2_2_,0x3e9);
+    func_0x00101008(&uStack_14);
+    uVar1 = (uint8)uStack_14;
+  }
+  else {
+    uStack_14 = param_1;
+    func_0x00101008(&uStack_14);
+    uVar1 = (uint8)uStack_14;
+  }
+  if (iStack_10 == *(int8 *)(in_FS_OFFSET + 0x28)) {
+    return uVar1;
+  }
+  uVar1 = func_0x00101010();
+  return uVar1;
+}

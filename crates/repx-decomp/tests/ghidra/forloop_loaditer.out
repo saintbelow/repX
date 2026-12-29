@@ -1,0 +1,14 @@
+
+void forloop_loaditer(int4 **ptr)
+
+{
+  int4 **loopvar;
+  int4 count;
+  
+  count = 0;
+  for (loopvar = ptr; loopvar != (int4 **)0x0; loopvar = (int4 **)loopvar[3]) {
+    count = count + 1;
+  }
+  printf("Count = %d\n",(uint8)(uint4)count);
+  return;
+}

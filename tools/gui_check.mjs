@@ -14,7 +14,7 @@
 // A ready feature in design/features/*.json may name a scenario here as its
 // test, as "gui:<id>"; tools/design.py checks that it exists.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, existsSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, existsSync, readdirSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -30,11 +30,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function browser(url, { width = 1480, height = 920, scale = 1 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "repx-chrome-"));
-  const port = 9300 + Math.floor(Math.random() * 600);
-  const proc = spawn(CHROME, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", ...(process.env.CI ? ["--no-sandbox"] : []), `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+  const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${dir}`, "--no-first-run", "--no-default-browser-check", "--disable-gpu", ...(process.env.CI ? ["--no-sandbox"] : []), `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+  // Chrome picks a free port and says which in its folder, so runs side by side don't meet.
   let tabs = [];
-  for (let i = 0; i < 150 && !tabs.length; i++) {
-    try { tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page"); } catch { /* not up yet */ }
+  for (let i = 0; i < 300 && !tabs.length; i++) {
+    try {
+      const port = readFileSync(join(dir, "DevToolsActivePort"), "utf8").split("\n")[0];
+      tabs = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === "page");
+    } catch { /* not up yet */ }
     if (!tabs.length) await sleep(100);
   }
   if (!tabs.length) throw new Error("Chrome did not start");
@@ -152,6 +155,10 @@ scenario("commands", async (p) => {
   const skip = new Set(["open", "addFiles", "importNames", "save", "closeProject", "newProject", "openProject", "fullScreen", "end", "emulate", "startDebug", "go", "pause", "step", "over", "out", "stepBack", "rewind", "runTo", "fork", "rejoin", "debug", "makeFunc", "nop", "invert", "bytes", "undo", "editUndo", "editRedo", "maximize", "resetLayout", "quit"]);
   // Phase 1's commands that change what later scenarios see, or edit.
   for (const id of ["funcNoReturn", "deleteFunc", "hide", "unhide", "makeCode", "makePascal", "align", "splitVar", "resetPtr", "mapVar", "collapse", "expandAll", "optBytes", "optPrefix", "optSp", "optAuto", "optAtt", "optUpper", "optHighlight", "syncViews", "hexW8", "hexW16", "hexW32", "hexW64", "hexBytes", "hexWords", "hexDwords", "hexQwords", "hexFloats", "hexAscii", "hexLatin1", "hexUtf16", "hexEbcdic", "hexEdit", "graphOverview", "selectRange", "searchWithin", "selectAll", "selectFunc", "reanalyze", "reanalyzeFunc", "fill", "importDif", "secondListing", "jumpNewWindow", "graphImage", "exportDif", "saveLayout", "deleteLayout"]) skip.add(id);
+  // Phase 6: the listing's p-code lines, a listing option like those above.
+  skip.add("optPcode");
+  // And the program listing's toggles, which other scenarios try one by one.
+  for (const id of ["program", "outline", "openData", "foldHere", "optOffset", "selAdd", "seekBack", "seekNot", "searchWithin", "selectRange"]) skip.add(id);
   let ran = 0;
   for (const id of ids) {
     if (skip.has(id) || id.startsWith("p.")) continue;
@@ -160,6 +167,9 @@ scenario("commands", async (p) => {
     await p.js(`window.repxCommand(${JSON.stringify(id)})`).catch(() => {});
     await sleep(120);
     await closeDialogs(p);
+    // A command may focus a field (the calculator's) or leave a file picker
+    // open: put both back, so later scenarios' keys reach the workspace.
+    await p.js("document.activeElement?.blur(); document.querySelectorAll('input[type=file][hidden]').forEach((i) => i.remove())");
     ran++;
   }
   assert(ran > 40, `ran ${ran} commands`);
@@ -179,6 +189,140 @@ scenario("preferences", async (p) => {
   assert(await p.js("!!document.querySelector('.pv-sample .pv-code')"), "the preview shows code");
   await p.js(`document.documentElement.dataset.palette = ${JSON.stringify(before)}`);
   await closeDialogs(p);
+});
+
+// ---- settings and icon sets ----
+/** Open Settings once the last one has gone, so only one is on the page. */
+const openSettings = async (p, command = "preferences") => {
+  await p.wait("!document.querySelector('dialog.prefs')");
+  await p.command(command);
+  await p.wait("document.querySelector('dialog.prefs[open]')");
+};
+scenario("icons", async (p) => {
+  await openSettings(p, "iconSettings");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 7");
+  const look = { colour: "g[data-hue=call] path", solid: "path.solid[mask]", tiles: "rect.tile", pixel: "path.on", duotone: "path.t", hairline: "path", outline: "path" };
+  for (const set of ["colour", "solid", "duotone", "tiles", "pixel", "hairline", "outline"]) {
+    await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').click()`);
+    await sleep(120);
+    const [n, all] = await p.js(`[[...document.querySelectorAll('#toolbar svg.ic[data-ic]')].filter((s) => s.classList.contains('set-${set}')).length, document.querySelectorAll('#toolbar svg.ic[data-ic]').length]`);
+    assert(n > 20 && n === all, `every toolbar icon is drawn in ${set}: ${n} of ${all}`);
+    assert(await p.js(`!!document.querySelector('#toolbar svg.set-${set} ${look[set]}')`), `${set} icons are drawn as ${set}`);
+    assert(await p.js(`document.querySelector('dialog.prefs .pv-set[data-set=${set}]').getAttribute('aria-pressed') === 'true'`), `${set} shows as chosen`);
+  }
+  assert(await p.js("document.querySelector('#toolbar svg.set-outline').getAttribute('viewBox') === '0 0 24 24'"), "outline icons are on the 24 grid");
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=pixel]').click()");
+  assert(await p.js("document.querySelector('#toolbar svg.ic').getAttribute('viewBox') === '0 0 16 16'"), "pixel icons are on the 16 grid");
+  // Each set card previews its own set, whatever the page uses.
+  assert(await p.js("document.querySelectorAll('dialog.prefs .pv-set[data-set=solid] svg.set-solid').length === 8"), "the Solid card previews Solid icons");
+  // Following the theme: Pixel in CRT, Outline in Modern.
+  await p.js("document.querySelector('dialog.prefs input[aria-label=\"Follow the theme\"]').click()");
+  const was = await p.js("document.documentElement.dataset.palette");
+  await p.js("window.repxTheme('crt/phosphor')");
+  await p.wait("!!document.querySelector('#toolbar svg.set-pixel')");
+  await p.js("window.repxTheme('modern/graphite')");
+  await p.wait("!!document.querySelector('#toolbar svg.set-outline')");
+  // The choice is kept.
+  await closeDialogs(p);
+  await p.js("window.repxTheme(" + JSON.stringify(was) + ")");
+  await openSettings(p, "iconSettings");
+  await p.wait("document.querySelectorAll('dialog.prefs .pv-set').length === 7");
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=duotone]').click()");
+  await sleep(500);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.icons === "duotone" && kept.ui?.iconsFollow === false, `the icon set is kept: ${JSON.stringify(kept.ui?.icons)}`);
+  await p.js("document.querySelector('dialog.prefs .pv-set[data-set=outline]').click()");
+  await closeDialogs(p);
+});
+
+scenario("settings.pages", async (p) => {
+  await openSettings(p);
+  const pages = await p.js("[...document.querySelectorAll('dialog.prefs .pv-tab')].map((b) => b.textContent)");
+  assert(pages.join() === "Appearance,Icons,Code and size,Keyboard,Toolbars and layout,Workspace,Sound,Features,About", `pages: ${pages}`);
+  // Every page is cards of rows, under its own title.
+  for (const page of pages) {
+    await p.click("dialog.prefs .pv-tab", page);
+    assert(await p.js(`document.querySelector('dialog.prefs .pv-title h3').textContent === ${JSON.stringify(page)}`), `${page} has its title`);
+    assert(await p.js("document.querySelectorAll('dialog.prefs .pv-body .pv-card').length > 0"), `${page} is made of cards`);
+  }
+  // Features: the counts and a bar for every area.
+  await p.click("dialog.prefs .pv-tab", "Features");
+  const [shown, ready] = await p.js("[document.querySelector('.pv-stat b').textContent, window.repxCounts?.()[0]]");
+  assert(shown === ready.toLocaleString(), `Features shows ${shown} ready, the catalog has ${ready}`);
+  assert(await p.js("document.querySelectorAll('.pv-area .pv-bar').length === 13"), "a bar for each of the 13 areas");
+  // The author chip opens About, which credits the author and Ghidra.
+  await p.js("document.querySelector('dialog.prefs .pv-side .pv-author').click()");
+  await p.wait("document.querySelector('dialog.prefs .pv-title h3').textContent === 'About'");
+  const about = await p.text("dialog.prefs .pv-body");
+  for (const words of ["Rishi Saha", "@saintbelow", "github.com/saintbelow", "MITNC-1.1", "Ghidra 12.2", "Apache License 2.0"]) assert(about.includes(words) || (await p.text("dialog.prefs .pv-side")).includes(words), `About says ${words}`);
+  assert(await p.js("document.querySelector('.pv-author.big').href === 'https://github.com/saintbelow'"), "the big chip links to the author's profile");
+  await closeDialogs(p);
+  // Help ▸ About repX and repX ▸ About repX open the same page.
+  await openSettings(p, "aboutHelp");
+  await p.wait("document.querySelector('dialog.prefs[open] .pv-title h3')?.textContent === 'About'");
+  await closeDialogs(p);
+});
+
+scenario("settings.search", async (p) => {
+  await openSettings(p);
+  const find = (q) => p.js(`(() => { const s = document.querySelector('dialog.prefs .pv-search'); s.value = ${JSON.stringify(q)}; s.dispatchEvent(new Event('input')); return [...document.querySelectorAll('dialog.prefs .pv-found-head b')].map((b) => b.textContent); })()`);
+  assert((await find("font")).includes("Code and size"), "font is found in Code and size");
+  assert((await find("quitting")).join() === "Workspace", "quitting is found only in Workspace");
+  assert((await find("pixel")).includes("Icons"), "pixel is found in Icons");
+  assert(await p.js("[...document.querySelectorAll('dialog.prefs .pv-tab.dim-tab')].length >= 5"), "pages without a match are dimmed");
+  // A found setting works where it is shown.
+  await find("scanlines");
+  assert(await p.js("!!document.querySelector('dialog.prefs .pv-found input[aria-label=\"Scanlines and glow\"]')"), "the found switch is there to use");
+  assert((await find("zzzz nothing")).length === 0, "no match shows nothing");
+  assert((await p.text("dialog.prefs .pv-title")).includes("Nothing matches"), "and says so");
+  await p.js("(() => { const s = document.querySelector('dialog.prefs .pv-search'); s.value = ''; s.dispatchEvent(new Event('input')); })()");
+  assert(await p.js("!document.querySelector('dialog.prefs .pv-tab.dim-tab')"), "clearing the search shows the page again");
+  await closeDialogs(p);
+});
+
+scenario("settings.file", async (p) => {
+  await openSettings(p);
+  await p.click("dialog.prefs .pv-tab", "Workspace");
+  // Save: the download is the settings repX keeps.
+  const saved = await p.js(`new Promise((done) => {
+    const was = URL.createObjectURL;
+    URL.createObjectURL = (b) => { URL.createObjectURL = was; b.text().then(done); return "blob:x"; };
+    [...document.querySelectorAll('dialog.prefs .pv-row')].find((r) => r.textContent.includes('Save settings')).querySelector('button').click();
+  })`);
+  const j = JSON.parse(saved);
+  assert(j.ui && "keymap" in j.ui || j.theme !== undefined || j.effects !== undefined, `the file holds the settings: ${saved.slice(0, 80)}`);
+  // Read: a file's settings replace those kept.
+  await p.js(`(() => {
+    const f = document.querySelector('dialog.prefs input[type=file]');
+    const dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify({ effects: false, ui: { keymap: "ghidra", icons: "tiles" } })], "mine.json", { type: "application/json" }));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes('mine.json')");
+  let kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.keymap === "ghidra" && kept.ui?.icons === "tiles" && kept.effects === false, `read settings are kept: ${JSON.stringify(kept)}`);
+  // A file that isn't settings is refused.
+  await p.js(`(() => {
+    const f = document.querySelector('dialog.prefs input[type=file]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["[1,2]"], "list.json"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes(\"Couldn't read list.json\")");
+  // Reset asks with a second click.
+  const reset = "[...document.querySelectorAll('dialog.prefs .pv-row')].find((r) => r.textContent.includes('Reset every setting')).querySelector('button')";
+  await p.js(`${reset}.click()`);
+  assert((await p.js(`${reset}.textContent`)).includes("Click again"), "the first click only asks");
+  kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.keymap === "ghidra", "nothing is reset yet");
+  await p.js(`${reset}.click()`);
+  await p.wait("document.querySelector('dialog.prefs .pv-status').textContent.includes('back to how repX starts')");
+  kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(!kept.ui && kept.effects === true, `every setting is reset: ${JSON.stringify(kept)}`);
+  await closeDialogs(p);
+  await p.js("window.repxKeymap('repx')");
 });
 
 scenario("keymaps", async (p) => {
@@ -296,6 +440,17 @@ scenario("patches", async (p) => {
   await p.wait("!document.getElementById('save').hidden");
   await p.command("undo");
   await p.wait("document.getElementById('save').hidden");
+  // Undoing goes on from there: the edit before the patch is next.
+  await p.command("comment");
+  await p.answer("first");
+  await p.command("nop");
+  await p.wait("!document.getElementById('save').hidden");
+  await p.command("undo");
+  await p.wait("document.getElementById('save').hidden");
+  const kept = "window.repxAsk({ do: 'project' }).then((j) => Object.values(j.comments || {}).includes('first'))";
+  assert(await p.js(kept), "the comment outlives the patch");
+  await p.command("editUndo");
+  await p.wait(`${kept}.then((x) => !x)`);
 });
 
 scenario("copy", async (p) => {
@@ -1084,7 +1239,7 @@ scenario("operands.more", async (p) => {
   await p.answer("STATE_BUSY");
   await listingHas(p, ", STATE_BUSY");
   await p.command("p.equates");
-  await p.wait("document.getElementById('pane-equates').innerText.includes('STATE_BUSY')");
+  await p.wait("document.getElementById('tb-equates').innerText.includes('STATE_BUSY')");
   await p.command("opManual");
   await p.answer("c->state, BUSY");
   await listingHas(p, "c->state, BUSY");
@@ -1205,7 +1360,7 @@ scenario("pseudo.actions", async (p) => {
 
 scenario("windows.more", async (p) => {
   await openFileAt(p, "types_x64.o", "announce");
-  for (const [id, pane, has] of [["p.problems", "problems", "Problems"], ["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "announce"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
+  for (const [id, pane, has] of [["p.tree", "tree", ".text"], ["p.symbols", "symbols", "Functions"], ["p.proximity", "proximity", "send_hdr"], ["p.callgraph", "callgraph", "announce"], ["p.xrefsfrom", "xrefsfrom", "send_hdr"]]) {
     await p.command(id);
     await p.wait(`document.getElementById('pane-${pane}').textContent.includes(${JSON.stringify(has)})`);
   }
@@ -1230,10 +1385,11 @@ scenario("patches.more", async (p) => {
   await p.answer("2 90");
   await p.wait("!document.getElementById('save').hidden");
   await p.command("p.patches");
-  await p.wait("document.getElementById('pane-patches').innerText.includes('9090')");
+  await p.wait("document.getElementById('tb-patches').innerText.includes('90 90')");
   await p.command("exportDif");
   await p.wait("document.getElementById('status').textContent.includes('.dif')");
-  await p.click("#pane-patches button", "Revert");
+  await pressTable(p, "patches", "90 90");
+  await p.press("Delete");
   await p.wait("document.getElementById('save').hidden");
 });
 
@@ -1340,6 +1496,19 @@ scenario("jumps", async (p) => {
   await pickLine(p, "400015");
   await p.command("jumpOperand");
   await p.wait("document.getElementById('name').textContent === 'helper'");
+});
+
+// Phase 6: View ▸ Listing ▸ P-code shows each instruction's p-code under it,
+// as the workbench's "pcode" request gives it (Ghidra's SLEIGH).
+scenario("listing.pcode", async (p) => {
+  await openFileAt(p, "hello_x64.o", "main");
+  await p.command("optPcode");
+  await p.wait("document.querySelectorAll('#listing .extra.pcode').length > 0");
+  const shown = await p.js("[...document.querySelectorAll('#listing .extra.pcode')].map((e) => e.textContent.trim())");
+  const want = await p.js(`(async () => { const at = (await window.repxAsk({ do: "locate", q: "main" })).addr; const r = await window.repxAsk({ do: "pcode", addr: at, count: 1 }); return r.insns[0].named; })()`);
+  assert(want.length > 0 && want.every((t, k) => shown[k] === t), `p-code shown ${JSON.stringify(shown.slice(0, want.length))}, workbench ${JSON.stringify(want)}`);
+  await p.command("optPcode");
+  await p.wait("document.querySelectorAll('#listing .extra.pcode').length === 0");
 });
 
 scenario("listing.options", async (p) => {
@@ -1475,24 +1644,489 @@ scenario("a11y", async (p) => {
   assert(await p.js("document.querySelectorAll('#toolbar button').length > 50"), "the toolbar has the new tools");
 });
 
+// ---- design: the console around the code (ops.js, board.js) ----
+
+const survey = (p) => p.wait("document.querySelector('#ops-status .os-state')?.dataset.s === 'complete'");
+
+scenario("ops.board", async (p) => {
+  // The overview is a window like any other, and the survey completes.
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("program");
+  await p.command("overview");
+  await p.wait("!!document.querySelector('.dock-tab[data-panel=overview][aria-selected=true]') && !document.querySelector('#dockhost.has-max')");
+  await survey(p);
+  const cards = await p.js("[...document.querySelectorAll('#pane-overview .ob-card')].map((c) => c.dataset.card)");
+  for (const c of ["entropy", "sections", "findings", "caps", "hidden", "consts", "eh", "sigs", "largest"]) assert(cards.includes(c), `no ${c} card: ${cards}`);
+  // The readings are the file's: its sections, and what the analyzers found in it.
+  assert((await p.text("#pane-overview [data-card=sections]")).includes(".rdata"), "the section map");
+  const hidden = await p.text("#pane-overview [data-card=hidden]");
+  assert(hidden.includes("cmd.exe /c whoami") && hidden.includes("LoadLibraryA"), `hidden: ${hidden}`);
+  assert(await p.js("document.querySelector('#pane-overview .ob-entropy').width > 0"), "the entropy strip is drawn");
+  // Every card opens its window, and the board steps back for it.
+  const opens = { hidden: "hidden", findings: "findings", consts: "consts", eh: "exceptions", sigs: "sigs", entropy: "entropy", sections: "structure" };
+  for (const [card, panel] of Object.entries(opens)) {
+    await p.js(`document.querySelector('#pane-overview [data-card=${card}] .ob-open').click()`);
+    await p.wait(`!!document.querySelector('.dock-tab[data-panel=${panel}][aria-selected=true]') && !document.querySelector('#dockhost.has-max')`);
+  }
+  await p.js("document.querySelector('#pane-overview [data-card=caps] .ob-open').click()");
+  await p.wait("document.querySelector('[data-list=imports]').getAttribute('aria-selected') === 'true'");
+  await p.command("funcs");
+  // 0 brings the board back; going to code leaves it for the listing.
+  await p.press("0");
+  await p.wait("!!document.querySelector('.dock-tab[data-panel=overview][aria-selected=true]')");
+  await p.js("[...document.querySelectorAll('#pane-overview [data-card=largest] .go')].find((b) => b.textContent === 'resolve').click()");
+  await p.wait("document.getElementById('name').textContent === 'resolve' && !!document.querySelector('.dock-tab:is([data-panel=listing], [data-panel=program])[aria-selected=true]')");
+});
+
+scenario("ops.status", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await survey(p);
+  const t = await p.text("#ops-status");
+  for (const want of ["Local", "PE", "x86-64", "Analyzed"]) assert(t.includes(want), `the status bar lacks ${want}: ${t}`);
+  assert(await p.js("document.getElementById('foot').contains(document.getElementById('ops-status'))"), "it is in the status bar");
+  // Back at the opening screen, nothing is open and the bar says so.
+  await p.command("closeProject");
+  await p.wait("!document.getElementById('welcome').hidden");
+  assert((await p.text("#ops-status .os-state")).includes("Ready"), "nothing open");
+  await p.wait("document.querySelector('#welcome .recent .pick')");
+  await p.click("#welcome .recent .pick", "Check project");
+  await p.wait("document.getElementById('file').textContent.includes('Check project')");
+});
+
+scenario("ops.telemetry", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  await survey(p);
+  // Each reading is the file's.
+  assert(await p.js("window.repxAsk({ do: 'info' }).then((i) => document.querySelector('#ops-tele [data-k=funcs] b').textContent === i.functions.toLocaleString() && document.querySelector('#ops-tele [data-k=xrefs] b').textContent === i.xrefs.toLocaleString() && i.xrefs > 0)"), "functions and references");
+  assert(/^\d+%$/.test(await p.text("#ops-tele [data-k=cov] b")), "coverage");
+  assert(await p.js("window.repxAsk({ do: 'findings' }).then((f) => document.querySelector('#ops-tele [data-k=warn] b').textContent === String(f.findings.filter((x) => x.severity === 'warn').length))"), "warnings");
+  // The debugger's state follows a session.
+  assert((await p.text("#ops-tele [data-k=dbg]")).includes("Idle"), "idle");
+  await p.command("emulate");
+  await p.wait("document.body.dataset.session");
+  await p.wait("!document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('Idle')");
+  await p.command("end");
+  await p.wait("!document.body.dataset.session");
+  await p.wait("document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('Idle')");
+  await p.command("read");
+});
+
+scenario("ops.toolbars", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  const shown = () => p.js("[...document.querySelectorAll('#toolbar .group')].filter((g) => !g.hidden && !g.classList.contains('ctx-off')).map((g) => g.dataset.bar)");
+  // Only what applies to the view: operands for code, data for bytes, the debugger for debugging.
+  await p.command("read");
+  let s = await shown();
+  assert(s.includes("operand") && !s.includes("data") && !s.includes("debug"), `read: ${s}`);
+  await p.command("hex");
+  s = await shown();
+  assert(s.includes("data") && !s.includes("operand"), `bytes: ${s}`);
+  await p.command("debug");
+  s = await shown();
+  assert(s.includes("debug"), `debug: ${s}`);
+  await p.command("read");
+  // Every group is labelled, and a tool that can't be used says why.
+  assert(await p.js("[...document.querySelectorAll('#toolbar .group')].every((g) => g.getAttribute('aria-label'))"), "every group is labelled");
+  const why = await p.js("(() => { const b = [...document.querySelectorAll('#toolbar .group:not(.ctx-off) .tool')].find((b) => b.disabled); return b ? `${b.dataset.tip}|${b.getAttribute('aria-description')}` : ''; })()");
+  assert(/: .+\|Unavailable: .+/.test(why), `a disabled tool: ${why}`);
+});
+
+scenario("ops.idle", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  await p.command("debug");
+  // With no session, the debugger's panes say what they will show and how to fill them.
+  await p.wait("!!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
+  const t = await p.text("#dockhost .ops-idle[data-panel=memory]");
+  for (const want of ["Memory", "No session", "To fill it", "Emulate this function", "Recent", "conn_fd"]) assert(t.includes(want), `the idle card lacks ${want}: ${t}`);
+  // Its button does what it says, and the pane fills.
+  await p.js("[...document.querySelectorAll('#dockhost .ops-idle[data-panel=memory] button')].find((b) => b.textContent.includes('Emulate')).click()");
+  await p.wait("document.body.dataset.session");
+  await p.wait("!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
+  await p.command("end");
+  await p.wait("!document.body.dataset.session");
+  await p.wait("!!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
+  await p.command("read");
+});
+
+scenario("ops.contrast", async (p) => {
+  const was = await p.js("document.documentElement.dataset.palette");
+  const contrast = () => p.js(`(() => {
+    const lum = (c) => { const [r, g, b] = c.match(/[\\d.]+/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const s = getComputedStyle(document.body), a = lum(s.color), b = lum(s.backgroundColor);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  })()`);
+  // Ops is the default, and its high-contrast palette can be chosen.
+  assert((await p.js("document.documentElement.dataset.theme")) === "ops", "Ops is the theme");
+  await p.js("window.repxTheme('ops/stark')");
+  await p.wait("document.documentElement.dataset.palette === 'ops/stark'");
+  const r = await contrast();
+  assert(r >= 15, `high contrast reads at ${r.toFixed(1)}:1`);
+  // Asking the system for more contrast picks it, until a palette is chosen.
+  await p.js("window.repxTheme(null)");
+  await p.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-contrast", value: "more" }] });
+  await p.wait("document.documentElement.dataset.palette === 'ops/stark'");
+  await p.send("Emulation.setEmulatedMedia", { features: [] });
+  await p.wait("document.documentElement.dataset.palette !== 'ops/stark'");
+  await p.js("window.repxTheme(" + JSON.stringify(was) + ")");
+});
+
 scenario("relocations", async (p) => {
   // types_x64.o is an object file: its calls and data references are
   // relocations, placed where repX laid out .text.
   await openFileAt(p, "types_x64.o");
   await p.command("p.relocs");
-  await p.wait("document.getElementById('pane-relocs')?.innerText.includes('R_X86_64')");
+  await p.wait("document.getElementById('tb-relocations').innerText.includes('R_X86_64')");
   // As llvm-readelf -r lists them: two references to g_config, one call.
-  const rows = await p.js("[...document.querySelectorAll('#pane-relocs li')].map((l) => l.textContent)");
+  const rows = await tableRows(p, "relocations");
   assert(rows.length === 3, `${rows.length} relocations`);
-  assert(rows.filter((r) => r.includes("R_X86_64_PC32 g_config")).length === 2 && rows.some((r) => r.includes("R_X86_64_PLT32 send_hdr")), rows.join(" | "));
+  const is = (r, ...all) => all.every((x) => r.includes(x));
+  assert(rows.filter((r) => is(r, "R_X86_64_PC32", "g_config")).length === 2 && rows.some((r) => is(r, "R_X86_64_PLT32", "send_hdr")), rows.join(" | "));
   // A filter narrows them; a row goes to where it applies.
-  await p.js("(() => { const i = document.querySelector('#pane-relocs .rel-filter'); i.value = 'send_hdr'; i.dispatchEvent(new Event('input')); })()");
-  await p.wait("(() => { const l = [...document.querySelectorAll('#pane-relocs li')]; return l.length === 1 && l[0].textContent.includes('send_hdr'); })()");
-  await p.js("document.querySelector('#pane-relocs li [data-go]').click()");
+  await filterTable(p, "relocations", "send_hdr");
+  await tableCount(p, "relocations", "1 of 3");
+  await pressTable(p, "relocations", "send_hdr");
   await p.wait("document.getElementById('name').textContent === 'announce'");
 });
 
 // ---- formats: the File structure panel ----
+// ---- phase 4: the analyzers ----
+/** Drop a fixture into the project, as a person drags a file in. */
+const dropFixture = (p, rel, name) => dropBytes(p, readFileSync(join(FIX, rel)), name);
+async function dropBytes(p, content, name) {
+  const b64 = content.toString("base64");
+  await p.js(`(() => { const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([bytes], ${JSON.stringify(name)})); dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return true; })()`);
+  await p.wait(`document.getElementById('file').textContent.includes(${JSON.stringify(name)})`);
+}
+
+scenario("classes", async (p) => {
+  // A stripped Linux library: its classes come only from RTTI.
+  await dropFixture(p, "libzoo_x86_64.so", "libzoo_x86_64.so");
+  await p.command("p.classes");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length === 11");
+  const names = await p.js("[...document.querySelectorAll('#pane-classes .cls-name b')].map((b) => b.textContent)");
+  assert(names.includes("zoo::Duck") && names.includes("zoo::Lichen"), `classes: ${names}`);
+  const duck = await p.js("[...document.querySelectorAll('#pane-classes .cls-card')].find((c) => c.querySelector('b').textContent === 'zoo::Duck').innerText");
+  assert(duck.includes("zoo::Bird") && duck.includes("zoo::Swimmer") && duck.includes("at 16"), `Duck's bases: ${duck}`);
+  // A base's name shows that class.
+  await p.js("[...document.querySelectorAll('#pane-classes .cls-card')].find((c) => c.querySelector('b').textContent === 'zoo::Duck').querySelector('.cls-base').click()");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length >= 1 && [...document.querySelectorAll('#pane-classes .cls-name b')].every((b) => b.textContent.includes('Bird') || document.querySelector('#pane-classes .cls-filter').value === 'zoo::Bird')");
+  // A slot goes to its function, named after its class.
+  await p.js("(() => { const i = document.querySelector('#pane-classes .cls-filter'); i.value = 'Dog'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('#pane-classes .cls-card').length === 1");
+  await p.js("document.querySelector('#pane-classes .cls-vt').open = true");
+  await p.js("[...document.querySelectorAll('#pane-classes .cls-slots [data-go]')][2].click()");
+  await p.wait("document.getElementById('name').textContent === 'zoo::Dog::vfunc2'");
+  // Files without RTTI say why the list is empty.
+  await openFile(p, "hello_x64.o");
+  await p.command("p.classes");
+  await p.wait("(document.querySelector('#pane-classes')?.innerText || '').includes('no RTTI')");
+});
+
+scenario("exceptions", async (p) => {
+  await dropFixture(p, "zoo_x64.dll", "zoo_x64.dll");
+  await p.command("p.exceptions");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 2");
+  const t = await p.text("#pane-exceptions");
+  assert(t.includes("zoo::safe_find") && t.includes("zoo::NotFound") && t.includes("..."), `the try blocks: ${t}`);
+  // A catch goes to its funclet, named for what it catches.
+  await p.js("[...document.querySelectorAll('#pane-exceptions .eh-card')][0].querySelectorAll('.cls-slots [data-go]')[1].click()");
+  await p.wait("document.getElementById('name').textContent === 'zoo::safe_find::catch (zoo::Error)'");
+  await p.js("(() => { const i = document.querySelector('#pane-exceptions .eh-filter'); i.value = 'notfound'; i.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 1");
+});
+
+scenario("seh", async (p) => {
+  await dropFixture(p, "seh_x64.dll", "seh_x64.dll");
+  await p.command("p.exceptions");
+  // An earlier scenario may have left a filter.
+  await p.js("(() => { const i = document.querySelector('#pane-exceptions .eh-filter'); if (i && i.value) { i.value = ''; i.dispatchEvent(new Event('input')); } })()");
+  await p.wait("document.querySelectorAll('#pane-exceptions .eh-card').length === 5");
+  const t = await p.text("#pane-exceptions");
+  assert(t.includes("__except") && t.includes("__finally") && t.includes("1: always handled"), `the __try blocks: ${t}`);
+  // A filter goes to its funclet.
+  await p.js("[...document.querySelectorAll('#pane-exceptions .seh [data-go]')].find((b) => b.textContent === 'guarded_read::__except filter').click()");
+  await p.wait("document.getElementById('name').textContent === 'guarded_read::__except filter'");
+});
+
+scenario("interop", async (p) => {
+  await openFile(p, "types_x64.o");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'conn_descriptor' })");
+  // Each export is what a download would hold.
+  const saved = (cmd) => p.js(`new Promise((done) => {
+    const was = URL.createObjectURL;
+    URL.createObjectURL = (b) => { URL.createObjectURL = was; b.text().then(done); return "blob:x"; };
+    window.repxCommand(${JSON.stringify(cmd)});
+  })`);
+  assert((await saved("exportIdc")).includes('set_name(0x400000, "conn_descriptor"'), "the IDC script names it");
+  assert((await saved("exportGhidra")).includes('createLabel(at(0x400000), "conn_descriptor"'), "the Ghidra script names it");
+  assert(JSON.parse(await saved("exportX64dbg")).labels.some((l) => l.text === "conn_descriptor"), "the x64dbg database names it");
+  assert((await saved("exportR2")).includes("f conn_descriptor @ 0x400000"), "the radare2 script names it");
+  assert((await saved("exportCsv")).startsWith("address,name,"), "the table has its header");
+  assert((await saved("exportHtml")).includes("conn_descriptor"), "the report lists it");
+  assert(JSON.parse(await saved("exportSarif")).version === "2.1.0", "SARIF 2.1.0");
+  // An IDC script read back: its names and comments are taken.
+  await p.command("importScript");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept^=".idc"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(['#include <idc.idc>\\nstatic main() {\\n  set_name(0x400010, "sent_total", SN_NOWARN);\\n  set_cmt(0x400010, "adds up", 0);\\n}\\n'], "names.idc"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_total'))");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: '' })");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400010', name: '' })");
+});
+
+scenario("script", async (p) => {
+  await openFile(p, "types_x64.o");
+  await p.command("scriptCommand");
+  await p.wait("!!document.querySelector('#pane-script .sc-code')");
+  const run = async (code) => {
+    // Clicked later, outside DevTools' evaluation, as a person's click is.
+    await p.js(`(() => { const c = document.querySelector('#pane-script .sc-code'); c.value = ${JSON.stringify(code)}; setTimeout(() => document.querySelector('#pane-script .actions .primary').click(), 0); })()`);
+  };
+  await run("const fs = await repx.functions(); print('found', fs.length); return fs.find((f) => f.name === 'conn_fd').addr;");
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('found 6')");
+  assert((await p.text("#pane-script .sc-out")).includes("0x400000"), "what a script returns is printed");
+  // Scripts edit as the analyst does, and can be undone.
+  await run("await repx.rename('0x400010', 'sent_sum'); print(await repx.locate('sent_sum'));");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_sum'))");
+  await p.command("editUndo");
+  await p.wait("![...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('sent_sum'))");
+  // Errors are shown, not thrown.
+  await run("throw new Error('boom')");
+  await p.wait("(document.querySelector('#pane-script .sc-error')?.textContent || '').includes('boom')");
+  // A script file runs too.
+  await p.command("scriptFile");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept=".js,.txt"]');
+    const dt = new DataTransfer();
+    dt.items.add(new File(["print('from a file', (await repx.info()).format)"], "hello.js"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('from a file ELF')");
+  // The sandbox can't reach the workspace itself: only by asking.
+  await run("try { print(parent.document.title) } catch (e) { print('walled off') }");
+  await p.wait("(document.querySelector('#pane-script .sc-out')?.innerText || '').includes('walled off')");
+  await run("await repx.secretToken()");
+  await p.wait("(document.querySelector('#pane-script .sc-error:last-child')?.textContent || '').includes(\"isn't something scripts can do\")");
+});
+
+scenario("debuginfo", async (p) => {
+  // A library built with -g: DWARF names the parameters and places the code.
+  await dropFixture(p, "libdebug_x64.so", "libdebug_x64.so");
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'packet_ok' })")).addr;
+  await p.js(`window.repxGo(${JSON.stringify(at)})`);
+  await p.wait("document.getElementById('name').textContent === 'packet_ok'");
+  await p.wait("(document.getElementById('pseudo')?.innerText || '').includes('struct packet *p, int limit')");
+  await p.wait("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug.c:39'))");
+  assert(await p.js("[...document.querySelectorAll('#listing .src')].some((s) => s.textContent.includes('debug_util.h:'))"), "inlined code shows the header's lines");
+});
+
+scenario("pdb", async (p) => {
+  await dropFixture(p, "debug_x64.dll", "debug_x64.dll");
+  await p.command("loadPdb");
+  const b64 = readFileSync(join(FIX, "debug_x64.pdb")).toString("base64");
+  await p.js(`(() => {
+    const f = document.querySelector('input[type=file][accept=".pdb"]');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "debug_x64.pdb"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.js("window.repxGo('0x180001000')");
+  await p.wait("(document.getElementById('pseudo')?.innerText || '').includes('packet_ok(struct packet *p, int limit)')");
+  // A file that isn't Windows can't take one.
+  await openFile(p, "hello_x64.o");
+  assert(await p.js("window.repxCommandList().loadPdb === true"), "Load a PDB file is off for an ELF file");
+});
+
+scenario("tools", async (p) => {
+  await openFileAt(p, "types_x64.o", "conn_fd");
+  // The calculator reads names and numbers, every way.
+  await p.command("calculator");
+  await p.wait("!!document.querySelector('#pane-calc .calc-expr')");
+  await p.js("(() => { const e = document.querySelector('#pane-calc .calc-expr'); e.value = 'count_busy + 0x4'; e.dispatchEvent(new Event('input')); })()");
+  await p.wait("(document.querySelector('#pane-calc .calc-hex')?.textContent || '') === '0x400044'");
+  await p.js("(() => { const e = document.querySelector('#pane-calc .calc-expr'); e.value = '0x44434241'; e.dispatchEvent(new Event('input')); })()");
+  await p.wait("(document.querySelector('#pane-calc .calc-text')?.textContent || '') === 'ABCD'");
+  // Checksums of the function in view.
+  await p.command("checksums");
+  await p.wait("(document.querySelector('#pane-checksums .ck-sum8')?.textContent || '') === '55'");
+  // The entropy graph draws, with the file's sections named under it.
+  await p.command("entropyGraph");
+  await p.wait("!!document.querySelector('#pane-entropy .ent-graph') && (document.querySelector('#pane-entropy .ent-legend')?.textContent || '').includes('.text')");
+  // Snapshots: taken, listed, restored.
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'snap_before' })");
+  await p.command("snapshotManager");
+  await p.wait("!!document.querySelector('#pane-snapshots .snap-name')");
+  await p.js("(() => { document.querySelector('#pane-snapshots .snap-name').value = 'first'; document.querySelector('#pane-snapshots .actions .primary').click(); })()");
+  await p.wait("[...document.querySelectorAll('#pane-snapshots .snap-row b')].some((b) => b.textContent === 'first')");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: 'snap_after' })");
+  await p.js("[...document.querySelectorAll('#pane-snapshots .snap-row')].find((r) => r.textContent.includes('first')).querySelector('button').click()");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('snap_before'))");
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400000', name: '' })");
+});
+
+scenario("compare", async (p) => {
+  // A stripped library against the object it was built from.
+  await dropFixture(p, "libflow_x64.so", "libflow_x64.so");
+  await p.command("compareFile");
+  const b64 = readFileSync(join(FIX, "flow_x64.o")).toString("base64");
+  await p.js(`(() => {
+    const f = document.querySelector('input.tool-picker');
+    const bytes = Uint8Array.from(atob(${JSON.stringify(b64)}), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "flow_x64.o"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("document.querySelectorAll('#pane-compare .cmp-row').length > 10");
+  assert((await p.text("#pane-compare")).includes("sub_1830") && (await p.text("#pane-compare")).includes("work"), "sub_1830 pairs with work");
+  await p.js("document.querySelector('#pane-compare .actions .primary').click()");
+  // The list draws only the rows in view: ask for the names themselves.
+  await p.wait("window.repxAsk({ do: 'list', what: 'functions' }).then((r) => ['work', 'die', 'fail', 'on_flush'].every((n) => r.rows.some((x) => x.name === n)))");
+  assert(await p.js("window.repxCommandList().takeMatchedNames === false"), "taking names again is on, with a file compared");
+});
+
+scenario("projsearch", async (p) => {
+  // The check project's three files, searched at once.
+  await p.command("searchProject");
+  await p.wait("!!document.querySelector('#pane-projsearch .ps-q')");
+  await p.js("(() => { document.querySelector('#pane-projsearch .ps-q').value = 'elf probe'; document.querySelector('#pane-projsearch .actions .primary').click(); })()");
+  await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('hello_x64.o')");
+  await p.js("(() => { document.querySelector('#pane-projsearch .ps-q').value = 'c3'; document.querySelector('#pane-projsearch .ps-kind').value = 'bytes'; document.querySelector('#pane-projsearch .actions .primary').click(); })()");
+  await p.wait("(document.querySelector('#pane-projsearch .ps-out')?.innerText || '').includes('types_x64.o')");
+});
+
+scenario("signatures", async (p) => {
+  await dropFixture(p, "sigprog_x64.so", "sigprog_x64.so");
+  // repx sigmake libsig.a, as a file to load.
+  const sigs = execFileSync(REPX, ["sigmake", join(FIX, "libsig.a")], { stdio: ["ignore", "pipe", "ignore"] }).toString();
+  await p.command("loadSigs");
+  await p.js(`(() => {
+    const f = document.querySelector('input.tool-picker');
+    const dt = new DataTransfer();
+    dt.items.add(new File([${JSON.stringify(sigs)}], "libsig.sig"));
+    f.files = dt.files;
+    f.dispatchEvent(new Event("change"));
+  })()`);
+  await p.wait("(document.querySelector('#pane-sigs .sig-lib summary')?.textContent || '').includes('libsig · 10 named')");
+  await p.js("document.querySelector('#pane-sigs .sig-lib').open = true");
+  await p.js("[...document.querySelectorAll('#pane-sigs .cls-slots [data-go]')].find((b) => b.textContent === 'sig_crc32').click()");
+  await p.wait("document.getElementById('name').textContent === 'sig_crc32'");
+});
+
+scenario("conventions", async (p) => {
+  await dropFixture(p, "conv_x86.obj", "conv_x86.obj");
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 's_add@8' })")).addr;
+  await p.js(`window.repxGo(${JSON.stringify(at)})`);
+  await p.wait("(document.getElementById('about')?.innerText || '').includes('__stdcall')");
+});
+
+scenario("constants", async (p) => {
+  await dropFixture(p, "mind_a64.o", "mind_a64.o");
+  await p.command("p.consts");
+  await p.wait("document.getElementById('tb-constants').innerText.includes('FNV-1a 64-bit offset basis')");
+  await p.wait("document.getElementById('tb-constants').innerText.includes('CRC-32 table')");
+  // It names who uses the table, and goes to where the number is.
+  assert((await tableRows(p, "constants")).some((r) => r.includes("CRC-32 table") && r.includes("checksum")), "checksum uses the CRC table");
+  await pressTable(p, "constants", "FNV-1a 64-bit offset basis");
+  await p.wait("document.getElementById('name').textContent === 'hash_name'");
+});
+
+scenario("panics", async (p) => {
+  await dropFixture(p, "libpanics_a64.dylib", "libpanics_a64.dylib");
+  await p.command("p.panics");
+  await p.wait("(document.querySelector('#pane-panics .panic-file summary')?.textContent || '').includes('panics.rs')");
+  // A use goes to the code, whose function's Details say where it is.
+  await p.js("[...document.querySelectorAll('#pane-panics .cls-slots [data-go]')].find((b) => b.textContent === 'ratio').click()");
+  await p.wait("document.getElementById('name').textContent === 'ratio'");
+  await p.wait("(document.getElementById('about')?.innerText || '').includes('panics.rs:15')");
+});
+
+scenario("hidden", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("p.hidden");
+  await p.wait("(document.querySelector('#pane-hidden')?.innerText || '').includes('cmd.exe /c whoami')");
+  const t = await p.text("#pane-hidden");
+  assert(t.includes("kernel32.dll") && t.includes("LoadLibraryA") && t.includes("ror13"), `what's hidden: ${t}`);
+  await p.js("[...document.querySelectorAll('#pane-hidden [data-go]')].find((b) => b.textContent === 'stack_command').click()");
+  await p.wait("document.getElementById('name').textContent === 'stack_command'");
+});
+
+scenario("layout.fits", async (p) => {
+  // Whatever a pane holds, the workspace stays inside the window: long
+  // hex, wide tables and long names wrap or scroll within their pane.
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  const fits = "document.documentElement.scrollWidth <= innerWidth && document.querySelector('.dock-host').getBoundingClientRect().right <= innerWidth + 1";
+  for (const cmd of ["p.hidden", "converter", "xorSearch", "p.consts", "calculator"]) {
+    await p.command(cmd);
+    await sleep(200);
+    assert(await p.js(fits), `${cmd} widened the workspace`);
+  }
+  await p.js(`(() => { const i = document.querySelector('#pane-convert .cv-input'); i.value = '41 '.repeat(400); i.dispatchEvent(new Event('input')); })()`);
+  await p.wait("(document.querySelector('#pane-convert .cv-hex')?.textContent || '').length > 600");
+  assert(await p.js(fits), "a long conversion widened the workspace");
+});
+
+scenario("converter", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("converter");
+  await p.wait("!!document.querySelector('#pane-convert .cv-input')");
+  // enc_url, read from the file and XORed with 0x5a.
+  const at = (await p.js("window.repxAsk({ do: 'locate', q: 'enc_url' })")).addr;
+  await p.js(`(() => {
+    const box = document.getElementById('pane-convert');
+    const from = box.querySelector('.cv-from'); from.value = 'file'; from.dispatchEvent(new Event('change'));
+    const len = box.querySelector('.cv-len'); len.value = '26';
+    const i = box.querySelector('.cv-input'); i.value = ${JSON.stringify(at)}; i.dispatchEvent(new Event('input'));
+    [...box.querySelectorAll('button')].find((b) => b.textContent.includes('Add a step')).click();
+    const k = box.querySelector('.cv-arg'); k.value = '5a'; k.dispatchEvent(new Event('input'));
+  })()`);
+  await p.wait("(document.querySelector('#pane-convert .cv-text')?.textContent || '') === 'http://c2.example/gate.php'");
+});
+
+scenario("xorsearch", async (p) => {
+  await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
+  await p.command("xorSearch");
+  await p.wait("!!document.querySelector('#pane-xorsearch .xs-text')");
+  await p.js("(() => { const q = document.querySelector('#pane-xorsearch .xs-text'); q.value = 'powershell'; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); })()");
+  await p.wait("(document.querySelector('#pane-xorsearch .xs-out')?.innerText || '').includes('ROL 3')");
+  const t = await p.text("#pane-xorsearch .xs-out");
+  assert(t.includes("powershell -nop -w hidden"), `decoded: ${t}`);
+});
+
+scenario("names", async (p) => {
+  // The object of tests/fixtures/classes.cpp keeps its C++ symbols.
+  await dropFixture(p, "cxx_x64.o", "cxx_x64.o");
+  await p.command("funcs");
+  // Only safe_find, whatever the list's order: "find" is in every style.
+  const only = () => p.js("(() => { const f = document.getElementById('filter'); f.value = 'find'; f.dispatchEvent(new Event('input')); })()");
+  await only();
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('zoo::safe_find'))");
+  const pick = async (v) => {
+    await openSettings(p);
+    await p.click("dialog.prefs .pv-tab", "Code and size");
+    await p.js(`document.querySelector('dialog.prefs .pv-seg[aria-label="Mangled names"] [data-value=${v}]').click()`);
+    await closeDialogs(p);
+    await only();
+  };
+  await pick("full");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('zoo::safe_find(int)'))");
+  await pick("off");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.includes('_ZN3zoo9safe_findEi'))");
+  await sleep(600);
+  const kept = JSON.parse(readFileSync(join(globalThis.CHECK_HOME, "settings.json"), "utf8"));
+  assert(kept.ui?.names === "off", "the choice is kept");
+  await pick("short");
+  await p.wait("[...document.querySelectorAll('#list .row')].some((r) => r.textContent.trim().includes('zoo::safe_find') && !r.textContent.includes('(int)'))");
+  await p.js("(() => { const f = document.getElementById('filter'); f.value = ''; f.dispatchEvent(new Event('input')); })()");
+});
+
 scenario("structure", async (p) => {
   // Drop a signed, resource-rich Windows DLL into the project.
   const b64 = readFileSync(join(FIX, "formats", "pe_full_x64.dll")).toString("base64");
@@ -1522,6 +2156,474 @@ scenario("structure", async (p) => {
     await p.js("[...document.querySelectorAll('#pane-structure details')].find((d) => d.querySelector('summary').textContent.startsWith('MANIFEST')).querySelectorAll('details:not([open]) > summary').forEach((s) => s.click())");
   }
   await p.wait("[...document.querySelectorAll('#pane-structure pre.st-text')].some((x) => x.textContent.includes('asInvoker'))");
+});
+
+// ---- phase 6: the whole program as one listing (program.js) ----
+
+/** Rows of the program listing on screen, as text; `w` keeps one kind. */
+const programRows = (p, w = "") => p.js(`[...document.querySelectorAll('#program .row${w ? `[data-w="${w}"]` : ""}')].map((r) => r.textContent)`);
+const programRow = (text, w = "") => `[...document.querySelectorAll('#program .row${w ? `[data-w="${w}"]` : ""}')].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+/** A click on a row at its middle, with keys held: Shift, or the key that adds
+    to a selection (a Mac opens a menu on Ctrl and a click). */
+const SHIFT = 8, ADD = process.platform === "darwin" ? 4 : 2;
+const pressRow = async (p, text, modifiers = 0, w = "") => {
+  await p.wait(`!!${programRow(text, w)}`);
+  const [x, y] = await p.js(`(() => { const b = ${programRow(text, w)}.getBoundingClientRect(); return [b.left + 90, b.top + b.height / 2]; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, modifiers });
+  await sleep(120);
+};
+let copies = 0;
+/** The program listing of a hello_x64.o nobody has worked on: a header byte
+    that nothing reads tells each copy apart, so it has work of its own. */
+const openProgram = async (p, fn) => {
+  const content = readFileSync(join(FIX, "hello_x64.o"));
+  content[15] = ++copies;
+  await dropBytes(p, content, `listing${copies}.o`);
+  await gotoFn(p, fn);
+  await p.command("program");
+  await p.wait("document.querySelectorAll('#program .row:not([data-wait])').length > 5");
+  await p.command("selectNone").catch(() => {});
+  await p.js(`window.repxGo(${JSON.stringify(fn)})`);
+  await p.wait(`!!document.querySelector('#program .row.sel')`);
+};
+const caretAt = (p, a) => p.wait(`document.querySelector('#program .row.sel')?.textContent.includes(${JSON.stringify(a)})`);
+const picked_ = (p, n) => p.wait(`document.querySelector('#program .pg-bar').hidden ? ${n} === 0 : document.querySelector('#program .pg-count b').textContent.startsWith('${n} ')`);
+
+/** What the rows of a table say, and doing things to them. */
+const tableRows = (p, id) => p.js(`[...document.querySelectorAll('#tb-${id} .tb-row:not([data-wait])')].map((r) => r.textContent)`);
+const tableCount = (p, id, text) => p.wait(`document.querySelector('#tb-${id} .tb-count')?.textContent === ${JSON.stringify(text)}`);
+const filterTable = (p, id, q) => p.js(`(() => { const i = document.querySelector('#tb-${id} .tb-q'); i.value = ${JSON.stringify(q)}; i.dispatchEvent(new Event('input')); })()`);
+const pressTable = async (p, id, text, modifiers = 0) => {
+  const row = `[...document.querySelectorAll('#tb-${id} .tb-row')].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+  await p.wait(`!!${row}`);
+  const [x, y] = await p.js(`(() => { const b = ${row}.getBoundingClientRect(); return [b.left + 60, b.top + b.height / 2]; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1, modifiers });
+  await sleep(150);
+};
+
+scenario("program.rows", async (p) => {
+  await openProgram(p, "main");
+  // Sections, functions under their headers, instructions, strings and
+  // padding, one after another.
+  const all = await programRows(p);
+  for (const [what, text] of [["a section", ".text"], ["a function's header", "main(void)"], ["its size", "14 instructions"], ["an instruction", "push     rbp"], ["a call by name", "call     helper"], ["padding", "align"], ["who calls it", "main+0x15"]]) {
+    assert(all.some((r) => r.includes(text)), `the listing shows ${what} (${text})`);
+  }
+  // A call leads to what it calls, and the other views follow.
+  await p.js(`${programRow("call     helper")}.querySelector('.link').click()`);
+  await caretAt(p, "400040");
+  await p.wait("document.getElementById('name').textContent === 'helper'");
+  await p.wait("document.getElementById('pseudo').innerText.includes('helper')");
+  // Escape comes back.
+  await p.command("back");
+  await p.wait("document.getElementById('name').textContent === 'main'");
+  // The keys move the caret; the end of the program is a key away.
+  await p.js("document.querySelector('#program .pg-view').focus()");
+  await p.press("End");
+  await p.wait("!!document.querySelector('#program .row.sel[data-w=bss]')");
+  const at = await p.js("(() => { const s = document.querySelector('#program .pg-strip'); return [s.getAttribute('aria-valuenow'), s.getAttribute('aria-valuemax')]; })()");
+  assert(Number(at[1]) > 0 && Number(at[0]) >= Number(at[1]) - 1, `the strip says the end shows: ${at}`);
+  await p.press("ArrowUp");
+  await p.wait("document.querySelector('#program .row.sel')?.textContent.includes('printf')");
+  await p.press("Home");
+  await p.wait("document.querySelector('#program .row.sel')?.dataset.w === 'sec'");
+  // The wheel scrolls it, and so does the strip.
+  const [x, y] = await p.js("(() => { const b = document.querySelector('#program .pg-view').getBoundingClientRect(); return [b.left + 200, b.top + 200]; })()");
+  await p.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY: 200 });
+  await p.wait("Number(document.querySelector('#program .pg-strip').getAttribute('aria-valuenow')) >= 9");
+  const [sx, sy] = await p.js("(() => { const b = document.querySelector('#program .pg-strip').getBoundingClientRect(); return [b.left + 10, b.top + 3]; })()");
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x: sx, y: sy, button: "left", clickCount: 1 });
+  await p.wait("document.querySelector('#program .pg-strip').getAttribute('aria-valuenow') === '0'");
+  // Data shows here at its own address, and says what refers to it.
+  await p.js("window.repxGo('global_counter')");
+  await caretAt(p, "400060");
+  assert((await programRows(p, "label")).some((r) => r.includes("global_counter") && r.includes("main+0xf")), "data says who uses it");
+  assert((await programRows(p, "str")).some((r) => r.includes("repX elf probe")), "a string reads as text");
+  // Behind another panel, its own command brings it back.
+  await p.js("window.repxShow('hex')");
+  await p.wait("!document.querySelector('#program .pg-view').clientHeight");
+  await p.command("program");
+  await p.wait("document.querySelector('#program .pg-view').clientHeight > 100");
+  // A new name shows at once.
+  await p.js("window.repxAsk({ do: 'rename', addr: '0x400060', name: 'hits' })");
+  await p.wait(`!!${programRow("hits:", "label")}`);
+  await p.command("editUndo");
+  await p.wait(`!!${programRow("global_counter:", "label")}`);
+  await p.command("read");
+});
+
+scenario("program.columns", async (p) => {
+  await openProgram(p, "main");
+  const line = () => p.js(`${programRow("mov      rbp, rsp", "insn")}.textContent`);
+  assert(!(await line()).includes("48 89 e5"), "opcode bytes are off at first");
+  await p.command("optBytes");
+  await p.wait(`${programRow("mov      rbp, rsp", "insn")}.textContent.includes('48 89 e5')`);
+  // Where the file holds it: .text starts at 0x40.
+  await p.command("optOffset");
+  await p.wait(`/400001\\s+41\\s/.test(${programRow("mov      rbp, rsp", "insn")}.textContent)`);
+  await p.command("optSp");
+  await p.wait(`/400001\\s+41\\s+-?0008\\s/.test(${programRow("mov      rbp, rsp", "insn")}.textContent)`);
+  for (const id of ["optBytes", "optOffset", "optSp"]) await p.command(id);
+  await p.wait(`!${programRow("mov      rbp, rsp", "insn")}.textContent.includes('48 89 e5')`);
+  // Its own head has the same tools, each saying what it does.
+  assert(await p.js("[...document.querySelectorAll('#program .pg-tools .tool')].every((b) => b.getAttribute('aria-label') && b.querySelector('svg'))"), "the listing's tools have names and icons");
+  await p.command("read");
+});
+
+scenario("program.fold", async (p) => {
+  await openProgram(p, "main");
+  // One function folds to its header, and opens again.
+  await p.js(`${programRow("main(void)", "fn")}.querySelector('.pg-fold').click()`);
+  await p.wait(`!!${programRow("50 bytes of main, folded", "folded")}`);
+  assert((await programRows(p, "insn")).every((r) => !r.includes("0x10")), "its instructions are out of sight");
+  await p.js(`${programRow("50 bytes of main", "folded")}.querySelector('.pg-fold').click()`);
+  await p.wait(`!!${programRow("push     rbp", "insn")}`);
+  // Every function at once, as an outline of the program.
+  await p.command("outline");
+  await p.wait("document.querySelectorAll('#program .row[data-w=folded]').length === 2 && !document.querySelector('#program .row[data-w=insn]')");
+  await p.command("outline");
+  await p.wait("!!document.querySelector('#program .row[data-w=insn]')");
+  await p.command("foldHere");
+  await p.wait("document.querySelectorAll('#program .row[data-w=folded]').length === 1");
+  await p.command("foldHere");
+  await p.wait("!document.querySelector('#program .row[data-w=folded]')");
+  // A structure opens into its fields.
+  await p.js("window.repxAsk({ do: 'declare', c: 'struct two { short lo; short hi; };' })");
+  await p.js("window.repxAsk({ do: 'data', addr: '0x400060', type: 'struct two' })");
+  await p.js("window.repxGo('global_counter')");
+  await p.wait(`!!${programRow("struct two", "data")}`);
+  await p.command("openData");
+  await p.wait("document.querySelectorAll('#program .row[data-w=field]').length === 2");
+  assert((await programRows(p, "field"))[0].includes("lo"), "with their names");
+  await p.command("openData");
+  await p.wait("!document.querySelector('#program .row[data-w=field]')");
+  await p.command("editUndo");
+  await p.command("editUndo");
+  await p.command("read");
+});
+
+scenario("program.select", async (p) => {
+  await openProgram(p, "main");
+  // Dragging over rows selects them all.
+  const [x, y, y2] = await p.js(`(() => { const a = ${programRow("push     rbp", "insn")}.getBoundingClientRect(), b = ${programRow("sub      rsp", "insn")}.getBoundingClientRect(); return [a.left + 90, a.top + 10, b.top + 10]; })()`);
+  await p.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+  for (let i = 1; i <= 6; i++) await p.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y: y + ((y2 - y) * i) / 6, button: "left", buttons: 1 });
+  await p.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y: y2, button: "left", clickCount: 1 });
+  await picked_(p, 1);
+  assert((await p.text("#program .pg-count")).includes("8 bytes"), "three instructions, eight bytes");
+  assert(await p.js("document.querySelectorAll('#program .row[data-w=insn].ranged').length === 3"), "and they are marked");
+  // Ctrl adds a row elsewhere, and takes it away; Shift reaches to a row.
+  await pressRow(p, "xor      eax, eax", ADD, "insn");
+  await picked_(p, 2);
+  await pressRow(p, "xor      eax, eax", ADD, "insn");
+  await picked_(p, 1);
+  await pressRow(p, "pop      rbp", 0, "insn");
+  await picked_(p, 0);
+  await pressRow(p, "ret", SHIFT, "insn");
+  assert((await p.text("#program .pg-count")).includes("2 bytes"), "Shift reaches from one row to the next");
+  // The Select menu finds things by what they are and by how they relate.
+  await p.command("selectNone");
+  await p.command("selStrings");
+  await picked_(p, 1);
+  await p.wait("document.querySelectorAll('#program .row[data-w=str].ranged').length === 1");
+  await p.command("selComplement");
+  await p.wait("!document.querySelector('#program .row[data-w=str].ranged') && document.querySelectorAll('#program .row[data-w=insn].ranged').length > 3");
+  await p.command("selRestore");
+  await p.wait("document.querySelectorAll('#program .row[data-w=str].ranged').length === 1");
+  // Added to, not replaced, while that is on.
+  await p.command("selAdd");
+  await p.command("selUndefined");
+  await p.wait("document.querySelectorAll('#program .row[data-w=str].ranged').length === 1 && Number(document.querySelector('#program .pg-count b').textContent.split(' ')[0]) > 1");
+  await p.command("selAdd");
+  await p.command("selectNone");
+  await p.js("window.repxGo('main')");
+  await caretAt(p, "400000");
+  await p.command("selCallees");
+  await p.wait("[...document.querySelectorAll('#program .row[data-w=insn].ranged')].length === 6");
+  await p.command("selectNone");
+  await p.js("window.repxGo('main')");
+  await p.command("selFlowFrom");
+  await p.wait("document.getElementById('status').textContent.startsWith('Selected')");
+  // So many bytes from here, by hand.
+  await p.command("selectNone");
+  await p.command("selBytes");
+  await p.answer("4");
+  await p.wait("document.querySelector('#program .pg-count').textContent.includes('4 bytes')");
+  // From range to range, and all of them as a table.
+  await p.command("selectNone");
+  await p.command("selUndefined");
+  await p.command("selNext");
+  const first = await p.js("document.querySelector('#program .row.sel').textContent");
+  await p.command("selNext");
+  assert((await p.js("document.querySelector('#program .row.sel').textContent")) !== first, "the next range");
+  await p.command("selPrev");
+  await p.wait(`document.querySelector('#program .row.sel').textContent === ${JSON.stringify(first)}`);
+  await p.command("selTable");
+  await p.wait("document.querySelectorAll('#tb-ranges .tb-row:not([data-wait])').length >= 3");
+  await p.command("selectNone");
+  await picked_(p, 0);
+  await p.command("read");
+});
+
+scenario("program.highlight", async (p) => {
+  await openProgram(p, "main");
+  const lit = (n) => p.wait(`document.querySelectorAll('#program .row[data-w=insn].high').length === ${n}`);
+  await pressRow(p, "push     rbp", 0, "insn");
+  await pressRow(p, "mov      rbp, rsp", SHIFT, "insn");
+  await p.command("highSet");
+  await lit(2);
+  // It stays while the selection comes and goes.
+  await p.command("selectNone");
+  await lit(2);
+  await pressRow(p, "pop      rbp", 0, "insn");
+  await pressRow(p, "ret", SHIFT, "insn");
+  await p.command("highAdd");
+  await lit(4);
+  // From inside a range to its start, then to the one before.
+  await p.command("highPrev");
+  await caretAt(p, "400030");
+  await p.command("highPrev");
+  await caretAt(p, "400000");
+  await p.command("highNext");
+  await caretAt(p, "400030");
+  await p.command("selectNone");
+  await p.command("highPick");
+  await picked_(p, 2);
+  await p.command("selectNone");
+  await pressRow(p, "mov      rbp, rsp", ADD, "insn");
+  await p.command("highCut");
+  await lit(3);
+  await p.command("highClear");
+  await lit(0);
+  await p.command("selectNone");
+  await p.command("read");
+});
+
+scenario("program.seek", async (p) => {
+  await openProgram(p, "main");
+  const step = async (id, a) => { await p.command(id); await caretAt(p, a); };
+  await step("seekFunc", "400040");
+  await step("seekLabel", "400060");
+  await step("seekString", "400080");
+  await step("seekUndef", "4000b0");
+  // Backwards, then for what isn't one.
+  await p.command("seekBack");
+  assert(await p.js("document.querySelector('#toolbar .tool[aria-label=\"Look backwards\"]').classList.contains('on')"), "the toolbar says which way");
+  await step("seekString", "400080");
+  await step("seekFunc", "400040");
+  await p.command("seekBack");
+  await p.command("seekNot");
+  await step("seekInsn", "400060");
+  await p.command("seekNot");
+  // Where it has been, and forgetting it.
+  await p.command("back");
+  await caretAt(p, "400040");
+  await p.command("forgetPlaces");
+  assert(await p.js("window.repxCommandList().back"), "nothing to go back to");
+  await p.command("read");
+});
+
+scenario("details.place", async (p) => {
+  await openProgram(p, "main");
+  await p.js("window.repxShow('details')");
+  const here = () => p.text("#here");
+  const says = (what) => p.wait(`document.getElementById('here').innerText.includes(${JSON.stringify(what)})`);
+  // An instruction: what it does, uses and sets, and where it leads.
+  await pressRow(p, "push     rbp", 0, "insn");
+  await says("0x400000");
+  let t = await here();
+  for (const want of ["push rbp", "RBP", "RSP", "writes", ".text"]) assert(t.includes(want), `the push says ${want}: ${t}`);
+  await pressRow(p, "call     helper", 0, "insn");
+  await says("Calls");
+  assert(await p.js("[...document.querySelectorAll('#here .go')].some((b) => b.textContent === 'helper')"), "with what it calls, to follow");
+  // Data: its bytes read as numbers, and who uses it. Its type is a click away.
+  await p.js("window.repxGo('global_counter')");
+  await says("0x400060");
+  t = await here();
+  for (const want of ["32 bits", "0x00000007", "main+0xf", ".data"]) assert(t.includes(want), `the counter says ${want}: ${t}`);
+  await p.click("#here .actions button", "Set the type");
+  await p.answer("int");
+  await says("int global_counter");
+  assert((await p.text("#here .value")).trim() === "7", "and its value");
+  // Text says what it reads.
+  await p.js("window.repxGo('0x400080')");
+  await says("repX elf probe");
+  await p.command("read");
+});
+
+scenario("tables", async (p) => {
+  await openProgram(p, "main");
+  await p.command("program");
+  // Every table opens, and shows what the engine has for it.
+  const all = await p.js("import('/tables.js').then((m) => m.TABLES.map(({ id, panel, name, quick, of }) => ({ id, panel, name, quick, of })))");
+  assert(all.length >= 34, `${all.length} tables`);
+  const have = await p.js("window.repxAsk({ do: 'tables' }).then((r) => r.tables.map((t) => t.id))");
+  assert(have.every((id) => all.some((t) => t.id === id)) && all.every((t) => have.includes(t.id)), "the page has a window for each table of the engine's");
+  for (const t of all) {
+    await p.command(`p.${t.panel}`);
+    const box = `document.getElementById('tb-${t.id}')`;
+    await p.wait(`${box}.isConnected && !document.getElementById('stash').contains(${box}) && (${box}.querySelector('.tb-row:not([data-wait])') || !${box}.querySelector('.tb-empty')?.hidden)`);
+    assert(await p.js(`${box}.querySelectorAll('.tb-h').length > 0 || !${box}.querySelector('.tb-empty').hidden`), `${t.name} has headings`);
+    assert(await p.js(`${box}.querySelector('.tb-wrong').hidden`), `${t.name} reads its filter`);
+    // The filters it offers all mean something.
+    for (const [name, q] of t.quick || []) {
+      const r = await p.js(`window.repxAsk({ do: 'table', what: ${JSON.stringify(t.id)}, count: 1, filter: ${JSON.stringify(q)}, ${t.id === "refs" ? "of: '0x400000'" : ""} }).then((r) => r.problem || '', (e) => e.message)`);
+      assert(!r, `${t.name}, ${name}: ${r}`);
+    }
+    await p.command(`p.${t.panel}`);
+  }
+  // They open beside each other, in one place under the listing.
+  await p.command("p.t-functions");
+  await p.command("p.t-imports");
+  assert(await p.js("document.querySelector('#tb-imports').closest('.dock-group').textContent.includes('Functions')"), "tables share a group");
+  await p.wait("document.querySelector('#tb-imports .tb-row')?.textContent.includes('printf')");
+  assert((await p.text("#tb-imports .tb-count")) === "1", "one import");
+  // A table behind another when the letters change is measured when it shows.
+  const heads = (id) => p.js(`[...document.querySelectorAll('#tb-${id} .tb-h')].map((h) => h.clientWidth)`);
+  const before = await heads("imports");
+  await p.command("p.t-functions");
+  await p.js("window.repxTheme('analog/bench')");
+  await p.js("window.repxTheme('ops')");
+  await p.command("p.t-imports");
+  await p.wait("document.querySelector('#tb-imports').getBoundingClientRect().height > 0");
+  await sleep(200);
+  const after = await heads("imports");
+  assert(before.every((w, i) => Math.abs(w - after[i]) <= 2), `columns keep their widths: ${before} then ${after}`);
+});
+
+scenario("tables.filter", async (p) => {
+  await openProgram(p, "main");
+  await p.js("window.repxTable('functions')");
+  await tableCount(p, "functions", "2");
+  // Words, as they are typed; what they matched is lit up.
+  await filterTable(p, "functions", "help");
+  await tableCount(p, "functions", "1 of 2");
+  assert((await p.text("#tb-functions mark")).toLowerCase() === "help", "the match is lit");
+  // A filter that can't be read says why.
+  await filterTable(p, "functions", "name~[");
+  await p.wait("!document.querySelector('#tb-functions .tb-wrong').hidden");
+  assert((await p.text("#tb-functions .tb-wrong")).includes("["), "and names what is wrong");
+  await p.js("document.querySelector('#tb-functions .tb-q').focus()");
+  await p.press("Escape");
+  await tableCount(p, "functions", "2");
+  assert(await p.js("document.querySelector('#tb-functions .tb-wrong').hidden"), "the note goes with the filter");
+  // Click a heading to sort by it, again for the other way, again for none.
+  const names = () => p.js("[...document.querySelectorAll('#tb-functions .tb-row')].sort((a, b) => a.dataset.i - b.dataset.i).map((r) => r.querySelector('.c-name').textContent)");
+  const head = (id) => `#tb-functions .tb-h[data-c=${id}]`;
+  await p.click(head("name"));
+  await p.wait(`document.querySelector('${head("name")}').getAttribute('aria-sort') === 'ascending'`);
+  const up = await names();
+  assert(up.join() === [...up].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1).join(), `from A: ${up}`);
+  await p.click(head("name"));
+  await p.wait(`document.querySelector('${head("name")}').getAttribute('aria-sort') === 'descending'`);
+  assert((await names()).join() === [...up].reverse().join(), "from Z");
+  await p.click(head("name"));
+  await p.wait(`document.querySelector('${head("name")}').getAttribute('aria-sort') === 'none'`);
+  // A heading's menu: how the sizes spread, and each value to pick.
+  await p.click(`${head("refs")} .tb-more`);
+  await p.wait("document.querySelector('.tb-popup:popover-open .tb-val')");
+  assert(await p.js("document.querySelectorAll('.tb-popup .tb-chart button').length > 1"), "a bar for each doubling");
+  const [value, rows] = await p.js("(() => { const b = document.querySelector('.tb-popup .tb-val'); return [b.querySelector('span').textContent, b.querySelector('.tb-n').textContent]; })()");
+  await p.click(".tb-popup .tb-val");
+  await tableCount(p, "functions", `${rows} of 2`);
+  assert((await p.js("document.querySelector('#tb-functions .tb-q').value")) === `refs=${value}`, "it is written in the filter");
+  await p.click(".tb-popup .tb-val");
+  await tableCount(p, "functions", "2");
+  await p.press("Escape");
+  // Another column, and away with it.
+  await p.click("#tb-functions .tb-tools button[aria-label=Columns]");
+  await p.wait("document.querySelector('.tb-popup:popover-open .tb-picks')");
+  await p.click(".tb-popup .tb-pick b", "Bytes");
+  await p.wait("document.querySelector('#tb-functions .tb-h[data-c=bytes]') && document.querySelector('#tb-functions .tb-row .c-bytes')?.textContent.length >= 2");
+  await p.click(".tb-popup .rx-key", "As it comes");
+  await p.wait("!document.querySelector('#tb-functions .tb-h[data-c=bytes]')");
+  await p.press("Escape");
+  // Only what is in the function at the caret, wherever that goes.
+  await p.js("window.repxTable('scalars')");
+  await p.wait("document.querySelector('#tb-scalars .tb-row .c-at')");
+  const whole = Number((await p.text("#tb-scalars .tb-count")).replace(/\D/g, ""));
+  await p.click("#tb-scalars .tb-scope");
+  await p.click(".rx-menu button", "The function at the caret");
+  await p.wait(`Number(document.querySelector('#tb-scalars .tb-count').textContent.replace(/\\D/g, '')) < ${whole}`);
+  assert((await p.text("#tb-scalars .tb-scope")).includes("main"), "it says which");
+  await p.js("window.repxGo('helper')");
+  await p.wait("document.querySelector('#tb-scalars .tb-scope').textContent.includes('helper')");
+  await p.click("#tb-scalars .tb-scope");
+  await p.click(".rx-menu button", "The whole program");
+  await p.wait(`Number(document.querySelector('#tb-scalars .tb-count').textContent.replace(/\\D/g, '')) === ${whole}`);
+});
+
+scenario("tables.rows", async (p) => {
+  await openProgram(p, "main");
+  await p.js("window.repxTable('functions')");
+  await tableCount(p, "functions", "2");
+  // The caret's function is marked, and the caret follows a row picked.
+  await p.wait("document.querySelector('#tb-functions .tb-row.at')?.textContent.includes('main')");
+  await pressTable(p, "functions", "helper");
+  await p.wait("document.querySelector('#program .row.sel')?.textContent.includes('helper') || document.getElementById('name').textContent === 'helper'");
+  await p.js("window.repxGo('main')");
+  await p.wait("document.querySelector('#tb-functions .tb-row.at')?.textContent.includes('main')");
+  // Several rows: one change to them all is one step to undo.
+  await pressTable(p, "functions", "main");
+  await pressTable(p, "functions", "helper", ADD);
+  await p.wait("document.querySelector('#tb-functions .tb-many')?.textContent === '2 chosen'");
+  await p.click("#tb-functions .tb-foot button[aria-label^=Bookmark]");
+  await p.answer("look here");
+  await p.js("window.repxTable('bookmarks')");
+  await tableCount(p, "bookmarks", "2");
+  await p.command("editUndo");
+  await p.wait("!document.querySelector('#tb-bookmarks .tb-empty').hidden");
+  await p.command("editRedo");
+  await tableCount(p, "bookmarks", "2");
+  // Text is changed where it is, and rows go with Delete.
+  await pressTable(p, "bookmarks", "main");
+  await p.press("F2");
+  await p.wait("document.querySelector('#tb-bookmarks .tb-edit')");
+  await p.js("document.querySelector('#tb-bookmarks .tb-edit').value = 'the start'");
+  await p.press("Enter");
+  await p.wait("document.getElementById('tb-bookmarks').innerText.includes('the start')");
+  await pressTable(p, "bookmarks", "the start");
+  await p.press("Delete");
+  await tableCount(p, "bookmarks", "1");
+  // The memory of the rows chosen, selected in the listing.
+  await p.js("window.repxTable('functions')");
+  await p.js("document.querySelector('#tb-functions .tb-view').focus()");
+  await p.press(process.platform === "darwin" ? "Meta A" : "Ctrl A");
+  await p.wait("document.querySelector('#tb-functions .tb-many')?.textContent === '2 chosen'");
+  await p.click("#tb-functions .tb-foot button[aria-label^=Select]");
+  await p.wait("!document.querySelector('#program .pg-bar').hidden");
+  await p.command("selectNone");
+  // A right click offers what a row can do, and to filter by the cell.
+  const [x, y] = await p.js("(() => { const b = [...document.querySelectorAll('#tb-functions .tb-row')].find((r) => r.textContent.includes('main')).querySelector('.c-name').getBoundingClientRect(); return [b.left + 12, b.top + 8]; })()");
+  await p.press("Escape");
+  for (const type of ["mousePressed", "mouseReleased"]) await p.send("Input.dispatchMouseEvent", { type, x, y, button: "right", clickCount: 1 });
+  await p.wait("document.querySelector('.rx-menu:popover-open')?.textContent.includes('What refers to it')");
+  await p.click(".rx-menu button", "Only name main");
+  await tableCount(p, "functions", "1 of 2");
+  // What refers to a place stays with it while the caret goes on.
+  await p.js("window.repxGo('helper')");
+  await p.js("window.repxTable('refs', { of: '0x400000' })");
+  await p.wait("document.querySelector('#tb-refs .tb-scope')?.textContent === 'to main'");
+  await p.js("window.repxGo('main')");
+  await p.js("window.repxGo('helper')");
+  await sleep(300);
+  assert((await p.text("#tb-refs .tb-scope")) === "to main", "the references stay with their place");
+  // Followed again, the table shows what refers to where the caret is.
+  await p.click("#tb-refs .tb-tools button[aria-label^=Follow]");
+  await p.wait("document.querySelector('#tb-refs .tb-scope').textContent === 'to helper' && document.querySelectorAll('#tb-refs .tb-row').length === 1");
+});
+
+scenario("tables.gallery", async (p) => {
+  await openProgram(p, "main");
+  await p.command("windows");
+  await p.wait("document.querySelectorAll('dialog.gal[open] .gal-card').length > 60");
+  // Found by the name another tool has for it.
+  await p.js("(() => { const q = document.querySelector('dialog.gal input'); q.value = 'findcrypt'; q.dispatchEvent(new Event('input')); })()");
+  await p.wait("document.querySelectorAll('dialog.gal .gal-card').length === 1");
+  assert((await p.text("dialog.gal .gal-card b")) === "Known constants", "IDA's FindCrypt is Known constants here");
+  await p.js("document.querySelector('dialog.gal input').focus()");
+  await p.press("Enter");
+  await p.wait("!document.getElementById('stash').contains(document.getElementById('tb-constants')) && !document.querySelector('dialog.gal[open]')");
 });
 
 scenario("quit.ask", async (p) => {
@@ -1567,6 +2669,19 @@ scenario("quit", async (p) => {
     again.kill();
   }
 });
+
+// Parts of the workspace bring scenarios of their own: each file of tools/gui/
+// exports a function given this. They run before "quit", which ends the page.
+const KIT = {
+  scenario, assert, sleep, loaded, FIX, ROOT, ask1, openFileAt, openProgram, openFile, gotoFn, closeDialogs, dropFixture, dropBytes,
+  programRows, programRow, pressRow, caretAt, tableRows, tableCount, filterTable, pressTable, listingRow, pickLine, listingHas, pseudoHas, menuSays, menuPick, dialogButton, off,
+};
+{
+  const quit = SCENARIOS.get("quit"), own = join(HERE, "gui");
+  SCENARIOS.delete("quit");
+  for (const f of readdirSync(own).filter((f) => f.endsWith(".mjs")).sort()) (await import(pathToFileURL(join(own, f)))).default(KIT);
+  SCENARIOS.set("quit", quit);
+}
 
 const argv = process.argv.slice(2);
 const SHOTS = argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null;

@@ -37,7 +37,8 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
     } else {
         u32_at(b, opt + 28, Little).unwrap_or(0) as u64
     };
-    p.entry = Some(image_base.wrapping_add(aoep));
+    // A library may have none, which 0 says.
+    p.entry = (aoep != 0).then(|| image_base.wrapping_add(aoep));
     p.image_base = Some(image_base);
     p.notes.push(if pe32plus {
         "PE32+ (64-bit) optional header".into()
@@ -87,6 +88,9 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
     }
     if let Some((rva, _)) = dir(9) {
         tls_callbacks(b, &mut p, rva, pe32plus, &at);
+    }
+    if let Some((rva, size)) = dir(5) {
+        base_relocations(b, &mut p, rva, size, &at);
     }
 
     if u32_at(b, coff + 8, Little).unwrap_or(0) != 0 {
@@ -184,6 +188,9 @@ fn parse_imports(b: &[u8], p: &mut Program, import_rva: u32, sect_base: usize, n
                 .unwrap_or(0)
                 .wrapping_add(iat as u64 + k * step);
             p.slots.push((slot, name.clone()));
+            if dll.is_some() {
+                p.slot_library.push((slot, p.libraries.len() as u32 - 1));
+            }
             p.symbols.push(Symbol {
                 name,
                 value: slot,
@@ -250,6 +257,7 @@ fn parse_delay_imports(b: &[u8], p: &mut Program, rva: u32, at: RvaMap) {
             };
             let slot = base.wrapping_add(iat as u64 + (k * step) as u64);
             p.slots.push((slot, name.clone()));
+            p.slot_library.push((slot, p.libraries.len() as u32 - 1));
             p.symbols.push(Symbol {
                 name,
                 value: slot,
@@ -353,11 +361,42 @@ fn tls_callbacks(b: &[u8], p: &mut Program, rva: u32, wide: bool, at: RvaMap) {
     let mut n = 0;
     while let Some(cb) = ptr(list + n * step).filter(|&v| v != 0 && n < 64) {
         p.starts.push(cb);
+        p.callbacks.push(cb);
         n += 1;
     }
     if n > 0 {
         p.notes
             .push(format!("{n} TLS callback(s) run before the entry point"));
+    }
+}
+
+/// The words that hold addresses, a page of them at a time.
+fn base_relocations(b: &[u8], p: &mut Program, rva: u32, size: u32, at: RvaMap) {
+    /// A whole 32-bit address, and a whole 64-bit one; the other types adjust
+    /// halves of an address, or the operands of an instruction.
+    const HIGHLOW: u16 = 3;
+    const DIR64: u16 = 10;
+    const MAX: usize = 4_000_000;
+    let base = p.image_base.unwrap_or(0);
+    let Some(mut off) = at(rva) else { return };
+    let end = off.saturating_add(size as usize).min(b.len());
+    while off + 8 <= end && p.pointers.len() < MAX {
+        let (Some(page), Some(len)) = (u32_at(b, off, Little), u32_at(b, off + 4, Little)) else {
+            break;
+        };
+        // A block holds its own header at least.
+        let len = len as usize;
+        if len < 8 {
+            break;
+        }
+        for o in (off + 8..off.saturating_add(len).min(end)).step_by(2) {
+            let Some(e) = u16_at(b, o, Little) else { break };
+            if matches!(e >> 12, HIGHLOW | DIR64) {
+                let rva = u64::from(page) + u64::from(e & 0xfff);
+                p.pointers.push(base.wrapping_add(rva));
+            }
+        }
+        off = off.saturating_add(len);
     }
 }
 

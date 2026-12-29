@@ -1,0 +1,13 @@
+
+void printStruct(mystruct *ptr)
+
+{
+  int1 iVar1;
+  
+  iVar1 = ptr->thebyte;
+  if ((iVar1 != 10 && iVar1 != -9) && (iVar1 < 0x62)) {
+    return;
+  }
+  printf(1,0x100032,ptr->val);
+  return;
+}

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 
 const MAGIC: &[u8; 4] = b"rxsl";
 /// Bumped whenever the layout changes.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 #[derive(Default)]
 pub struct W {
@@ -297,9 +297,11 @@ record!(Sla {
     tables,
     ctors,
     userops,
-    macros,
     sections,
     root,
+    unique_mask,
+    max_delay,
+    unique_base,
     files
 });
 record!(Space {
@@ -330,7 +332,8 @@ record!(Ctor {
     first_ws,
     flowthru,
     context,
-    sem,
+    tpl,
+    named,
     file,
     line
 });
@@ -342,17 +345,26 @@ record!(Opnd {
     min_len,
     code
 });
-record!(Sem {
-    body,
-    export,
-    named,
-    locals
+record!(VnTpl {
+    space,
+    offset,
+    size
 });
-record!(Macro {
-    name,
-    params,
-    body,
-    locals
+record!(OpTpl { code, out, ins });
+record!(HandleTpl {
+    space,
+    size,
+    ptrspace,
+    ptroffset,
+    ptrsize,
+    temp_space,
+    temp_offset
+});
+record!(Tpl {
+    delay,
+    labels,
+    ops,
+    result
 });
 
 impl Enc for Disjoint {
@@ -397,7 +409,14 @@ plain!(SpaceKind {
     Const,
     Ram,
     Register,
-    Unique
+    Unique,
+    Other
+});
+plain!(Sel {
+    Space,
+    Offset,
+    Size,
+    OffsetPlus
 });
 plain!(PatOp {
     Add,
@@ -410,63 +429,6 @@ plain!(PatOp {
     Or,
     Xor
 });
-plain!(BinOp {
-    Add,
-    Sub,
-    Eq,
-    Ne,
-    Lt,
-    Le,
-    Slt,
-    Sle,
-    Xor,
-    And,
-    Or,
-    Shl,
-    Shr,
-    Sar,
-    Mul,
-    Div,
-    Sdiv,
-    Rem,
-    Srem,
-    BoolXor,
-    BoolAnd,
-    BoolOr,
-    Feq,
-    Fne,
-    Flt,
-    Fle,
-    Fadd,
-    Fsub,
-    Fmul,
-    Fdiv,
-    Carry,
-    Scarry,
-    Sborrow,
-    New
-});
-plain!(UnOp {
-    Neg,
-    Not,
-    BoolNot,
-    Fneg,
-    Fabs,
-    Fsqrt,
-    Sext,
-    Zext,
-    Float2Float,
-    Int2Float,
-    Nan,
-    Trunc,
-    Ceil,
-    Floor,
-    Round,
-    New,
-    Popcount,
-    Lzcount
-});
-
 /// Encode/decode a data-carrying enum: a tag byte, then the fields.
 macro_rules! variants {
     ($t:ident { $($n:literal => $v:ident $( ( $($a:ident),* ) )? $( { $($f:ident),* } )? ),* $(,)? }) => {
@@ -537,63 +499,18 @@ variants!(CommitAt {
     3 => Next2,
     4 => Const(a),
 });
-variants!(Stmt {
-    0 => Assign(a, b),
-    1 => Local(a, b),
-    2 => Store { space, size, addr, value },
-    3 => BitAssign(a, b, c, d),
-    4 => UserOp(a, b),
-    5 => Macro(a, b),
-    6 => Build(a),
-    7 => CrossBuild(a, b),
-    8 => Delay(a),
-    9 => Goto(a),
-    10 => If(a, b),
-    11 => GotoInd(a),
-    12 => Call(a),
-    13 => CallInd(a),
-    14 => Return(a),
-    15 => Label(a),
-});
-variants!(Lv {
-    0 => Var(a),
-    1 => Op(a),
-    2 => Local(a, b),
-    3 => Param(a),
-    4 => Bits(a),
-});
-variants!(Dest {
-    0 => Start,
-    1 => Next,
-    2 => Next2,
-    3 => Const(a),
-    4 => ConstIn(a, b),
-    5 => Op(a),
-    6 => Param(a),
-    7 => Label(a),
-});
-variants!(Ex {
-    0 => Var(a),
-    1 => Op(a),
-    2 => Local(a),
-    3 => Param(a),
-    4 => Int(a, b),
-    5 => Start,
-    6 => Next,
-    7 => Next2,
-    8 => Epsilon,
-    9 => Load(a, b, c),
-    10 => Bin(a, b, c),
-    11 => Un(a, b),
-    12 => UserOp(a, b),
-    13 => Cpool(a),
-    14 => Sub(a, b),
-    15 => Trunc(a, b),
-    16 => Bits(a, b, c),
-    17 => AddrOf(a, b),
-    18 => BitSym(a),
-});
-variants!(Export {
-    0 => Value(a),
-    1 => Ptr { space, size, ptr },
+variants!(ConstTpl {
+    0 => Real(a),
+    1 => Handle(a, b, c),
+    2 => Start,
+    3 => Next,
+    4 => Next2,
+    5 => CurSpace,
+    6 => CurSpaceSize,
+    7 => SpaceId(a),
+    8 => Relative(a),
+    9 => FlowRef,
+    10 => FlowRefSize,
+    11 => FlowDest,
+    12 => FlowDestSize,
 });

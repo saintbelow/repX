@@ -1,0 +1,12 @@
+
+mystruct * test_split(mystruct *out,mystruct *in,int4 A,int4 B,int4 C,int4 D,int4 E)
+
+{
+  create(&out->base,&in->base);
+  out->a = A;
+  out->b = B;
+  out->c = C;
+  out->d = D;
+  out->e = E;
+  return out;
+}

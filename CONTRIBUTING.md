@@ -1,6 +1,7 @@
 # Contributing
 
-Contributions are welcome. repX is MIT-licensed.
+Contributions are welcome. repX is under the [MIT + No Capture License](LICENSE),
+MITNC-1.1.
 
 ## Ground rules
 
@@ -57,6 +58,22 @@ After editing anything in `design/`, run `python3 tools/design.py`.
 
 Reference bytes that repX also searches for must be stored masked, or repX will
 find them in itself.
+
+## Add a window or a command
+
+A part of the workspace can keep to files of its own, so two people can work on two
+windows at once:
+
+1. `crates/repx-assist/src/workbench/NAME.rs`: what it asks the engine, listed in
+   `PARTS` in `workbench.rs`. Name the requests that change nothing.
+2. `crates/repx-cli/gui/NAME.js`: a function given `app`, listed in `gui/parts.js` and
+   in `ASSETS` in `src/gui.rs`. It adds windows, commands and context-menu lines.
+3. `design/features/parts/NAME.json` and `NAME.txt`: its commands and features, each
+   with the test that proves it. Then run `python3 tools/design.py`.
+4. `tools/gui/NAME.mjs`: its scenarios, run by `node tools/gui_check.mjs NAME.what`.
+
+The page is built into the binary. To see edits without building again, name its
+folder: `REPX_GUI_DIR=crates/repx-cli/gui repx gui FILE`, and reload.
 
 ## Add an assembly primitive
 

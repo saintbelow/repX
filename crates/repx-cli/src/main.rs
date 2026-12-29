@@ -8,13 +8,18 @@ mod app;
 mod archive_cmd;
 mod debug_cmd;
 mod design;
+mod ghidra_engine;
 mod gui;
 mod native_cmd;
 mod palettes;
+mod pemu_cmd;
+mod pipe;
 mod project_cmd;
 mod serve;
 mod settings;
+mod spec_cmd;
 mod structure_cmd;
+mod table_cmd;
 mod tui;
 mod types_cmd;
 
@@ -79,6 +84,7 @@ fn main() -> ExitCode {
         "members" => with_file(&args, 1, archive_cmd::run_members),
         "extract" => with_file(&args, 1, archive_cmd::run_extract),
         "debug" => with_file(&args, 1, debug_cmd::run_debug),
+        "emulate" => with_file(&args, 1, pemu_cmd::run),
         "diff" => native_cmd::run_diff(&args),
         "gui" => gui::run_gui(&args),
         "app" => app::run_app(&args),
@@ -107,6 +113,20 @@ fn main() -> ExitCode {
         "data" => with_file(&args, 1, types_cmd::run_data),
         "xrefs" => with_file(&args, 1, native_cmd::run_xrefs),
         "cpus" => native_cmd::run_cpus(&args),
+        "languages" => spec_cmd::run(&args),
+        "demangle" => native_cmd::run_demangle(&args),
+        "classes" => with_file(&args, 1, native_cmd::run_classes),
+        "exceptions" => with_file(&args, 1, native_cmd::run_exceptions),
+        "constants" => with_file(&args, 1, native_cmd::run_constants),
+        "panics" => with_file(&args, 1, native_cmd::run_panics),
+        "stackstrings" => with_file(&args, 1, native_cmd::run_stackstrings),
+        "apihashes" => with_file(&args, 1, native_cmd::run_apihashes),
+        "xorsearch" => with_file(&args, 1, native_cmd::run_xorsearch),
+        "pipe" => with_file(&args, 1, pipe::run),
+        "dwarf" => with_file(&args, 1, native_cmd::run_dwarf),
+        "pcode" => with_file(&args, 1, native_cmd::run_pcode),
+        "pdb" => with_file(&args, 1, native_cmd::run_pdb),
+        "sigmake" => native_cmd::run_sigmake(&args),
         "callgraph" => with_file(&args, 1, |b, a| {
             if a.arch.is_none() && repx_core::detect(b).format == repx_core::Format::Wasm {
                 run_callgraph(b, a)
@@ -123,6 +143,8 @@ fn main() -> ExitCode {
         "scan" => with_file(&args, 1, |b, a| run_inspect(b, a, true)),
         "sections" => with_file(&args, 1, run_sections),
         "structure" | "struct" => with_file(&args, 1, structure_cmd::run_structure),
+        "tables" => table_cmd::run_tables(&args),
+        "table" => with_file(&args, 1, table_cmd::run_table),
         "symbols" => with_file(&args, 1, run_symbols),
         "strings" => with_file(&args, 1, run_strings),
         "asm" => {
@@ -197,9 +219,17 @@ struct Args {
     emulate: Option<String>,
     connect: Option<String>,
     attach: Option<String>,
+    /// How mangled names show: short, full or off.
+    names: Option<String>,
+    /// A program database to read with a Windows program.
+    pdb: Option<String>,
+    /// Library signature files to name functions with.
+    sig: Vec<String>,
     // type options
     /// `--types FILE`: C declarations for this run only.
     types: Option<String>,
+    /// `decompile --engine repx|ghidra`; `emulate --engine native|pcode`.
+    engine: Option<String>,
     import: Option<String>,
     remove: Option<String>,
     show: Option<String>,
@@ -209,6 +239,17 @@ struct Args {
     target: Option<String>,
     /// `gui --project NAME|DIR`.
     project: Option<String>,
+    // `emulate` options (and `engine`, above)
+    pcode: Option<String>,
+    lang: Option<String>,
+    limit: Option<usize>,
+    trace: bool,
+    // `table` options
+    columns: Option<String>,
+    sort: Option<String>,
+    of: Option<String>,
+    all: bool,
+    wide: bool,
     /// Everything after `--`.
     rest: Vec<String>,
     errors: Vec<String>,
@@ -275,6 +316,7 @@ impl Args {
                 "--site" => a.site = value("--site"),
                 "--emulate" => a.emulate = value("--emulate"),
                 "--types" => a.types = value("--types"),
+                "--engine" => a.engine = value("--engine"),
                 "--import" => a.import = value("--import"),
                 "--show" => a.show = value("--show"),
                 "--c" => a.c = true,
@@ -296,6 +338,21 @@ impl Args {
                 }
                 "--connect" => a.connect = value("--connect"),
                 "--attach" => a.attach = value("--attach"),
+                "--names" => a.names = value("--names"),
+                "--pdb" => a.pdb = value("--pdb"),
+                "--sig" => a.sig.extend(value("--sig")),
+                "--no-patterns" => repx_core::analysis::set_patterns(false),
+                "--pcode" => a.pcode = value("--pcode"),
+                "--lang" => a.lang = value("--lang"),
+                "--limit" => {
+                    a.limit = value("--limit").and_then(|v| parse_num(&mut a.errors, "--limit", &v))
+                }
+                "--trace" => a.trace = true,
+                "--columns" => a.columns = value("--columns"),
+                "--sort" => a.sort = value("--sort"),
+                "--of" => a.of = value("--of"),
+                "--all" => a.all = true,
+                "--wide" => a.wide = true,
                 "--" => a.rest.extend(it.by_ref().cloned()),
                 // Command aliases are handled as positional[0].
                 "--help" | "--version" => a.positional.push(arg.clone()),
@@ -1436,12 +1493,17 @@ RUN IT
   debug <file> [-- ARGS]         start it, stopped at its entry point
   debug <file> --emulate FUNC [NUMBER]...    run one function inside repX; it can
                                  step backwards, and nothing runs for real
+  emulate <file> FUNC [NUMBER]...            run one function to its return, on any
+                                 CPU: --engine pcode (Ghidra's emulator, ported;
+                                 --pcode DUMP gives Ghidra's p-code for the file)
+                                 or native; --lang ID --limit N --trace
   debug <file> --connect HOST:PORT           use gdbserver, QEMU or a probe
   debug <file> --attach PID      debug a running program (Windows)
 
 READ CODE
   funcs <file> [filter]   functions
   disasm <file>           a function's instructions        --func NAME|0xADDR
+  pcode <file> [0xADDR]   each instruction's p-code, as Ghidra's SLEIGH builds it
   decompile <file>        a function as pseudo-C           --func NAME|0xADDR
   cfg <file>              its control flow                 --format dot|text
   callgraph <file>        who calls whom                   --func --depth N
@@ -1449,6 +1511,34 @@ READ CODE
   search <file> bytes|text|value|insn QUERY   bytes take ?? for any byte
   diff <old> <new>        functions that changed between two builds
   cpus [filter]           the CPUs repX decodes, with their --arch names
+  classes <file> [filter] C++ classes from RTTI: bases, offsets and vtables
+  exceptions <file>       try blocks: the code covered and what each catches, or
+                          a Windows __try's __except filter or __finally
+  constants <file>        constants of hashes, checksums, ciphers and random numbers
+                          in code, and their tables in data
+  panics <file>           Rust panic locations: the source file and line of each
+                          function that can panic, stripped or not
+  stackstrings <file>     strings code builds on its stack a piece at a time
+  apihashes <file>        constants that hash a Windows function's name (ror13,
+                          djb2, sdbm, FNV-1a, CRC-32): functions found by hash
+  xorsearch <file> <text> text hidden by a one-byte XOR, ADD or rotation
+  dwarf <file> [--c]      debug information: units, functions with prototypes and
+                          source lines, globals; --c prints its types as C
+  pdb <program> <pdb> [--c]   the same from a Windows program's PDB
+     --pdb FILE                          read a Windows program with its PDB
+  sigmake <lib.a|file.o>... [--name N]   signatures of a library's functions, to
+                          name them in programs linked with it (> lib.sig)
+     --sig FILE                          name functions with a signature file
+  pipe <file>             every workbench request as JSON lines on stdin and stdout
+                          (or JSON-RPC 2.0), for scripts; clients/python/repx.py
+  languages [FILTER]      Ghidra's language variants and their compilers;
+                          `languages ID [COMPILER]` shows one's specification,
+                          `languages --file FILE` the one Ghidra would load it as
+     --no-patterns                       find functions without Ghidra's
+                                         function-start patterns
+  demangle [NAME...]      C++ (GCC, Clang, MSVC) and Rust names in their language;
+                          reads lines when given none, as c++filt does
+     --names short|full|off              how commands show mangled names
      --types HEADER                      read with these C declarations too
 
 TYPES        kept with the file's names and comments
@@ -1466,6 +1556,11 @@ READ DATA
                                          PE, ELF, Mach-O, .NET, Java, DEX, firmware,
                                          dumps; PATH picks a part: Resources,
                                          --depth N, --out DIR writes its pictures
+  table <file> [TABLE [FILTER]]          any of 34 tables: symbols, calls, strings,
+                                         memory, types…; `repx tables` lists them.
+                                         size>4k, name:recv, -library:*, /^sub/
+     --columns a,b --sort -refs          the columns to show, and their order
+     --format csv|tsv|md|json -o FILE    as a file; --of NAME for references to it
   sections | symbols | strings <file>    symbols takes a filter, strings --min N
   hex <file>                             --at OFFSET --len N
   graph <file|dir>...                    how files link and resolve each other

@@ -1,0 +1,24 @@
+language x86:LE:32:default gcc
+imagebase 400000
+function 4010e0
+function 401100
+function 401130
+function 401190
+function 4011d0
+function 401240
+function 401260
+function 4012b0
+function 401330
+function 401390
+function 4013b0
+function 4013f8
+pattern 4010e0 Possible_Function_Start_Search
+pattern 401130 Possible_Function_Start_Search
+pattern 401190 Possible_Function_Start_Search
+pattern 4011d0 Possible_Function_Start_Search
+pattern 401240 Possible_Function_Start_Search
+pattern 401260 Possible_Function_Start_Search
+pattern 4012b0 Possible_Function_Start_Search
+pattern 401330 Possible_Function_Start_Search
+pattern 401390 Possible_Function_Start_Search
+pattern 4013b0 Possible_Function_Start_Search

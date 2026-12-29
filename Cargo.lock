@@ -70,6 +70,7 @@ dependencies = [
  "repx-assist",
  "repx-core",
  "repx-debug",
+ "repx-decomp",
  "trnx-node",
 ]
 
@@ -82,6 +83,13 @@ dependencies = [
 
 [[package]]
 name = "repx-debug"
+version = "0.2.0"
+dependencies = [
+ "repx-core",
+]
+
+[[package]]
+name = "repx-decomp"
 version = "0.2.0"
 dependencies = [
  "repx-core",

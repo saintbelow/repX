@@ -4,7 +4,7 @@
 //
 // Motion never delays work: the page changes first, then the change is shown
 // moving. With reduced motion everything simply appears.
-import { BADGES, ICONS } from "./icons.js";
+import { BADGES, ICONS, PIXELS } from "./icons.js";
 import { play } from "./sound.js";
 
 const root = document.documentElement;
@@ -15,27 +15,93 @@ const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (c
 export const calm = () => root.dataset.motion === "off" || (reduce.matches && root.dataset.motion !== "on");
 
 const NS = "http://www.w3.org/2000/svg";
-/** An icon by name. "function.plus" draws a badge in the corner: a smaller
-    icon on a disc that cuts it out of the one beneath. */
+
+/** Icon sets: the same icons drawn seven ways. Each is [id, label, about]. */
+export const ICON_SETS = [
+  ["colour", "Colour", "Each in the colour of what it is about: code, text, numbers, types, links."],
+  ["outline", "Outline", "Rounded strokes over a faint tinted shape: repX's own."],
+  ["solid", "Solid", "Filled shapes, with the inner strokes cut out of them."],
+  ["duotone", "Duotone", "Two colours: a strong tinted shape under lighter strokes."],
+  ["tiles", "Tiles", "Each icon on a small rounded tile of its colour."],
+  ["pixel", "Pixel", "Redrawn on a 16-pixel grid, square and crisp."],
+  ["hairline", "Hairline", "Fine single strokes and nothing filled."],
+];
+let iconSet = "colour", cuts = 0;
+export const currentIcons = () => iconSet;
+/** Use another icon set, and redraw every icon already on the page in it. */
+export function setIcons(id) {
+  iconSet = ICON_SETS.some((x) => x[0] === id) ? id : "colour";
+  root.dataset.icons = iconSet;
+  for (const old of document.querySelectorAll("svg.ic[data-ic]:not([data-set])")) {
+    const now = icon(old.dataset.ic);
+    now.setAttribute("class", `${old.getAttribute("class").replace(/\bset-\w+/g, "").replace(/\s+/g, " ").trim()} set-${iconSet}`);
+    old.replaceWith(now);
+  }
+}
+/** An icon in a given set, whatever set the page uses: for previews. */
+export function iconIn(set, name, cls = "") {
+  const was = iconSet;
+  iconSet = set;
+  try { const s = icon(name, cls); s.dataset.set = set; return s; } finally { iconSet = was; }
+}
+
+const node = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] !== "") e.setAttribute(k, attrs[k]); return e; };
+const path = (d, cls = "", more = {}) => node("path", { d, class: cls, ...more });
+/** A mask over the icon's whole box (and the bit strokes reach past it). */
+function mask(into, ...kids) {
+  const id = `ic-${(++cuts).toString(36)}`, m = node("mask", { id, maskUnits: "userSpaceOnUse", x: -4, y: -4, width: 32, height: 32 });
+  m.append(node("rect", { x: -4, y: -4, width: 32, height: 32, fill: "white" }), ...kids);
+  into.append(m);
+  return `url(#${id})`;
+}
+
+/** One glyph, [strokes, tinted shape, role], drawn into `g` in the current set. */
+function glyph(g, defs, [line, fill, hue = ""], name) {
+  if (iconSet === "pixel") {
+    const [on, tint] = PIXELS[name] || PIXELS.info;
+    if (tint) g.append(path(tint, "t"));
+    g.append(path(on, "on"));
+    return;
+  }
+  if (iconSet === "solid" && fill) {
+    // The shape, solid, with every stroke cut out of it; then the strokes
+    // only where they leave the shape or run along its edge.
+    const cut = mask(defs, path(line, "knock"));
+    const keep = mask(defs, path(fill, "", { fill: "black" }), path(fill, "edge"));
+    g.append(path(fill, "solid", { mask: cut }), path(line, "", { mask: keep }));
+    return;
+  }
+  if (iconSet === "colour") {
+    const c = node("g", { "data-hue": hue || "text" });
+    g.append(c);
+    g = c;
+  }
+  if (iconSet === "tiles") {
+    const t = node("g", { class: "tiled", transform: "translate(12 12) scale(.72) translate(-12 -12)" });
+    g.append(node("rect", { x: 0.5, y: 0.5, width: 23, height: 23, rx: 6.5, class: "tile" }), t);
+    g = t;
+  }
+  if (fill) g.append(path(fill, "t"));
+  g.append(path(line, iconSet === "solid" ? "heavy" : ""));
+}
+
+/** An icon by name, in the chosen icon set. "function.plus" draws a badge in
+    the corner: a smaller icon on a disc that cuts it out of the one beneath. */
 export function icon(name, cls = "") {
   const [base, badge] = name.split(".");
-  const s = document.createElementNS(NS, "svg"), [stroke, tint] = ICONS[base] || ICONS.info;
-  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", `ic ${cls}`.trim()); s.setAttribute("aria-hidden", "true"); s.dataset.ic = name;
-  const draw = (into, [line, fill]) => { for (const [d, c] of [[fill, "t"], [line, ""]]) if (d) { const p = document.createElementNS(NS, "path"); p.setAttribute("d", d); if (c) p.setAttribute("class", c); into.append(p); } };
-  const mark = badge && ICONS[BADGES[badge]];
-  if (!mark) { draw(s, [stroke, tint]); return s; }
+  const known = ICONS[base] ? base : "info", pixel = iconSet === "pixel", side = pixel ? 16 : 24;
+  const s = node("svg", { viewBox: `0 0 ${side} ${side}`, class: `ic ${cls} set-${iconSet}`.replace(/\s+/g, " "), "aria-hidden": "true" });
+  s.dataset.ic = name;
+  const defs = node("defs", {}), mark = badge && ICONS[BADGES[badge]] && BADGES[badge];
+  s.append(defs);
+  if (!mark) { glyph(s, defs, ICONS[known], known); return s; }
   // Cut a round hole where the badge sits, then draw the badge in it.
-  const id = `cut-${name.replace(/\W/g, "-")}-${Math.random().toString(36).slice(2, 7)}`, defs = document.createElementNS(NS, "defs"), m = document.createElementNS(NS, "mask");
-  m.id = id;
-  m.innerHTML = `<rect width="24" height="24" fill="white"/><circle cx="18" cy="18" r="7.5" fill="black"/>`;
-  defs.append(m);
-  const under = document.createElementNS(NS, "g"), over = document.createElementNS(NS, "g");
-  under.setAttribute("mask", `url(#${id})`);
-  over.setAttribute("transform", "translate(12.2 12.2) scale(.48)");
-  over.setAttribute("class", "badge");
-  draw(under, [stroke, tint]);
-  draw(over, mark);
-  s.append(defs, under, over);
+  const k = side / 24, under = node("g", { mask: mask(defs, node("circle", { cx: 18 * k, cy: 18 * k, r: 7.5 * k, fill: "black" })) });
+  const said = { plus: "str", check: "str", x: "ret", minus: "ret", edit: "jump", clock: "jump", bolt: "jump" }[badge];
+  const over = node("g", { class: "badge", transform: `translate(${12.2 * k} ${12.2 * k}) scale(.48)` });
+  glyph(under, defs, ICONS[known], known);
+  glyph(over, defs, [...ICONS[mark].slice(0, 2), said], mark);
+  s.append(under, over);
   return s;
 }
 
@@ -176,29 +242,101 @@ export function openDialog(d, from) {
   pour(d, from?.getBoundingClientRect ? from.getBoundingClientRect() : from);
 }
 
-/** A menu at a point: `items` are {icon, name, keys, act, off} or null for a line. */
+/**
+ * A menu at a point. An item is null for a line, or
+ * { icon, name, keys, act, off, on, sub }: `off` greys it out, `on` (true or
+ * false) makes it one that is ticked, and `sub` opens more items beside it.
+ * Each may be a function, asked as the menu opens; `sub` when it is reached.
+ */
 let menuPop = null;
 export function menu(at, items, label = "Actions") {
   menuPop ||= floating("rx-menu");
-  const list = el("ul"), back = document.activeElement;
-  list.setAttribute("role", "menu"); list.setAttribute("aria-label", label);
-  for (const i of items.filter((x, k, all) => x || (k && k < all.length - 1 && all[k - 1]))) {
-    if (!i) { const li = el("li", "line"); li.setAttribute("role", "separator"); list.append(li); continue; }
-    const b = el("button", "", icon(i.icon), el("span", "", i.name), i.keys ? el("kbd", "", i.keys) : null), li = el("li", "", b);
-    li.setAttribute("role", "none"); b.setAttribute("role", "menuitem"); b.disabled = !!i.off;
-    b.addEventListener("click", () => { menuPop.hidePopover(); back?.focus?.({ preventScroll: true }); i.act(); });
-    list.append(li);
-  }
-  list.addEventListener("keydown", (e) => {
-    const all = [...list.querySelectorAll("button:enabled")], step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step) { e.preventDefault(); all[(all.indexOf(document.activeElement) + step + all.length) % all.length]?.focus(); }
-  });
+  for (const f of menuPop.querySelectorAll(":scope > .rx-fly")) f.remove();
+  const back = document.activeElement;
+  const shut = () => { menuPop.hidePopover(); back?.focus?.({ preventScroll: true }); };
+  const list = menuList(items, label, 0, (i) => { shut(); i.act?.(); }, shut);
   fill(menuPop, list);
   if (!menuPop.matches(":popover-open")) { menuPop.showPopover(); play("menu"); }
   const rect = at.width === undefined ? { left: at.x - 6, top: at.y - 6, width: 12, height: 12 } : at;
   place(menuPop, rect);
   pour(menuPop, rect);
   list.querySelector("button:enabled")?.focus({ preventScroll: true });
+}
+const told = (x) => (typeof x === "function" ? x() : x);
+/** One list of a menu. `depth` counts from the menu itself, at 0. */
+function menuList(items, label, depth, chosen, shut) {
+  const list = el("ul");
+  let due = 0;
+  list.setAttribute("role", "menu"); list.setAttribute("aria-label", label);
+  const kept = items.filter((x, k, all) => x || (k && k < all.length - 1 && all[k - 1]));
+  if (kept.some((i) => i?.on !== undefined)) list.classList.add("ticks");
+  const shutFrom = (n) => { for (const f of menuPop.querySelectorAll(":scope > .rx-fly")) if (Number(f.dataset.depth) >= n) f.remove(); for (const b of list.querySelectorAll('[aria-expanded="true"]')) b.setAttribute("aria-expanded", "false"); };
+  /** Open an item's own items beside it. */
+  const fly = (b, i, focus) => {
+    clearTimeout(due);
+    if (b.getAttribute("aria-expanded") !== "true") {
+      shutFrom(depth + 1);
+      b.setAttribute("aria-expanded", "true");
+      const f = el("div", "rx-fly", menuList(told(i.sub) || [], i.name, depth + 1, chosen, shut)), r = b.getBoundingClientRect();
+      f.dataset.depth = depth + 1;
+      f.back = b;
+      menuPop.append(f);
+      const w = f.offsetWidth, h = f.offsetHeight, right = r.right + 3 + w <= innerWidth - 8;
+      f.style.left = `${right ? r.right + 3 : Math.max(8, r.left - w - 3)}px`;
+      f.style.top = `${Math.max(8, Math.min(r.top - 7, innerHeight - h - 8))}px`;
+      f.addEventListener("pointerenter", () => clearTimeout(due));
+      f.style.transformOrigin = right ? "0 0" : "100% 0";
+      if (!calm()) f.animate([{ opacity: 0, transform: "scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 110, easing: "ease-out" });
+    }
+    if (focus) menuPop.querySelector(`:scope > .rx-fly[data-depth="${depth + 1}"] button:enabled`)?.focus({ preventScroll: true });
+  };
+  for (const i of kept) {
+    if (!i) { const li = el("li", "line"); li.setAttribute("role", "separator"); list.append(li); continue; }
+    const on = told(i.on), b = el("button", "", el("i", "chk", on ? "✓" : ""), icon(i.icon), el("span", "", i.name), i.keys ? el("kbd", "", i.keys) : null, i.sub ? el("i", "more", "▸") : null), li = el("li", "", b);
+    li.setAttribute("role", "none"); b.setAttribute("role", i.on === undefined ? "menuitem" : "menuitemcheckbox"); b.disabled = !!told(i.off);
+    if (i.on !== undefined) b.setAttribute("aria-checked", String(!!on));
+    if (i.sub) { b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); }
+    b.addEventListener("click", () => (i.sub ? fly(b, i, true) : chosen(i)));
+    // A moment's grace, so a pointer can cut the corner to the items beside.
+    b.addEventListener("pointerenter", () => { clearTimeout(due); due = setTimeout(() => (i.sub && !b.disabled ? fly(b, i) : shutFrom(depth + 1)), 130); });
+    b.fly = i.sub ? () => fly(b, i, true) : null;
+    list.append(li);
+  }
+  list.addEventListener("keydown", (e) => {
+    const all = [...list.querySelectorAll("button:enabled")], at = all.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], end = { Home: 0, End: all.length - 1 }[e.key];
+    let to = step ? (at + step + all.length) % all.length : end;
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return shut(); }
+    if ((e.key === "Enter" || e.key === " ") && at >= 0) { e.preventDefault(); e.stopPropagation(); return all[at].click(); }
+    if (e.key === "ArrowRight" && all[at]?.fly) { e.preventDefault(); e.stopPropagation(); return all[at].fly(); }
+    if (e.key === "ArrowLeft" && depth) { e.preventDefault(); e.stopPropagation(); const f = list.closest(".rx-fly"); f.back.focus({ preventScroll: true }); f.back.setAttribute("aria-expanded", "false"); return shutFrom(depth); }
+    // A letter goes to the next item that starts with it.
+    if (e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const said = (b) => b.querySelector("span:not(.ic)")?.textContent.toLowerCase().startsWith(e.key.toLowerCase());
+      to = all.findIndex((b, k) => k > at && said(b));
+      if (to < 0) to = all.findIndex(said);
+      e.preventDefault(); e.stopPropagation();
+    }
+    if (to >= 0) { e.preventDefault(); all[to]?.focus(); }
+  });
+  return list;
+}
+
+/** Anything in a popover beside `rect`, one of each `cls` at a time. */
+const pops = new Map();
+export function popup(rect, content, cls = "") {
+  let pop = pops.get(cls);
+  if (!pop) {
+    pops.set(cls, (pop = floating(cls)));
+    // What it shows may grow: it stays beside its place, and in the window.
+    new ResizeObserver(() => { if (pop.matches(":popover-open")) place(pop, pop.beside); }).observe(pop);
+  }
+  pop.beside = rect;
+  fill(pop, ...[content].flat());
+  if (!pop.matches(":popover-open")) { pop.showPopover(); play("popup"); }
+  place(pop, rect);
+  pour(pop, rect);
+  return pop;
 }
 
 /** Tooltips from `title`, in repX's own style. A key in brackets becomes a keycap. */

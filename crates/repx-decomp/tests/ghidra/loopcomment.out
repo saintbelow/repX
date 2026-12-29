@@ -1,0 +1,43 @@
+
+void loopcomment(int4 param_1,int4 param_2,int4 param_3,int4 param_4)
+
+{
+  int4 iStack_28;
+  int4 iStack_24;
+  int4 iStack_20;
+  int4 aiStack_1c [4];
+  int4 iStack_c;
+  
+  iStack_28 = param_4;
+  iStack_24 = param_3;
+  iStack_20 = param_2;
+  aiStack_1c[0] = param_1;
+                    /* ifcomment */
+  if (((param_1 < 10) && (100 < param_2)) && (param_3 == 1000)) {
+    func_0x00100580(0x100924);
+  }
+                    /* forcomment */
+  for (iStack_c = 0; ((iStack_28 < 200 && (aiStack_1c[0] < 0x14)) && (iStack_c < 200));
+      iStack_c = iStack_c + 1) {
+    func_0x00100580(0x100930);
+    func_0x001006ca(aiStack_1c);
+    func_0x001006ca(&iStack_28);
+  }
+                    /* whilecomment */
+  while (10 < iStack_28 && aiStack_1c[0] < 100) {
+    func_0x00100580(0x100939);
+    func_0x001006ca(aiStack_1c);
+    func_0x001006ca(&iStack_28);
+  }
+  do {
+    aiStack_1c[0] = aiStack_1c[0] + 10;
+    func_0x00100580(0x100944);
+    func_0x00100590(0x10094c,aiStack_1c[0]);
+    func_0x001006ca(aiStack_1c);
+    func_0x001006ca(&iStack_24);
+    if (1999 < aiStack_1c[0]) break;
+                    /* dowhilecomment */
+  } while (iStack_24 < 0x1e);
+  func_0x00100590(0x100950,aiStack_1c[0]);
+  return;
+}

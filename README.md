@@ -12,9 +12,9 @@ files you open, in one Rust binary with no third-party dependencies.**
 The workspace docks, toolbars and keys work the way IDA, Ghidra and x64dbg do.
 
 [![CI](https://github.com/saintbelow/repX/actions/workflows/ci.yml/badge.svg)](https://github.com/saintbelow/repX/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-7d9dff)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-7d9dff)](LICENSE)
 [![Dependencies: none](https://img.shields.io/badge/dependencies-none-3ddc97)](Cargo.toml)
-[![Features](https://img.shields.io/badge/features-820%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
+[![Features](https://img.shields.io/badge/features-1%2C001%20ready%2C%20each%20tested-7d9dff)](docs/FEATURES.md)
 [![CPUs](https://img.shields.io/badge/CPUs-51-3ddc97)](#what-it-reads)
 [![Platforms](https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-555)](#install)
 
@@ -118,17 +118,22 @@ breakpoints, the catalog, 51 CPUs and the start screen</summary>
 
 </details>
 
-### Three looks, eighteen palettes
+### Four looks, twenty-one palettes
 
 | Modern | CRT | Analog |
 |---|---|---|
 | [![Modern, light](docs/media/theme-light.webp)](docs/media/theme-light.webp) | [![CRT, phosphor](docs/media/theme-crt.webp)](docs/media/theme-crt.webp) | [![Analog, bench](docs/media/theme-analog.webp)](docs/media/theme-analog.webp) |
 
+The default, Ops, is a console for long shifts: graphite surfaces, hairline rules,
+tabular figures, and trees, listing, pseudo-C and tables together on one desk. Its
+palettes are Console, Day shift and High contrast, which the system's request for
+more contrast picks.
+
 The GUI, the terminal interface and the website share the themes. In the GUI each also
-has its own menu bar and its own sounds: glass and soft ticks for Modern, an Amiga
-Workbench strip and PC-speaker beeps for CRT, an engraved panel and relay clicks for
-Analog. Choose one in Preferences or with `repx theme amber`;
-[docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
+has its own menu bar and its own sounds: a flat strip and short ticks for Ops, glass
+and soft ticks for Modern, an Amiga Workbench strip and PC-speaker beeps for CRT, an
+engraved panel and relay clicks for Analog. Choose one in Preferences or with
+`repx theme amber`; [docs/DESIGN.md](docs/DESIGN.md) shows how to add your own.
 
 ### Works the way you already do
 
@@ -216,6 +221,15 @@ flowchart LR
   hardware and memory watchpoints; library-load and exception breakpoints; tracing with
   coverage colouring; attach and detach; the memory map, five dumps, threads, handles,
   watch and locals; a command line.
+- **Reads what compilers leave behind**: C++, Microsoft and Rust names demangled
+  everywhere; classes, base classes and vtables from RTTI; `try`/`catch` and Windows
+  `__try`/`__except`/`__finally` blocks; DWARF and PDB debug information, with source
+  lines in the listing; Rust panic locations, which place even a stripped Rust program
+  in its source; 32-bit calling conventions; library signatures (`repx sigmake`) that
+  name a static library's functions in a stripped program.
+- **Shows what malware hides**: strings built on the stack a piece at a time, functions
+  found by a hash of their name (ror13, djb2, CRC-32…), text hidden by a one-byte key,
+  and the magic numbers of hashes and ciphers. A converter decodes bytes step by step.
 - **Flags what stands out.** `repx scan` reports network, process and file capabilities,
   packers, high entropy, embedded addresses and odd entry points, each with its evidence.
 - **Compares builds** with `repx diff`: functions are paired by name, by identical code,
@@ -225,7 +239,7 @@ flowchart LR
 - **Identifies** compilers, packers, libraries, crypto tables and embedded files.
 
 [FEATURES.md](docs/FEATURES.md) lists every feature, each proven by a test, with what it
-matches in IDA, Ghidra and x64dbg: 820 ready now, toward 10,000.
+matches in IDA, Ghidra and x64dbg: 1,001 ready now, toward 10,000.
 
 <details>
 <summary><b>Debugger speed</b>: repX against LLDB on the same program</summary>
@@ -254,12 +268,17 @@ and x64dbg were not measured.
 | AArch64 decoder | LLVM, on 853,000 instructions from real programs | every length agrees |
 | x86-64 decoder | LLVM, on 727,000 instructions from real programs | 99.99% of lengths agree; the rest are stray prefixes in data |
 | 48 SLEIGH CPU variants | LLVM's disassembly for 26, processor manuals for 22 | every length and mnemonic agrees |
+| SLEIGH p-code, 171 language variants | Ghidra 12.0.3's own SLEIGH, on corpora from each language's patterns and LLVM-built code | every instruction and p-code op agrees, temporaries included |
 | Decompiler | the original C source: output is compiled, run and compared | 534 of 534 comparable functions, on 8 targets and 3 optimization levels |
 | Pseudo-C read through types | the same, with a header's structures, enums and prototypes declared | 348 of 348 comparable functions, on 8 targets and 3 optimization levels |
+| C++, Microsoft and Rust names | llvm-cxxfilt and llvm-undname, on symbols of real programs and LLVM's own libraries | 5,748 Itanium names agree (7 left as they are, none wrong); 168 of 168 Microsoft; 646 of 646 Rust |
+| Debug information | llvm-dwarfdump's line tables; a PDB against DWARF for the same source | every line row agrees; the same prototypes, globals and types from both |
+| Library signatures | an unstripped link of the same program | all ten library functions named where they are, nothing named in other programs |
+| Stack strings and API hashes | the source, built for x86-64, x86, AArch64 and as a Windows DLL; hashes from an independent Python | every string and hash found, nothing in ordinary programs |
 | Type layouts | clang, on 9 targets and 69 headers of the macOS SDK | every size, alignment, member offset and bit-field of 1,393 structures |
 | File structures | llvm-readelf, llvm-dwarfdump, Apple's dyld_info and codesign | relocations, unwind rows, fixups and code hashes agree |
 | Hostile files | every truncation and thousands of mutations of each format's fixture | no parser panics or hangs |
-| The graphical workspace | headless Chrome, driving every command through its menus and keys | 58 scenarios; no error in the page's console |
+| The graphical workspace | headless Chrome, driving every command through its menus and keys | 81 scenarios; no error in the page's console |
 | The desktop app | its window: AppKit and WebKit on macOS, Chrome in app mode on Linux | the workspace starts in it |
 | Emulator | the real CPU, on 145,080 calls across 24 builds | every result agrees |
 | Computed debugger steps | the real CPU, on 96,168 steps of a varied program | registers, flags and memory agree |
@@ -312,9 +331,25 @@ examine. See [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Written by Rishi Saha. Contributions are welcome; see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[MIT + No Capture, MITNC-1.1](LICENSE) (`LicenseRef-MITNC-1.1`). Copyright (c) 2026 Rishi
+Saha. repX is source-available, not OSI open source.
+
+A summary; only the [LICENSE](LICENSE) itself counts:
+
+- **You may** use, copy, change, share and sell repX, as under MIT. Copies and changed
+  versions keep the copyright notice, the whole license and its SPDX identifier, and
+  stay under it.
+- **Excluded Parties may not.** An Excluded Party belongs to a group that trains
+  general-purpose AI models on other people's public work and also either offers a public
+  model that blocks or degrades lawful research while it keeps an unrestricted one, or
+  gives a frontier model only to partners it picks. Section 2 has the full definition,
+  the safe harbors, and how an exclusion ends.
+- **You may still send repX to an AI service** for your own purposes, whoever runs that
+  service. The service gets no right to keep it or train on it.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The processor specifications in [`third_party/ghidra/`](third_party/ghidra/README.md)
 (Ghidra's `*.slaspec`, `*.sinc`, `*.ldefs`, `*.pspec` and `*.cspec` files) come from
-Ghidra and are under the Apache License 2.0; see [NOTICE](NOTICE).
+Ghidra, and `crates/repx-decomp` is a port of its decompiler. Both are under the Apache
+License 2.0; see [NOTICE](NOTICE).

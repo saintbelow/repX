@@ -1,0 +1,25 @@
+language ARM:LE:32:v8 default
+imagebase 10000
+function 2015c
+function 20172
+function 20186
+function 201b8
+function 201e2
+function 20232
+function 2024c
+function 2027a
+function 202d8
+function 2031a
+function 20332
+function 20360
+pattern 2015c Possible_Function_Start_Search
+pattern 20172 Function_Start_Search
+pattern 20186 Possible_Function_Start_Search_After_Data
+pattern 201b8 Possible_Function_Start_Search_After_Code
+pattern 201e2 Possible_Function_Start_Search_After_Code
+pattern 20232 Possible_Function_Start_Search_After_Code
+pattern 2024c Possible_Function_Start_Search_After_Code
+pattern 2027a Possible_Function_Start_Search_After_Code
+pattern 202d8 Possible_Function_Start_Search_After_Code
+pattern 2031a Possible_Function_Start_Search_After_Code
+pattern 20332 Possible_Function_Start_Search_After_Code

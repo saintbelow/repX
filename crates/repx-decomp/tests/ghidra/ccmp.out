@@ -1,0 +1,9 @@
+
+void ccmp(uint1 *ptr,int4 val)
+
+{
+  if (ptr[1] == 0x3c && val < 10) {
+    otherfunc();
+  }
+  return;
+}

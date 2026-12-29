@@ -10,7 +10,7 @@ use super::{addr, bytes_hex, hex, num, obj, text, Patch, Reply, Workbench};
 use crate::project::{valid_color, valid_name, valid_tag, Project, MAX_SP_DELTA, NOTE_KINDS};
 use repx_core::disasm::Flow;
 use repx_core::Json;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Longest comment or operand text kept.
 const MAX_TEXT: usize = 4000;
@@ -146,7 +146,7 @@ fn accesses(line: &str, var: &str, word: u64) -> Vec<(u64, u64, String)> {
     out
 }
 
-fn plain_text(s: &str) -> Result<String, String> {
+pub(super) fn plain_text(s: &str) -> Result<String, String> {
     let s = s.trim();
     if s.len() > MAX_TEXT {
         return Err(format!("that is more than {MAX_TEXT} characters"));
@@ -1000,23 +1000,41 @@ impl Workbench {
             .get("index")
             .and_then(Json::as_u64)
             .ok_or("which patch? give an index")? as usize;
-        let p = self
-            .patches
-            .get(i)
-            .cloned()
-            .ok_or_else(|| format!("there is no patch {i}"))?;
-        let end = p.addr + p.new.len() as u64;
-        if self.patches[i + 1..]
-            .iter()
-            .any(|q| q.addr < end && p.addr < q.addr + q.new.len() as u64)
-        {
-            return Err(
-                "a later patch changed some of the same bytes; revert that one first".into(),
-            );
-        }
-        self.write(p.addr, &p.old)?;
-        self.patches.remove(i);
+        self.revert_all(&BTreeSet::from([i]))?;
         Ok(self.patch_list())
+    }
+
+    /// Put back the bytes that patches changed: those at these places in the
+    /// list. One whose bytes a later patch changed again goes only with it.
+    pub(super) fn revert_all(&mut self, which: &BTreeSet<usize>) -> Result<(), String> {
+        for &i in which {
+            let p = self
+                .patches
+                .get(i)
+                .ok_or_else(|| format!("there is no patch {i}"))?;
+            let end = p.addr + p.new.len() as u64;
+            let mut later = self.patches.iter().enumerate().skip(i + 1);
+            if later.any(|(k, q)| {
+                let over = q.addr < end && p.addr < q.addr + q.new.len() as u64;
+                over && !which.contains(&k)
+            }) {
+                return Err(
+                    "a later patch changed some of the same bytes; revert that one first".into(),
+                );
+            }
+        }
+        // The newest first, so what was there before any of them comes back.
+        let gone: Vec<Patch> = which
+            .iter()
+            .rev()
+            .map(|&i| self.patches[i].clone())
+            .collect();
+        let old: Vec<(u64, &[u8])> = gone.iter().map(|p| (p.addr, &p.old[..])).collect();
+        self.write_all(&old)?;
+        let mut k = 0..;
+        self.patches
+            .retain(|_| k.next().is_some_and(|k| !which.contains(&k)));
+        Ok(())
     }
 
     /// IDA's DIF file of every patched byte: `offset: old new`, in hex.
@@ -1085,7 +1103,7 @@ impl Workbench {
             }
         }
         // Runs of consecutive bytes become one patch each.
-        let mut done = 0;
+        let mut made: Vec<Patch> = Vec::new();
         let mut k = 0;
         while k < changes.len() {
             let mut j = k + 1;
@@ -1096,12 +1114,14 @@ impl Workbench {
             let old: Vec<u8> = changes[k..j].iter().map(|c| c.1).collect();
             let new: Vec<u8> = changes[k..j].iter().map(|c| c.2).collect();
             if old != new {
-                self.write(at, &new)?;
-                self.patches.push(Patch { addr: at, old, new });
-                done += 1;
+                made.push(Patch { addr: at, old, new });
             }
             k = j;
         }
+        let done = made.len();
+        let new: Vec<(u64, &[u8])> = made.iter().map(|p| (p.addr, &p.new[..])).collect();
+        self.write_all(&new)?;
+        self.patches.extend(made);
         let mut list = self.patch_list();
         if let Json::Object(v) = &mut list {
             v.push(("applied".into(), num(done)));

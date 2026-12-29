@@ -825,7 +825,7 @@ impl App {
                     (Style::Accent, format!("{:<10}", x.kind.label())),
                     (
                         Style::Text,
-                        format!("{}+0x{:x}", self.name(x.func), x.from.wrapping_sub(x.func)),
+                        crate::native_cmd::place(&self.a, x.from, x.func),
                     ),
                 ],
             })

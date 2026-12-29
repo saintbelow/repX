@@ -18,6 +18,8 @@ pub(super) struct Shown {
     regs: Vec<(String, String)>,
     att: bool,
     auto: bool,
+    /// Source statements in this function: address -> "file:line".
+    lines: BTreeMap<u64, String>,
 }
 
 /// `text` with each whole word `from` replaced by `to`.
@@ -38,6 +40,27 @@ fn replace_word(text: &str, from: &str, to: &str) -> String {
     }
     flush(&mut word, &mut out);
     out
+}
+
+impl Shown {
+    /// Worked out for the same syntax and comments a request asks for.
+    pub(super) fn same_look(&self, r: &Json) -> bool {
+        self.att == (text(r, "syntax") == "att")
+            && self.auto == matches!(r.get("auto"), Some(Json::Bool(true)))
+    }
+}
+
+/// What an instruction does to the flow, as the page colours it: nothing for
+/// most.
+pub(super) fn flow_name(i: &Insn) -> &'static str {
+    match i.flow {
+        Flow::Next => "",
+        Flow::Jump => "jump",
+        Flow::Branch => "branch",
+        Flow::Call => "call",
+        Flow::Return => "return",
+        Flow::Stop => "stop",
+    }
 }
 
 impl Workbench {
@@ -63,7 +86,48 @@ impl Workbench {
                 .unwrap_or_default(),
             att: text(r, "syntax") == "att",
             auto: matches!(r.get("auto"), Some(Json::Bool(true))),
+            lines: self.source_lines(f),
         }
+    }
+
+    /// The statements debug information places in `f`, as "file:line".
+    fn source_lines(&self, f: &Function) -> BTreeMap<u64, String> {
+        let Some(d) = &self.a.debug else {
+            // Without debug information, Rust's panic locations still say
+            // where the code that can panic is.
+            return repx_core::panics::uses(&self.a, &self.a.panics)
+                .into_iter()
+                .filter(|u| u.1 == f.addr)
+                .map(|(at, _, l)| {
+                    (
+                        at,
+                        format!(
+                            "{}:{}",
+                            l.file.rsplit(['/', '\\']).next().unwrap_or(&l.file),
+                            l.line
+                        ),
+                    )
+                })
+                .collect();
+        };
+        let (lo, hi) = (
+            f.addr,
+            f.blocks.iter().map(|b| b.end).max().unwrap_or(f.addr),
+        );
+        let start = d.lines.partition_point(|l| l.addr < lo);
+        let mut out = BTreeMap::new();
+        for l in d.lines[start..]
+            .iter()
+            .take_while(|l| l.addr < hi)
+            .filter(|l| l.stmt && l.line > 0)
+        {
+            let file = d
+                .files
+                .get(l.file as usize)
+                .map_or("", |f| f.rsplit(['/', '\\']).next().unwrap_or(f));
+            out.entry(l.addr).or_insert(format!("{file}:{}", l.line));
+        }
+        out
     }
 
     pub(super) fn insn(&self, f: &Function, i: &Insn, cx: &Shown) -> Json {
@@ -74,14 +138,7 @@ impl Workbench {
             let (m, o) = shown.split_once(' ').unwrap_or((&shown, ""));
             (m.to_string(), o.to_string())
         };
-        let flow = match i.flow {
-            Flow::Next => "",
-            Flow::Jump => "jump",
-            Flow::Branch => "branch",
-            Flow::Call => "call",
-            Flow::Return => "return",
-            Flow::Stop => "stop",
-        };
+        let flow = flow_name(i);
         let target = i
             .target
             .or_else(|| f.refs.iter().find(|r| r.from == i.addr).map(|r| r.to));
@@ -134,6 +191,10 @@ impl Workbench {
         }
         if let Some(c) = self.project.comments.get(&i.addr) {
             v.push(("n", Json::str(c.clone())));
+        }
+        // Where a source statement starts, from the debug information.
+        if let Some(src) = cx.lines.get(&i.addr) {
+            v.push(("src", Json::str(src.clone())));
         }
         if let Some(s) = cx.sp.get(&i.addr) {
             v.push(("sp", Json::I64(*s)));
@@ -383,17 +444,74 @@ impl Workbench {
             .and_then(Json::as_u64)
             .unwrap_or(3)
             .clamp(1, 1000) as usize;
-        let all = matches!(r.get("all"), Some(Json::Bool(true)));
-        let wide = matches!(r.get("wide"), Some(Json::Bool(true)));
+        let on = |k: &str| r.get(k).and_then(Json::as_bool).unwrap_or(false);
+        self.found_strings(min, on("all"), on("wide"))
+            .into_iter()
+            .filter(|(_, (s, _))| keep(s))
+            .map(|(a, (s, k))| {
+                obj(vec![
+                    ("addr", hex(a)),
+                    ("name", Json::str(s)),
+                    ("refs", num(self.a.xrefs_to(a).len())),
+                    ("kind", Json::str(k)),
+                ])
+            })
+            .collect()
+    }
+
+    /// Strings by address, each with its kind: `C` or `UTF-16`.
+    /// A run of characters that may be several texts, one after another with
+    /// nothing between, as Rust and Go keep them.
+    fn split_text(
+        &self,
+        at: u64,
+        run: &str,
+        min: usize,
+        found: &mut BTreeMap<u64, (String, &'static str)>,
+    ) {
         let im = &self.a.image;
-        let mut found: BTreeMap<u64, (String, &str)> = BTreeMap::new();
+        let end = at + run.len() as u64;
+        let mut rest = |from: u64, to: u64| {
+            let s = run.get((from - at) as usize..(to.min(end) - at) as usize);
+            if let Some(s) = s.filter(|s| s.chars().count() >= min) {
+                found.insert(from, (s.to_string(), "C"));
+            }
+        };
+        let mut next = at;
+        let mut whole = Vec::new();
+        for (&a, t) in im.texts.range(at..end) {
+            if a > next {
+                rest(next, a);
+            }
+            if let Some(s) = im.string(a).filter(|s| s.chars().count() >= min) {
+                whole.push((a, s));
+            }
+            next = next.max(a + u64::from(t.len));
+        }
+        if next < end {
+            rest(next, end);
+        }
+        found.extend(whole.into_iter().map(|(a, s)| (a, (s, "C"))));
+    }
+
+    pub(super) fn found_strings(
+        &self,
+        min: usize,
+        all: bool,
+        wide: bool,
+    ) -> BTreeMap<u64, (String, &'static str)> {
+        let im = &self.a.image;
+        let mut found: BTreeMap<u64, (String, &'static str)> = BTreeMap::new();
         if all {
             for g in im.regions.iter().filter(|g| !g.code) {
                 let data = im.data.get(g.off..g.off + g.len).unwrap_or(&[]);
                 for s in repx_core::strings::extract(data, min) {
                     let kind = if s.encoding == "ascii" { "C" } else { "UTF-16" };
-                    if kind == "C" || wide {
-                        found.insert(g.va + s.offset as u64, (s.text, kind));
+                    let at = g.va + s.offset as u64;
+                    if kind == "C" && !im.texts.is_empty() {
+                        self.split_text(at, &s.text, min, &mut found);
+                    } else if kind == "C" || wide {
+                        found.insert(at, (s.text, kind));
                     }
                 }
             }
@@ -419,16 +537,5 @@ impl Workbench {
             }
         }
         found
-            .into_iter()
-            .filter(|(_, (s, _))| keep(s))
-            .map(|(a, (s, k))| {
-                obj(vec![
-                    ("addr", hex(a)),
-                    ("name", Json::str(s)),
-                    ("refs", num(self.a.xrefs_to(a).len())),
-                    ("kind", Json::str(k)),
-                ])
-            })
-            .collect()
     }
 }

@@ -10,6 +10,7 @@ use crate::format::{Detection, Format};
 use crate::read::{cstr_at, fixed_name, u16_at, u32_at, u8_at};
 
 const MAX_SYMBOLS: usize = 1_000_000;
+const MAX_RELOCATIONS: usize = 1_000_000;
 /// Class id that marks a `/bigobj` header.
 const BIGOBJ: [u8; 16] = [
     0xc7, 0xa1, 0xba, 0xd1, 0xee, 0xba, 0xa9, 0x4b, 0xaf, 0x20, 0xfa, 0xf6, 0x6a, 0xa4, 0xdc, 0xb8,
@@ -29,6 +30,7 @@ fn arch(machine: u16) -> Option<Arch> {
 /// Where the tables are, for either header form.
 pub struct Layout {
     pub arch: Arch,
+    pub machine: u16,
     pub sections: usize,
     pub count: usize,
     pub symbols: usize,
@@ -42,6 +44,7 @@ pub fn layout(b: &[u8]) -> Option<Layout> {
     let l = if big {
         Layout {
             arch: arch(u16_at(b, 6, Little)?)?,
+            machine: u16_at(b, 6, Little)?,
             sections: 56,
             count: u32_at(b, 44, Little)? as usize,
             symbols: u32_at(b, 48, Little)? as usize,
@@ -55,6 +58,7 @@ pub fn layout(b: &[u8]) -> Option<Layout> {
         }
         Layout {
             arch: arch(u16_at(b, 0, Little)?)?,
+            machine: u16_at(b, 0, Little)?,
             sections: 20,
             count: u16_at(b, 2, Little)? as usize,
             symbols: u32_at(b, 8, Little)? as usize,
@@ -78,6 +82,48 @@ pub fn layout(b: &[u8]) -> Option<Layout> {
             at == 0 || at.checked_add(size).is_some_and(|e| e <= b.len())
         });
     sane.then_some(l)
+}
+
+/// One relocation: where its record is in the file, which byte of its
+/// section it changes, the symbol it names and its type.
+pub struct Relocation {
+    pub at: usize,
+    pub offset: u32,
+    pub symbol: u32,
+    pub ty: u16,
+}
+
+impl Layout {
+    /// The name of a section, counted from 0.
+    pub fn section(&self, b: &[u8], i: usize) -> String {
+        let strings = self.symbols + self.symbol_count * self.stride;
+        section_name(b, self.sections + i * 40, strings)
+    }
+
+    /// The relocations of a section, counted from 0.
+    pub fn relocations(&self, b: &[u8], i: usize) -> Vec<Relocation> {
+        let h = self.sections + i * 40;
+        let word = |o: usize| u32_at(b, h + o, Little).unwrap_or(0) as usize;
+        let table = word(24);
+        let mut count = u16_at(b, h + 32, Little).unwrap_or(0) as usize;
+        let mut first = 0;
+        if count == 0xffff && word(36) & 0x0100_0000 != 0 {
+            // More than fit: the first record holds the count.
+            count = u32_at(b, table, Little).unwrap_or(0) as usize;
+            first = 1;
+        }
+        (first..count.min(MAX_RELOCATIONS))
+            .map_while(|k| {
+                let at = table + k * 10;
+                Some(Relocation {
+                    at,
+                    offset: u32_at(b, at, Little)?,
+                    symbol: u32_at(b, at + 4, Little)?,
+                    ty: u16_at(b, at + 8, Little)?,
+                })
+            })
+            .collect()
+    }
 }
 
 /// A short import object: `(architecture, symbol, library)`.
@@ -161,12 +207,11 @@ pub fn parse(b: &[u8], det: &Detection) -> Option<Program> {
         return Some(p);
     }
     let l = layout(b)?;
-    let strings = l.symbols + l.symbol_count * l.stride;
     for i in 0..l.count {
         let h = l.sections + i * 40;
         let flags = u32_at(b, h + 36, Little)?;
         p.sections.push(Section {
-            name: section_name(b, h, strings),
+            name: l.section(b, i),
             addr: 0,
             offset: u32_at(b, h + 20, Little)? as u64,
             size: u32_at(b, h + 16, Little)? as u64,

@@ -1,0 +1,48 @@
+
+void store_cross(int4 param_1)
+
+{
+  uint4 *puVar1;
+  uint4 uVar2;
+  uint4 local_array [20];
+  xunknown4 axStack_18 [6];
+  
+  puVar1 = local_array;
+  uVar2 = 0x18;
+  if (param_1 != 7) {
+    uVar2 = 0x48;
+  }
+  do {
+    *puVar1 = 0;
+    puVar1 = puVar1 + 1;
+  } while (puVar1 != axStack_18);
+  local_array[10] = uVar2;
+  use_array(local_array);
+  return;
+}
+
+void global_cross(int4 param_1)
+
+{
+  uint4 uVar1;
+  
+  uVar1 = 0x28;
+  if (param_1 != 7) {
+    uVar1 = 0x58;
+  }
+  read_glob();
+  glob1 = uVar1;
+  return;
+}
+
+int4 local_cross(uint8 param_1,int4 param_2)
+
+{
+  int4 iVar1;
+  int4 local_int [16];
+  
+  othercall(param_1,local_int);
+  local_int[0] = param_2 + 7;
+  iVar1 = retval();
+  return iVar1 + local_int[0];
+}

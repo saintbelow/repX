@@ -1,0 +1,46 @@
+
+void remtest(int8 *ptrl,int4 *ptri,uint8 *ptrul,uint4 *ptrui)
+
+{
+  *ptrl = *ptrl % 2;
+  ptrl[1] = ptrl[1] % 3;
+  ptrl[2] = ptrl[2] % 4;
+  ptrl[3] = ptrl[3] % 5;
+  ptrl[4] = ptrl[4] % 6;
+  ptrl[5] = ptrl[5] % 10;
+  ptrl[6] = ptrl[6] % 0x3c;
+  ptrl[7] = ptrl[7] % 100;
+  ptrl[8] = ptrl[8] % 0x80;
+  ptrl[9] = ptrl[9] % 1000;
+  *ptri = *ptri % 2;
+  ptri[1] = ptri[1] % 3;
+  ptri[2] = ptri[2] % 4;
+  ptri[3] = ptri[3] % 5;
+  ptri[4] = ptri[4] % 6;
+  ptri[5] = ptri[5] % 10;
+  ptri[6] = ptri[6] % 0x3c;
+  ptri[7] = ptri[7] % 100;
+  ptri[8] = ptri[8] % 0x80;
+  ptri[9] = ptri[9] % 1000;
+  *ptrul = *ptrul & 1;
+  ptrul[1] = ptrul[1] % 3;
+  ptrul[2] = ptrul[2] & 3;
+  ptrul[3] = ptrul[3] % 5;
+  ptrul[4] = ptrul[4] % 6;
+  ptrul[5] = ptrul[5] % 10;
+  ptrul[6] = ptrul[6] % 0x3c;
+  ptrul[7] = ptrul[7] % 100;
+  ptrul[8] = ptrul[8] & 0x7f;
+  ptrul[9] = ptrul[9] % 1000;
+  *ptrui = *ptrui & 1;
+  ptrui[1] = ptrui[1] % 3;
+  ptrui[2] = ptrui[2] & 3;
+  ptrui[3] = ptrui[3] % 5;
+  ptrui[4] = ptrui[4] % 6;
+  ptrui[5] = ptrui[5] % 10;
+  ptrui[6] = ptrui[6] % 0x3c;
+  ptrui[7] = ptrui[7] % 100;
+  ptrui[8] = ptrui[8] & 0x7f;
+  ptrui[9] = ptrui[9] % 1000;
+  return;
+}

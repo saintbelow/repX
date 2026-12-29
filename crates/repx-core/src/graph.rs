@@ -776,6 +776,9 @@ mod tests {
             file_base: 0,
             starts: Vec::new(),
             slots: Vec::new(),
+            pointers: Vec::new(),
+            slot_library: Vec::new(),
+            callbacks: Vec::new(),
             notes: vec![],
         }
     }

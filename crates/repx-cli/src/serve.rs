@@ -131,9 +131,21 @@ pub fn read_request(stream: &TcpStream, max: usize) -> std::io::Result<Option<Re
 }
 
 pub fn respond(s: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
+    respond_framed(s, status, ctype, body, "DENY")
+}
+
+/// As [`respond`], saying who may show the page in a frame: `DENY` for
+/// everything but the script console's sandbox, which its own page frames.
+pub fn respond_framed(
+    s: &mut TcpStream,
+    status: &str,
+    ctype: &str,
+    body: &[u8],
+    frames: &str,
+) -> std::io::Result<()> {
     write!(
         s,
-        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: {frames}\r\nConnection: close\r\n\r\n",
         body.len()
     )?;
     s.write_all(body)

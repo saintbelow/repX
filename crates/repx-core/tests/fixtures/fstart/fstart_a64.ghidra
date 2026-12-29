@@ -1,0 +1,19 @@
+language AARCH64:LE:64:v8A default
+imagebase 200000
+function 210160
+function 210174
+function 2101a4
+function 210208
+function 210238
+function 2102c4
+function 2102d8
+function 210320
+function 2103bc
+function 210428
+function 210444
+function 21048c
+pattern 2101a4 Possible_Function_Start_Search
+pattern 210238 Possible_Function_Start_Search
+pattern 210320 Possible_Function_Start_Search
+pattern 2103bc Possible_Function_Start_Search
+pattern 210444 Possible_Function_Start_Search

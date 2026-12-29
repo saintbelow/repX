@@ -5,13 +5,15 @@ import { DEFAULT, THEMES } from "./themes.js";
 
 const root = document.documentElement;
 const light = matchMedia("(prefers-color-scheme: light)");
+// Asking the system for more contrast picks the high-contrast palette, until one is chosen.
+const more = matchMedia("(prefers-contrast: more)");
 const all = THEMES.flatMap((t) => t.palettes);
 const watchers = new Set();
 let shown = false, chosen = null, effects = true, motion = null, save = () => {}, fallback = null;
 
 /** Run `f` now and whenever colours change, for things drawn on a canvas. */
 export const onTheme = (f) => { watchers.add(f); if (shown) f(current()); };
-export const current = () => chosen || fallback || (light.matches ? DEFAULT.light : DEFAULT.dark);
+export const current = () => chosen || fallback || (more.matches && DEFAULT.contrast) || (light.matches ? DEFAULT.light : DEFAULT.dark);
 
 function show() {
   const id = current();
@@ -56,6 +58,7 @@ export function startThemes(store, preset = null) {
   motion = store.motion ?? null;
   effects = store.effects ?? !matchMedia("(prefers-contrast: more)").matches;
   light.addEventListener("change", show);
+  more.addEventListener("change", show);
   setTheme(store.theme, true);
 }
 

@@ -13,22 +13,8 @@
 2 | Debug | SEH chain | x64dbg SEH
 2 | Debug | Hide the debugger from the program | x64dbg ScyllaHide; Options ▸ Hide debugger
 2 | Debug | Debug a child process | x64dbg Options ▸ Debug child processes
-5 | File | Script file | IDA File ▸ Script file (Alt F7); Ghidra Script Manager
-5 | File | Script command | IDA File ▸ Script command (Shift F2)
-5 | File | Load PDB file | IDA File ▸ Load file ▸ PDB file
-5 | File | Load a symbol map | IDA File ▸ Load file ▸ Map file
-5 | File | Load a signature file | IDA File ▸ Load file ▸ FLIRT signature file
 5 | File | Load a type library | IDA File ▸ Load file ▸ Parse C header (Ctrl F9)
-5 | File | Produce an HTML report | IDA File ▸ Produce file ▸ Create HTML file
 5 | File | Produce an executable | IDA File ▸ Produce file ▸ Create EXE file
-5 | File | Take a database snapshot | IDA File ▸ Take database snapshot (Ctrl Shift W)
-5 | File | Snapshot manager | IDA View ▸ Database snapshot manager
-5 | File | Compare with another file | Ghidra Version Tracking; BinDiff
-5 | File | Apply names from a matched file | Ghidra Version Tracking ▸ Apply markup
-5 | Tools | Calculator | IDA View ▸ Calculator (?); Ghidra Hash Calculator
-5 | Tools | Checksums of a range | Ghidra Checksum Generator
-5 | Tools | Entropy graph | Ghidra Entropy
-5 | Tools | Hex converter | x64dbg Calculator
 2 | Debug/Trace | Trace into beyond a module | x64dbg Trace ▸ Trace into into
 2 | Debug/Trace | Run trace with a log file | x64dbg Trace ▸ Log
 2 | Debug/Trace | Trace coverage of every module | x64dbg Trace ▸ Trace coverage
@@ -39,6 +25,5 @@
 
 2 | Edit/Patch | Assemble an instruction | IDA Patch program ▸ Assemble; x64dbg Assemble (Space)
 4 | View | Graph: group nodes | IDA Graph ▸ Group nodes
-5 | View | Signatures window | IDA View ▸ Signatures (Shift F5)
 5 | View | Selectors window | IDA View ▸ Selectors
 4 | Analysis | Analysis options | Ghidra Analysis Options

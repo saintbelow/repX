@@ -7,7 +7,6 @@ use crate::project::Project;
 use repx_core::analysis::{decode_range, Analysis, Block, Function, RefKind, Xref};
 use repx_core::disasm::Flow;
 use repx_core::ir::EdgeKind;
-use std::collections::HashMap;
 
 /// The most code an appended tail or a moved end may add.
 pub const MAX_ADDED: u64 = 1 << 20;
@@ -57,13 +56,7 @@ pub fn shape(a: &mut Analysis, p: &Project) {
             }
         }
     }
-    let mut xrefs: HashMap<u64, Vec<Xref>> = HashMap::new();
-    for f in a.functions.values() {
-        for r in &f.refs {
-            xrefs.entry(r.to).or_default().push(*r);
-        }
-    }
-    a.xrefs = xrefs;
+    a.index_refs();
 }
 
 /// Decode `[start, end)` as one more block of `f`, with what it calls.

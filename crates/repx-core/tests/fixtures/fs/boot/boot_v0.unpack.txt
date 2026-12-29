@@ -1,0 +1,15 @@
+boot magic: ANDROID!
+kernel_size: 48
+kernel load address: 0x10008000
+ramdisk size: 158
+ramdisk load address: 0x11000000
+second bootloader size: 20
+second bootloader load address: 0x10f00000
+kernel tags load address: 0x10000100
+page size: 2048
+os version: None
+os patch level: None
+boot image header version: 0
+product name: repx_v0
+command line args: console=ttyS0
+additional command line args: 

@@ -1,0 +1,17 @@
+[package]
+name = "repx-decomp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# A port of Ghidra's C++, which is under Apache-2.0: see NOTICE.
+license = "LicenseRef-MITNC-1.1 AND Apache-2.0"
+authors.workspace = true
+description = "Ghidra's decompiler, ported to Rust: p-code to C"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# Only the shared p-code model, XML reader, regular expressions and xz:
+# none of repx-core's SLEIGH tables.
+repx-core = { path = "../repx-core", default-features = false }

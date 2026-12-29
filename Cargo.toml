@@ -8,6 +8,7 @@ members = [
     "crates/repx-assist",
     "crates/repx-cli",
     "crates/repx-wasm",
+    "crates/repx-decomp",
 ]
 # The native toolchain (asm/core/trnx/assist/cli) stays zero-dependency and builds
 # offline. repx-wasm is the only crate that pulls third-party deps
@@ -21,12 +22,13 @@ default-members = [
     "crates/repx-debug",
     "crates/repx-assist",
     "crates/repx-cli",
+    "crates/repx-decomp",
 ]
 
 [workspace.package]
 version = "0.2.0"
 edition = "2021"
-license = "MIT"
+license = "LicenseRef-MITNC-1.1"
 authors = ["Rishi Saha"]
 repository = "https://github.com/saintbelow/repX"
 rust-version = "1.80"
@@ -34,6 +36,9 @@ rust-version = "1.80"
 # Tests analyze whole binaries, repX's own included.
 [profile.dev]
 opt-level = 1
+# Panics still say which line they came from; the rest of the debug
+# information made builds much slower and larger.
+debug = "line-tables-only"
 
 # repx-core's build script compiles the vendored SLEIGH specifications.
 [profile.dev.build-override]

@@ -32,11 +32,18 @@ pub struct Sla {
     pub tables: Vec<Table>,
     pub ctors: Vec<Ctor>,
     pub userops: Vec<String>,
-    pub macros: Vec<Macro>,
     /// Named p-code sections (`<<name>>`), for crossbuild.
     pub sections: Vec<String>,
     /// Index of the `instruction` table.
     pub root: u16,
+    /// Ghidra's `unique_allocatemask`: nonzero when crossbuild needs
+    /// temporaries kept apart between instructions.
+    pub unique_mask: u32,
+    /// The most bytes any `delayslot` takes.
+    pub max_delay: u32,
+    /// Ghidra's unique base after compiling: temporaries made at run time
+    /// (an effective address, `RUNTIME_BITRANGE_EA`) go above it.
+    pub unique_base: u64,
     /// Source files, for diagnostics.
     pub files: Vec<String>,
 }
@@ -58,6 +65,8 @@ pub enum SpaceKind {
     Ram,
     Register,
     Unique,
+    /// Ghidra's `OTHER` space.
+    Other,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -173,8 +182,10 @@ pub struct Ctor {
     /// The display is just one subtable operand: print its mnemonic.
     pub flowthru: i16,
     pub context: Vec<CtxChange>,
-    /// `None` for `unimpl`.
-    pub sem: Option<Sem>,
+    /// The main p-code section; `None` for `unimpl`.
+    pub tpl: Option<Tpl>,
+    /// Named p-code sections, by index into [`Sla::sections`].
+    pub named: Vec<(u16, Tpl)>,
     pub file: u16,
     pub line: u32,
 }
@@ -233,177 +244,195 @@ pub enum CommitAt {
     Const(u64),
 }
 
-/// A constructor's semantic section.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Sem {
-    pub body: Vec<Stmt>,
-    pub export: Option<Export>,
-    /// Named sections, by index into [`Sla::sections`].
-    pub named: Vec<(u16, Vec<Stmt>)>,
-    /// Names of locals and labels used in the bodies.
-    pub locals: Vec<String>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Macro {
-    pub name: String,
-    pub params: Vec<String>,
-    pub body: Vec<Stmt>,
-    pub locals: Vec<String>,
-}
-
-/// A p-code statement, kept close to the source for a future lifter.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Stmt {
-    /// `[local] lhs[:size] = expr;`
-    Assign(Lv, Ex),
-    /// `local name[:size];`
-    Local(u16, u8),
-    /// `*[space]:size addr = value;`
-    Store {
-        space: u16,
-        size: u8,
-        addr: Ex,
-        value: Ex,
-    },
-    /// `lhs[lo,width] = value;`
-    BitAssign(Lv, u16, u16, Ex),
-    UserOp(u16, Vec<Ex>),
-    Macro(u16, Vec<Ex>),
-    Build(u8),
-    CrossBuild(Ex, u16),
-    Delay(u8),
-    Goto(Dest),
-    If(Ex, Dest),
-    GotoInd(Ex),
-    Call(Dest),
-    CallInd(Ex),
-    Return(Ex),
-    Label(u16),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Lv {
-    Var(u32),
-    Op(u8),
-    /// A local, with an explicit size when one was written.
-    Local(u16, u8),
-    Param(u8),
-    /// `define bitrange` symbol.
-    Bits(u32),
-}
-
-/// A branch or call destination.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Dest {
-    Start,
-    Next,
-    Next2,
-    Const(u64),
-    ConstIn(u64, u16),
-    Op(u8),
-    Param(u8),
-    Label(u16),
-}
-
+/// Ghidra's `ConstTpl`: a constant in a p-code template, known when the
+/// language is compiled or filled in for each instruction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BinOp {
-    Add,
-    Sub,
-    Eq,
-    Ne,
-    Lt,
-    Le,
-    Slt,
-    Sle,
-    Xor,
-    And,
-    Or,
-    Shl,
-    Shr,
-    Sar,
-    Mul,
-    Div,
-    Sdiv,
-    Rem,
-    Srem,
-    BoolXor,
-    BoolAnd,
-    BoolOr,
-    Feq,
-    Fne,
-    Flt,
-    Fle,
-    Fadd,
-    Fsub,
-    Fmul,
-    Fdiv,
-    Carry,
-    Scarry,
-    Sborrow,
-    New,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UnOp {
-    Neg,
-    Not,
-    BoolNot,
-    Fneg,
-    Fabs,
-    Fsqrt,
-    Sext,
-    Zext,
-    Float2Float,
-    Int2Float,
-    Nan,
-    Trunc,
-    Ceil,
-    Floor,
-    Round,
-    New,
-    Popcount,
-    Lzcount,
-}
-
-/// A p-code expression.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Ex {
-    Var(u32),
-    Op(u8),
-    Local(u16),
-    Param(u8),
-    /// A constant, with its size in bytes (0: unspecified).
-    Int(u64, u8),
+pub enum ConstTpl {
+    Real(u64),
+    /// Part of an operand's handle: operand index, which part, and for
+    /// [`Sel::OffsetPlus`] the truncation amount.
+    Handle(u16, Sel, u64),
+    /// `inst_start`
     Start,
+    /// `inst_next`
     Next,
+    /// `inst_next2`
     Next2,
-    Epsilon,
-    /// `*[space]:size addr`
-    Load(u16, u8, Box<Ex>),
-    Bin(BinOp, Box<Ex>, Box<Ex>),
-    Un(UnOp, Box<Ex>),
-    UserOp(u16, Vec<Ex>),
-    Cpool(Vec<Ex>),
-    /// `x(n)`: bytes from offset `n`.
-    Sub(Box<Ex>, u8),
-    /// `x:n`: the low `n` bytes.
-    Trunc(Box<Ex>, u8),
-    /// `x[lo,width]`
-    Bits(Box<Ex>, u16, u16),
-    /// `&[:size] x`
-    AddrOf(u8, Box<Ex>),
-    /// A `define bitrange` symbol.
-    BitSym(u32),
+    /// The instruction's address space.
+    CurSpace,
+    CurSpaceSize,
+    SpaceId(u16),
+    /// A label index, before it becomes a relative branch.
+    Relative(u64),
+    FlowRef,
+    FlowRefSize,
+    FlowDest,
+    FlowDestSize,
 }
 
-/// What a constructor exports to its parent.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Export {
-    /// A varnode: register, operand, constant, local.
-    Value(Ex),
-    /// `*[space]:size ptr`: memory at an address.
-    Ptr { space: u16, size: u8, ptr: Ex },
+/// Which part of a handle a [`ConstTpl::Handle`] names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sel {
+    Space,
+    Offset,
+    Size,
+    OffsetPlus,
+}
+
+impl ConstTpl {
+    /// Ghidra's `ConstTpl::operator==`: handles compare index and part,
+    /// real constants and spaces their value, the rest only their kind.
+    pub fn same(&self, o: &ConstTpl) -> bool {
+        use ConstTpl::*;
+        match (self, o) {
+            (Real(a), Real(b)) => a == b,
+            (Handle(a, x, _), Handle(b, y, _)) => a == b && x == y,
+            (SpaceId(a), SpaceId(b)) => a == b,
+            _ => std::mem::discriminant(self) == std::mem::discriminant(o),
+        }
+    }
+
+    pub fn is_zero(&self) -> bool {
+        matches!(self, ConstTpl::Real(0))
+    }
+
+    /// The value of a real constant, as Ghidra's `getReal` (0 for others,
+    /// the truncation amount for handles).
+    pub fn real(&self) -> u64 {
+        match *self {
+            ConstTpl::Real(v) | ConstTpl::Relative(v) => v,
+            ConstTpl::Handle(_, _, p) => p,
+            _ => 0,
+        }
+    }
+}
+
+/// Ghidra's `VarnodeTpl`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VnTpl {
+    pub space: ConstTpl,
+    pub offset: ConstTpl,
+    pub size: ConstTpl,
+}
+
+impl VnTpl {
+    pub fn same(&self, o: &VnTpl) -> bool {
+        self.space.same(&o.space) && self.offset.same(&o.offset) && self.size.same(&o.size)
+    }
+    pub fn is_zero_size(&self) -> bool {
+        self.size.is_zero()
+    }
+    pub fn is_relative(&self) -> bool {
+        matches!(self.offset, ConstTpl::Relative(_))
+    }
+}
+
+/// Ghidra's `OpTpl`. `code` is Ghidra's opcode number, with SLEIGH's
+/// directives in the numbers it borrows ([`opc::BUILD`] and the rest).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpTpl {
+    pub code: u8,
+    pub out: Option<VnTpl>,
+    pub ins: Vec<VnTpl>,
+}
+
+/// Ghidra's `HandleTpl`: what a constructor exports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HandleTpl {
+    pub space: ConstTpl,
+    pub size: ConstTpl,
+    pub ptrspace: ConstTpl,
+    pub ptroffset: ConstTpl,
+    pub ptrsize: ConstTpl,
+    pub temp_space: ConstTpl,
+    pub temp_offset: ConstTpl,
+}
+
+/// Ghidra's `ConstructTpl`: one p-code section of a constructor.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Tpl {
+    /// Bytes of delay slot (`delayslot(n)`).
+    pub delay: u32,
+    pub labels: u32,
+    pub ops: Vec<OpTpl>,
+    pub result: Option<HandleTpl>,
+}
+
+/// Ghidra's opcode numbers, as templates use them.
+pub mod opc {
+    pub const COPY: u8 = 1;
+    pub const LOAD: u8 = 2;
+    pub const STORE: u8 = 3;
+    pub const BRANCH: u8 = 4;
+    pub const CBRANCH: u8 = 5;
+    pub const BRANCHIND: u8 = 6;
+    pub const CALL: u8 = 7;
+    pub const CALLIND: u8 = 8;
+    pub const CALLOTHER: u8 = 9;
+    pub const RETURN: u8 = 10;
+    pub const INT_EQUAL: u8 = 11;
+    pub const INT_NOTEQUAL: u8 = 12;
+    pub const INT_SLESS: u8 = 13;
+    pub const INT_SLESSEQUAL: u8 = 14;
+    pub const INT_LESS: u8 = 15;
+    pub const INT_LESSEQUAL: u8 = 16;
+    pub const INT_ZEXT: u8 = 17;
+    pub const INT_SEXT: u8 = 18;
+    pub const INT_ADD: u8 = 19;
+    pub const INT_SUB: u8 = 20;
+    pub const INT_CARRY: u8 = 21;
+    pub const INT_SCARRY: u8 = 22;
+    pub const INT_SBORROW: u8 = 23;
+    pub const INT_2COMP: u8 = 24;
+    pub const INT_NEGATE: u8 = 25;
+    pub const INT_XOR: u8 = 26;
+    pub const INT_AND: u8 = 27;
+    pub const INT_OR: u8 = 28;
+    pub const INT_LEFT: u8 = 29;
+    pub const INT_RIGHT: u8 = 30;
+    pub const INT_SRIGHT: u8 = 31;
+    pub const INT_MULT: u8 = 32;
+    pub const INT_DIV: u8 = 33;
+    pub const INT_SDIV: u8 = 34;
+    pub const INT_REM: u8 = 35;
+    pub const INT_SREM: u8 = 36;
+    pub const BOOL_NEGATE: u8 = 37;
+    pub const BOOL_XOR: u8 = 38;
+    pub const BOOL_AND: u8 = 39;
+    pub const BOOL_OR: u8 = 40;
+    pub const FLOAT_EQUAL: u8 = 41;
+    pub const FLOAT_NOTEQUAL: u8 = 42;
+    pub const FLOAT_LESS: u8 = 43;
+    pub const FLOAT_LESSEQUAL: u8 = 44;
+    pub const FLOAT_NAN: u8 = 46;
+    pub const FLOAT_ADD: u8 = 47;
+    pub const FLOAT_DIV: u8 = 48;
+    pub const FLOAT_MULT: u8 = 49;
+    pub const FLOAT_SUB: u8 = 50;
+    pub const FLOAT_NEG: u8 = 51;
+    pub const FLOAT_ABS: u8 = 52;
+    pub const FLOAT_SQRT: u8 = 53;
+    pub const FLOAT_INT2FLOAT: u8 = 54;
+    pub const FLOAT_FLOAT2FLOAT: u8 = 55;
+    pub const FLOAT_TRUNC: u8 = 56;
+    pub const FLOAT_CEIL: u8 = 57;
+    pub const FLOAT_FLOOR: u8 = 58;
+    pub const FLOAT_ROUND: u8 = 59;
+    /// `build operand;` (Ghidra's MULTIEQUAL number).
+    pub const BUILD: u8 = 60;
+    /// `delayslot(n);` (INDIRECT).
+    pub const DELAY_SLOT: u8 = 61;
+    pub const SUBPIECE: u8 = 63;
+    /// A macro call before expansion (CAST).
+    pub const MACROBUILD: u8 = 64;
+    /// A label (PTRADD).
+    pub const LABELBUILD: u8 = 65;
+    /// `crossbuild addr, section;` (PTRSUB).
+    pub const CROSSBUILD: u8 = 66;
+    pub const CPOOLREF: u8 = 68;
+    pub const NEW: u8 = 69;
+    pub const POPCOUNT: u8 = 72;
+    pub const LZCOUNT: u8 = 73;
 }
 
 impl Sla {

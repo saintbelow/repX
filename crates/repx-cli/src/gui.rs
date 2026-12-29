@@ -27,10 +27,13 @@ macro_rules! assets {
     };
 }
 
-const ASSETS: [(&str, &str, &str); 25] = assets![
+const ASSETS: &[(&str, &str, &str)] = &assets![
     "index.html": "text/html; charset=utf-8",
     "app.js": JS,
     "work.js": JS,
+    // What the page does for a desktop program's window.
+    "native.js": JS,
+    "native.css": CSS,
     "dock.js": JS,
     "debug.js": JS,
     // debugger: its windows and their styles
@@ -42,6 +45,7 @@ const ASSETS: [(&str, &str, &str); 25] = assets![
     "fluid.js": JS,
     "icons.js": JS,
     "menubar.js": JS,
+    "radial.js": JS,
     "sound.js": JS,
     "sounds.js": JS,
     "theme.js": JS,
@@ -50,13 +54,41 @@ const ASSETS: [(&str, &str, &str); 25] = assets![
     "themes.css": CSS,
     "catalog.js": JS,
     "prefs.js": JS,
+    "prefs.css": CSS,
     "project.js": JS,
     // Phase 1's windows.
     "views.js": JS,
     // formats: the File structure panel.
     "structure.js": JS,
     "structure.css": CSS,
+    // Phase 4: the analyzers' windows.
+    "analyzers.js": JS,
+    // Phase 5: the script console's sandbox, and the tools.
+    "script.html": "text/html; charset=utf-8",
+    "tools.js": JS,
+    // The console around the code: status band, telemetry and the overview board.
+    "ops.js": JS,
+    "board.js": JS,
+    "ops.css": CSS,
+    // Phase 6: the whole program as one listing.
+    "program.js": JS,
+    "program.css": CSS,
+    // One place in full, in the Details panel.
+    "here.js": JS,
+    // Ghidra's table windows, and the table they share.
+    "tables.js": JS,
+    "table.js": JS,
+    "table.css": CSS,
+    // Parts of the workspace that keep to files of their own.
+    "parts.js": JS,
 ];
+
+/// For work on the page itself: `REPX_GUI_DIR` names a folder whose files are
+/// served in place of the ones built in, so an edit shows without a build.
+/// Only names in [`ASSETS`] are ever read from it.
+fn page_dir() -> Option<std::path::PathBuf> {
+    std::env::var_os("REPX_GUI_DIR").map(Into::into)
+}
 
 /// Largest file the page can send.
 const MAX_FILE: usize = 1 << 30;
@@ -67,6 +99,19 @@ struct Gui {
     state: Mutex<State>,
     /// The page has asked for its settings: it is up and running.
     connected: AtomicBool,
+    /// Files a desktop host lets the page open by path: a word for each, good once.
+    grants: Mutex<Vec<(String, String)>>,
+    /// Where the open file is, if it was opened by path. Kept apart from
+    /// `state`, which is busy while a file is analyzed.
+    at: Mutex<Option<String>>,
+    /// The window has closed: stop listening.
+    gone: AtomicBool,
+}
+
+impl Gui {
+    fn is_at(&self, path: Option<String>) {
+        *self.at.lock().unwrap_or_else(|e| e.into_inner()) = path;
+    }
 }
 
 /// The open project, if any, and the open file.
@@ -173,7 +218,28 @@ impl Served {
         )
     }
 
+    /// Let the page open a file by its path. It asks with the word given back,
+    /// which works once: the page itself can never name a path.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn granter(&self) -> impl Fn(&str) -> String + Send + Sync + 'static {
+        let g = self.gui.clone();
+        move |path| {
+            let word = token();
+            let mut all = g.grants.lock().unwrap_or_else(|e| e.into_inner());
+            all.push((word.clone(), path.to_string()));
+            word
+        }
+    }
+
+    /// Where the open file is, if it was opened by path.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn path(&self) -> impl Fn() -> Option<String> + Send + Sync + 'static {
+        let g = self.gui.clone();
+        move || g.at.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     /// Whether the page has started and called the server.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub(crate) fn connected(&self) -> impl Fn() -> bool + Send + Sync + 'static {
         let g = self.gui.clone();
         move || g.connected.load(Ordering::Relaxed)
@@ -187,12 +253,18 @@ impl Served {
             let mut s = g.state.lock().unwrap_or_else(|e| e.into_inner());
             s.bench = None;
             s.project = None;
+            g.gone.store(true, Ordering::Relaxed);
+            // Wakes the listener, which then stops.
+            let _ = TcpStream::connect(("127.0.0.1", g.port));
         }
     }
 
-    /// Serve until the process ends.
+    /// Serve until the window closes or the process ends.
     pub(crate) fn serve(self) {
         for stream in self.listener.incoming().flatten() {
+            if self.gui.gone.load(Ordering::Relaxed) {
+                return;
+            }
             let st = self.gui.clone();
             std::thread::spawn(move || {
                 let _ = handle(&st, stream);
@@ -214,6 +286,7 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
             Err(e) => return Err(fail(e)),
         },
     };
+    let mut at = None;
     let bench = match (args.at(1), &project) {
         (None, Some(ws)) => match ws.active.or_else(|| ws.files.first().map(|f| f.hash)) {
             Some(h) => match design::spin_while("analyzing", || load_member(ws, h)) {
@@ -238,6 +311,7 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
                     // A real file, not `archive!member`, can be run to debug it.
                     if let Ok(full) = std::fs::canonicalize(p) {
                         w.located(&full.to_string_lossy());
+                        at = Some(full.to_string_lossy().into_owned());
                     }
                     Some(w)
                 }
@@ -256,6 +330,9 @@ pub(crate) fn start(args: &Args) -> Result<Served, ExitCode> {
         token: token(),
         state: Mutex::new(State { bench, project }),
         connected: AtomicBool::new(false),
+        grants: Mutex::default(),
+        at: Mutex::new(at),
+        gone: AtomicBool::new(false),
     });
     Ok(Served { listener, gui })
 }
@@ -278,7 +355,15 @@ fn handle(st: &Gui, mut s: TcpStream) -> std::io::Result<()> {
         req.path.as_str()
     };
     if let Some((_, kind, body)) = ASSETS.iter().find(|a| a.0 == path && req.method == "GET") {
-        return respond(&mut s, "200 OK", kind, body.as_bytes());
+        // Only the script sandbox may be framed, and only by repX's page.
+        let frames = if path == "/script.html" {
+            "SAMEORIGIN"
+        } else {
+            "DENY"
+        };
+        let edited = page_dir().and_then(|d| std::fs::read(d.join(&path[1..])).ok());
+        let body = edited.as_deref().unwrap_or(body.as_bytes());
+        return crate::serve::respond_framed(&mut s, "200 OK", kind, body, frames);
     }
     if !req.path.starts_with("/api/") {
         return respond(&mut s, "404 Not Found", "text/plain", b"not found");
@@ -343,19 +428,42 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
             json(s, "200 OK", &reply)
         }
         ("POST", "/api/open") if typed("application/octet-stream") => {
-            let name = query_param(&req.query, "name").unwrap_or_default();
+            let mut name = query_param(&req.query, "name").unwrap_or_default();
+            // A desktop host's window opens a file by path, with its word for it.
+            let mut from = None;
+            if let Some(word) = query_param(&req.query, "grant") {
+                match granted(st, &word) {
+                    Ok(path) => {
+                        name = path.clone();
+                        from = Some(path);
+                    }
+                    Err(e) => return error(s, "200 OK", &e),
+                }
+            }
+            let read = match &from {
+                Some(path) => read_file(path),
+                None => Ok(std::borrow::Cow::Borrowed(&req.body[..])),
+            };
             // With a project open, a file opened is a file added to it.
-            let loaded = match project.as_mut() {
+            let loaded = read.and_then(|bytes| match project.as_mut() {
                 Some(ws) => ws
-                    .add(base_name(&name), &req.body)
+                    .add(base_name(&name), &bytes)
                     .and_then(|h| ws.set_active(h).map(|()| h))
                     .and_then(|h| load_member(ws, h)),
-                None => load(base_name(&name), &req.body, None),
-            };
+                None => load(base_name(&name), &bytes, None).map(|mut w| {
+                    // It can be run where it is, to debug it.
+                    if let Some(p) = &from {
+                        w.located(p);
+                    }
+                    w
+                }),
+            });
             match loaded {
                 Ok(mut w) => {
                     let info = w.call(&Json::Object(vec![("do".into(), Json::str("info"))]));
                     *bench = Some(w);
+                    // A project keeps a copy of its own.
+                    st.is_at(from.filter(|_| project.is_none()));
                     json(s, "200 OK", &info)
                 }
                 Err(e) => error(s, "200 OK", &e),
@@ -390,7 +498,12 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
                 return error(s, "400 Bad Request", "body is not JSON");
             };
             match project_request(&r, bench, project) {
-                Ok(j) => json(s, "200 OK", &j),
+                Ok(j) => {
+                    if project.is_some() || bench.is_none() {
+                        st.is_at(None);
+                    }
+                    json(s, "200 OK", &j)
+                }
                 Err(e) => error(s, "200 OK", &e),
             }
         }
@@ -420,6 +533,34 @@ fn api(st: &Gui, req: &Request, s: &mut TcpStream) -> std::io::Result<()> {
         },
         _ => error(s, "404 Not Found", "no such API"),
     }
+}
+
+/// The path a word was given for, which is then used up.
+fn granted(st: &Gui, word: &str) -> Result<String, String> {
+    let mut all = st.grants.lock().unwrap_or_else(|e| e.into_inner());
+    let at = all.iter().position(|(w, _)| same(w, word));
+    at.map(|i| all.swap_remove(i).1)
+        .ok_or_else(|| "that file wasn't given to this window".into())
+}
+
+/// A file named by a desktop host, kept to what the page could send.
+fn read_file(path: &str) -> Result<std::borrow::Cow<'static, [u8]>, String> {
+    use std::io::Read;
+    let wrong = |e: std::io::Error| format!("cannot read {path}: {e}");
+    // Not a pipe or a device, which might never end.
+    if !std::fs::metadata(path).map_err(wrong)?.is_file() {
+        return Err(format!("{path} isn't a file"));
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .map_err(wrong)?
+        .take(MAX_FILE as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(wrong)?;
+    if bytes.len() > MAX_FILE {
+        return Err(format!("{path} is over {} MB", MAX_FILE >> 20));
+    }
+    Ok(bytes.into())
 }
 
 /// A project for the page: its name, folder and files.
@@ -452,6 +593,66 @@ fn summary(w: &Workspace, files: bool) -> Json {
     Json::Object(v)
 }
 
+/// Search every file of a project: `kind` is text (any case), bytes (a
+/// pattern, ?? for any byte) or value (a number as code or data holds it).
+fn search_all(ws: &Workspace, kind: &str, q: &str) -> Result<Json, String> {
+    if q.is_empty() {
+        return Err("give something to look for".into());
+    }
+    let pattern = if kind == "bytes" {
+        Some(repx_core::search::Pattern::parse(q)?)
+    } else {
+        None
+    };
+    let value = if kind == "value" {
+        let t = q.trim();
+        Some(
+            match t.strip_prefix("0x") {
+                Some(h) => u64::from_str_radix(h, 16),
+                None => t.parse(),
+            }
+            .map_err(|_| format!("{t} isn't a number"))?,
+        )
+    } else {
+        None
+    };
+    let mut files = Vec::new();
+    let mut total = 0;
+    for m in &ws.files {
+        let Ok(bytes) = ws.read(m.hash) else { continue };
+        let Some(im) = repx_core::image::Image::load(&bytes) else {
+            continue;
+        };
+        let hits: Vec<u64> = match (&pattern, value) {
+            (Some(p), _) => repx_core::search::bytes(&im, p, 200),
+            (_, Some(v)) => repx_core::search::value(&im, v, 200)
+                .into_iter()
+                .map(|h| h.0)
+                .collect(),
+            _ => repx_core::search::text(&im, q, true, 200)
+                .into_iter()
+                .map(|h| h.0)
+                .collect(),
+        };
+        if hits.is_empty() {
+            continue;
+        }
+        total += hits.len();
+        files.push(Json::Object(vec![
+            ("title".into(), Json::str(m.title.clone())),
+            ("hash".into(), Json::str(format!("0x{:016x}", m.hash))),
+            (
+                "hits".into(),
+                Json::Array(hits.iter().map(|a| Json::str(format!("0x{a:x}"))).collect()),
+            ),
+        ]));
+    }
+    Ok(Json::Object(vec![
+        ("total".into(), Json::U64(total as u64)),
+        ("files".into(), Json::Array(files)),
+    ]))
+}
+
 /// `{"act":"new|open|switch|remove|rename|close", …}`.
 fn project_request(
     r: &Json,
@@ -481,6 +682,11 @@ fn project_request(
         ])
     };
     match text("act").as_str() {
+        // Every file of the project, searched at once.
+        "search" => {
+            let ws = project.as_ref().ok_or("no project is open")?;
+            return search_all(ws, &text("kind"), &text("q"));
+        }
         "new" => {
             let ws = Workspace::create(&text("name"))?;
             *bench = None;

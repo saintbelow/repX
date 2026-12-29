@@ -1,0 +1,54 @@
+
+int4 readpartial(highlow param_1)
+
+{
+  int4 a_simple;
+  
+  a_simple = glob1.a;
+  glob1 = param_1;
+  return a_simple + 10;
+}
+
+int4 read_expr_interfere(highlow param_1,int4 param_2)
+
+{
+  param_2 = glob1.a + param_2;
+  glob1 = param_1;
+  return param_2 + 10;
+}
+
+int4 readpartial_callinterfere(void)
+
+{
+  int4 a_call;
+  
+  a_call = glob1.a;
+  func_0x00100784(CONCAT44(glob1.b,glob1.a));
+  return a_call;
+}
+
+int4 readpartialstack_inbetween(void)
+
+{
+  highlow hilo_stack;
+  int4 b_between;
+  
+  hilo_stack = glob1;
+  func_0x00100784(&hilo_stack);
+  b_between = hilo_stack.b;
+  func_0x00100784(&hilo_stack);
+  return b_between;
+}
+
+int4 partial_restore(highlow param_1,int4 param_2)
+
+{
+  glob1 = param_1;
+  if (param_2 < 0xb) {
+    func_0x00100784();
+  }
+  else {
+    func_0x00100510();
+  }
+  return glob1.a + 7;
+}

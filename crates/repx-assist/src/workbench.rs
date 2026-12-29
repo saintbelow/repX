@@ -16,6 +16,7 @@ use repx_core::image::Image;
 use repx_core::ir::EdgeKind;
 use repx_core::{decompile, Arch, Format, Json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Mutex;
 
 mod edit;
 mod more;
@@ -23,6 +24,27 @@ mod shown;
 mod views;
 // formats: the File structure panel's request.
 mod structure;
+// Phase 4: the analyzers.
+mod analyzers;
+// Phase 5: other tools' files, written and read.
+mod interop;
+// Phase 5: the calculator, checksums, entropy, snapshots and comparing.
+mod tools;
+// Phase 6: Ghidra's language specifications.
+mod language;
+// Phase 6: emulating a function on any CPU through p-code.
+mod pemu;
+// Phase 6: p-code.
+mod pcode;
+// Phase 6: the whole program as one listing.
+mod program;
+// Phase 6: Ghidra's Select menu and its next and previous arrows.
+mod select;
+// Phase 6: one place in full, as Ghidra's Instruction Info window has it.
+mod about;
+// Phase 6: every table of the workspace, and what each holds.
+mod sheets;
+mod table;
 
 /// One byte edit, in application order.
 #[derive(Clone, Debug, PartialEq)]
@@ -44,7 +66,9 @@ pub struct Workbench {
     /// Where the file is on disk, if the host read it from there. Only the
     /// host sets this, so a request can't name a program to run.
     path: Option<String>,
-    debug: Option<repx_debug::Session>,
+    /// The program being debugged. Never locked by two: the lock lets tables
+    /// be worked out on several threads, which leave the session alone.
+    debug: Mutex<Option<repx_debug::Session>>,
     /// Earlier states of the project, for undo, and undone ones, for redo.
     past: Vec<Project>,
     future: Vec<Project>,
@@ -52,7 +76,101 @@ pub struct Workbench {
     edited: bool,
     /// Function starts the file itself records.
     seeds: Vec<u64>,
+    /// Signature files applied this session: library, and what each named.
+    sigs_applied: Vec<(String, Vec<(u64, String)>)>,
+    /// The whole program's listing, until something changes, and how it is
+    /// folded: functions closed (or, with `fold_all`, open) and data opened.
+    listing: Option<std::sync::Arc<program::Program>>,
+    folds: BTreeSet<u64>,
+    fold_all: bool,
+    opened: BTreeSet<u64>,
+    /// Rows of tables, and the orders they were put in, by what was asked for;
+    /// kept as long as the listing.
+    tables: Vec<(String, std::sync::Arc<Vec<sheets::Row>>)>,
+    orders: Vec<(String, std::sync::Arc<Vec<u32>>)>,
 }
+
+/// Requests that change nothing the whole program's listing shows, unless
+/// they say they edited something. Any other request drops the listing, and
+/// its reply says so with `redraw`.
+const READS: &[&str] = &[
+    "info",
+    "list",
+    "function",
+    "locate",
+    "hex",
+    "map",
+    "peek",
+    "xrefs",
+    "calls",
+    "search",
+    "history",
+    "xrefs-from",
+    "info-file",
+    "types",
+    "describe",
+    "type-info",
+    "findings",
+    "export",
+    "calc",
+    "checksum",
+    "entropy-map",
+    "convert",
+    "xor-search",
+    "signatures",
+    "project",
+    "patches",
+    "structure",
+    "relocations",
+    "classes",
+    "exceptions",
+    "constants",
+    "panics",
+    "hidden",
+    "languages",
+    "language",
+    "emulate-function",
+    "pcode",
+    "debug",
+    "diff",
+    "data",
+    "frame",
+    "problems",
+    "tree",
+    "symbol-tree",
+    "graph",
+    "next",
+    "file-offset",
+    "field-refs",
+    // The listing's own; `fold` renews it itself.
+    "rows",
+    "row-at",
+    "rows-of",
+    "fold",
+    "overview",
+    "select",
+    "seek",
+    "about",
+    "tables",
+    "table",
+    "table-text",
+    "table-ranges",
+    "table-values",
+];
+
+/// What a module of its own answers: `None` for a request it doesn't know.
+type Part = fn(&mut Workbench, &str, &Json) -> Option<Reply>;
+
+/// The modules that answer requests of their own, each with those of its
+/// requests that, like [`READS`], change nothing the listing shows.
+const PARTS: &[(&[&str], Part)] = &[];
+
+/// Whether a request leaves the listing as it is.
+fn reads(what: &str) -> bool {
+    READS.contains(&what) || PARTS.iter().any(|(r, _)| r.contains(&what))
+}
+
+pub use table::tables;
 
 type Reply = Result<Json, String>;
 
@@ -157,15 +275,23 @@ impl Workbench {
             patches: vec![],
             slices,
             path: None,
-            debug: None,
+            debug: Mutex::default(),
             past: Vec::new(),
             future: Vec::new(),
             edited: false,
+            sigs_applied: Vec::new(),
+            listing: None,
+            folds: BTreeSet::new(),
+            fold_all: false,
+            opened: BTreeSet::new(),
+            tables: Vec::new(),
+            orders: Vec::new(),
         })
     }
 
     /// Use saved names, comments and types.
     pub fn attach(&mut self, project: Project) {
+        self.forget();
         self.project = project;
         self.past.clear();
         self.future.clear();
@@ -174,6 +300,13 @@ impl Workbench {
         } else {
             self.reanalyze(self.a.image.clone());
         }
+    }
+
+    /// Drop what was worked out for the listing and the tables.
+    fn forget(&mut self) {
+        self.listing = None;
+        self.tables.clear();
+        self.orders.clear();
     }
 
     /// Whether the project changed since this was last asked: the host saves
@@ -233,6 +366,18 @@ impl Workbench {
             "findings" => Ok(self.findings()),
             "export" => self.export_text(r),
             "import-names" => self.import_names(r),
+            "import-script" => self.import_script(r),
+            "load-pdb" => self.load_pdb(r),
+            "calc" => self.calc(r),
+            "checksum" => self.checksum(r),
+            "entropy-map" => self.entropy_map(r),
+            "snapshot" => self.snapshot(r),
+            "diff" => self.compare(r),
+            "diff-apply" => self.compare_apply(r),
+            "apply-sigs" => self.apply_sigs(r),
+            "convert" => self.convert(r),
+            "xor-search" => self.xor_search(r),
+            "signatures" => Ok(self.signatures_applied()),
             "project" => Ok(self.project.to_json()),
             "patch" => self.patch(r),
             "undo" => self.undo(),
@@ -240,18 +385,52 @@ impl Workbench {
             "debug" => self.debug(r),
             "structure" => self.structure(r),
             "relocations" => self.relocations(r),
+            "names" => self.names_style(r),
+            "classes" => self.classes(r),
+            "exceptions" => self.exceptions(r),
+            "constants" => self.constants(),
+            "panics" => self.panics(r),
+            "hidden" => self.hidden(),
+            "languages" => self.languages(),
+            "language" => self.language(r),
+            "emulate-function" => self.emulate_function(r),
+            "pcode" => self.pcode(r),
+            "rows" => self.rows(r),
+            "row-at" => self.row_at(r),
+            "rows-of" => self.rows_of(r),
+            "fold" => self.fold(r),
+            "overview" => self.overview(r),
+            "select" => self.select(r),
+            "seek" => self.seek(r),
+            "about" => self.about(r),
+            "tables" => Ok(tables()),
+            "table" => self.table(r),
+            "table-text" => self.table_text(r),
+            "table-ranges" => self.table_ranges(r),
+            "table-values" => self.table_values(r),
+            "table-edit" => self.table_edit(r),
             "" => Err("the request has no \"do\"".into()),
             other => self
                 .more_call(other, r)
+                .or_else(|| PARTS.iter().find_map(|(_, call)| call(self, other, r)))
                 .unwrap_or_else(|| Err(format!("unknown request {other:?}"))),
         };
         let edited = self.edited;
         self.edited |= was;
+        let redraw = edited || !reads(text(r, "do"));
+        if redraw {
+            self.forget();
+        }
         match result {
-            Ok(Json::Object(mut v)) if edited => {
-                v.push(("edited".into(), Json::Bool(true)));
-                v.push(("undo".into(), num(self.past.len())));
-                v.push(("redo".into(), num(self.future.len())));
+            Ok(Json::Object(mut v)) => {
+                if edited {
+                    v.push(("edited".into(), Json::Bool(true)));
+                    v.push(("undo".into(), num(self.past.len())));
+                    v.push(("redo".into(), num(self.future.len())));
+                }
+                if redraw {
+                    v.push(("redraw".into(), Json::Bool(true)));
+                }
                 Json::Object(v)
             }
             Ok(j) => j,
@@ -303,6 +482,8 @@ impl Workbench {
                 "imports",
                 num(im.imports.values().collect::<BTreeSet<_>>().len()),
             ),
+            // Every cross-reference found, for the workspace's telemetry.
+            ("xrefs", num(self.a.xrefs.values().map(Vec::len).sum())),
             (
                 "libraries",
                 Json::Array(
@@ -396,7 +577,7 @@ impl Workbench {
                     .map(|(k, v)| (k.to_string(), v.to_string()))
                     .collect();
                 let entry = !matches!(r.get("entry"), Some(Json::Bool(false)));
-                self.debug = None; // ends an earlier process first
+                self.debug = Mutex::default(); // ends an earlier process first
                 let path = self.path.clone().unwrap_or_default();
                 repx_debug::Session::launch_with(&self.a, &path, &words, &env, entry)?
             }
@@ -408,26 +589,27 @@ impl Workbench {
                     .get("pid")
                     .and_then(|p| p.as_u64().or_else(|| p.as_str()?.trim().parse().ok()))
                     .ok_or("pid is missing")?;
-                self.debug = None;
+                self.debug = Mutex::default();
                 repx_debug::Session::attach(&self.a, pid as u32)?
             }
             #[cfg(not(target_family = "wasm"))]
             "processes" => return Ok(self.processes()),
             #[cfg(not(target_family = "wasm"))]
             "connect" => {
-                self.debug = None;
+                self.debug = Mutex::default();
                 repx_debug::Session::connect(&self.a, text(r, "to").trim())?
             }
             "stop" => {
-                self.debug = None;
+                self.debug = Mutex::default();
                 return Ok(obj(vec![("mode", Json::Null)]));
             }
             act => {
-                return match &mut self.debug {
+                let session = self.debug.get_mut();
+                return match session.unwrap_or_else(|e| e.into_inner()) {
                     Some(s) => s.request(&self.a, r),
                     None if act == "state" => Ok(obj(vec![("mode", Json::Null)])),
                     None => Err("nothing is being debugged".into()),
-                }
+                };
             }
         };
         for b in r.get("breakpoints").and_then(Json::as_array).unwrap_or(&[]) {
@@ -447,7 +629,7 @@ impl Workbench {
             }
         }
         let state = s.state(&self.a);
-        self.debug = Some(s);
+        self.debug = Mutex::new(Some(s));
         Ok(state)
     }
 
@@ -520,6 +702,10 @@ impl Workbench {
                             ("named", Json::Bool(f.named)),
                             ("thunk", Json::Bool(f.thunk.is_some())),
                         ];
+                        // As the file spells it, when it shows demangled.
+                        if let Some(m) = self.a.image.mangled.get(&f.addr) {
+                            v.push(("mangled", Json::str(m.clone())));
+                        }
                         if let Some(c) = self.project.fcolors.get(&f.addr) {
                             v.push(("color", Json::str(c.clone())));
                         }
@@ -667,10 +853,27 @@ impl Workbench {
             .iter()
             .filter_map(|r| Some((self.a.name_of(r.to)?.to_string(), hex(r.to))))
             .collect();
+        // The calling convention, where the code says (32-bit x86).
+        let conv = repx_core::conv::detect(&self.a, f).map_or(Json::Null, |c| {
+            let mut t = c.name.to_string();
+            match (c.regs.is_empty(), c.stack) {
+                (false, Some(n)) => t.push_str(&format!(
+                    ": {} in registers, {n} on the stack",
+                    c.regs.join(" and ")
+                )),
+                (true, Some(n)) => {
+                    t.push_str(&format!(": {n} on the stack, popped by the function"))
+                }
+                _ => {}
+            }
+            Json::str(t)
+        });
         let mut j = obj(vec![
             ("addr", hex(f.addr)),
             ("name", Json::str(f.name.clone())),
             ("named", Json::Bool(f.named)),
+            ("conv", conv),
+            ("source", self.panic_source(f.addr)),
             ("size", Json::U64(f.size())),
             ("complexity", Json::U64(f.complexity().max(0) as u64)),
             ("refs", num(self.a.xrefs_to(f.addr).len())),
@@ -735,6 +938,16 @@ impl Workbench {
             .values()
             .find(|f| f.name == q)
             .map(|f| f.addr)
+            // A name as the file spells it, while it shows demangled.
+            .or_else(|| {
+                self.a
+                    .image
+                    .mangled
+                    .iter()
+                    .chain(self.a.image.mangled_imports.iter())
+                    .find(|(_, m)| m.as_str() == q)
+                    .map(|(a, _)| *a)
+            })
             .or_else(|| {
                 self.a
                     .image
@@ -752,8 +965,13 @@ impl Workbench {
                     .find(|(_, n)| *n == q)
                     .map(|x| *x.0)
             });
+        // What the listing and the pseudo-C call a place without a name.
+        let spelled = ["sub_", "loc_", "g_", "0x"]
+            .iter()
+            .find_map(|p| q.strip_prefix(p))
+            .unwrap_or(q);
         let at = by_name
-            .or_else(|| u64::from_str_radix(q.strip_prefix("0x").unwrap_or(q), 16).ok())
+            .or_else(|| u64::from_str_radix(spelled, 16).ok())
             .ok_or_else(|| format!("nothing is called {q:?}"))?;
         let kind = if self.a.image.imports.contains_key(&at) && !self.a.functions.contains_key(&at)
         {
@@ -923,7 +1141,14 @@ impl Workbench {
                 obj(vec![
                     ("from", hex(x.from)),
                     ("func", hex(x.func)),
-                    ("name", Json::str(self.name(x.func))),
+                    // A pointer in data is in no function: where it is, then.
+                    (
+                        "name",
+                        Json::str(match x.kind {
+                            RefKind::Pointer => self.place(x.from),
+                            _ => self.name(x.func),
+                        }),
+                    ),
                     ("offset", Json::U64(x.from.wrapping_sub(x.func))),
                     ("kind", Json::str(x.kind.label())),
                 ])
@@ -932,6 +1157,333 @@ impl Workbench {
         Ok(obj(vec![
             ("addr", hex(at)),
             ("name", Json::str(self.name(at))),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"names","style":"short|full|off"}`: how C++ and Rust names
+    /// show everywhere, as IDA's demangled-names option. Renames stay.
+    fn names_style(&mut self, r: &Json) -> Reply {
+        let style = repx_core::demangle::Style::parse(text(r, "style"))
+            .ok_or("style is short, full or off")?;
+        repx_core::demangle::show(&mut self.a, style);
+        self.project.apply(&mut self.a);
+        Ok(obj(vec![
+            ("style", Json::str(style.id())),
+            (
+                "mangled",
+                num(self.a.image.mangled.len() + self.a.image.mangled_imports.len()),
+            ),
+        ]))
+    }
+
+    /// `{"do":"classes","filter":…}`: C++ classes from RTTI, with their
+    /// bases and vtables, as IDA's ClassInformer lists them.
+    fn classes(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let rows: Vec<Json> = self
+            .a
+            .classes
+            .iter()
+            .filter(|c| {
+                q.is_empty()
+                    || c.name.to_lowercase().contains(&q)
+                    || c.bases.iter().any(|b| b.name.to_lowercase().contains(&q))
+            })
+            .map(|c| {
+                let bases = c
+                    .bases
+                    .iter()
+                    .map(|b| {
+                        obj(vec![
+                            ("name", Json::str(b.name.clone())),
+                            ("typeinfo", hex(b.typeinfo)),
+                            ("offset", Json::str(b.offset.to_string())),
+                            ("virtual", Json::Bool(b.virtual_)),
+                            ("public", Json::Bool(b.public)),
+                        ])
+                    })
+                    .collect();
+                let vtables = c
+                    .vtables
+                    .iter()
+                    .map(|v| {
+                        let funcs = v
+                            .functions
+                            .iter()
+                            .map(|&f| {
+                                obj(vec![
+                                    ("addr", hex(f)),
+                                    (
+                                        "name",
+                                        Json::str(if f == 0 {
+                                            "pure virtual".into()
+                                        } else {
+                                            self.name(f)
+                                        }),
+                                    ),
+                                ])
+                            })
+                            .collect();
+                        let mut o = vec![
+                            ("addr", hex(v.addr)),
+                            ("start", hex(v.start)),
+                            ("offset", Json::str(v.offset.to_string())),
+                            ("functions", Json::Array(funcs)),
+                        ];
+                        if let Some(w) = &v.within {
+                            o.push(("within", Json::str(w.clone())));
+                        }
+                        obj(o)
+                    })
+                    .collect();
+                obj(vec![
+                    ("name", Json::str(c.name.clone())),
+                    ("kind", Json::str(c.kind)),
+                    ("typeinfo", hex(c.typeinfo)),
+                    ("bases", Json::Array(bases)),
+                    ("vtables", Json::Array(vtables)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.classes.len())),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// Where a function is in the source, by the panic locations its code
+    /// uses: "file.rs:12" (its first), or null.
+    fn panic_source(&self, f: u64) -> Json {
+        repx_core::panics::uses(&self.a, &self.a.panics)
+            .into_iter()
+            .filter(|u| u.1 == f)
+            .map(|u| u.2)
+            .min_by_key(|l| (l.file.clone(), l.line))
+            .map_or(Json::Null, |l| Json::str(format!("{}:{}", l.file, l.line)))
+    }
+
+    /// `{"do":"panics","filter":…}`: Rust panic locations by source file,
+    /// with the functions whose code uses each.
+    fn panics(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let uses = repx_core::panics::uses(&self.a, &self.a.panics);
+        let mut files: std::collections::BTreeMap<&str, Vec<Json>> =
+            std::collections::BTreeMap::new();
+        for l in &self.a.panics {
+            let by: Vec<&(u64, u64, &repx_core::panics::Location)> =
+                uses.iter().filter(|u| u.2.addr == l.addr).collect();
+            let names: Vec<String> = by.iter().map(|u| self.name(u.1)).collect();
+            if !q.is_empty()
+                && !l.file.to_lowercase().contains(&q)
+                && !names.iter().any(|n| n.to_lowercase().contains(&q))
+            {
+                continue;
+            }
+            let used: Vec<Json> = by
+                .iter()
+                .zip(&names)
+                .map(|(u, n)| {
+                    obj(vec![
+                        ("at", hex(u.0)),
+                        ("function", hex(u.1)),
+                        ("name", Json::str(n.clone())),
+                    ])
+                })
+                .collect();
+            files.entry(&l.file).or_default().push(obj(vec![
+                ("addr", hex(l.addr)),
+                ("line", Json::U64(l.line as u64)),
+                ("col", Json::U64(l.col as u64)),
+                ("uses", Json::Array(used)),
+            ]));
+        }
+        let rows: Vec<Json> = files
+            .into_iter()
+            .map(|(f, mut ls)| {
+                ls.sort_by_key(|l| {
+                    (
+                        l.get("line").and_then(Json::as_u64),
+                        l.get("col").and_then(Json::as_u64),
+                    )
+                });
+                obj(vec![
+                    ("file", Json::str(f)),
+                    ("count", num(ls.len())),
+                    ("locations", Json::Array(ls)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.panics.len())),
+            ("rows", Json::Array(rows)),
+        ]))
+    }
+
+    /// `{"do":"hidden"}`: what code hides: strings it builds on the stack,
+    /// and functions it finds by a hash of their name.
+    fn hidden(&self) -> Reply {
+        let strings: Vec<Json> = repx_core::obfus::stack_strings(&self.a)
+            .into_iter()
+            .map(|x| {
+                obj(vec![
+                    ("addr", hex(x.addr)),
+                    ("function", hex(x.function)),
+                    ("name", Json::str(self.name(x.function))),
+                    ("text", Json::str(x.text)),
+                    ("wide", Json::Bool(x.wide)),
+                ])
+            })
+            .collect();
+        let hashes: Vec<Json> = repx_core::obfus::api_hashes(&self.a)
+            .into_iter()
+            .map(|h| {
+                let f = self.a.function_at(h.addr).map(|f| f.addr);
+                obj(vec![
+                    ("addr", hex(h.addr)),
+                    ("value", Json::str(format!("0x{:08x}", h.value))),
+                    ("algorithm", Json::str(h.algorithm)),
+                    ("api", Json::str(h.api)),
+                    ("function", f.map_or(Json::Null, hex)),
+                    ("name", f.map_or(Json::Null, |f| Json::str(self.name(f)))),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("strings", Json::Array(strings)),
+            ("hashes", Json::Array(hashes)),
+        ]))
+    }
+
+    /// `{"do":"constants"}`: the magic numbers of hashes, checksums,
+    /// ciphers and random number generators where code uses them, and their
+    /// tables in data, as IDA's FindCrypt.
+    fn constants(&self) -> Reply {
+        let uses: Vec<Json> = repx_core::consts::find(&self.a)
+            .into_iter()
+            .map(|(at, v, what)| {
+                let f = self.a.function_at(at).map(|f| f.addr);
+                obj(vec![
+                    ("addr", hex(at)),
+                    ("value", hex(v)),
+                    ("what", Json::str(what)),
+                    ("function", f.map_or(Json::Null, hex)),
+                    ("name", f.map_or(Json::Null, |f| Json::str(self.name(f)))),
+                ])
+            })
+            .collect();
+        let tables: Vec<Json> = repx_core::consts::tables(&self.a)
+            .into_iter()
+            .map(|(at, what)| {
+                let readers: Vec<Json> = self
+                    .a
+                    .xrefs_to(at)
+                    .iter()
+                    .filter_map(|x| self.a.function_at(x.from).map(|f| f.addr))
+                    .collect::<std::collections::BTreeSet<u64>>()
+                    .into_iter()
+                    .map(|f| obj(vec![("addr", hex(f)), ("name", Json::str(self.name(f)))]))
+                    .collect();
+                obj(vec![
+                    ("addr", hex(at)),
+                    ("what", Json::str(what)),
+                    ("readers", Json::Array(readers)),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("uses", Json::Array(uses)),
+            ("tables", Json::Array(tables)),
+        ]))
+    }
+
+    /// `{"do":"exceptions","filter":…}`: C++ try blocks, with the code they
+    /// cover, their landing pad or catch funclets, and what each catches.
+    fn exceptions(&self, r: &Json) -> Reply {
+        let q = text(r, "filter").to_lowercase();
+        let rows: Vec<Json> = self
+            .a
+            .tries
+            .iter()
+            .filter(|t| {
+                let kind = match t.seh {
+                    Some(repx_core::eh::Seh::Except { .. }) => "__except",
+                    Some(repx_core::eh::Seh::Finally { .. }) => "__finally",
+                    None => "",
+                };
+                q.is_empty()
+                    || self.name(t.function).to_lowercase().contains(&q)
+                    || (!kind.is_empty() && kind.contains(&q))
+                    || t.catches
+                        .iter()
+                        .any(|c| c.ty.as_deref().unwrap_or("...").to_lowercase().contains(&q))
+            })
+            .map(|t| {
+                let ranges = t
+                    .ranges
+                    .iter()
+                    .map(|&(a, b)| Json::Array(vec![hex(a), hex(b)]))
+                    .collect();
+                let catches = t
+                    .catches
+                    .iter()
+                    .map(|c| {
+                        obj(vec![
+                            ("type", c.ty.clone().map_or(Json::Null, Json::str)),
+                            ("typeinfo", hex(c.typeinfo)),
+                            ("handler", hex(c.handler)),
+                        ])
+                    })
+                    .collect();
+                let seh = match &t.seh {
+                    Some(repx_core::eh::Seh::Except {
+                        filter,
+                        constant,
+                        block,
+                    }) => obj(vec![
+                        ("kind", Json::str("except")),
+                        (
+                            "filter",
+                            if constant.is_some() {
+                                Json::Null
+                            } else {
+                                hex(*filter)
+                            },
+                        ),
+                        (
+                            "filterName",
+                            if constant.is_some() {
+                                Json::Null
+                            } else {
+                                Json::str(self.name(*filter))
+                            },
+                        ),
+                        (
+                            "constant",
+                            constant.map_or(Json::Null, |c| Json::str(c.to_string())),
+                        ),
+                        ("block", hex(*block)),
+                    ]),
+                    Some(repx_core::eh::Seh::Finally { handler }) => obj(vec![
+                        ("kind", Json::str("finally")),
+                        ("handler", hex(*handler)),
+                        ("handlerName", Json::str(self.name(*handler))),
+                    ]),
+                    None => Json::Null,
+                };
+                obj(vec![
+                    ("function", hex(t.function)),
+                    ("name", Json::str(self.name(t.function))),
+                    ("ranges", Json::Array(ranges)),
+                    ("landing", hex(t.landing)),
+                    ("cleanup", Json::Bool(t.cleanup)),
+                    ("catches", Json::Array(catches)),
+                    ("seh", seh),
+                ])
+            })
+            .collect();
+        Ok(obj(vec![
+            ("total", num(self.a.tries.len())),
             ("rows", Json::Array(rows)),
         ]))
     }
@@ -1011,17 +1563,23 @@ impl Workbench {
     }
 
     fn write(&mut self, at: u64, b: &[u8]) -> Result<(), String> {
-        let off = self
-            .a
-            .image
-            .file_offset(at)
-            .ok_or("those bytes aren't stored in the file")?;
+        self.write_all(&[(at, b)])
+    }
+
+    /// Write bytes at several places, then analyze the program once. Where one
+    /// of them isn't in the file, nothing is written.
+    fn write_all(&mut self, all: &[(u64, &[u8])]) -> Result<(), String> {
         let mut image = self.a.image.clone();
-        for data in [&mut self.file, &mut image.data] {
-            data.get_mut(off..off + b.len())
-                .ok_or("those bytes aren't stored in the file")?
-                .copy_from_slice(b);
+        let mut file = self.file.clone();
+        for &(at, b) in all {
+            let off = image.file_offset(at);
+            for data in [&mut file, &mut image.data] {
+                off.and_then(|o| data.get_mut(o..o.checked_add(b.len())?))
+                    .ok_or("those bytes aren't stored in the file")?
+                    .copy_from_slice(b);
+            }
         }
+        self.file = file;
         self.reanalyze(image);
         Ok(())
     }
@@ -1122,6 +1680,11 @@ mod tests {
         assert_eq!(i.get("arch").and_then(Json::as_str), Some("x86-64"));
         // An object file has no entry point, and still opens somewhere.
         assert!(i.get("start").and_then(Json::as_str).is_some(), "{i}");
+        // The workspace's telemetry counts every cross-reference.
+        assert!(
+            i.get("xrefs").and_then(Json::as_u64).unwrap_or(0) > 0,
+            "{i}"
+        );
         let l = ask(
             &mut w,
             r#"{"do":"list","what":"functions","filter":"HOME"}"#,

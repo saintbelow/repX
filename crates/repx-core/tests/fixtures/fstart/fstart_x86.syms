@@ -1,0 +1,12 @@
+004010e0 mix
+00401100 sum
+00401130 fold
+00401190 classify
+004011d0 walk
+00401240 count_bits
+00401260 reverse
+004012b0 deep
+00401330 parse
+00401390 table_lookup
+004013b0 chain
+004013f8 main

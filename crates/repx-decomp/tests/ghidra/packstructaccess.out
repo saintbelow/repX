@@ -1,0 +1,9 @@
+
+int4 access(int4 i)
+
+{
+  tinystruct tVar1;
+  
+  tVar1 = getstruct(i);
+  return (int4)tVar1.c + (int4)tVar1.b + tVar1.a;
+}

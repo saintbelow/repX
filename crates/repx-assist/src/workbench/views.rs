@@ -379,8 +379,32 @@ impl Workbench {
 
     /// IDA's Problems window: what analysis couldn't do, by address.
     pub(super) fn problems(&self, r: &Json) -> Json {
-        let mut rows: Vec<(u64, &str, String)> = Vec::new();
         let limit = r.get("decompile").and_then(Json::as_u64).unwrap_or(1500) as usize;
+        let (rows, more) = self.found_problems(limit);
+        obj(vec![
+            (
+                "rows",
+                Json::Array(
+                    rows.into_iter()
+                        .map(|(a, k, t)| {
+                            obj(vec![
+                                ("addr", hex(a)),
+                                ("kind", Json::str(k)),
+                                ("text", Json::str(t)),
+                                ("where", Json::str(self.place(a))),
+                            ])
+                        })
+                        .collect(),
+                ),
+            ),
+            ("more", Json::Bool(more)),
+        ])
+    }
+
+    /// Problems by address, with the decompiler's notes on the first `limit`
+    /// functions, and whether there were more functions than that.
+    pub(super) fn found_problems(&self, limit: usize) -> (Vec<(u64, &'static str, String)>, bool) {
+        let mut rows: Vec<(u64, &'static str, String)> = Vec::new();
         for f in self.a.functions.values() {
             if let Some(b) = f.bad {
                 rows.push((
@@ -448,24 +472,7 @@ impl Workbench {
             }
         }
         rows.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(b.1)));
-        obj(vec![
-            (
-                "rows",
-                Json::Array(
-                    rows.into_iter()
-                        .map(|(a, k, t)| {
-                            obj(vec![
-                                ("addr", hex(a)),
-                                ("kind", Json::str(k)),
-                                ("text", Json::str(t)),
-                                ("where", Json::str(self.place(a))),
-                            ])
-                        })
-                        .collect(),
-                ),
-            ),
-            ("more", Json::Bool(more)),
-        ])
+        (rows, more)
     }
 
     // ---- trees ----
@@ -786,7 +793,7 @@ impl Workbench {
                         .map(|&a| {
                             obj(vec![
                                 ("a", hex(a)),
-                                ("name", Json::str(self.name(a))),
+                                ("name", Json::str(self.place(a))),
                                 ("kind", Json::str(kind(a))),
                             ])
                         })
@@ -1674,9 +1681,14 @@ mod tests {
         assert!(rows(&r).iter().any(|h| s(h, "text") == "count_busy"));
         let r = ask(
             &mut w,
-            r#"{"do":"search","what":"regex","in":"pseudo","q":"return .*->fd"}"#,
+            r#"{"do":"search","what":"regex","in":"pseudo","q":"^return \\*\\(u32 \\*\\)a1;"}"#,
         );
-        assert!(!rows(&r).is_empty() || true);
+        assert!(
+            rows(&r)
+                .iter()
+                .any(|h| s(h, "where").starts_with("conn_fd")),
+            "{r}"
+        );
         assert!(w
             .call_text(r#"{"do":"search","what":"regex","q":"("}"#)
             .contains("error"));
@@ -1691,6 +1703,33 @@ mod tests {
             ),
         );
         assert_eq!(rows(&inside).len(), 1, "{inside}");
+        // A selection of several pieces: conn_fd's, and the bytes after it,
+        // but not what lies between two pieces.
+        let pieces =
+            |list: &str| format!(r#"{{"do":"search","what":"insn","q":"ret","ranges":[{list}]}}"#);
+        let all = ask(&mut w, r#"{"do":"search","what":"insn","q":"ret"}"#);
+        let both = ask(
+            &mut w,
+            &pieces(&format!(
+                r#"["{fd}","0x{:x}"],["0x{:x}","0xffffffff"]"#,
+                a + 4,
+                a + 46
+            )),
+        );
+        let near = |r: &Json| {
+            let v = rows(r).iter().map(|h| s(h, "addr").to_string());
+            v.collect::<Vec<_>>()
+        };
+        let want: Vec<String> = near(&all)
+            .into_iter()
+            .filter(|x| {
+                let x = u64::from_str_radix(&x[2..], 16).unwrap();
+                (a..a + 4).contains(&x) || (a + 46..0xffff_ffff).contains(&x)
+            })
+            .collect();
+        assert!(want.len() > 1 && want.len() < near(&all).len(), "{all}");
+        assert_eq!(near(&both), want);
+        assert!(rows(&ask(&mut w, &pieces(""))).is_empty());
         // The same instruction, whatever the constant.
         let like = ask(
             &mut w,

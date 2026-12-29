@@ -4,6 +4,7 @@
 mod common;
 
 use common::{hostile, node_with, read_png};
+use repx_core::image::Image;
 use repx_core::structure::{self, Node};
 
 const X64: &[u8] = include_bytes!("fixtures/formats/pe_full_x64.dll");
@@ -33,6 +34,30 @@ fn pe_imports_by_name_and_ordinal() {
     // The program view names the ordinal slot too.
     let p = repx_core::parse::parse(X64).unwrap();
     assert!(p.slots.iter().any(|(_, n)| n == "ORDLIB.dll#7"));
+}
+
+#[test]
+fn pe_imports_know_their_library() {
+    for b in [X64, X86] {
+        let im = Image::load(b).unwrap();
+        let of = im.import_libraries();
+        let mut v: Vec<(&str, &str)> = im
+            .imports
+            .iter()
+            .map(|(a, n)| (n.as_str(), of.get(a).copied().unwrap_or("none")))
+            .collect();
+        v.sort_unstable();
+        // USER32 is loaded late, and ORDLIB's export has only a number.
+        assert_eq!(
+            v,
+            [
+                ("GetTickCount", "KERNEL32.dll"),
+                ("MessageBeep", "USER32.dll"),
+                ("ORDLIB.dll#7", "ORDLIB.dll"),
+                ("Sleep", "KERNEL32.dll"),
+            ]
+        );
+    }
 }
 
 #[test]
@@ -100,6 +125,28 @@ fn pe_base_relocations() {
         .children
         .iter()
         .any(|p| p.value.contains("HIGHLOW")));
+}
+
+/// Each word a base relocation adjusts holds an address, and so does each slot
+/// of an import: the image knows them all, as `llvm-readobj` lists them.
+#[test]
+fn pe_words_the_loader_writes_are_pointers() {
+    use repx_core::image::Image;
+    for b in [X64, X86] {
+        let im = Image::load(b).unwrap();
+        let fixed = &im.program.pointers;
+        assert!(fixed.len() > 10, "{} base relocations", fixed.len());
+        let data = |a: &&u64| im.region(**a).is_some_and(|r| !r.code);
+        for a in fixed.iter().filter(data) {
+            assert!(im.pointers.binary_search(a).is_ok(), "0x{a:x}");
+            let to = im.ptr(*a).unwrap();
+            assert!(im.region(to).is_some(), "0x{a:x} holds 0x{to:x}");
+        }
+        for a in im.imports.keys().filter(data) {
+            assert!(im.pointers.binary_search(a).is_ok(), "import at 0x{a:x}");
+        }
+        assert_eq!(im.pointer_in(0, u64::MAX), im.pointers.first().copied());
+    }
 }
 
 #[test]

@@ -1,0 +1,197 @@
+
+void fillin(simpunion *ptr,int4 num,int4 type)
+
+{
+  int4 i;
+  
+  for (i = 0; i < num; i = i + 1) {
+    if (type == 0) {
+      ptr[i].ifield = i + 10;
+    }
+    else {
+      ptr[i].ffield = (float4)i;
+    }
+  }
+  return;
+}
+
+int4 access(afunion *ptr,int4 mode,int4 index)
+
+{
+  int4 iVar1;
+  
+  if (mode == 0) {
+    iVar1 = ptr->a;
+  }
+  else {
+    iVar1 = ptr->arr[index];
+  }
+  return iVar1;
+}
+
+void printglob(int4 type)
+
+{
+  if (type == 0) {
+    displayint(glob.intfield / 3);
+  }
+  else if (type == 1) {
+    displayint((int4)(glob.floatfield + 11.0));
+  }
+  else {
+    glob.uintfield = glob.uintfield >> 3;
+  }
+  return;
+}
+
+void getvalue(int4 type)
+
+{
+  if (type == 0) {
+    displaychar((char)glob1.a);
+  }
+  else {
+    displayint(glob1.a);
+  }
+  return;
+}
+
+void getvalue6(void)
+
+{
+  displaychar(glob1.c);
+  return;
+}
+
+void getvalue2(uneven val,int4 type)
+
+{
+  if (type == 0) {
+    displaychar(val.c);
+  }
+  else if (type == 1) {
+    displayint(*val.ptr + 10);
+  }
+  else {
+    displayint(val.a + 100);
+  }
+  return;
+}
+
+int4 testvalue(myunion val,int4 type)
+
+{
+  int4 res;
+  
+  if (type == 0) {
+    res = (int4)val.mylong + 10;
+  }
+  else if (type == 1) {
+    res = *val.myptr + 3;
+  }
+  else {
+    res = (int4)(val.mydouble + 33.0);
+  }
+  return res;
+}
+
+void stackarray(int4 type)
+
+{
+  int8 iVar1;
+  int8 in_FS_OFFSET;
+  int4 i;
+  simpunion arr [10];
+  
+  iVar1 = *(int8 *)(in_FS_OFFSET + 0x28);
+  fillin(arr,10,type);
+  arr[3].ffield = arr[4].ffield + arr[3].ffield;
+  for (i = 0; i < 10; i = i + 1) {
+    if (type == 0) {
+      displayint(arr[i].ifield + 7);
+    }
+    else {
+      displayint((int4)(arr[i].ffield + 3.2));
+    }
+  }
+  if (iVar1 != *(int8 *)(in_FS_OFFSET + 0x28)) {
+    func_0x001005a0();
+  }
+  return;
+}
+
+void setvalue3(mystruct *ptr,int4 ival,float4 fval)
+
+{
+  if (ptr->type == 0) {
+    (ptr->value).myfloat = fval + 5.5;
+  }
+  else {
+    (ptr->value).myint = ival + 3;
+  }
+  return;
+}
+
+int4 getvalue3(mystruct *ptr)
+
+{
+  int4 val;
+  
+  if (ptr->type == 0) {
+    val = (int4)((ptr->value).myfloat * 1.5);
+  }
+  else {
+    val = (ptr->value).myint + 0x1b;
+  }
+  return val;
+}
+
+int4 process(optionunion *ptr,int4 type)
+
+{
+  int4 res;
+  
+  if (type == 0) {
+    res = ptr->a->aIntField + 10;
+  }
+  else if (type == 1) {
+    res = (int4)(ptr->a->aFloatField + 5.0);
+  }
+  else if (type == 2) {
+    res = (int4)ptr->b->bCharField;
+  }
+  else if (type == 3) {
+    res = ptr->b->bIntField;
+  }
+  else {
+    res = (int4)ptr->longField;
+  }
+  return res;
+}
+
+void getvalue4(structuneven *s)
+
+{
+  if (s->type == 0) {
+    displaychar((s->value).c);
+  }
+  else if (s->type == 1) {
+    displayint(*(s->value).ptr + 10);
+  }
+  else {
+    displayint((s->value).a);
+  }
+  return;
+}
+
+void setval5(myalt *ptr,int4 sel,int4 val)
+
+{
+  if (sel == 0) {
+    ptr->myint = val + 10;
+  }
+  else {
+    ptr->myfloat = (float4)val + 20.0;
+  }
+  return;
+}

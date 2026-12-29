@@ -16,7 +16,7 @@
           cargoBuildFlags = [ "-p" "repx-cli" ];
           # The test suite needs a terminal, a compiler and loopback sockets.
           doCheck = false;
-          meta = { homepage = "https://github.com/saintbelow/repX"; license = pkgs.lib.licenses.mit; mainProgram = "repx"; };
+          meta = { homepage = "https://github.com/saintbelow/repX"; license = { fullName = "MIT + No Capture License"; shortName = "MITNC-1.1"; url = "https://github.com/saintbelow/repX/blob/main/LICENSE"; }; mainProgram = "repx"; };
         };
       });
     };

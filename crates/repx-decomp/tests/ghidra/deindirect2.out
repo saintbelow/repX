@@ -1,0 +1,10 @@
+
+int2 deind26(int4 **ptr,char *nm)
+
+{
+  int4 *piVar1;
+  
+  piVar1 = obtainPtr(nm);
+  ptr[2] = piVar1;
+  return 0;
+}

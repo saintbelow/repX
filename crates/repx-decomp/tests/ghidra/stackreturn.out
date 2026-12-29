@@ -1,0 +1,14 @@
+
+void stackreturn(void)
+
+{
+  int8 local;
+  
+  local = perfect(100);
+  perf_ret = local;
+  local = small(1,0x14);
+  small_ret = (int4)local;
+  local._2_2_ = big(2,0x1e);
+  big_ret = CONCAT44(local._4_4_,(int4)local);
+  return;
+}

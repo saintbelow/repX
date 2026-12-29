@@ -1,0 +1,43 @@
+
+/* WARNING: Inlined function: add50 */
+
+int4 add100(int4 a)
+
+{
+  return a + 100;
+}
+
+/* WARNING: Inlined function: compare */
+
+void twohard(int4 x)
+
+{
+  if (x < 10) {
+    puts("TEN");
+  }
+                    /* WARNING: Could not inline here */
+  compare(x,100,"HUNDRED");
+  return;
+}
+
+/* WARNING: Inlined function: collatz1 */
+/* WARNING: This is an inlined function */
+
+int4 collatz(int4 val)
+
+{
+  int4 iVar1;
+  
+  if (val != 1) {
+    if ((val & 1U) == 0) {
+      val = val / 2;
+    }
+    else {
+      val = val * 3 + 1;
+    }
+                    /* WARNING: Could not inline here */
+    iVar1 = collatz(val);
+    return iVar1;
+  }
+  return 1;
+}

@@ -1,0 +1,11 @@
+# The shell around the windows (tools/gui/shell.mjs).
+ui | Context menus with menus inside them, by pointer and by keyboard | gui:shell.submenus | Ghidra: popup menu groups; IDA: popup submenus
+ui | Ticks in context menus for what is on | gui:shell.submenus | Ghidra: toggle actions
+ui | A letter picks the next item that starts with it in a menu | gui:shell.submenus | Any desktop program
+ui | A ring of eight actions at the pointer on code, each chosen by a flick in its direction | gui:shell.radial | Maya: marking menus
+ui | A second ring behind each action of the radial menu, with the rest of its kind | gui:shell.radial | Maya: nested marking menus
+ui | The radial menu by keyboard: arrows go round, Space opens the second ring, digits choose | gui:shell.radial | -
+ui | Both rings of the radial menu stay inside the window at its edges | gui:shell.radial | -
+windows | A file opens on trees, listing, pseudo-C and tables together | gui:shell.desk | Ghidra: CodeBrowser
+windows | Layouts like Ghidra, IDA and x64dbg, one choice each | gui:shell.desk | IDA: Windows, Load desktop
+ui | Right-click the toolbar to choose its groups | gui:shell.desk | IDA: toolbar context menu

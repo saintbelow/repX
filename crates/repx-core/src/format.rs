@@ -235,6 +235,23 @@ fn detect_elf(b: &[u8]) -> Detection {
             WordSize::Bits64 => Arch::LoongArch64,
             _ => Arch::LoongArch32,
         },
+        // CPUs decoded from Ghidra's specifications by language id.
+        0x0f => Arch::sleigh("pa-risc:BE:32:default"),
+        0x2c => Arch::sleigh("tricore:LE:32:default"),
+        0x35 => Arch::sleigh("HC-12:BE:16:default"),
+        0x47 => Arch::sleigh("HC08:BE:16:default"),
+        0x48 => Arch::sleigh("HC05:BE:16:default"),
+        0x57 | 0x9080 => Arch::sleigh("V850:LE:32:default"),
+        0x75 => Arch::sleigh("M16C/60:LE:16:default"),
+        0x76 => Arch::sleigh("dsPIC30F:LE:24:default"),
+        0x78 => Arch::sleigh("M16C/80:LE:16:default"),
+        0xa7 => Arch::sleigh(if d.endianness == Endianness::Big {
+            "NDS32:BE:32:default"
+        } else {
+            "NDS32:LE:32:default"
+        }),
+        0xb1 => Arch::sleigh("CR16C:LE:16:default"),
+        0xb9 => Arch::sleigh("avr32:BE:32:default"),
         other => Arch::Unknown(other as u32),
     };
     // One machine number covers both byte orders.
@@ -269,11 +286,19 @@ fn detect_pe(b: &[u8]) -> Detection {
         // Thumb and ARMNT: 32-bit Windows on ARM is Thumb-2 only.
         0x01c2 | 0x01c4 => Arch::Thumb,
         0x0166 | 0x0366 | 0x0466 => Arch::MipsEl,
+        0x01a6 => Arch::SuperHLe,
+        0x01f0 | 0x01f1 => Arch::PowerPcLe,
+        0x5032 => Arch::RiscV32,
+        0x5064 => Arch::RiscV64,
+        0x6232 => Arch::LoongArch32,
+        0x6264 => Arch::LoongArch64,
         other => Arch::Unknown(other as u32),
     };
     d.word_size = match d.arch {
         Arch::X86_64 | Arch::AArch64 => WordSize::Bits64,
         Arch::X86 | Arch::Arm | Arch::Thumb | Arch::MipsEl => WordSize::Bits32,
+        Arch::RiscV64 | Arch::LoongArch64 => WordSize::Bits64,
+        Arch::SuperHLe | Arch::PowerPcLe | Arch::RiscV32 | Arch::LoongArch32 => WordSize::Bits32,
         _ => WordSize::Unknown,
     };
     d

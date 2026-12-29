@@ -1,0 +1,51 @@
+
+void switchhide(int4 param_1,int4 param_2)
+
+{
+  int8 in_FS_OFFSET;
+  mystruct mStack_18;
+  int8 iStack_10;
+  
+  iStack_10 = *(int8 *)(in_FS_OFFSET + 0x28);
+  mStack_18.a = 1;
+  mStack_18.b = 2;
+  glob2struct(&mStack_18);
+  if (param_1 == 10) {
+    func_0x001011ba(param_2);
+  }
+  switch(mStack_18.b) {
+  default:
+    iRam0000000000104014 = param_1 * 0x49;
+    break;
+  case 1:
+    iRam0000000000104014 = param_1 + mStack_18.a;
+    break;
+  case 7:
+    iRam0000000000104014 = param_2 + mStack_18.a;
+    break;
+  case 8:
+    iRam0000000000104014 = mStack_18.a;
+    break;
+  case 10:
+    iRam0000000000104014 = mStack_18.a * param_1;
+    break;
+  case 0xb:
+    iRam0000000000104014 = mStack_18.a * param_2;
+    break;
+  case 0xc:
+    iRam0000000000104014 = 0;
+    break;
+  case 0xd:
+    iRam0000000000104014 = 1000;
+    break;
+  case 0xe:
+    iRam0000000000104014 = param_1;
+    break;
+  case 0xf:
+    iRam0000000000104014 = param_2;
+  }
+  if (iStack_10 != *(int8 *)(in_FS_OFFSET + 0x28)) {
+    func_0x00101070();
+  }
+  return;
+}

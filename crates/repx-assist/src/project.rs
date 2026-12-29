@@ -72,6 +72,8 @@ pub struct Project {
     pub tags: BTreeMap<u64, BTreeSet<String>>,
     /// Free text about the whole file.
     pub notepad: String,
+    /// Snapshots the analyst took, by name: the project then, as JSON.
+    pub snapshots: BTreeMap<String, String>,
     /// Pseudo-C line address -> a number as written there -> how to show it.
     pub pnums: BTreeMap<u64, BTreeMap<String, String>>,
     /// Function -> definitions of a variable the analyst split off, by the
@@ -273,6 +275,13 @@ impl Project {
                 .and_then(Json::as_str)
                 .unwrap_or("")
                 .to_string(),
+            snapshots: match j.get("snapshots") {
+                Some(Json::Object(m)) => m
+                    .iter()
+                    .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                    .collect(),
+                _ => BTreeMap::new(),
+            },
             pnums: nested(j.get("pnums"), |v| {
                 let Json::Object(r) = v else { return None };
                 let m: BTreeMap<String, String> = r
@@ -419,6 +428,15 @@ impl Project {
             ),
             ("notepad".into(), Json::str(self.notepad.clone())),
             (
+                "snapshots".into(),
+                Json::Object(
+                    self.snapshots
+                        .iter()
+                        .map(|(k, v)| (k.clone(), Json::str(v.clone())))
+                        .collect(),
+                ),
+            ),
+            (
                 "pnums".into(),
                 Json::Object(
                     self.pnums
@@ -477,6 +495,7 @@ impl Project {
                 .filter(|(_, n)| !**n)
                 .map(|(a, _)| *a)
                 .collect(),
+            ..Default::default()
         }
     }
 
@@ -550,6 +569,12 @@ impl Project {
     }
 
     fn apply_one(&self, a: &mut Analysis, addr: u64) {
+        // First as the file has it, then as the analyst does.
+        match a.image.renamed.remove(&addr) {
+            Some(Some(n)) => _ = a.image.names.insert(addr, n),
+            Some(None) => _ = a.image.names.remove(&addr),
+            None => {}
+        }
         let given = self.names.get(&addr);
         let original = || a.image.names.get(&addr).cloned();
         if let Some(f) = a.functions.get(&addr) {
@@ -560,7 +585,8 @@ impl Project {
                 (f.name, f.named) = (name, named);
             }
         } else if let Some(n) = given {
-            a.image.names.insert(addr, n.clone());
+            let was = a.image.names.insert(addr, n.clone());
+            a.image.renamed.insert(addr, was);
         }
     }
 
@@ -595,6 +621,22 @@ impl Project {
         user.declare(&self.types);
         called.retain(|n| user.function(n).is_none());
         t.library = repx_core::types::library::apply(&mut t.lib, &ids, &called);
+        // The file's own debug information comes next: its types, the
+        // prototypes of its functions and the types of its globals. What the
+        // analyst declares or gives still comes after, and wins.
+        if let Some(d) = &a.debug {
+            t.lib.declare(&d.declarations());
+            for f in d.functions.iter().filter(|f| !f.name.is_empty()) {
+                if let Ok(p) = prototype(&t.lib, &d.prototype(f)) {
+                    t.signatures.insert(f.addr, p);
+                }
+            }
+            for g in &d.globals {
+                if let (Some(at), Ok(ty)) = (g.addr, t.lib.parse_type(&d.c_type(g.ty, ""))) {
+                    t.data.insert(at, ty);
+                }
+            }
+        }
         t.lib.declare(&self.types);
         for (addr, text) in &self.signatures {
             if let Ok(p) = prototype(&t.lib, text) {
@@ -716,15 +758,23 @@ impl Project {
 
     /// Give a global a type; empty text removes it.
     pub fn data(&mut self, a: &mut Analysis, addr: u64, text: &str) -> Result<(), String> {
+        self.data_at(a, &[addr], text)
+    }
+
+    /// [`data`](Self::data) of one type at every one of these addresses.
+    pub fn data_at(&mut self, a: &mut Analysis, at: &[u64], text: &str) -> Result<(), String> {
         let text = text.trim().trim_end_matches(';').trim();
         if text.is_empty() {
-            self.data.remove(&addr);
+            at.iter().for_each(|at| {
+                self.data.remove(at);
+            });
         } else {
             let t = a.types.lib.parse_type(text)?;
             if a.types.lib.size_of(&t).is_none() {
                 return Err(format!("{} has no size", a.types.lib.name(&t)));
             }
-            self.data.insert(addr, a.types.lib.name(&t));
+            let name = a.types.lib.name(&t);
+            self.data.extend(at.iter().map(|at| (*at, name.clone())));
         }
         self.apply_types(a);
         Ok(())

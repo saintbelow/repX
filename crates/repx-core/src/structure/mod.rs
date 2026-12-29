@@ -16,6 +16,7 @@ use core::fmt::Write as _;
 pub mod android;
 pub mod axml;
 pub mod cfi;
+pub mod coff;
 pub mod der;
 pub mod dex;
 pub mod dotnet;
@@ -506,6 +507,9 @@ pub fn kind(b: &[u8]) -> Option<&'static str> {
     if axml::is_axml(b) {
         return Some("Android binary XML");
     }
+    if let Some(k) = crate::fs::kind_of(b) {
+        return Some(k);
+    }
     if let Some(k) = crate::container::detect(b) {
         return Some(match k {
             crate::container::Kind::Ar => "ar archive",
@@ -521,6 +525,7 @@ pub fn kind(b: &[u8]) -> Option<&'static str> {
             crate::container::Kind::IntelHex => "Intel HEX",
             crate::container::Kind::SRecord => "Motorola S-record",
             crate::container::Kind::UImage => "U-Boot image",
+            k => crate::fs::name(k),
         });
     }
     match crate::format::detect(b).format {
@@ -554,9 +559,13 @@ pub fn of(b: &[u8]) -> Node {
     if axml::is_axml(b) {
         return axml::structure(b);
     }
+    if let Some(n) = crate::fs::structure_of(b) {
+        return n;
+    }
     let det = crate::format::detect(b);
     match det.format {
         Format::Pe => pe::structure(b),
+        Format::Coff => coff::structure(b),
         Format::Elf => elf::structure(b),
         Format::MachO => macho::structure(b),
         Format::MachOFat => macho::fat_structure(b),

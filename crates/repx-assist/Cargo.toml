@@ -11,3 +11,8 @@ description = "repX's workbench: one open file behind JSON requests, with determ
 [dependencies]
 repx-core = { path = "../repx-core", default-features = false }
 repx-debug = { path = "../repx-debug" }
+
+# Tests read native code through the SLEIGH tables the in-browser build
+# leaves out.
+[dev-dependencies]
+repx-core = { path = "../repx-core" }

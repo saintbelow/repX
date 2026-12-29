@@ -1,0 +1,8 @@
+boot magic: ANDROID!
+kernel_size: 48
+ramdisk size: 158
+os version: 15.0.0
+os patch level: 2025-01
+boot image header version: 4
+command line args: 
+boot.img signature size: 0

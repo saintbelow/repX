@@ -74,6 +74,22 @@ kbd { font: 10.5px/1.5 var(--mono); color: var(--dim); border: 1px solid var(--l
 /* ---- Icons ---- */
 .ic { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: var(--stroke); stroke-linecap: var(--cap); stroke-linejoin: var(--join); vertical-align: -.28em; overflow: visible; }
 .ic .t { fill: var(--tone, var(--accent)); fill-opacity: var(--tint); stroke: none; } .primary .ic, [aria-pressed="true"] > .ic { --tone: currentColor; }
+/* Icon sets (Preferences ▸ Appearance ▸ Icons). Outline is the plain rule above. */
+.ic mask * { stroke-linecap: var(--cap); stroke-linejoin: var(--join); }
+.ic .knock { fill: none; stroke: black; stroke-width: calc(var(--stroke) * 1.15); } .ic .edge { fill: none; stroke: white; stroke-width: var(--stroke); }
+.ic .solid { fill: currentColor; stroke: none; } .ic .heavy { stroke-width: calc(var(--stroke) * 1.3); }
+.ic.set-duotone { stroke-width: calc(var(--stroke) * .85); } .ic.set-duotone .t { fill-opacity: calc(var(--tint) + .42); }
+.ic.set-hairline { stroke-width: calc(var(--stroke) * .58); } .ic.set-hairline .t { display: none; }
+.ic .tile { fill: var(--tone, var(--accent)); fill-opacity: calc(var(--tint) + .14); stroke: none; } .ic .tiled { stroke-width: calc(var(--stroke) * 1.3); } .ic .tiled .t { fill-opacity: calc(var(--tint) + .3); }
+.ic.set-pixel { stroke: none; shape-rendering: crispEdges; } .ic.set-pixel .on { fill: currentColor; } .ic.set-pixel .t { fill: var(--tone, var(--accent)); fill-opacity: calc(var(--tint) + .12); }
+/* Colour: every icon in the palette's colour for what it is about, except on
+   a ground that is already coloured. */
+.ic.set-colour [data-hue] { --hue: currentColor; stroke: var(--hue); }
+.ic.set-colour [data-hue="accent"] { --hue: var(--accent); } .ic.set-colour [data-hue="second"] { --hue: var(--second); } .ic.set-colour [data-hue="call"] { --hue: var(--call); } .ic.set-colour [data-hue="jump"] { --hue: var(--jump); }
+.ic.set-colour [data-hue="ret"] { --hue: var(--ret); } .ic.set-colour [data-hue="str"] { --hue: var(--str); } .ic.set-colour [data-hue="num"] { --hue: var(--num); } .ic.set-colour [data-hue="kw"] { --hue: var(--kw); }
+.ic.set-colour [data-hue="note"] { --hue: var(--note); }
+.ic.set-colour .t { fill: var(--hue); fill-opacity: calc(var(--tint) + .1); }
+:is(.primary, .hot) > .ic.set-colour [data-hue] { --hue: currentColor; }
 /* Each icon moves the way it points. */
 .ic { transition: transform .5s var(--spring); } :is(button, a, label, summary):hover > .ic { transform: scale(1.12); }
 :is(button, a):hover > .ic:is([data-ic="go"], [data-ic="right"], [data-ic="run"], [data-ic="over"], [data-ic="import"]) { transform: translateX(2px) scale(1.06); } :is(button, a):hover > .ic:is([data-ic="back"], [data-ic="rewind"], [data-ic="left"], [data-ic="undo"], [data-ic="xref"]) { transform: translateX(-2px) scale(1.06); }
@@ -90,6 +106,9 @@ dialog.rx-pop::backdrop { background: color-mix(in srgb, var(--bg) 58%, transpar
 .rx-goo { display: none; position: absolute; inset: 0; pointer-events: none; filter: url(#rx-goo) drop-shadow(0 0 1px color-mix(in srgb, var(--accent) 80%, white)) drop-shadow(0 0 13px color-mix(in srgb, var(--accent) 42%, transparent)) drop-shadow(0 22px 34px rgb(0 0 0 / .4)); } .rx-goo i { position: absolute; background: var(--sheet); } .pouring > .rx-goo { display: block; } .pouring > .rx-sheet { background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; overflow: hidden; }
 [data-theme="crt"] .rx-sheet { border: 3px double var(--line); border-radius: 0; box-shadow: 0 0 34px color-mix(in srgb, var(--accent) 16%, transparent); } [data-theme="analog"] .rx-sheet { border-radius: 6px; border-color: color-mix(in srgb, var(--line) 70%, black); }
 
+.rx-menu .chk, .rx-menu .more { flex: none; font-style: normal; } .rx-menu .chk { display: none; width: 11px; } .rx-menu .ticks > li > button > .chk { display: block; } .rx-menu .more { margin-right: -4px; color: var(--dim); font-size: 10px; }
+.rx-fly { position: fixed; z-index: 1; max-height: calc(100vh - 16px); overflow: auto; border: 1px solid var(--line); border-radius: calc(var(--radius) + 4px); background: var(--sheet); box-shadow: 0 18px 50px rgb(0 0 0 / .42), 0 4px 14px rgb(0 0 0 / .2); } .rx-menu button[aria-expanded="true"] { background: var(--hover); }
+[data-theme="crt"] .rx-fly { border: 3px double var(--line); border-radius: 0; } [data-theme="analog"] .rx-fly { border-radius: 6px; border-color: color-mix(in srgb, var(--line) 70%, black); } [data-theme="ops"] .rx-fly { border-radius: 3px; background: var(--raise); }
 .rx-menu ul { list-style: none; margin: 0; padding: 6px; min-width: 232px; font: 13px/1.4 var(--ui); } .rx-menu .line { height: 1px; margin: 5px 8px; background: var(--line); }
 .rx-menu button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .12s, padding .4s var(--spring); } .rx-menu button span { flex: 1; } .rx-menu button .ic { color: var(--dim); } .rx-menu button:is(:hover, :focus-visible):enabled { background: var(--sel); padding-left: 14px; outline: 0; } .rx-menu button:is(:hover, :focus-visible) .ic { color: var(--accent); } .rx-menu button:disabled { opacity: .42; cursor: default; }
 .rx-tip { position: fixed; inset: auto; margin: 0; padding: 5px 10px; max-width: 340px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); color: var(--text); font: 12px/1.45 var(--ui); white-space: pre-line; box-shadow: 0 8px 26px rgb(0 0 0 / .34); pointer-events: none; } .rx-tip kbd { margin-left: 8px; }
@@ -161,18 +180,74 @@ dialog.rx-pop::backdrop { background: color-mix(in srgb, var(--bg) 58%, transpar
 [data-theme="analog"] .rx-dropdown [role="menuitemcheckbox"] .chk::after { content: ""; position: absolute; top: 1px; left: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--raise); transition: left .15s; } [data-theme="analog"] .rx-dropdown [aria-checked="true"] .chk { background: var(--str); } [data-theme="analog"] .rx-dropdown [aria-checked="true"] .chk::after { left: 7px; }
 .rx-dropdown kbd:empty { visibility: hidden; } [data-theme="crt"] .rx-menubar .rx-sound { color: var(--bg); } [data-theme="crt"] .rx-menubar .rx-sound:hover { background: var(--bg); color: var(--text); }
 /* ---- the radial menu at the pointer ---- */
-.rx-marking { position: fixed; inset: auto; width: 0; height: 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: var(--text); font: 12.5px var(--ui); }
-.rx-marking .hub { position: absolute; top: -7px; left: -7px; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
-.rx-marking .line { position: absolute; top: -1px; left: 0; width: 0; height: 2px; border-radius: 1px; background: var(--accent); opacity: .75; transform-origin: 0 50%; }
-.rx-marking .chip { position: absolute; display: inline-flex; gap: 7px; align-items: center; height: 28px; padding: 0 12px 0 9px; border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); border-radius: 14px; background: var(--raise); color: var(--text); font: inherit; white-space: nowrap; box-shadow: 0 6px 18px rgb(0 0 0 / .26); opacity: 0; transform: scale(.6); transition: opacity .12s, transform .18s cubic-bezier(.34, 1.4, .64, 1), background-color .1s, color .1s; cursor: default; }
-.rx-marking.in .chip { opacity: 1; transform: none; } .rx-marking.in .chip:disabled { color: var(--dim); border-style: dashed; box-shadow: none; } .rx-marking .chip:disabled .ic { opacity: .45; }
-.rx-marking::before { content: ""; position: absolute; top: -150px; left: -200px; width: 400px; height: 300px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 82%, transparent), color-mix(in srgb, var(--bg) 60%, transparent) 62%, transparent); opacity: 0; transition: opacity .15s; pointer-events: none; } .rx-marking.in::before { opacity: 1; } .rx-marking .chip .ic { font-size: 15px; color: var(--dim); }
-.rx-marking .chip:is(.hot, :hover:enabled) { background: var(--accent); border-color: var(--accent); color: var(--ink); } .rx-marking .chip:is(.hot, :hover:enabled) .ic { color: var(--ink); }
-:root[data-motion="off"] .rx-marking .chip { transition: none; transition-delay: 0s !important; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) .rx-marking .chip { transition: none; transition-delay: 0s !important; } }
-[data-theme="modern"] .rx-marking .chip { background: color-mix(in srgb, var(--raise) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
-[data-theme="crt"] .rx-marking { font-family: var(--mono); } [data-theme="crt"] .rx-marking .chip { border: 1px solid var(--text); border-radius: 0; background: var(--bg); box-shadow: 4px 4px 0 color-mix(in srgb, black 55%, var(--bg)); } [data-theme="crt"] .rx-marking .chip:is(.hot, :hover:enabled) { background: var(--text); border-color: var(--text); color: var(--bg); } [data-theme="crt"] .rx-marking .chip:is(.hot, :hover:enabled) .ic { color: var(--bg); }
-[data-theme="crt"] .rx-marking .hub { border-color: var(--text); border-radius: 0; box-shadow: 0 0 10px var(--accent); } [data-theme="crt"] .rx-marking .line { background: var(--text); box-shadow: 0 0 6px var(--accent); }
-[data-theme="analog"] .rx-marking .chip { border-radius: 5px; background: linear-gradient(var(--raise), color-mix(in srgb, var(--raise) 80%, var(--panel))); box-shadow: inset 0 1px 0 light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .08)), 0 3px 8px rgb(0 0 0 / .3); } [data-theme="analog"] .rx-marking .chip:is(.hot, :hover:enabled) { background: linear-gradient(color-mix(in srgb, var(--accent) 86%, white), var(--accent)); box-shadow: inset 0 2px 3px rgb(0 0 0 / .25); }
-[data-theme="analog"] .rx-marking .line { background: var(--jump); } [data-theme="analog"] .rx-marking .hub { border-color: var(--jump); box-shadow: 0 0 0 4px color-mix(in srgb, var(--jump) 15%, transparent); }
+/* ---- The radial menu (radial.js) ----
+   A solid ring around the pointer: each segment has a face, an edge that
+   catches light from above, and a side below it that shows its thickness. */
+.rx-radial { --corner: 7px; --well: light-dark(color-mix(in srgb, var(--line) 70%, black), color-mix(in srgb, var(--bg) 60%, black)); --face-a: light-dark(color-mix(in srgb, var(--raise) 30%, white), color-mix(in srgb, var(--raise) 84%, white)); --face-b: light-dark(color-mix(in srgb, var(--raise) 90%, var(--line)), color-mix(in srgb, var(--raise) 88%, black)); --side: light-dark(color-mix(in srgb, var(--line) 88%, black), color-mix(in srgb, var(--raise) 42%, black)); --rim-a: light-dark(white, color-mix(in srgb, var(--raise) 55%, white)); --rim-b: light-dark(color-mix(in srgb, var(--line) 60%, transparent), color-mix(in srgb, var(--raise) 90%, white)); --lit-a: color-mix(in srgb, var(--accent) 80%, white); --lit-b: color-mix(in srgb, var(--accent) 90%, black); --lit-side: color-mix(in srgb, var(--accent) 45%, black); --lit-rim: color-mix(in srgb, var(--accent) 45%, white);
+  position: fixed; inset: auto; width: 0; height: 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; color: var(--text); font: 500 11px/1.15 var(--ui); cursor: default; user-select: none; -webkit-user-select: none; }
+.rx-radial:focus, .rx-radial:focus-visible { outline: none; box-shadow: none; }
+.rx-radial > * { position: absolute; } .rx-radial .glass { display: none; }
+.rx-radial .rings { left: -216px; top: -216px; overflow: visible; pointer-events: none; filter: drop-shadow(0 18px 26px rgb(0 0 0 / .42)) drop-shadow(0 3px 5px rgb(0 0 0 / .3)); }
+.rx-radial .well { fill: none; stroke: var(--well); animation: rxr-in .16s ease-out backwards; }
+.rxr-face-a { stop-color: var(--face-a); } .rxr-face-b { stop-color: var(--face-b); } .rxr-lit-a { stop-color: var(--lit-a); } .rxr-lit-b { stop-color: var(--lit-b); } .rxr-rim-a { stop-color: var(--rim-a); } .rxr-rim-b { stop-color: var(--rim-b); }
+.rx-radial .seg { transition: transform .13s ease-out; animation: rxr-in .2s cubic-bezier(.2, .9, .3, 1.15) backwards; animation-delay: calc(var(--k) * 10ms); }
+.rx-radial .side { fill: var(--side); transition: transform .13s ease-out; } .rx-radial .face { fill: url(#rxr-face); } .rx-radial .rim { fill: none; stroke: url(#rxr-rim); stroke-width: 1; }
+.rx-radial .dot { fill: var(--dim); } .rx-radial .seg.off .face { opacity: .62; } .rx-radial .seg.off .rim { opacity: .4; }
+.rx-radial .seg.hot { transform: translate(var(--ox), var(--oy)); } .rx-radial .seg.hot .side { fill: var(--lit-side); transform: translate(0, 8px); } .rx-radial .seg.hot .face { fill: url(#rxr-lit); } .rx-radial .seg.hot .rim { stroke: var(--lit-rim); } .rx-radial .seg.hot .dot { fill: var(--ink); }
+.rx-radial .second .seg { animation-name: rxr-out; animation-duration: .16s; }
+.rx-radial .spot { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 78px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; pointer-events: none; cursor: default; transform: translate(-50%, -50%); transition: transform .13s ease-out; animation: rxr-spot .2s ease-out backwards; animation-delay: calc(var(--k) * 10ms + 30ms); }
+.rx-radial .spot .ic { display: block; width: 20px; height: 20px; transition: none; } .rx-radial .spot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rx-radial .spot.hot { color: var(--ink); transform: translate(calc(-50% + var(--ox)), calc(-50% + var(--oy))); } .rx-radial .spot:disabled { color: var(--dim); opacity: .55; }
+.rx-radial .hub { left: -41px; top: -41px; display: grid; place-items: center; box-sizing: border-box; width: 82px; height: 82px; border-radius: 50%; background: radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--panel) 70%, black), var(--panel) 78%); box-shadow: inset 0 4px 9px rgb(0 0 0 / .45), inset 0 -1px 0 color-mix(in srgb, white 14%, transparent), 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent); animation: rxr-in .16s ease-out backwards; }
+.rx-radial .words { display: grid; justify-items: center; gap: 4px; width: 66px; text-align: center; } .rx-radial .words b { max-height: 2.4em; overflow: hidden; font: 600 11.5px/1.2 var(--ui); overflow-wrap: anywhere; } .rx-radial .words kbd { font: 10px/1.35 var(--mono); } .rx-radial .words kbd:empty { display: none; } .rx-radial .hub.idle b { font: 600 11px/1.2 var(--mono); } .rx-radial .hub.idle kbd { border: 0; background: none; color: var(--dim); box-shadow: none; }
+.rx-radial .aim { position: absolute; left: 50%; top: 50%; width: 12px; height: 7px; margin: -3.5px 0 0 -6px; background: var(--accent); clip-path: polygon(50% 0, 100% 100%, 0 100%); opacity: 0; transform: rotate(var(--aim, 0deg)) translateY(-35px); transition: opacity .12s; } .rx-radial.aimed .aim { opacity: 1; }
+.rx-radial.out { opacity: 0; transition: opacity .12s; } .rx-radial.out:not(.picked) .rings { scale: .94; transition: scale .12s; }
+@keyframes rxr-in { from { opacity: 0; scale: .72; } } @keyframes rxr-out { from { opacity: 0; scale: .82; } } @keyframes rxr-spot { from { opacity: 0; scale: .7; } }
+:root[data-motion="off"] .rx-radial :is(.seg, .spot, .hub, .well, .side) { animation: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="on"]) .rx-radial :is(.seg, .spot, .hub, .well, .side) { animation: none; transition: none; } }
+[data-theme="modern"] .rx-radial { --corner: 10px; --well: light-dark(rgb(90 100 120 / .28), rgb(0 0 0 / .42)); --face-a: light-dark(rgb(255 255 255 / .92), color-mix(in srgb, color-mix(in srgb, var(--raise) 70%, white) 76%, transparent)); --face-b: light-dark(rgb(244 246 250 / .84), color-mix(in srgb, var(--raise) 78%, transparent)); --side: light-dark(rgb(120 132 152 / .55), rgb(0 0 0 / .5)); }
+[data-theme="modern"] .rx-radial .glass { display: block; inset: -122px; border-radius: 50%; -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); -webkit-mask: radial-gradient(circle, transparent 43px, black 44px); mask: radial-gradient(circle, transparent 43px, black 44px); }
+[data-theme="crt"] .rx-radial { --corner: 0.5px; --well: var(--bg); --face-a: var(--panel); --face-b: var(--bg); --side: color-mix(in srgb, var(--text) 34%, var(--bg)); --rim-a: var(--text); --rim-b: var(--text); --lit-a: var(--text); --lit-b: var(--text); --lit-side: color-mix(in srgb, var(--accent) 60%, var(--bg)); --lit-rim: var(--text); font-family: var(--mono); }
+[data-theme="crt"] .rx-radial .rings { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 34%, transparent)) drop-shadow(5px 8px 0 color-mix(in srgb, black 60%, var(--bg))); } [data-theme="crt"] .rx-radial .spot.hot { color: var(--bg); } [data-theme="crt"] .rx-radial .seg.hot .dot { fill: var(--bg); } [data-theme="crt"] .rx-radial .hub { background: var(--bg); box-shadow: 0 0 0 1px var(--text), inset 0 0 14px color-mix(in srgb, var(--accent) 30%, transparent); } [data-theme="crt"] .rx-radial .words b { font-family: var(--mono); }
+[data-theme="analog"] .rx-radial { --corner: 5px; --face-a: light-dark(color-mix(in srgb, var(--raise) 45%, white), color-mix(in srgb, var(--raise) 76%, white)); --face-b: light-dark(color-mix(in srgb, var(--raise) 82%, black), color-mix(in srgb, var(--raise) 70%, black)); --rim-a: light-dark(white, color-mix(in srgb, var(--raise) 40%, white)); font: 600 10px/1.15 var(--display); letter-spacing: .06em; text-shadow: 0 1px 0 light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .6)); }
+[data-theme="analog"] .rx-radial .spot.hot { text-shadow: none; } [data-theme="analog"] .rx-radial .seg.hot { filter: drop-shadow(0 0 9px color-mix(in srgb, var(--accent) 60%, transparent)); } [data-theme="analog"] .rx-radial .hub { background: conic-gradient(from 20deg, var(--raise), color-mix(in srgb, var(--raise) 72%, white) 12%, var(--raise) 25%, color-mix(in srgb, var(--raise) 70%, black) 38%, var(--raise) 50%, color-mix(in srgb, var(--raise) 72%, white) 62%, var(--raise) 75%, color-mix(in srgb, var(--raise) 70%, black) 88%, var(--raise)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), inset 0 -2px 3px rgb(0 0 0 / .35), 0 2px 5px rgb(0 0 0 / .5), 0 0 0 1px rgb(0 0 0 / .35); }
+[data-theme="analog"] .rx-radial .words { width: 62px; padding: 9px 0; border-radius: 4px; background: var(--bg); box-shadow: inset 0 2px 4px rgb(0 0 0 / .5); } [data-theme="analog"] .rx-radial .words b { text-shadow: none; } [data-theme="analog"] .rx-radial .aim { background: var(--jump); filter: drop-shadow(0 0 4px var(--jump)); }
+[data-theme="ops"] .rx-radial { --corner: 3px; }
 
+/* ---- Ops: a console for long shifts ----
+   Signal colours carry one meaning each, in every theme. Ops itself is squared,
+   flat and quick: hairlines, small radii and no liquid rim. The workspace's own
+   parts are in gui/ops.css. */
+:root { --nominal: var(--str); --caution: var(--jump); --alert: var(--ret); --live: var(--call); --selected: var(--accent); }
+[data-theme="ops"] :focus-visible { outline: 1px solid var(--accent); outline-offset: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+[data-theme="ops"] ::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
+[data-theme="ops"] * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+[data-theme="ops"] .ic { --tint: .14; }
+[data-theme="ops"] .rx-menubar { height: 24px; background: var(--panel); border-bottom: 1px solid var(--line); font: 12px/24px var(--ui); }
+[data-theme="ops"] .rx-menubar .brand b { font: 700 12px/24px var(--mono); letter-spacing: .02em; }
+[data-theme="ops"] .rx-menubar .title { border-radius: 0; padding: 0 9px; }
+[data-theme="ops"] .rx-menubar .title[aria-expanded="true"] { background: var(--sel); box-shadow: inset 0 -2px 0 var(--accent); }
+[data-theme="ops"] .rx-dropdown { padding: 3px; border-radius: 2px; border-color: var(--line); background: var(--raise); box-shadow: 0 10px 28px rgb(0 0 0 / .45); font-size: 12px; }
+[data-theme="ops"] .rx-dropdown li > button { height: 22px; border-radius: 1px; }
+[data-theme="ops"] .rx-dropdown .roll { border-radius: 1px; background: var(--sel); box-shadow: inset 2px 0 0 var(--accent); transition: transform .08s linear, height .08s, opacity .08s; }
+[data-theme="ops"] .rx-dropdown li > button.hot, [data-theme="ops"] .rx-dropdown li > button.hot :is(.ic, kbd, .more) { color: var(--text); }
+[data-theme="ops"] .rx-dropdown kbd { font: 11px var(--mono); }
+[data-theme="ops"] .rx-key { min-height: 24px; padding: 2px 9px; border-radius: 2px; font: 500 11.5px/1.3 var(--ui); transition: transform .1s, border-color .1s, color .1s, background-color .1s; }
+[data-theme="ops"] .rx-key::before { display: none; }
+[data-theme="ops"] .rx-key:hover:not(:disabled) { border-color: var(--accent); background: var(--hover); }
+[data-theme="ops"] .rx-key.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+[data-theme="ops"] .rx-key:active:not(:disabled) { transform: none; background: var(--sel); }
+[data-theme="ops"] .rx-key:disabled { opacity: .55; }
+[data-theme="ops"] .rx-field { border-radius: 2px; font-size: 12px; }
+[data-theme="ops"] .rx-label { font: 600 12.5px/1.25 var(--ui); font-variant-caps: all-small-caps; letter-spacing: .06em; }
+[data-theme="ops"] kbd { padding: 0 3px; border-radius: 1px; font: 10px/1.45 var(--mono); }
+[data-theme="ops"] .rx-lamp { width: 8px; height: 8px; border-radius: 1px; }
+[data-theme="ops"] .rx-goo { display: none !important; }
+[data-theme="ops"] .rx-sheet { border-radius: 3px; border-color: var(--line); background: var(--raise); box-shadow: 0 18px 48px rgb(0 0 0 / .5); }
+[data-theme="ops"] dialog.rx-pop::backdrop { background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: none; }
+[data-theme="ops"] .rx-menu ul { font-size: 12px; } [data-theme="ops"] .rx-menu button { padding: 5px 8px; border-radius: 1px; }
+[data-theme="ops"] .rx-tip { border-radius: 2px; font-size: 11.5px; }
+[data-theme="ops"] .rx-toast { border-radius: 2px; box-shadow: inset 3px 0 0 var(--accent), 0 12px 30px rgb(0 0 0 / .45); font-size: 12px; }
+[data-theme="ops"] .rx-toast.good { box-shadow: inset 3px 0 0 var(--nominal), 0 12px 30px rgb(0 0 0 / .45); } [data-theme="ops"] .rx-toast.bad { box-shadow: inset 3px 0 0 var(--alert), 0 12px 30px rgb(0 0 0 / .45); }
+[data-theme="ops"] .rx-liquid { border-radius: 0; }
+[data-theme="ops"] .rx-chip { border-radius: 2px; }

@@ -12,6 +12,9 @@
 //! - [`container`] — files inside files: ar, ZIP/APK/JAR, gzip, tar, xz, 7z,
 //!   bzip2, Zstandard and the dyld shared cache.
 //! - [`compress`] — the decompressors those need: LZMA, LZMA2, bzip2, Zstandard.
+//! - [`fs`]      — file systems and images from Ghidra's FileFormats: cpio,
+//!   ISO 9660, SquashFS, ext2/3/4, xar, Apple firmware, device trees,
+//!   property lists, Android sparse and boot images.
 //! - [`structure`] — every header and table of a file, as a tree with offsets.
 //! - [`image`]   — one virtual address space over any executable format.
 //! - [`analysis`] — functions, control flow, and cross-references.
@@ -30,13 +33,19 @@
 pub mod analysis;
 pub mod arch;
 pub mod compress;
+pub mod consts;
 pub mod container;
+pub mod conv;
 pub mod decompile;
+pub mod demangle;
 pub mod diff;
 pub mod disasm;
+pub mod dwarf;
+pub mod eh;
 pub mod emulate;
 pub mod entropy;
 pub mod format;
+pub mod fs;
 pub mod graph;
 pub mod hash;
 pub mod ident;
@@ -44,15 +53,25 @@ pub mod image;
 pub mod ir;
 pub mod json;
 pub mod lift;
+pub mod obfus;
+pub mod panics;
 pub mod parse;
+pub mod pcode;
+pub mod pdb;
+pub mod pemu;
+pub mod pool;
 pub mod read;
 pub mod regex;
+pub mod rtti;
 pub mod search;
+pub mod sigs;
 pub mod sleigh;
+pub mod spec;
 pub mod strings;
 pub mod structure;
 pub mod types;
 pub mod wasm;
+pub mod xml;
 
 pub use arch::{Arch, Endianness, WordSize};
 pub use format::{detect, Detection, Format, ZipKind};

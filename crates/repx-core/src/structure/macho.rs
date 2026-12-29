@@ -34,6 +34,16 @@ pub(crate) enum Fix {
     Bind(String, i64),
 }
 
+impl std::fmt::Display for Fix {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Fix::Rebase(t) => write!(f, "rebase 0x{t:x}"),
+            Fix::Bind(name, 0) => write!(f, "bind {name}"),
+            Fix::Bind(name, add) => write!(f, "bind {name} + {add}"),
+        }
+    }
+}
+
 /// One thin image, with its address map.
 pub(crate) struct Mo<'a> {
     /// The image, from its mach_header (a slice of a fat file).
@@ -404,6 +414,38 @@ pub(crate) fn open(b: &[u8]) -> Option<Mo<'_>> {
     Some(m)
 }
 
+/// What the loader writes into a thin image, and where: rebased pointers, and
+/// the slots it binds to symbols of other images.
+pub(crate) fn fixes(b: &[u8]) -> BTreeMap<u64, Fix> {
+    let Some(mut m) = open(b) else {
+        return BTreeMap::new();
+    };
+    fixups(&mut m);
+    m.fixes
+}
+
+/// Every pointer the loader writes into a thin image, and what it writes.
+pub fn pointers(b: &[u8]) -> Vec<(u64, String)> {
+    let all = fixes(b).into_iter();
+    all.map(|(a, f)| (a, f.to_string())).collect()
+}
+
+/// Read an image's fixups, in either form, into its address map.
+fn fixups(m: &mut Mo) -> Option<Node> {
+    let mut found = None;
+    for (cmd, at, _) in m.cmds.clone() {
+        match cmd {
+            0x8000_0034 => {
+                let (o, s) = (m.u32(at + 8).unwrap_or(0), m.u32(at + 12).unwrap_or(0));
+                found = Some(chained_fixups(m, o as usize, s as usize));
+            }
+            0x22 | 0x8000_0022 => found = Some(dyld_info(m, at)),
+            _ => {}
+        }
+    }
+    found
+}
+
 /// The structure of a thin Mach-O.
 pub fn structure(b: &[u8]) -> Node {
     let Some(mut m) = open(b) else {
@@ -422,20 +464,7 @@ pub fn structure(b: &[u8]) -> Node {
     root.push(header(&m));
     root.push(load_commands(&m));
     // Fixups first: the metadata readers below need pointers resolved.
-    let mut fixups = None;
-    for &(cmd, at, _) in &m.cmds.clone() {
-        match cmd {
-            0x8000_0034 => {
-                let (o, s) = (m.u32(at + 8).unwrap_or(0), m.u32(at + 12).unwrap_or(0));
-                fixups = Some(chained_fixups(&mut m, o as usize, s as usize));
-            }
-            0x22 | 0x8000_0022 => {
-                fixups = Some(dyld_info(&mut m, at));
-            }
-            _ => {}
-        }
-    }
-    if let Some(f) = fixups {
+    if let Some(f) = fixups(&mut m) {
         root.push(f);
     }
     for &(cmd, at, _) in &m.cmds {
@@ -911,11 +940,7 @@ fn fix_text(m: &Mo, a: u64, f: &Fix) -> String {
     } else {
         format!("{w}: ")
     };
-    match f {
-        Fix::Rebase(t) => format!("{w}rebase 0x{t:x}"),
-        Fix::Bind(name, 0) => format!("{w}bind {name}"),
-        Fix::Bind(name, add) => format!("{w}bind {name} + {add}"),
-    }
+    format!("{w}{f}")
 }
 
 /// One chained pointer: its fixup, the next link, and the stride.
@@ -992,12 +1017,21 @@ fn dyld_info(m: &mut Mo, at: usize) -> Node {
     let mut fixes = Vec::new();
     let rebases = rebase_ops(m, ro, rs);
     let mut r = Node::field("Rebase", format!("{} pointers", rebases.len())).at(ro, rs);
-    for (a, kind) in rebases.iter().take(MAX_ITEMS) {
-        let raw = m.off(*a).and_then(|o| m.u64(o)).unwrap_or(0);
-        r.add(
-            format!("0x{a:x}"),
-            format!("{}: {kind}, holds 0x{raw:x}", m.where_is(*a)),
-        );
+    for (k, (a, kind)) in rebases.iter().enumerate() {
+        let word = |o: usize| {
+            if m.w64 {
+                m.u64(o)
+            } else {
+                m.u32(o).map(u64::from)
+            }
+        };
+        let raw = m.off(*a).and_then(word).unwrap_or(0);
+        if k < MAX_ITEMS {
+            r.add(
+                format!("0x{a:x}"),
+                format!("{}: {kind}, holds 0x{raw:x}", m.where_is(*a)),
+            );
+        }
         fixes.push((*a, Fix::Rebase(raw)));
     }
     r.capped(rebases.len());
@@ -1009,7 +1043,13 @@ fn dyld_info(m: &mut Mo, at: usize) -> Node {
     ] {
         let binds = bind_ops(m, o, s, lazy, weak);
         let mut x = Node::field(title, format!("{} symbols", binds.len())).at(o, s);
-        for (a, lib, name, add, strong) in binds.iter().take(MAX_ITEMS) {
+        for (k, (a, lib, name, add, strong)) in binds.iter().enumerate() {
+            if !*strong {
+                fixes.push((*a, Fix::Bind(format!("{lib}/{name}"), *add)));
+            }
+            if k >= MAX_ITEMS {
+                continue;
+            }
             let label = if *strong {
                 format!("{name} (strong definition)")
             } else if weak {
@@ -1029,9 +1069,6 @@ fn dyld_info(m: &mut Mo, at: usize) -> Node {
                     label
                 },
             );
-            if !*strong {
-                fixes.push((*a, Fix::Bind(format!("{lib}/{name}"), *add)));
-            }
         }
         x.capped(binds.len());
         n.push(x);

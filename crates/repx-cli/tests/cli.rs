@@ -690,3 +690,506 @@ fn x64dbg_commands_at_the_debug_prompt() {
     assert!(s.contains("if $hits == 2 hits 2"), "{s}");
     assert!(s.contains("bpcond/bplog/bpcmd"), "the help lists them: {s}");
 }
+
+#[test]
+fn demangle_reads_names_and_filters_lines() {
+    let o = repx(&[
+        "demangle",
+        "_ZN3zoo9safe_findEi",
+        "?f@A@@QEAAXH@Z",
+        "_RNvNtCs1234_7mycrate5inner3run",
+        "plain",
+    ]);
+    assert!(o.status.success());
+    assert_eq!(
+        stdout(&o),
+        "zoo::safe_find(int)\npublic: void __cdecl A::f(int)\nmycrate::inner::run\nplain\n"
+    );
+    let o = repx(&["demangle", "--names", "short", "_ZNK3zoo3Dog4legsEv"]);
+    assert_eq!(stdout(&o), "zoo::Dog::legs\n");
+    // As a filter, mangled words are read where they stand.
+    let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_repx"));
+    let mut child = c
+        .args(["demangle"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    use std::io::Write;
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"call __ZN3zoo4find(i)? no: call _ZN3zoo4findEi now\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        "call __ZN3zoo4find(i)? no: call zoo::find(int) now\n"
+    );
+}
+
+#[test]
+fn classes_lists_rtti_classes() {
+    let lib = format!("{FIXTURES}/libzoo_x86_64.so");
+    let o = repx(&["classes", &lib, "duck"]);
+    assert!(o.status.success());
+    let t = stdout(&o);
+    assert!(
+        t.contains("zoo::Duck : zoo::Bird at 0, zoo::Swimmer at 16"),
+        "{t}"
+    );
+    assert!(
+        t.contains("vtable at 16") && t.contains("zoo::Duck::vfunc4"),
+        "{t}"
+    );
+    let o = repx(&["classes", &format!("{FIXTURES}/hello_x64.o")]);
+    assert!(stdout(&o).contains("no C++ classes"));
+}
+
+#[test]
+fn exceptions_lists_try_blocks() {
+    let o = repx(&["exceptions", &format!("{FIXTURES}/zoo_x64.dll")]);
+    let t = stdout(&o);
+    assert!(t.contains("zoo::safe_find try 0x"), "{t}");
+    assert!(
+        t.contains("catch (zoo::NotFound) at 0x") && t.contains("catch (...) at 0x"),
+        "{t}"
+    );
+    let o = repx(&["exceptions", &format!("{FIXTURES}/hello_x64.o")]);
+    assert!(stdout(&o).contains("no exception data"));
+    let t = stdout(&repx(&["exceptions", &format!("{FIXTURES}/seh_x64.dll")]));
+    for want in [
+        "__except (guarded_read::__except filter) at 0x",
+        "__except (1: always handled) at 0x",
+        "__finally always_cleans::__finally",
+        "__finally nested::__finally",
+    ] {
+        assert!(t.contains(want), "{want} in {t}");
+    }
+}
+
+#[test]
+fn pipe_answers_requests_and_json_rpc() {
+    use std::io::Write;
+    let home = std::env::temp_dir().join(format!("repx-pipe-{}", std::process::id()));
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_repx"))
+        .args(["pipe", FIXTURE])
+        .env("REPX_WORKSPACES", home.join("ws"))
+        .env("REPX_PROJECTS", home.join("projects"))
+        .env("REPX_SETTINGS", home.join("settings.json"))
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut i = child.stdin.take().unwrap();
+    writeln!(i, r#"{{"do":"info"}}"#).unwrap();
+    writeln!(
+        i,
+        r#"{{"jsonrpc":"2.0","id":7,"method":"locate","params":{{"q":"main"}}}}"#
+    )
+    .unwrap();
+    writeln!(i, r#"{{"jsonrpc":"2.0","id":8,"method":"rename","params":{{"addr":"0x0","name":"bad name!"}}}}"#).unwrap();
+    writeln!(i, "not json").unwrap();
+    drop(i);
+    let out = child.wait_with_output().unwrap();
+    let lines: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_string)
+        .collect();
+    assert_eq!(lines.len(), 4, "{lines:?}");
+    assert!(lines[0].contains("\"format\":\"ELF\""), "{}", lines[0]);
+    assert!(
+        lines[1].starts_with(r#"{"jsonrpc":"2.0","id":7,"result":{"#)
+            && lines[1].contains("\"addr\""),
+        "{}",
+        lines[1]
+    );
+    assert!(
+        lines[2].contains(r#""id":8,"error":{"code":-32000"#),
+        "{}",
+        lines[2]
+    );
+    assert!(lines[3].contains("-32700"), "{}", lines[3]);
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[test]
+fn python_client_works() {
+    // python3 is on every CI runner; a machine without it skips this.
+    let Ok(py) = std::process::Command::new("python3")
+        .arg("--version")
+        .output()
+    else {
+        eprintln!("no python3: skipped");
+        return;
+    };
+    assert!(py.status.success());
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../clients/python");
+    let o = std::process::Command::new("python3")
+        .arg(format!("{dir}/test_repx.py"))
+        .arg(env!("CARGO_BIN_EXE_repx"))
+        .arg(FIXTURES)
+        .output()
+        .unwrap();
+    assert!(
+        o.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+#[test]
+fn dwarf_lists_units_functions_and_types() {
+    let so = format!("{FIXTURES}/libdebug_x64.so");
+    let t = stdout(&repx(&["dwarf", &so]));
+    assert!(t.contains("debug.c DWARF 5"), "{t}");
+    assert!(
+        t.contains("int packet_ok(const struct packet *p, int limit)  debug.c:38"),
+        "{t}"
+    );
+    assert!(t.contains("inlined clamp from debug.c:39"), "{t}");
+    assert!(t.contains("struct packet g_head"), "{t}");
+    let c = stdout(&repx(&["dwarf", &so, "--c"]));
+    assert!(
+        c.contains("typedef int (*handler_fn)(int, void *);")
+            && c.contains("struct packet *chain(struct packet *a, struct packet *b);"),
+        "{c}"
+    );
+    assert!(stdout(&repx(&["dwarf", FIXTURE])).contains("no DWARF"));
+}
+
+#[test]
+fn pdb_reads_a_programs_database() {
+    let dll = format!("{FIXTURES}/debug_x64.dll");
+    let pdb = format!("{FIXTURES}/debug_x64.pdb");
+    let t = stdout(&repx(&["pdb", &dll, &pdb]));
+    assert!(
+        t.contains("is the PDB the program names (debug_x64.pdb"),
+        "{t}"
+    );
+    assert!(
+        t.contains("0x180001000  int packet_ok(const struct packet *p, int limit)"),
+        "{t}"
+    );
+    assert!(t.contains("struct packet g_head"), "{t}");
+    // With --pdb, other commands read the program with it.
+    let d = stdout(&repx(&[
+        "decompile",
+        &dll,
+        "--func",
+        "packet_ok",
+        "--pdb",
+        &pdb,
+    ]));
+    assert!(
+        d.starts_with("int packet_ok(struct packet *p, int limit)"),
+        "{d}"
+    );
+}
+
+#[test]
+fn sigmake_and_sig_name_a_stripped_program() {
+    let lib = format!("{FIXTURES}/libsig.a");
+    let o = repx(&["sigmake", &lib]);
+    assert!(o.status.success());
+    let sigs = stdout(&o);
+    assert!(
+        sigs.starts_with("repX signatures 1\nlibrary libsig\n"),
+        "{sigs}"
+    );
+    let path = std::env::temp_dir().join(format!("repx-sig-{}.sig", std::process::id()));
+    std::fs::write(&path, &sigs).unwrap();
+    let prog = format!("{FIXTURES}/sigprog_x64.so");
+    let before = stdout(&repx(&["funcs", &prog]));
+    assert!(!before.contains("sig_crc32"));
+    let after = stdout(&repx(&["funcs", &prog, "--sig", path.to_str().unwrap()]));
+    for n in ["sig_crc32", "sig_sort", "sig_check", "sig_strlen"] {
+        assert!(after.contains(n), "{n} in {after}");
+    }
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn constants_names_hashes_and_their_tables() {
+    let o = repx(&["constants", &format!("{FIXTURES}/mind_x64.o")]);
+    assert!(o.status.success());
+    let out = stdout(&o);
+    assert!(
+        out.contains("FNV-1a 64-bit offset basis  in hash_name"),
+        "{out}"
+    );
+    assert!(out.contains("CRC-32 table  read by checksum"), "{out}");
+    assert_eq!(
+        stdout(&repx(&["constants", &format!("{FIXTURES}/hello_x64.o")])).trim(),
+        "no known constants"
+    );
+}
+
+#[test]
+fn panics_place_a_stripped_rust_library_in_its_source() {
+    let out = stdout(&repx(&[
+        "panics",
+        &format!("{FIXTURES}/libpanics_a64.dylib"),
+    ]));
+    for want in [
+        "panics.rs:10:5  pick",
+        "panics.rs:15:5  ratio",
+        "panics.rs:35:",
+    ] {
+        assert!(out.contains(want), "{want} in {out}");
+    }
+    assert_eq!(
+        stdout(&repx(&["panics", &format!("{FIXTURES}/hello_x64.o")])).trim(),
+        "no Rust panic locations"
+    );
+}
+
+#[test]
+fn stackstrings_and_apihashes_show_what_code_hides() {
+    let f = format!("{FIXTURES}/obfus_x64.o");
+    let out = stdout(&repx(&["stackstrings", &f]));
+    assert!(
+        out.contains("\"cmd.exe /c whoami\"  in stack_command")
+            && out.contains("\"kernel32.dll\"  in stack_wide  (UTF-16)"),
+        "{out}"
+    );
+    let out = stdout(&repx(&["apihashes", &f]));
+    assert!(
+        out.contains("0xec0e4e8e  LoadLibraryA (ror13)  in resolve")
+            && out.contains("WriteProcessMemory (djb2)  in is_wpm"),
+        "{out}"
+    );
+    let plain = format!("{FIXTURES}/hello_x64.o");
+    assert_eq!(
+        stdout(&repx(&["stackstrings", &plain])).trim(),
+        "no stack strings"
+    );
+    assert_eq!(
+        stdout(&repx(&["apihashes", &plain])).trim(),
+        "no API hashes"
+    );
+}
+
+#[test]
+fn xorsearch_finds_text_hidden_by_a_key() {
+    let f = format!("{FIXTURES}/obfus_x64.dll");
+    let out = stdout(&repx(&["xorsearch", &f, "http"]));
+    assert!(
+        out.contains("XOR 0x5a  \"http://c2.example/gate.php\""),
+        "{out}"
+    );
+    let out = stdout(&repx(&["xorsearch", &f, "powershell"]));
+    assert!(out.contains("ROL 3  \"powershell -nop -w hidden"), "{out}");
+    let out = stdout(&repx(&[
+        "xorsearch",
+        &format!("{FIXTURES}/hello_x64.o"),
+        "http",
+    ]));
+    assert_eq!(
+        out.trim(),
+        "not found under any one-byte XOR, ADD or rotation"
+    );
+}
+
+/// Phase 6's file systems through the commands: members, extract, a
+/// program opened inside an image, and several layers in one path.
+#[test]
+fn file_systems_list_extract_and_open_programs_inside() {
+    let fs = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../repx-core/tests/fixtures/fs"
+    );
+    let o = repx(&["members", &format!("{fs}/tree_xz.sqfs")]);
+    assert!(o.status.success(), "{o:?}");
+    let list = stdout(&o);
+    assert!(list.contains("bin/libtest.so"), "{list}");
+    assert!(
+        list.contains("ELF x86_64") || list.contains("ELF x86-64"),
+        "{list}"
+    );
+    assert!(list.contains("members : 8 of 8"), "{list}");
+    // A program inside a cpio archive opens as if it were a file.
+    let o = repx(&["info", &format!("{fs}/tree_newc.cpio!bin/libtest.so")]);
+    assert!(o.status.success(), "{o:?}");
+    assert!(stdout(&o).contains("ELF"));
+    // Unpacked through a gzip'd sparse image, its ext4 image, then a file.
+    let dir = scratch("fs");
+    let out = dir.join("hello.txt");
+    let o = repx(&[
+        "extract",
+        &format!("{fs}/ext4.simg.gz!data!image.raw!hello.txt"),
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert!(o.status.success(), "{o:?}");
+    assert_eq!(std::fs::read(&out).unwrap(), b"hello from repX\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn funcs_uses_function_start_patterns_unless_told_not_to() {
+    // A stripped program whose functions nothing calls (tools/
+    // make_fstart_fixtures.sh): Ghidra's patterns find all twelve its symbol
+    // table had; without them, only the entry point.
+    let f = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../repx-core/tests/fixtures/fstart/fstart_x64"
+    );
+    let truth = std::fs::read_to_string(format!("{f}.syms")).unwrap();
+    let count = |o: &str| {
+        o.lines()
+            .find_map(|l| l.strip_prefix("total   : "))
+            .and_then(|l| l.split(' ').next()?.parse::<usize>().ok())
+            .unwrap()
+    };
+    assert_eq!(count(&stdout(&repx(&["funcs", f]))), truth.lines().count());
+    assert_eq!(count(&stdout(&repx(&["funcs", f, "--no-patterns"]))), 1);
+}
+
+#[test]
+fn languages_lists_and_shows_ghidras_language_specs() {
+    let fix = concat!(env!("CARGO_MANIFEST_DIR"), "/../repx-core/tests/fixtures");
+    // As Ghidra's own C++ reads the vendored .ldefs, .pspec and .cspec
+    // (tools/make_spec_fixtures.sh).
+    let ghidra = std::fs::read_to_string(format!("{fix}/spec/ghidra_specs.txt")).unwrap();
+    let ids: Vec<&str> = ghidra
+        .lines()
+        .filter_map(|l| l.strip_prefix("language "))
+        .collect();
+    let list = stdout(&repx(&["languages"]));
+    for id in &ids {
+        assert!(list.lines().any(|l| l.trim_start().starts_with(id)), "{id}");
+    }
+    assert!(
+        list.contains(&format!("{} language variants", ids.len())),
+        "{list}"
+    );
+    let one = stdout(&repx(&["languages", "x86:LE:64:default", "gcc"]));
+    let block: Vec<&str> = ghidra
+        .lines()
+        .skip_while(|l| *l != "spec x86:LE:64:default gcc")
+        .skip(1)
+        .take_while(|l| l.starts_with(' '))
+        .collect();
+    for want in block
+        .iter()
+        .filter(|l| l.starts_with(" stackpointer") || l.starts_with(" default"))
+    {
+        assert!(one.lines().any(|l| l == *want), "{want}\n{one}");
+    }
+    // The language Ghidra's loader picks for a file.
+    let loaded = std::fs::read_to_string(format!("{fix}/spec/ghidra_languages.txt")).unwrap();
+    let want = loaded
+        .lines()
+        .find_map(|l| l.strip_prefix("zoo_x64.dll\t"))
+        .unwrap()
+        .replace('\t', " ");
+    let got = stdout(&repx(&[
+        "languages",
+        "--file",
+        &format!("{fix}/zoo_x64.dll"),
+    ]));
+    assert_eq!(got.trim(), want);
+}
+
+/// `repx pcode` on raw code prints what Ghidra 12.0.3's own SLEIGH printed
+/// for the same bytes (the corpora of repx-core/tests/fixtures/pcode).
+#[test]
+fn pcode_prints_ghidras_pcode() {
+    for (arch, stem) in [
+        ("x86-64", "x86_LE_64_default"),
+        ("arm", "ARM_LE_32_v8"),
+        ("mips", "MIPS_BE_32_default"),
+    ] {
+        let bin = format!("{FIX}pcode/{stem}.gen.bin");
+        let o = repx(&[
+            "pcode", "--arch", arch, "--base", "0x1000", &bin, "0x1000", "--len", "100000",
+        ]);
+        assert!(
+            o.status.success(),
+            "{arch}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let out = stdout(&o);
+        let got: Vec<&str> = out.lines().skip(1).collect();
+        let xz = std::fs::read(format!("{FIX}pcode/{stem}.gen.dump.xz")).unwrap();
+        let want = repx_core::compress::xz::decompress(&xz, 1 << 28).unwrap();
+        let want = String::from_utf8(want).unwrap();
+        let want: Vec<&str> = want.lines().collect();
+        assert_eq!(got.len(), want.len(), "{arch}");
+        for (g, w) in got.iter().zip(&want) {
+            assert_eq!(g, w, "{arch}");
+        }
+    }
+    // A file's function, with the language named first.
+    let o = repx(&["pcode", FIXTURE]);
+    assert!(o.status.success());
+    let out = stdout(&o);
+    assert!(out.starts_with("# x86:LE:64:default\n"), "{out}");
+    assert!(
+        out.lines().nth(1).is_some_and(|l| l.starts_with("0x")),
+        "{out}"
+    );
+    let j = stdout(&repx(&["pcode", FIXTURE, "--json"]));
+    assert!(j.contains("\"language\": \"x86:LE:64:default\""), "{j}");
+}
+
+#[test]
+fn table_shows_sorts_filters_and_writes_tables() {
+    // What there is, and what a table can show.
+    let o = repx(&["tables"]);
+    let s = stdout(&o);
+    for t in ["functions", "symbols", "relocations", "memory", "bookmarks"] {
+        assert!(s.lines().any(|l| l.starts_with(t)), "{t} in {s}");
+    }
+    assert!(stdout(&repx(&["tables", "functions"])).contains("complexity"));
+    // Which tables a file fills.
+    let s = stdout(&repx(&["table", FIXTURE]));
+    assert!(s.lines().any(|l| l.contains("2  functions")), "{s}");
+    // Sorted, filtered, with the columns asked for, as CSV.
+    let base = ["table", FIXTURE, "functions"];
+    let csv = |more: &[&str]| {
+        let o = repx(&[&base[..], more, &["--format", "csv"]].concat());
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+        stdout(&o)
+    };
+    assert_eq!(
+        csv(&["--columns", "name,size", "--sort", "size"]),
+        "Name,Size\nhelper,13\nmain,50\n"
+    );
+    assert_eq!(
+        csv(&["size>20", "--columns", "name,callees"]),
+        "Name,Callees\nmain,2\n"
+    );
+    // Of a place, by its name.
+    let o = repx(&["table", FIXTURE, "refs", "--of", "helper", "--json"]);
+    let s = stdout(&o);
+    assert!(s.contains("\"function\":\"main\""), "{s}");
+    // To a file, never over one that is there.
+    let dir = scratch("table");
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("f.md");
+    let path = out.to_str().unwrap();
+    assert!(repx(&["table", FIXTURE, "functions", "-o", path])
+        .status
+        .success());
+    let s = std::fs::read_to_string(&out).unwrap();
+    assert!(s.starts_with("| Name | Address |"), "{s}");
+    assert!(!repx(&["table", FIXTURE, "functions", "-o", path])
+        .status
+        .success());
+    std::fs::remove_dir_all(&dir).ok();
+    // Mistakes are said, not passed over.
+    for (args, why) in [
+        (&["nothing"][..], "no table"),
+        (&["functions", "--columns", "nope"], "no column"),
+        (&["functions", "name>3"], "in the filter"),
+        (&["refs", "--of", "nobody"], "nobody"),
+    ] {
+        let o = repx(&[&["table", FIXTURE], args].concat());
+        let e = String::from_utf8_lossy(&o.stderr).into_owned();
+        assert!(!o.status.success() && e.contains(why), "{args:?}: {e}");
+    }
+}

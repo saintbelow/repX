@@ -1,0 +1,3 @@
+language x86:LE:32:default clangwindows
+imagebase 400000
+function 401262

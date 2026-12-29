@@ -1,0 +1,10 @@
+2048 [BOOT]/Boot-NoEmul.img
+6464 bin/libtest.so
+2048 boot/boot.cat
+17 boot/boot.img
+59 docs/A long file name with spaces.txt
+40 docs/deep/er/still/notes.md
+16 docs/hard.txt
+0 empty
+16 hello.txt
+16800 lines.txt

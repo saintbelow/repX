@@ -1,0 +1,43 @@
+
+void fillin(mystring *ptr)
+
+{
+  builtin_strncpy(ptr->val,"Message: ",9);
+  return;
+}
+
+void fillin_edit(mystring *ptr,int4 extra,int8 pos)
+
+{
+  builtin_strncpy(ptr->val,"The number is XXXXXX\n",0x16);
+  if (extra == 3) {
+    builtin_strncpy(ptr->val + pos + 0xe,"THREE",5);
+    return;
+  }
+  if (extra != 4) {
+    return;
+  }
+  builtin_strncpy(ptr->val + pos + 0xf,"FOUR",4);
+  return;
+}
+
+void overlap(mystring *ptr)
+
+{
+  builtin_strncpy(ptr->val,"ELEVENTWELVE",0xc);
+  return;
+}
+
+void fillin_wide(mywide *ptr)
+
+{
+  builtin_memcpy(ptr->wval,L"warning!",0x10);
+  return;
+}
+
+void negative_ptr(char *negptr)
+
+{
+  builtin_strncpy(negptr + -7,"NEGATIVE",8);
+  return;
+}

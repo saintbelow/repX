@@ -134,10 +134,13 @@ export class Work {
   /** After any reply: note an edit, so Ctrl Z can undo it. */
   note(r, kind = "edit") { if (r?.edited || kind === "patch") this.done.push(kind); }
 
+  /** Something was undone by its own command: Ctrl Z goes on from there. */
+  forget(kind) { const i = this.done.lastIndexOf(kind); if (i >= 0) this.done.splice(i, 1); }
+
   async undo() {
-    const kind = this.done.pop() || "edit";
-    if (kind === "patch") return this.ui.undoPatch();
+    if (this.done.at(-1) === "patch") return this.ui.undoPatch();
     await this.ui.ask({ do: "edit-undo" });
+    this.forget("edit");
     await this.ui.reload();
     this.ui.status("Undone");
   }
@@ -218,7 +221,8 @@ export class Work {
     const d = await this.ui.ask({ do: "data", addr });
     this.ui.prompt(`Type of ${d.name} at ${addr}, as C (empty removes it)`, d.type || "", async (t) => {
       const r = await this.edit({ do: "data", addr, type: t });
-      if (r.value) this.showValue(r);
+      // Details show the value too, where they are in sight.
+      if (r.value && !this.ui.detailed()) this.showValue(r);
     });
   }
 
@@ -252,6 +256,19 @@ export class Work {
       return el("li", "", b);
     })));
     box.replaceChildren(...out);
+  }
+
+  /** Open a type where it can be changed; one from a library is only shown. */
+  async openType(name) {
+    const t = await this.ui.ask({ do: "types" }), d = t.declared.find((x) => x.name === name), enums = d?.kind === "enum";
+    if (d && ["struct", "union", "enum"].includes(d.kind)) {
+      (this.opened ||= new Set()).add(`${d.kind} ${name}`);
+      const box = this.ui.show(enums ? "enums" : "structs");
+      await this.showRecords(enums);
+      return [...box.querySelectorAll("details.rec")].find((x) => x.querySelector("summary b")?.textContent === clean(name))?.scrollIntoView({ block: "nearest" });
+    }
+    const r = await this.ui.ask({ do: "describe", name });
+    dialog(name, [el("pre", "mono layout", clean(r.text))], [["Close", null, true]]);
   }
 
   // ---- structures and enums, as IDA's and Ghidra's editors have them ----
@@ -379,7 +396,7 @@ export class Work {
     this.results = { what, q: q || request.q || "", ...r, at: 0 };
     this.ui.show("results");
     if (r.rows.length) await this.ui.go(r.rows[0].addr).catch(() => {});
-    this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found${within.from ? " in the selection" : ""}`);
+    this.ui.status(`${r.rows.length}${r.more ? "+" : ""} found${within.ranges ? " in the selection" : ""}`);
     return r;
   }
 
@@ -394,7 +411,7 @@ export class Work {
   showResults() {
     const box = this.ui.pane("results"), r = this.results;
     if (!r) return box.replaceChildren(el("p", "dim", "Search for bytes (Alt B), text (Alt T), a number (Alt I) or instruction text from the Search menu."));
-    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from", regex: "pattern", scalars: "scalars", tables: "address tables", direct: "references to", encoded: "encoded strings", like: "instructions like", notfunc: "code outside functions", suspicious: "suspicious operands", errors: "error operands", all: "everywhere", fields: "the field" }[r.what] || r.what;
+    const kind = { bytes: "bytes", text: "text", value: "number", insn: "instruction", pseudo: "pseudo-C", from: "references from", regex: "pattern", scalars: "scalars", tables: "address tables", direct: "references to", encoded: "encoded strings", like: "instructions like", notfunc: "code outside functions", suspicious: "suspicious operands", errors: "error operands", all: "everywhere", fields: "the field", ranges: "ranges selected" }[r.what] || r.what;
     const rows = r.rows.slice(0, 1000).map((h, i) => {
       const b = this.ui.jump(h.addr, h.where, i === r.at ? "here" : "");
       b.addEventListener("click", () => { r.at = i; });
@@ -510,6 +527,44 @@ export class Work {
     const r = await this.ui.ask({ do: "export", what, ...more });
     download(r.name, r.text);
     this.ui.status(`Saved ${r.name}`);
+  }
+
+  /** A Windows program's PDB: its names, prototypes and types. */
+  loadPdb() {
+    const f = el("input");
+    f.type = "file";
+    f.accept = ".pdb";
+    f.hidden = true;
+    document.body.append(f);
+    f.addEventListener("change", async () => {
+      f.remove();
+      if (!f.files[0]) return;
+      const bytes = new Uint8Array(await f.files[0].arrayBuffer());
+      let bin = "";
+      for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode(...bytes.subarray(k, k + 0x8000));
+      try {
+        const r = await this.ui.ask({ do: "load-pdb", data: btoa(bin) });
+        toast(`${f.files[0].name}: ${r.functions} functions, ${r.globals} globals, ${r.types} types`, { icon: "check", kind: "good" });
+        await this.ui.reload();
+      } catch { /* ask said why */ }
+    });
+    f.click();
+  }
+
+  /** Names and comments from IDA (IDC), x64dbg (database), radare2 or a map. */
+  importScript() {
+    const f = el("input");
+    f.type = "file";
+    f.accept = ".idc,.dd64,.dd32,.json,.r2,.map,.txt";
+    f.hidden = true;
+    document.body.append(f);
+    f.addEventListener("change", async () => {
+      f.remove();
+      if (!f.files[0]) return;
+      const r = await this.edit({ do: "import-script", text: await f.files[0].text() });
+      toast(`Took ${r.named} names and ${r.comments} comments from ${f.files[0].name}`, { icon: "check", kind: "good" });
+    });
+    f.click();
   }
 
   importNames() {

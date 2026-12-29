@@ -542,3 +542,46 @@ fn elf_hostile_objects_cores_and_modules() {
         });
     }
 }
+
+/// A library reaches what it exports through its global offset table, as
+/// another library may replace it. Those slots lead back into the library:
+/// they aren't imports, and calls through them reach its own functions.
+#[test]
+fn slots_for_a_librarys_own_symbols_lead_back_into_it() {
+    use repx_core::analysis::{Analysis, RefKind};
+    use repx_core::image::Image;
+    for (arch, bytes) in [("x86_64", SO_X64), ("aarch64", SO_A64)] {
+        let im = Image::load(bytes).unwrap();
+        let at = |name: &str| {
+            let of = im.program.symbols.iter().find(|s| s.name == name);
+            of.unwrap_or_else(|| panic!("{arch}: no {name}")).value
+        };
+        let mut outside: Vec<&str> = im.imports.values().map(String::as_str).collect();
+        outside.sort_unstable();
+        outside.dedup();
+        let inside = ["repx_add", "repx_mul", "counter", "greeting", "imported"];
+        assert!(
+            inside.iter().all(|n| !outside.contains(n)) && outside.contains(&"dep_func"),
+            "{arch}: {outside:?}"
+        );
+        for name in inside {
+            let to = at(name);
+            assert!(im.bound.values().any(|t| *t == to), "{arch}: {name}");
+        }
+        // The slot holds the address, and a loader's word is never text.
+        for (&slot, &to) in &im.bound {
+            assert_eq!(im.ptr(slot), Some(to), "{arch}: 0x{slot:x}");
+            assert!(
+                im.pointers.binary_search(&slot).is_ok(),
+                "{arch}: 0x{slot:x}"
+            );
+            assert_eq!(im.string(slot), None);
+        }
+        let (add, pick) = (at("repx_add"), at("repx_pick"));
+        let a = Analysis::run(im);
+        let refs = a.xrefs_to(add).iter();
+        let calls = refs.filter(|x| matches!(x.kind, RefKind::Call | RefKind::TailCall));
+        let from: Vec<u64> = calls.map(|x| x.func).collect();
+        assert_eq!(from, [pick], "{arch}: who calls repx_add");
+    }
+}

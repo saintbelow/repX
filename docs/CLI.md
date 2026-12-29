@@ -57,7 +57,7 @@ The GUI adds these, as IDA, Ghidra and x64dbg have them:
 The GUI is laid out the way IDA and Ghidra are: every view is a docked panel.
 Drag a tab to another group, or to a side of one to split it, or out of the layout
 to float it; double-click a tab to maximize its panel; close panels and reopen them
-from **View ▸ Panels**. Each of the four views (Read, Graph, Bytes, Debug) keeps its
+from the **Window** menu. Each of the four views (Read, Graph, Bytes, Debug) keeps its
 own arrangement, and **View ▸ Layout ▸ Reset this layout** puts it back. The panels:
 lists, listing, pseudo-C, graph, bytes, details, types, calls, search results,
 findings, undo history, the project, and for debugging the debugger, registers, call
@@ -101,10 +101,30 @@ keymap and IDA's:
 
 Pick a byte in the Bytes view (or go to data from a list), then define it; typed data
 is marked in the bytes with its declaration. **View ▸ Lists ▸ Names** (`Shift F4`)
-lists everything named and **Defined data** everything typed. **View ▸ Panels ▸
+lists everything named and **Defined data** everything typed. **Window ▸ Data ▸
 Structures** and **Enums** edit types field by field: add, rename, change type,
 move or remove a field, add or renumber a member, or make a new one. Each edit is
 declared again as C, refused if it wouldn't compile, and undone like any other.
+
+**View ▸ Program** (`5`) is the whole program as one listing, as Ghidra shows it:
+every section in address order, with its functions, strings, pointers, typed data and
+bytes. The strip at its right is the whole program at once: click it to go there.
+Drag over rows to select them, or use the **Select** menu, which finds things by what
+they are and by how they relate; a selection can be any number of ranges. **Jump ▸
+Next of a kind** steps from one function, string or bookmark to the next.
+
+| Key | Action |
+|---|---|
+| `Space` | fold a function to its header, or open a structure into its fields |
+| `Shift` and a click, `Shift` and an arrow | select from here to there |
+| `Ctrl` (`⌘` on a Mac) and a click | add a row to the selection, or take it out |
+| `Ctrl Alt H` | keep the selection highlighted while others come and go |
+| `Ctrl Alt [`, `Ctrl Alt ]` | the range before, the range after |
+| `Ctrl Alt` and `D` `U` `L` `F` `N` `V` | the next data, undefined bytes, label, function, code in no function, different byte |
+| `Ctrl Alt T` | look backwards, or forwards again |
+
+In Ghidra's keyboard map these have Ghidra's keys, `Ctrl Alt I` and `Ctrl Alt B` for
+the next instruction and bookmark among them.
 
 The rest of IDA's, Ghidra's and x64dbg's analysis commands are in **Edit**, **Jump**,
 **Search**, **View** and **Analysis**, with these keys in repX's keymap (IDA's map has
@@ -139,13 +159,27 @@ number another way.
 
 Built-in type libraries hold the real prototypes of the C library, POSIX and Win32.
 The functions a program calls by those names get them, so calls and what is passed
-to them read typed; **View ▸ Panels ▸ Type libraries** chooses which apply.
+to them read typed; **Window ▸ Data ▸ Type libraries** chooses which apply.
 
-More windows are in **View**: the stack frame, patched bytes (revert one), problems,
-the program tree, the symbol tree, equates, type libraries, a notepad kept with the
-project, and a second listing; **View ▸ Graphs** has the proximity browser, the call
-graph and references to and from, with an overview, a new layout, zoom to fit and
-saving as PNG. Every list can choose its columns and sort by any of them from its
+Every window is in the **Window** menu, by what it is about, and **Window ▸ Every
+window** (`Ctrl Shift K`) shows them all as cards, found by their name here or by
+what Ghidra, IDA or x64dbg call them. Among them are the stack frame, the program and
+symbol trees, type libraries, a notepad kept with the project, a second listing, and
+graphs: the proximity browser, the call graph and references to and from. **View ▸
+Graphs** gives those an overview, a new layout, zoom to fit and saving as PNG.
+
+Thirty-four of the windows are tables, one kind of window for all of them. Click a
+heading to sort by it, and Shift-click another to sort by that too; the arrow in a
+heading says what the column holds, with its values and how many rows have each, or
+how its numbers spread. Drag headings to move them, their edges to size them, and
+**Columns** adds others: any table of places can also show what a place's function,
+bytes, comment, references or source line are. The filter box takes the same filters
+as `repx table` (below), and its funnel lists those people use most. A table can keep
+to the function at hand or to the selection, follow the caret, show its rows as a
+selection in the listing, bookmark, tag, colour or comment many rows at once as one
+step to undo, and write itself as CSV, TSV, Markdown, JSON or text.
+
+Every list can choose its columns and sort by any of them from its
 header; **View ▸ Lists** adds string references and calls into other modules, and
 sets up the Strings list. **View ▸ Listing** shows opcode bytes, line prefixes, the
 stack pointer and auto comments, AT&T syntax and capitals, lights what is picked, and
@@ -165,7 +199,7 @@ Export** writes the whole program as pseudo-C, a listing, an address map, its na
 comments and types as JSON, or its call graph and a function's flow graph as DOT or
 GraphML; **Take names and types from a file** reads the JSON back into another copy.
 
-**View ▸ Panels ▸ Relocations** lists every relocation the file holds, as
+**Window ▸ Memory and file ▸ Relocations** lists every relocation the file holds, as
 Ghidra's Relocation Table does: the address it changes, what it writes there and
 the table it comes from. An object file's offsets are placed where its sections
 were laid out and a PE's at its image base, so each row goes to its code.
@@ -213,6 +247,29 @@ At the prompt, `help` lists every command. Commands can also come from a file:
 | fork, rejoin | `fork`, `join` | buttons | `f` |
 | stop when memory is written | `watch ADDR` | | |
 | x64dbg's commands, below | as typed | Debug ▸ Debugger command line | |
+
+### Emulating a function on any CPU
+
+`repx emulate <file> FUNC [NUMBER]...` runs one function to its return and
+prints what it returned. Two engines run it:
+
+| `--engine` | What runs it | CPUs |
+|---|---|---|
+| `pcode` | repX's port of Ghidra's p-code emulator | any Ghidra has a language for |
+| `native` | repX's own emulator, which also steps backwards | x86, x86-64, AArch64 |
+
+The p-code engine translates each instruction with repX's own SLEIGH as it
+reaches it; `--pcode DUMP` gives Ghidra's p-code instead, as
+`tools/ghidra_oracle/pcode_dump` prints it for the file's code. `--lang ID`
+picks the Ghidra language (the file's own by default), `--limit N` the most
+instructions to run, `--trace` prints each instruction's address, and
+`--json` prints the result as JSON.
+The workbench's `emulate-function` request does the same for scripts.
+
+```bash
+repx emulate prog.elf t_gcd 48 36 --engine pcode
+repx emulate prog.elf t_gcd 48 36 --engine pcode --pcode prog.pcode
+```
 
 ### As in x64dbg
 
@@ -335,13 +392,28 @@ the program's memory: `{"act":"alloc","size":4096,"protect":"rw"}`.
 |---|---|
 | `funcs <file> [filter]` | Lists functions with size, blocks, calls and references. |
 | `disasm <file> --func F` | One function's instructions. |
+| `pcode <file> [0xADDR\|F]` | Each instruction's p-code, as Ghidra's SLEIGH builds it, in the format of Ghidra's `pcode_dump`: from an address (`--len N` instructions, 40 by default), or a function's. `--json` too. Every CPU repX embeds a specification for has it, x86 and AArch64 included. |
 | `decompile <file> --func F` | One function as pseudo-C. |
+| `decompile <file> --func F --engine ghidra` | Ghidra's decompiler, as repX's port of it, once repX's SLEIGH gives full p-code for the file's processor; until then it says so. |
 | `cfg <file> --func F` | Its control flow, as DOT or `--format text`. |
 | `callgraph <file>` | Who calls whom. `--func F --depth N` for a neighbourhood. |
 | `xrefs <file> <name>` | Everything that refers to a function, import or `0x` address. |
 | `search <file> bytes\|text\|value\|insn QUERY` | Finds a byte pattern (`'48 8b ?? 05'`, `4?` leaves half a byte open), ASCII or UTF-16 text, a number where code uses it or data holds it, or instruction text. `--len N` for more. |
 | `diff <old> <new>` | Functions that changed, were added or were removed, paired by name, identical code, then likeness. |
 | `cpus [filter]` | Every CPU repX decodes, with its `--arch` name and the decoder behind it. `--json` too. |
+| `pipe <file>` | Every workbench request as JSON lines on standard input and output, or JSON-RPC 2.0, for scripts in any language. `clients/python/repx.py` is a Python client. |
+| `dwarf <file> [--c]` | The file's debug information: compile units, functions with their prototypes, source lines and inlined calls, and globals. `--c` prints its types as C. |
+| `pdb <program> <pdb> [--c]` | A Windows program's PDB: whether it is the one the program names, then its functions, globals and types. Every command takes `--pdb FILE` to read a program with its PDB. |
+| `constants <file>` | Constants of hashes, checksums, ciphers and random number generators where code uses them, with the function each is in, and their tables in data with the functions that read them. |
+| `exceptions <file>` | Try blocks: the code each covers, its landing pad or catch funclets, and what each catch catches; for a Windows `__try`, its `__except` filter and block or its `__finally` handler. |
+| `stackstrings <file>` | Strings code writes into its stack a piece at a time (bytes, words or whole registers; ASCII or UTF-16), which `strings` can't see, with where each is built. |
+| `apihashes <file>` | Constants that are a hash of a Windows function's name (ror13, ror13 with NUL, djb2, sdbm, FNV-1a, CRC-32): functions a program finds by hash rather than importing. |
+| `xorsearch <file> <text>` | Text hidden anywhere in the file by a one-byte XOR, ADD or rotation, as XORSearch finds it: each hit's file offset, the key, and the text decoded as far as it stays readable. |
+| `panics <file>` | Rust panic locations: each source file, line and column where code can panic, with the functions whose code is there, stripped or not. |
+| `sigmake <lib.a\|file.o>... [--name N]` | Signatures of a library's functions, printed to save as a `.sig` file; `--sig FILE` on any command names the library's functions in a stripped program linked with it. |
+| `classes <file> [filter]` | C++ classes from RTTI, in stripped files too: each class's bases with their offsets, and its vtables slot by slot. |
+| `demangle [NAME...]` | C++ names (GCC, Clang, MSVC) and Rust names in their language. With no names it reads standard input and rewrites mangled words where they stand, as `c++filt` does. `--names short` for the short form. |
+| `languages [filter]` | Every language variant Ghidra's `.ldefs` define, with its compilers. `languages ID [COMPILER]` prints one's specification: what its `.ldefs`, `.pspec` and the compiler's `.cspec` say (stack pointer, type sizes, prototype models with where each parameter goes, call fixups, context defaults). `languages --file FILE` names the language and compiler Ghidra's loader would pick for a file. `--json` too. |
 
 `F` is a name or an address inside the function. Without `--func`, repX uses the
 entry point.
@@ -352,15 +424,39 @@ entry point.
 | `--base ADDRESS` | Where raw code is loaded. |
 | `--slice N` | Choose from a universal Mach-O. |
 | `--len N` | List more lines. |
+| `--names short\|full\|off` | How mangled names show: `A::f` (the default), `int A::f(char) const`, or as the file spells them. |
+| `--no-patterns` | Find functions without Ghidra's function-start patterns, which otherwise search the code nothing reached for the prologues the language's compilers write. |
 
 WebAssembly modules work with `disasm` and `callgraph`.
+
+### Names and classes
+
+Names are demangled everywhere they show: functions, imports, the listing and
+pseudo-C. The Itanium reader (GCC, Clang) agrees with LLVM's `llvm-cxxfilt` on
+5,748 of 5,755 real names from libc++, LLVM and Clang, and gives no answer for
+the other 7 rather than a different one; the Microsoft reader agrees with
+`llvm-undname` on every name of its corpus, and Rust's v0 reader with LLVM's
+Rust demangler. Settings ▸ Code and size ▸ Names chooses the form in the GUI.
+
+Classes come from run-time type information. In an Itanium file (Linux,
+macOS, Android) repX reads each `typeinfo`, its bases and offsets (virtual
+bases too), and the vtables that point at it, primary and secondary; in a
+Windows DLL or program it reads each Complete Object Locator, Type Descriptor
+and Class Hierarchy Descriptor. A stripped file gets names from them: `vtable
+for zoo::Duck`, `typeinfo for zoo::Duck`, and `zoo::Duck::vfunc4` for the
+fourth slot's function, which becomes a function even if nothing calls it
+directly. Window ▸ Names ▸ Classes lists them. In ELF libraries and programs,
+relative relocations are applied as a loader would, so pointers in data read
+as they will in memory.
 
 ### CPUs
 
 x86, x86-64 and AArch64 have repX's own decoders, and only they have a lifter:
 `decompile` and the emulator say "not yet for this CPU" for anything else.
-Every other CPU decodes through Ghidra's SLEIGH processor specifications, which
-repX compiles into tables when it is built: 32-bit ARM and Thumb-2, MIPS32 and
+Every language variant Ghidra 12.0.3 has is embedded, with its p-code as
+Ghidra's SLEIGH builds it (`repx pcode`), x86 and AArch64 included; `cpus`
+lists them. Every other CPU decodes through Ghidra's SLEIGH processor
+specifications, which repX compiles into tables when it is built: 32-bit ARM and Thumb-2, MIPS32 and
 MIPS64, RISC-V RV32GC and RV64GC, PowerPC and Power ISA 64, SPARC V9, AVR8,
 MSP430 and MSP430X, Hexagon, Xtensa, SuperH (SH-1, SH-2, SH-2A, SH-4), the
 68000 family and ColdFire, 8051, 80390 and 80251, Z80 and Z180, 6502 and 65C02,
@@ -384,9 +480,37 @@ read in its majority mode.
 | `structure <file> [PATH]` | Every header and table of the file as a tree, each with its file offset and size. `PATH` picks a part by names joined with `/`, such as `'Resources/VERSION'`; `--depth N` stops at a depth; `--json` prints the tree; `--out DIR` writes its pictures as PNG files. |
 | `graph <file or folder>...` | How files link and resolve each other. See [GRAPH.md](GRAPH.md). |
 
+### Tables
+
+Every table of the workspace, on the command line: functions, symbols, strings,
+defined data, undefined bytes, references both ways, calls, imports, libraries,
+exports, entry points, memory, sections, segments, relocations, numbers in code,
+known constants, switches, types, classes, exceptions, panics, source files and
+lines, bookmarks, comments, equates, tags, patches and problems.
+
+| Command | What it does |
+|---|---|
+| `tables [TABLE]` | The tables there are, or the columns of one. |
+| `table <file>` | How many rows each table has for a file. |
+| `table <file> TABLE [FILTER...]` | A table. `--columns a,b` picks its columns (`all` for every one) and `--sort a,-b` its order, `-` for the largest first. `--limit N` stops after N rows. `--of NAME` or `--of 0xADDR` says what references are to. `--format csv`, `tsv`, `md` or `json` writes it for another program, and `-o FILE` to a new file. |
+
+A filter is words that must all appear in the columns shown. `"two words"` keep
+together, `/an expression/` is a regular expression, `-word` keeps the rows
+without it, and `|` between terms means either side. `name:word` looks in one
+column, whether it shows or not, and `name~expression` looks for a regular
+expression there; `refs=0`, `size>4k` and `at<=0x4000` compare numbers;
+`comment:*` keeps the rows that have one. Parentheses hold a list of values:
+`access=(read|"tail call")`.
+
+```sh
+repx table app functions 'size>1k callers=0' --sort -size
+repx table app symbols 'source:you' --columns name,at,comment --format csv
+repx table app refs --of malloc --columns function,unit
+```
+
 ### What `structure` shows
 
-The GUI shows the same tree in View ▸ Panels ▸ File structure, with icons and
+The GUI shows the same tree in Window ▸ Memory and file ▸ File structure, with icons and
 bitmaps as pictures. Anything marked `(!)` is wrong: a checksum that doesn't
 match, a table that runs past the end of the file.
 
@@ -405,6 +529,7 @@ match, a table that runs past the end of the file.
 | Firmware | Intel HEX and S-records (checksums, regions, start address), U-Boot images (CRCs, parts), UEFI firmware volumes (FFS files and sections, nested volumes, LZMA sections unpacked), TE images. |
 | Windows minidumps | System, threads with registers, modules with versions and PDB records, memory ranges, the exception. |
 | Archives | xz streams with their blocks and checks, 7z folders and methods, and every member. |
+| File systems | cpio headers (mode, owner, time, checksums checked), ISO 9660 volume descriptors and the El Torito boot catalog, Android sparse chunks, vendor boot headers, the SquashFS superblock and each file's inode, blocks and fragment, the ext superblock with its features and each file's inode and extents, LZ4 frames and lzop headers, Image4 payloads, img3 tags, 8900 headers, iBoot images as pictures, xar tables of contents with their checksums, binary property lists, device trees as source, DTBO tables. |
 
 ## Types
 
@@ -455,6 +580,25 @@ bzip2 and Zstandard, a dyld shared cache's images, the memory regions of an
 Intel HEX or S-record file, and the parts of a U-Boot image. The decompressors
 are repX's own: xz's checks, 7z's and bzip2's CRCs and zstd's checksum are
 verified. Encrypted 7z archives, 7z's BCJ2 and zstd dictionaries aren't read.
+
+They also open the file systems and images Ghidra's FileFormats reads:
+
+- cpio (new, checksummed, portable and old binary forms), and ISO 9660 images
+  by their Rock Ridge, Joliet or plain names, El Torito boot images as
+  `[BOOT]/…`.
+- SquashFS (gzip, LZMA, LZO, xz, LZ4 or Zstandard), ext2, ext3 and ext4
+  (extents, hashed directories, inline data; not yet meta_bg), and cramfs.
+- Android sparse images (expanded to `image.raw`), the parts of boot and
+  vendor boot images, and DT/DTBO tables (`dt0.dtb`, …).
+- LZ4 frames and legacy streams, lzop files and LZFSE streams (`bvx2`, LZVN).
+- Apple firmware: Image4 payloads (`im4p_data`), LZSS kernelcaches
+  (`complzss`), img3 DATA tags, 8900 files (decrypted with the 0x837 key) and
+  iBoot images (as a PNG); and xar archives (`.pkg`, `.xip`).
+- CaRT files packed with the default key, their hashes checked.
+
+`repx structure` decodes binary property lists and shows a device tree blob as
+its source. `repx extract system.simg.gz!data!image.raw` follows each layer in
+turn.
 
 ## Where things are kept
 

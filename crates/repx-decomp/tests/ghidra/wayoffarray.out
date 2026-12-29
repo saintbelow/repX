@@ -1,0 +1,9 @@
+
+int4 access_array1(int8 param_1)
+
+{
+  mystruct mStack_98;
+  
+  populate_mystruct(&mStack_98);
+  return mStack_98.array[param_1 + -4];
+}

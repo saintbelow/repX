@@ -1,0 +1,14 @@
+
+void deindirect(int4 a,int4 b,int4 c)
+
+{
+  if (a < 10) {
+    realfunc(b + 3,c + 5);
+    puts(0x10088a);
+  }
+  else {
+    realfunc(b + 3,c + 5);
+    puts(0x10088f);
+  }
+  return;
+}

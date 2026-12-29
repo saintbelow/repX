@@ -1,0 +1,10 @@
+
+void deadvolatile(void)
+
+{
+  xunknown1 xVar1;
+  
+  xVar1 = Ram00001000;
+  func_0xbfc06218();
+  return;
+}

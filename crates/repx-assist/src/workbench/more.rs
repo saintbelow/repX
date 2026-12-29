@@ -7,7 +7,7 @@ use repx_core::analysis::{Analysis, RefKind};
 use repx_core::image::Image;
 use repx_core::types::{Type, Types};
 use repx_core::{decompile, search, Json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Edits that can be undone, at most.
 const HISTORY: usize = 200;
@@ -46,6 +46,9 @@ pub(super) fn number(s: &str) -> Option<u64> {
     };
     Some(if neg { v.wrapping_neg() } else { v })
 }
+
+/// How far from a name data may be and still be known by it.
+const NEAR: u64 = 0x400;
 
 impl Workbench {
     /// Run an edit of the project; if it changed anything, it can be undone.
@@ -298,10 +301,16 @@ impl Workbench {
         if let Some(n) = self.a.name_of(at) {
             return n.to_string();
         }
-        self.a.image.region(at).map_or_else(
-            || format!("0x{at:x}"),
-            |g| format!("{}+0x{:x}", g.name, at - g.va),
-        )
+        let im = &self.a.image;
+        let Some(g) = im.region(at) else {
+            return format!("0x{at:x}");
+        };
+        // Data is known by the name before it, unless that is far.
+        let near = at.saturating_sub(NEAR).max(g.va);
+        match im.names.range(near..at).next_back() {
+            Some((a, n)) if !g.code => format!("{n}+0x{:x}", at - a),
+            _ => format!("{}+0x{:x}", g.name, at - g.va),
+        }
     }
 
     /// The lists beyond functions, strings and imports.
@@ -313,30 +322,22 @@ impl Workbench {
             obj(v)
         };
         Some(match what {
-            "exports" => {
-                // By the image's addresses: in an object file a symbol's
-                // value is only an offset into its section.
-                let fmt = im.program.format;
-                let global: BTreeSet<String> = im
-                    .program
-                    .symbols
-                    .iter()
-                    .filter(|s| s.global && s.defined)
-                    .map(|s| repx_core::image::plain_name(fmt, &s.name).to_string())
-                    .collect();
-                im.names
-                    .iter()
-                    .filter(|(_, n)| global.contains(n.as_str()) && keep(n))
-                    .map(|(&a, n)| {
-                        let refs = num(self.a.xrefs_to(a).len());
-                        row(
-                            a,
-                            n.clone(),
-                            vec![("refs", refs), ("code", Json::Bool(im.is_code(a)))],
-                        )
-                    })
-                    .collect()
-            }
+            // By the image's addresses: in an object file a symbol's value is
+            // only an offset into its section.
+            "exports" => self
+                .exported()
+                .into_iter()
+                .map(|a| (a, self.label(a)))
+                .filter(|(_, n)| keep(n))
+                .map(|(a, n)| {
+                    let refs = num(self.a.xrefs_to(a).len());
+                    row(
+                        a,
+                        n,
+                        vec![("refs", refs), ("code", Json::Bool(im.is_code(a)))],
+                    )
+                })
+                .collect(),
             "sections" => im
                 .program
                 .sections
@@ -385,7 +386,8 @@ impl Workbench {
             .unwrap_or(500)
             .min(5000) as usize;
         // Within a selection, look further, then keep what lies inside.
-        let ranged = r.get("from").is_some() || r.get("to").is_some();
+        let picked = super::select::ranges_of(r, "ranges");
+        let ranged = r.get("from").is_some() || r.get("to").is_some() || !picked.is_empty();
         let limit = if ranged { 100_000 } else { wanted };
         let im = &self.a.image;
         let preview = |a: u64, n: usize| -> String {
@@ -504,6 +506,17 @@ impl Workbench {
                     from.map_or(true, |f| a >= f) && to.map_or(true, |t| a < t)
                 })
                 .collect(),
+        };
+        // A selection of several pieces: `"ranges":[["0x1000","0x1010"],…]`.
+        let rows: Vec<Json> = if r.get("ranges").is_some() {
+            rows.into_iter()
+                .filter(|h| {
+                    let a = addr(h, "addr").unwrap_or(0);
+                    super::select::overlaps(&picked, a, a.saturating_add(1))
+                })
+                .collect()
+        } else {
+            rows
         };
         let full = rows.len() >= wanted;
         let rows: Vec<Json> = rows.into_iter().take(wanted).collect();
@@ -842,9 +855,10 @@ impl Workbench {
             ),
             w @ ("calls-dot" | "calls-graphml" | "cfg-dot") => self.export_graph(w, r)?,
             "dif" => (format!("{stem}.dif"), self.dif()),
+            w @ ("idc" | "ghidra" | "x64dbg" | "r2" | "csv" | "html" | "sarif") => self.export_interop(w)?,
             w => {
                 return Err(format!(
-                    "can't export {w:?}: c, asm, map, names, calls-dot, calls-graphml or cfg-dot"
+                    "can't export {w:?}: c, asm, map, names, calls-dot, calls-graphml, cfg-dot, dif, idc, ghidra, x64dbg, r2, csv, html or sarif"
                 ))
             }
         };

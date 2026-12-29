@@ -22,4 +22,5 @@ when it runs. Files stay on your machine, and only `repx debug` runs them.
 Reads ELF, PE, Mach-O, COFF and WebAssembly, for x86, x86-64 and ARM64 code.
 Documentation and source: <https://github.com/saintbelow/repX>.
 
-Analyze only what you own or have permission to examine. MIT license.
+Analyze only what you own or have permission to examine. License: MIT + No Capture
+(MITNC-1.1); see `LICENSE`.

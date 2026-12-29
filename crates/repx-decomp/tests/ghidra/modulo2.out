@@ -1,0 +1,24 @@
+
+int4 mod2(int4 param_1)
+
+{
+  return param_1 % 2;
+}
+
+int4 mod3(int4 param_1)
+
+{
+  return param_1 % 3;
+}
+
+int4 mod4(int4 param_1)
+
+{
+  return param_1 % 4;
+}
+
+int4 mod6(int4 param_1)
+
+{
+  return param_1 % 6;
+}

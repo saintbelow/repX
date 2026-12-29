@@ -8,7 +8,7 @@ description: |
   Reverse engineering with a disassembler, decompiler and two-way debugger.
   Reads programs, libraries, drivers and object files for Windows, macOS and Linux.
 homepage: https://github.com/saintbelow/repX
-license: MIT
+license: LicenseRef-MITNC-1.1
 section: devel
 contents:
   - src: ${ROOT}/${ARCH}/repx

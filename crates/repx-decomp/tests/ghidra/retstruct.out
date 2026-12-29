@@ -1,0 +1,19 @@
+Successfully added tmp to scope retstruct
+
+foo retstruct(int4 x,int4 y,int4 z)
+
+{
+  int4 tmp;
+  foo fVar1;
+  
+  if (z < 1) {
+    tmp = x * 100;
+  }
+  else {
+    tmp = x + 7;
+    y = 0x1e;
+  }
+  fVar1.b = y;
+  fVar1.a = tmp;
+  return fVar1;
+}

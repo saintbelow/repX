@@ -1,0 +1,24 @@
+language PowerPC:BE:32:e500 default
+imagebase 10000000
+function 100100d4
+function 100100f8
+function 10010138
+function 100101cc
+function 1001021c
+function 100102e0
+function 10010320
+function 100103ac
+function 10010494
+function 10010514
+function 10010540
+function 100105a8
+pattern 100100f8 Possible_Function_Start_Search
+pattern 10010138 Possible_Function_Start_Search
+pattern 100101cc Possible_Function_Start_Search
+pattern 1001021c Possible_Function_Start_Search
+pattern 100102e0 Possible_Function_Start_Search
+pattern 10010320 Possible_Function_Start_Search
+pattern 100103ac Possible_Function_Start_Search
+pattern 10010494 Possible_Function_Start_Search
+pattern 10010514 Possible_Function_Start_Search
+pattern 10010540 Possible_Function_Start_Search

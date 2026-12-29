@@ -1,2 +1,5 @@
 # Test fixtures are compared byte for byte: never convert their line endings.
 crates/repx-core/tests/fixtures/** -text
+crates/repx-decomp/tests/ghidra/** -text
+# Ghidra's own files, read at build time: the same bytes on every system.
+third_party/ghidra/** -text

@@ -194,6 +194,40 @@ fn ones(n: u8) -> u64 {
     }
 }
 
+/// The bits of a floating-point result `r`, `size` bytes wide, of an
+/// operation on operands with the bits `from`. A NaN is the one the emulated
+/// CPU gives: the first operand that is a NaN, made quiet (AArch64 looks for
+/// a signalling one first), or if the operation itself is invalid its
+/// default NaN, which is negative on x86 and positive on AArch64.
+///
+/// The host's NaN is never used: its sign is the host's, and the compiler
+/// may fold away a choice between NaNs made on `f64`s.
+fn float_bits(arch: Arch, size: u8, r: f64, from: &[u64]) -> u64 {
+    if !r.is_nan() {
+        return if size == 4 {
+            (r as f32).to_bits() as u64
+        } else {
+            r.to_bits()
+        };
+    }
+    let (sign, infinity, quiet) = if size == 4 {
+        (1u64 << 31, 0x7f80_0000, 1u64 << 22)
+    } else {
+        (1u64 << 63, 0x7ff0_0000_0000_0000, 1u64 << 51)
+    };
+    let mut nans = from
+        .iter()
+        .map(|v| v & ones(size))
+        .filter(|v| v & !sign > infinity);
+    let first = nans.clone().next();
+    let arm = arch == Arch::AArch64;
+    match nans.find(|v| arm && v & quiet == 0).or(first) {
+        Some(v) => v | quiet,
+        None if arm => infinity | quiet,
+        None => sign | infinity | quiet,
+    }
+}
+
 fn signed(v: u64, size: u8) -> i64 {
     let sh = 64 - size.min(8) as u32 * 8;
     ((v << sh) as i64) >> sh
@@ -717,15 +751,15 @@ impl Machine {
         let shift = y as u32 & if size == 8 { 63 } else { 31 };
         let bits = size as u32 * 8;
         let float = |f: fn(f64, f64) -> f64| {
-            if size == 4 {
-                (f(
+            let r = if size == 4 {
+                f(
                     f32::from_bits(x as u32) as f64,
                     f32::from_bits(y as u32) as f64,
-                ) as f32)
-                    .to_bits() as u64
+                )
             } else {
-                f(f64::from_bits(x), f64::from_bits(y)).to_bits()
-            }
+                f(f64::from_bits(x), f64::from_bits(y))
+            };
+            float_bits(self.arch, size, r, &[x, y])
         };
         Ok(match op {
             Op::Add => a.wrapping_add(b),
@@ -1293,31 +1327,18 @@ impl Machine {
                     }
                 };
                 let (a, b) = (f(x), f(y));
+                let size = if single { 4 } else { 8 };
+                let made = |r: f64, from: &[u64]| float_bits(self.arch, size, r, from) as u128;
+                let both = [x as u64, y as u64];
                 let r = match &m[..3] {
-                    "add" => a + b,
-                    "sub" => a - b,
-                    "mul" => a * b,
-                    "div" => a / b,
-                    "min" => {
-                        if a < b {
-                            a
-                        } else {
-                            b
-                        }
-                    }
-                    "max" => {
-                        if a > b {
-                            a
-                        } else {
-                            b
-                        }
-                    }
-                    _ => b.sqrt(),
-                };
-                let r = if single {
-                    (r as f32).to_bits() as u128
-                } else {
-                    r.to_bits() as u128
+                    "add" => made(a + b, &both),
+                    "sub" => made(a - b, &both),
+                    "mul" => made(a * b, &both),
+                    "div" => made(a / b, &both),
+                    // The second operand as it is, where neither is less.
+                    "min" => (if a < b { x } else { y }) & low,
+                    "max" => (if a > b { x } else { y }) & low,
+                    _ => made(b.sqrt(), &both[1..]),
                 };
                 self.put(d, x & !low | r)?;
             }
@@ -1614,32 +1635,64 @@ impl Machine {
                 "fcvt" | "fsqrt" | "fabs" | "fneg" | "frintz" | "frintm" | "frintp",
                 [d @ Operand::Reg(_), s],
             ) if matches!((size, self.lifter.width(s)), (4 | 8, 4 | 8)) => {
-                let f = self.float(s)?;
-                let r = match m {
-                    "fsqrt" => f.sqrt(),
-                    "fabs" => f.abs(),
-                    "fneg" => -f,
-                    "frintz" => f.trunc(),
-                    "frintm" => f.floor(),
-                    "frintp" => f.ceil(),
-                    _ => f,
-                };
-                self.put_float(d, r)?;
+                let (v, from) = (self.get(s)? as u64, self.lifter.width(s));
+                // These two only change the sign, a NaN's too.
+                let sign = 1u64 << (from as u32 * 8 - 1);
+                match m {
+                    "fabs" => self.put(d, (v & !sign) as u128)?,
+                    "fneg" => self.put(d, (v ^ sign) as u128)?,
+                    "fcvt" => {
+                        let f = self.float(s)?;
+                        self.put_float(d, f)?;
+                    }
+                    _ => {
+                        let f = self.float(s)?;
+                        let r = match m {
+                            "fsqrt" => f.sqrt(),
+                            "frintz" => f.trunc(),
+                            "frintm" => f.floor(),
+                            _ => f.ceil(),
+                        };
+                        self.put(d, float_bits(self.arch, size, r, &[v]) as u128)?;
+                    }
+                }
             }
             ("fmadd" | "fmsub" | "fnmadd" | "fnmsub", [d, a, b, c]) if matches!(size, 4 | 8) => {
-                let (a, b, c) = (self.float(a)?, self.float(b)?, self.float(c)?);
-                let r = match m {
-                    "fmadd" => (a, c),
-                    "fmsub" => (-a, c),
-                    "fnmadd" => (-a, -c),
-                    _ => (a, -c),
-                };
-                let v = if size == 4 {
-                    (r.0 as f32).mul_add(b as f32, r.1 as f32) as f64
+                let sign = 1u64 << (size as u32 * 8 - 1);
+                let (mut x, y) = (self.get(a)? as u64, self.get(b)? as u64);
+                let mut z = self.get(c)? as u64;
+                if matches!(m, "fmsub" | "fnmadd") {
+                    x ^= sign;
+                }
+                if matches!(m, "fnmadd" | "fnmsub") {
+                    z ^= sign;
+                }
+                let r = if size == 4 {
+                    let f = |v: u64| f32::from_bits(v as u32);
+                    f(x).mul_add(f(y), f(z)) as f64
                 } else {
-                    r.0.mul_add(b, r.1)
+                    let f = f64::from_bits;
+                    f(x).mul_add(f(y), f(z))
                 };
-                self.put_float(d, v)?;
+                // Zero times infinity is invalid even when the addend is a
+                // quiet NaN.
+                let zero = |v: u64| v & (sign - 1) == 0;
+                let infinite = |v: u64| {
+                    v & (sign - 1)
+                        == if size == 4 {
+                            0x7f80_0000
+                        } else {
+                            0x7ff0_0000_0000_0000
+                        }
+                };
+                let quiet = 1u64 << if size == 4 { 22 } else { 51 };
+                let invalid = zero(x) && infinite(y) || infinite(x) && zero(y);
+                let from: &[u64] = if invalid && z & quiet != 0 {
+                    &[]
+                } else {
+                    &[z, x, y]
+                };
+                self.put(d, float_bits(self.arch, size, r, from) as u128)?;
             }
             ("cnt", [Operand::Vec(d, t @ ("8b" | "16b"), None), Operand::Vec(s, ..)]) => {
                 let v = self.vectors[*s as usize & 31]

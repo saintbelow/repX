@@ -5,6 +5,7 @@
 mod common;
 
 use common::{hostile_with, node_with};
+use repx_core::image::Image;
 use repx_core::structure::{self, Node};
 
 const OBJC: &[u8] = include_bytes!("fixtures/formats/macho_objc_arm64");
@@ -57,6 +58,54 @@ fn macho_chained_fixups() {
         })
         .collect();
     assert_eq!(mine, reference(OBJC_FIXUPS));
+}
+
+/// Two-level names say which library an import comes from: the same one
+/// dyld_info binds each slot to.
+#[test]
+fn macho_imports_know_their_library() {
+    let mut checked = 0;
+    for (b, said) in [(OBJC, OBJC_FIXUPS), (DYLD, DYLD_FIXUPS)] {
+        let im = Image::load(b).unwrap();
+        let mine = im.import_libraries();
+        // Stubs come from where the slots they jump through do.
+        assert_eq!(mine.len(), im.imports.len());
+        for (at, kind, target) in reference(said) {
+            let at = u64::from_str_radix(at.trim_start_matches("0x"), 16).unwrap();
+            let (Some(l), true) = (mine.get(&at), kind.ends_with("bind")) else {
+                continue;
+            };
+            let leaf = l.rsplit('/').next().unwrap().to_lowercase();
+            let leaf = leaf.split('.').next().unwrap();
+            assert_eq!(Some(leaf), target.split('/').next(), "{at:#x} {target}");
+            checked += 1;
+        }
+    }
+    assert!(checked >= 15, "only {checked} imports compared");
+}
+
+/// The mapped image holds what dyld writes: the address each rebase gives, and
+/// an import wherever it binds a symbol of another image.
+#[test]
+fn macho_pointers_read_as_in_memory() {
+    let mut checked = (0, 0);
+    for (b, said) in [(OBJC, OBJC_FIXUPS), (DYLD, DYLD_FIXUPS)] {
+        let im = Image::load(b).unwrap();
+        for (at, kind, target) in reference(said) {
+            let at = u64::from_str_radix(at.trim_start_matches("0x"), 16).unwrap();
+            if kind == "rebase" {
+                let to = u64::from_str_radix(target.trim_start_matches("0x"), 16).unwrap();
+                assert_eq!(im.ptr(at), Some(to), "{at:#x}");
+                checked.0 += 1;
+            } else if let Some(n) = im.imports.get(&at) {
+                let symbol = target.split('/').nth(1).unwrap();
+                let symbol = symbol.strip_prefix('_').unwrap_or(symbol);
+                assert_eq!(n.to_lowercase(), symbol, "{at:#x}");
+                checked.1 += 1;
+            }
+        }
+    }
+    assert_eq!(checked, (128, 30));
 }
 
 #[test]
