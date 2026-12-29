@@ -80,30 +80,31 @@ Ops is built for hours of focused work, as an operations console is.
 - **Surfaces.** `bg`, `panel` and `raise` are three tones of graphite, from back to
   front. Selection is `sel` with a 2 px `accent` edge.
 
-### The console around the code
+### Around the desk
 
-`gui/ops.js` and `gui/board.js` draw these, in every theme:
+Two slim rows, the file's map, the desk and one status bar. `gui/ops.js` and
+`gui/board.js` fill these in, in every theme:
 
-- **The status band**, under the header: the session (local, offline), the file, its
-  format, architecture, size and SHA-256, the analysis state with its progress, and
-  the session clock.
-- **Telemetry**, at the left of the bottom bar: functions found and named,
-  cross-references, how much of the code is in functions, warnings, and the
-  debugger's state. A reading that changes counts up to its new value.
-- **The overview board** opens, filling the desk, when a file is opened: the file's
-  facts and hashes, key readings, entropy across the file, a section map with each
-  section's make-up, imports by capability, findings by severity, hidden strings and
-  API hashes, constants, exceptions, signatures matched and the largest functions.
-  Every card opens the window it summarizes; going anywhere puts the board back as a
-  tab, P00, beside the listing.
+- **The title row** has the menus, the open file, the five desks and the finder.
+- **The desk** opens on the program: the program tree, symbol tree and types at the
+  left, the listing beside the pseudo-C, and functions, strings, imports, references
+  and bookmarks along the bottom. View ▸ Layout ▸ Layouts has whole arrangements like
+  Ghidra's, IDA's and x64dbg's, then the ones the analyst saved.
+- **The status bar**, along the bottom: the analysis state with its progress, where
+  the file is read, its format and processor, functions found and named, references,
+  how much of the code is in functions, warnings, the debugger's state, what was done
+  last, and the function and address at the caret. A reading that changes counts up.
+- **The overview board** is a window like any other, beside the listing (`0`): the
+  file's facts and hashes, key readings, entropy across the file, a section map with
+  each section's make-up, imports by capability, findings by severity, hidden strings
+  and API hashes, constants, exceptions, signatures matched and the largest functions.
+  Every card opens the window it summarizes.
 - **Toolbars in context.** Only the groups of tools that apply to the view show:
-  operands for code, data for bytes, the debugger while debugging. Each group is
-  labelled, and a tool that can't be used says why when pointed at, and to screen
-  readers.
+  operands for code, data for bytes, the debugger while debugging. A tool that can't
+  be used says why when pointed at, and to screen readers. Right-click the toolbar to
+  choose its groups.
 - **Idle panes.** A pane with nothing to show says what it will show, the command
   and key that fill it, and the places visited lately.
-- **Panel IDs.** Each panel's tab carries a short ID, P01 onward, in the order the
-  panels are registered.
 
 Nothing here invents a reading. Every number is the open file's or the session's,
 and a card for something that doesn't apply to the file says so.
@@ -180,21 +181,34 @@ same way:
 The name at the left is the application menu, as on a Mac: About, Appearance,
 Theme, Sound, motion and the keyboard shortcuts.
 
-`markingMenu(at, items)` is the radial menu. In the workspace, right-clicking code
-opens eight actions in a ring at the pointer, starting at the top and going round:
-Rename, Comment, Follow, References, More, Breakpoint, Back, Copy. Pointing in a
-direction picks it, so with practice it is a flick: press, move, let go. A quick
-click leaves the ring open to click in, More… opens the full list, and the keyboard's
-menu key opens the list directly. An action that can't be done keeps its place, so
-the directions never move.
+`radialMenu(at, items, { title, note })` in `radial.js` is the radial menu. In the
+workspace, right-clicking code opens a ring of eight at the pointer. In the listing,
+from the top and going round: Rename, Comment, Follow, References, More, Breakpoint,
+Back, Copy. In the pseudo-C the breakpoint's place is the variable's type.
+
+- Pointing in a direction picks it, so with practice it is a flick: press, move, let
+  go. A quick click leaves the ring open to click in.
+- A dot on a segment means there is more of its kind. Rest on it, or go out past it,
+  and a second ring opens: Comment has line end, repeatable, before, after, plate and
+  function.
+- The hub names what is pointed at and its shortcut. With nothing pointed at, it names
+  the instruction and its address.
+- More opens the full menu. The menu key and Shift with a right-click open it directly.
+- Arrows go round, Space opens the second ring, Enter chooses, digits 1 to 8 choose at
+  once, Escape goes back a level.
+- An action that can't be done keeps its place, so the directions never move.
+
+The ring is a solid thing. Each segment is drawn as a side, a face and an edge, and the
+one pointed at rises. `shared.css` gives it each theme's material: cut metal in Ops,
+glass in Modern, bright outlines in CRT, moulded keys around a turned knob in Analog.
+Icons are centred by what is drawn, not by the 24-unit box they are drawn in.
 
 The workspace itself follows a few rules. Panes are divided by hairlines, not
-floating as cards. The toolbar is bare glyphs that light up on hover; in Ops each
-group is a labelled bank. Segmented controls are compact with a neutral thumb. The
-accent colour marks what is selected or focused, and nothing else. Keys are always
-in sight: in each tool's tip, in the finder (Ctrl K, every command), in the idle
-panes and along the bottom bar. Focus shows as a 1 px accent ring with a faint halo,
-2 px in high contrast.
+floating as cards. The toolbar is bare glyphs that light up on hover. Segmented
+controls are compact with a neutral thumb. The accent colour marks what is selected or
+focused, and nothing else. Keys are always in sight: in each tool's tip, in the
+finder (Ctrl K, every command), in the idle panes and in the radial menu's hub. Focus
+shows as a 1 px accent ring with a faint halo, 2 px in high contrast.
 
 In the workspace, every command is written once in `app.js`, and the menu bar, the
 toolbar and the finder are all made from that list.

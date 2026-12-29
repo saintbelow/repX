@@ -12,12 +12,12 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,452 ready, 191 planned so far, toward 10,000.**
+**1,459 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
 | Commands and actions | 486 | 24 | 1800 |
-| Windows, columns and filters | 98 | 6 | 700 |
+| Windows, columns and filters | 100 | 6 | 700 |
 | Formats and structures | 184 | 20 | 1200 |
 | CPUs and instruction sets | 251 | 23 | 1700 |
 | Analysis | 115 | 8 | 700 |
@@ -27,9 +27,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 11 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 17 | 0 | 250 |
-| Interface | 66 | 1 | 300 |
+| Interface | 71 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,452** | **191** | **10,000** |
+| **All** | **1,459** | **191** | **10,000** |
 
 ## Commands and actions
 
@@ -594,7 +594,7 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Hidden strings and APIs: stack strings and functions found by hash | ready |  |
 | Constants: what code computes, with its tables and their readers | ready | IDA FindCrypt |
 | Source lines in the listing, from DWARF, inlined code's too | ready | IDA source view; Ghidra Source Files |
-| Overview board: the whole file on one screen when it opens | ready |  |
+| Overview board: the whole file on one screen, in a window of its own | ready |  |
 | Overview: entropy across the file, with section boundaries | ready | Ghidra entropy overview |
 | Overview: section map, each section's make-up and how much is in functions | ready | IDA navigation band |
 | Overview: imports by capability | ready | capa |
@@ -648,6 +648,8 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Memory blocks with their entropy, what they hold and their file offsets | ready | Ghidra Memory Map |
 | Comments, bookmarks, equates, tags and patches in tables | ready | Ghidra Comments; Ghidra Bookmarks; Ghidra Equates Table |
 | A number in code shown as text where its bytes spell something | ready | Ghidra Scalar Search |
+| A file opens on trees, listing, pseudo-C and tables together | ready | Ghidra: CodeBrowser |
+| Layouts like Ghidra, IDA and x64dbg, one choice each | ready | IDA: Windows, Load desktop |
 | Memory map | phase 2 | x64dbg Memory Map |
 | Handles | phase 2 | x64dbg Handles |
 | SEH chain | phase 2 | x64dbg SEH |
@@ -1691,9 +1693,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Ops theme, the default: graphite surfaces, hairline rules, squared corners, tabular figures | ready |  |
 | Ops palettes: Console, High contrast and Day shift | ready |  |
 | The system's request for more contrast picks the high-contrast palette | ready | Windows high contrast; macOS Increase contrast |
-| Status band: file, format, architecture, size, SHA-256, analysis state and session clock | ready |  |
+| Status bar: analysis state, where the file is read, its format and processor | ready |  |
 | Analysis state as it happens: reading, surveying with progress, complete | ready |  |
-| Telemetry bar: functions, cross-references, coverage, warnings and the debugger's state | ready |  |
+| Status bar: functions, cross-references, coverage, warnings and the debugger's state | ready |  |
 | Readings count up to a new value | ready |  |
 | Toolbars show only the groups that apply to the view | ready | IDA toolbars per desktop |
 | Every group of tools labelled | ready |  |
@@ -1724,6 +1726,11 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Context menus with menus inside them, by pointer and by keyboard | ready | Ghidra: popup menu groups; IDA: popup submenus |
 | Ticks in context menus for what is on | ready | Ghidra: toggle actions |
 | A letter picks the next item that starts with it in a menu | ready | Any desktop program |
+| A ring of eight actions at the pointer on code, each chosen by a flick in its direction | ready | Maya: marking menus |
+| A second ring behind each action of the radial menu, with the rest of its kind | ready | Maya: nested marking menus |
+| The radial menu by keyboard: arrows go round, Space opens the second ring, digits choose | ready | - |
+| Both rings of the radial menu stay inside the window at its edges | ready | - |
+| Right-click the toolbar to choose its groups | ready | IDA: toolbar context menu |
 | Workbench setting to show Ghidra's decompiler beside repX's | phase 6 | Ghidra Decompiler window |
 
 ## repX's own

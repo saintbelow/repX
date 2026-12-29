@@ -7,7 +7,8 @@ import { Debugger, shade } from "./debug.js";
 import { debugWindows } from "./debugwin.js";
 import { fluid } from "./fluid.js";
 import { ICON_SETS, currentIcons, enter, flowTabs, icon, menu, move, openDialog, peek, pointerLight, Runner, setIcons, stagger, tips, toast } from "./liquid.js";
-import { keys, markingMenu, menuBar } from "./menubar.js";
+import { keys, menuBar } from "./menubar.js";
+import { radialMenu } from "./radial.js";
 import { play, setSound, setTyping, soundButton, soundOn, startSound, typingClicks } from "./sound.js";
 import { setEffects, setMotion, setTheme, startThemes } from "./theme.js";
 import { DEFAULT, THEMES } from "./themes.js";
@@ -148,7 +149,7 @@ function ui(patch) {
 /** Opened by `repx app`: its window owns Escape and full screen. */
 const DESKTOP = new URLSearchParams(location.search).has("desktop"), SHELL = window.webkit?.messageHandlers?.repx;
 let shellFull = false;
-let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "read", which = "functions", trail = [], ahead = [], hexAt = null, selVar = null;
+let api, info = null, fn = null, sel = null, pc = null, outside = null, view = "program", which = "functions", trail = [], ahead = [], hexAt = null, selVar = null;
 const status = (s) => { $("status").textContent = s; };
 /** The whole program's listing, once the page has made it. */
 let program = null;
@@ -804,14 +805,25 @@ async function forward() {
 // Each view is a desktop of docked panels the analyst can rearrange; switching
 // views swaps desktops, and each is kept as it was left.
 const DESKTOPS = {
-  program: { root: { s: "row", w: [0.19, 0.5, 0.31], k: [{ s: "col", w: [0.3, 0.42, 0.28], k: [{ t: ["tree"], a: "tree" }, { t: ["symbols", "lists"], a: "symbols" }, { t: ["types"], a: "types" }] }, { s: "col", w: [0.78, 0.22], k: [{ t: ["program", "hex", "graph"], a: "program" }, { t: ["results", "notepad"], a: "results" }] }, { t: ["pseudo", "details"], a: "pseudo" }] }, floats: [] },
+// As Ghidra's code browser: trees at the left, the listing beside the
+  // pseudo-C, and tables along the bottom.
+  program: { root: { s: "row", w: [0.17, 0.83], k: [{ s: "col", w: [0.24, 0.46, 0.3], k: [{ t: ["tree"], a: "tree" }, { t: ["symbols", "lists"], a: "symbols" }, { t: ["types", "structs", "enums"], a: "types" }] }, { s: "col", w: [0.74, 0.26], k: [{ s: "row", w: [0.57, 0.43], k: [{ t: ["program", "graph", "hex", "overview"], a: "program" }, { t: ["pseudo", "details"], a: "pseudo" }] }, { t: ["t-functions", "t-strings", "t-imports", "t-refs", "t-bookmarks", "results", "script"], a: "t-functions" }] }] }, floats: [] },
   read: { root: { s: "row", w: [0.19, 0.31, 0.28, 0.22], k: [{ t: ["lists"], a: "lists" }, { t: ["listing", "graph", "hex"], a: "listing" }, { t: ["pseudo"], a: "pseudo" }, { t: ["details", "types", "calls", "results", "findings"], a: "details" }] }, floats: [] },
   graph: { root: { s: "row", w: [0.18, 0.56, 0.26], k: [{ t: ["lists"], a: "lists" }, { t: ["graph", "listing"], a: "graph" }, { s: "col", w: [0.6, 0.4], k: [{ t: ["pseudo"], a: "pseudo" }, { t: ["details", "calls", "types"], a: "details" }] }] }, floats: [] },
   hex: { root: { s: "row", w: [0.2, 0.55, 0.25], k: [{ t: ["lists"], a: "lists" }, { t: ["hex", "listing"], a: "hex" }, { t: ["details", "types", "results"], a: "details" }] }, floats: [] },
   debug: { root: { s: "row", w: [0.74, 0.26], k: [{ s: "col", w: [0.66, 0.34], k: [{ s: "row", w: [0.55, 0.45], k: [{ t: ["listing", "graph"], a: "listing" }, { t: ["pseudo"], a: "pseudo" }] }, { s: "row", w: [0.45, 0.3, 0.25], k: [{ t: ["memory"], a: "memory" }, { t: ["stack"], a: "stack" }, { t: ["output", "lists"], a: "output" }] }] }, { s: "col", w: [0.5, 0.5], k: [{ t: ["registers", "debugger"], a: "debugger" }, { t: ["callstack", "details"], a: "callstack" }] }] }, floats: [] },
 };
+/** Whole arrangements like other tools', in the Layouts menu: each a desk and
+    its windows. */
+const PRESETS = [
+  ["Like Ghidra", { view: "program", layout: DESKTOPS.program }],
+  ["Like IDA", { view: "program", layout: { root: { s: "col", w: [0.8, 0.2], k: [{ s: "row", w: [0.2, 0.8], k: [{ t: ["t-functions"], a: "t-functions" }, { t: ["program", "pseudo", "graph", "hex", "structs", "enums", "t-imports", "t-exports", "t-strings"], a: "program" }] }, { t: ["script", "results", "t-refs"], a: "script" }] }, floats: [] } }],
+  ["Like x64dbg", { view: "debug", layout: { root: { s: "row", w: [0.72, 0.28], k: [{ s: "col", w: [0.66, 0.34], k: [{ t: ["listing", "graph", "callstack", "threads", "modules", "t-strings", "t-refs"], a: "listing" }, { t: ["memory", "output"], a: "memory" }] }, { s: "col", w: [0.66, 0.34], k: [{ t: ["registers", "debugger"], a: "registers" }, { t: ["stack"], a: "stack" }] }] }, floats: [] } }],
+];
+/** Counts up when the desks change so much that kept ones are out of date. */
+const DESKS = 2;
 let desks = {};
-const saveDesks = () => { desks[view] = dock.layout(); ui({ desks, view }); };
+const saveDesks = () => { desks[view] = dock.layout(); ui({ desks, view, desksOf: DESKS }); };
 /** The panel each view is about. */
 const MAIN = { program: "program", read: "listing", graph: "graph", hex: "hex", debug: "listing" };
 function setView(v) {
@@ -823,10 +835,10 @@ function setView(v) {
   for (const b of $("views").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.view === v));
   document.body.dataset.view = v;
   $("run").hidden = !dbg.active;
-  if (v !== from || !dock.ready) { dock.ready = true; dock.load(desks[v] || DESKTOPS[v]); const order = Object.keys(DESKTOPS); enter($("dockhost"), { x: order.indexOf(v) > order.indexOf(from) ? 30 : -30, y: 0 }); if (dock.visible("program")) quiet(program.wake()); }
+  if (v !== from || !dock.ready) { const chosen = dock.ready; dock.ready = true; dock.load(desks[v] || DESKTOPS[v]); if (chosen && dock.where(MAIN[v]) && !dock.visible(MAIN[v])) dock.show(MAIN[v]); const order = Object.keys(DESKTOPS); enter($("dockhost"), { x: order.indexOf(v) > order.indexOf(from) ? 30 : -30, y: 0 }); if (dock.visible("program")) quiet(program.wake()); }
   if (v === "debug") dbg.describe();
   if (fn && v !== "hex") heading();
-  ui({ desks, view });
+  ui({ desks, view, desksOf: DESKS });
   toolsSoon();
 }
 /** Reset this view's desktop to how repX lays it out. */
@@ -1229,7 +1241,7 @@ program = new ProgramView($("program"), {
   visible: () => dock.visible("program") && $("desk")?.hidden === false,
   pick: picks, select: selects, fold: (r) => quiet(foldRow(r)),
   go: (a) => quiet(go(a)), refs: (a) => quiet(references(a).then(() => dock.show("details"))),
-  menu: (at, r, e) => (r ? (r.w === "insn" && (e.clientX || e.clientY) ? marking(at) : codeMenu(at, r.w === "insn" ? "listing" : "program", r)) : null),
+  menu: (at, r, e) => (r ? (r.w === "insn" && (e.clientX || e.clientY) && !e.shiftKey ? marking(at) : codeMenu(at, r.w === "insn" ? "listing" : "program", r)) : null),
   markers: () => ({ hit: (work.results?.rows || []).map((x) => x.addr), stop: [...dbg.stops] }),
 });
 
@@ -1431,6 +1443,7 @@ const layoutMenu = [];
 function paintLayouts() {
   layoutMenu.length = 0;
   const names = Object.keys(layouts);
+  layoutMenu.push(...PRESETS.map(([n, l]) => ({ name: n, icon: "layout", act: () => arrange(n, l) })), null);
   layoutMenu.push(...(names.length ? names.map((n) => ({ name: n, icon: "layout", act: () => useLayout(n) })) : [{ name: "None saved yet", off: () => true }]));
 }
 function saveLayoutAs() {
@@ -1443,13 +1456,12 @@ function saveLayoutAs() {
     toast(`Layout ${clean(n)} saved`, { icon: "layout", kind: "good", ms: 1800 });
   });
 }
-function useLayout(n) {
-  const l = layouts[n];
-  if (!l) return;
+const useLayout = (n) => layouts[n] && arrange(n, layouts[n]);
+function arrange(n, l) {
   if (l.view !== view) setView(l.view);
   dock.load(l.layout);
   saveDesks();
-  status(`Layout ${n}`);
+  status(`Layout: ${n}`);
 }
 function deleteLayout() {
   const names = Object.keys(layouts);
@@ -1925,8 +1937,8 @@ const C = {
 };
 // debugger: x64dbg's windows and commands (debugwin.js)
 Object.assign(C, debugWindows({ ask, dbg, dock, PANES, el, clean, jump, prompt, listing, graph, go: (a) => quiet(go(a)), view: (v) => setView(v), sel: () => sel, fn: () => fn, info: () => info, server: () => !!api?.server }));
-// design: the overview board, filling the desk.
-C.overview = { off: noFile, on: () => dock.visible("overview"), act: () => ops.boardUp() };
+// design: the overview board, a window like any other.
+C.overview = { off: noFile, on: () => dock.visible("overview"), act: () => dock.show("overview") };
 for (const [id] of PANELS) C["p." + id] = panelCmd(id);
 Object.assign(C, partCommands);
 // Catalog entries gain their behaviour; the menus, toolbars and keys below
@@ -1954,7 +1966,8 @@ window.repxToolbar = (id, on) => showToolbar(id, on);
 // Phase 1's hooks: go somewhere as a link would, and the saved layouts.
 window.repxGo = (q, how) => go(q, how);
 window.repxLayouts = () => Object.keys(layouts);
-window.repxLayout = (n) => useLayout(n);
+window.repxLayout = (n) => { const l = layoutMenu.find((x) => x?.name === n); if (!l) throw new Error(`no layout ${n}`); l.act(); };
+window.repxToolbar = (id, on) => showToolbar(id, on);
 window.repxShow = (id) => void pane(id);
 window.repxTable = (id, how) => tables.open(id, how);
 window.repxTheme = (id) => setTheme(id, true);
@@ -2274,6 +2287,8 @@ more.addEventListener("click", () => {
 });
 bar.append(more);
 $("bar").after(bar);
+// Right-click the toolbar to choose its groups, as in IDA.
+bar.addEventListener("contextmenu", (e) => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }, TOOLBARS.map(([id, label]) => ({ name: label, icon: COMMAND_LIST.find((c) => c.tb === id)?.icon || "options", on: toolbarShown(id), act: () => showToolbar(id, !toolbarShown(id)) })), "Toolbars"); });
 /** Tools that don't fit go into the » menu. */
 function fitToolbar() {
   for (const b of toolButtons) b.classList.remove("over");
@@ -2398,20 +2413,40 @@ hex.root.addEventListener("contextmenu", (e) => {
   hex.select(i);
   codeMenu({ x: e.clientX, y: e.clientY }, "hex");
 });
-/** The radial menu on code: the eight things done most to an instruction. */
-function marking(at) {
-  const r = row();
-  if (!r?.m) return codeMenu(at);
-  markingMenu(at, [
-    { icon: "rename", name: "Rename", off: !fn, act: () => promptRename(fn.addr) },
-    { icon: "comment", name: "Comment", act: () => promptComment(sel) },
-    { icon: "right", name: r.t ? "Follow" : "Go to", act: () => (r.t ? quiet(go(r.t)) : openFinder()) },
-    { icon: "xref", name: "References", act: () => quiet(references(r.t || sel)) },
-    { icon: "more", name: "More…", act: () => codeMenu(at) },
-    { icon: "breakpoint", name: dbg.stops.has(sel) ? "Clear breakpoint" : "Breakpoint", act: () => dbg.toggle(sel) },
-    { icon: "back", name: "Back", off: !trail.length, act: () => quiet(back()) },
-    { icon: "copy", name: "Copy address", act: () => copy(sel) },
-  ]);
+/**
+ * The radial menu on code: what is done most, one flick away, and the rest of
+ * its kind in a second ring behind it. The directions never change: up names,
+ * right goes on and left goes back, down opens the whole menu.
+ */
+function marking(at, where = "listing") {
+  const r = row(), code = where === "listing";
+  if (!r?.m && code) return codeMenu(at);
+  // A command as a segment: its short name is on the ring, the whole in the hub.
+  const of = (id, short) => { const c = C[id]; return c ? { icon: c.icon, name: c.name.replace("…", ""), short, keys: keys(c.keys), off: c.off, act: () => c.act() } : null; };
+  const seg = (id, short, ...more) => ({ ...of(id, short), sub: more.length ? () => more.map(([i, s]) => of(i, s)) : null });
+  const follow = { ...of("jumpOperand", "Follow"), icon: "right", name: r?.t ? `Go to ${clean(r.c || r.t)}` : "Go to", keys: "Enter", off: false, act: () => (r?.t ? quiet(go(r.t)) : openFinder()), sub: () => [["jumpOperand", "Operand"], ["jumpNewWindow", "2nd listing"], ["goto", "Go to…"], ["jumpFunc", "Function…"], ["jumpName", "Name…"]].map(([i, s]) => of(i, s)) };
+  const all = { icon: "more", name: "Everything else", short: "More", keys: "", act: () => codeMenu(at, where) };
+  const back_ = seg("back", "Back", ["back", "Back"], ["forward", "Forward"], ["navHistory", "Places"]);
+  const comments = ["comment", "Comment", ["comment", "Line end"], ["commentRepeat", "Repeats"], ["commentPre", "Before"], ["commentPost", "After"], ["commentPlate", "Plate"], ["commentFunc", "Function"]];
+  radialMenu(at, code ? [
+    seg("rename", "Rename", ["rename", "Function"], ["renameReg", "Register"], ["equate", "Equate"], ["opManual", "Operand"]),
+    seg(...comments),
+    follow,
+    seg("refs", "Refs", ["refs", "To this"], ["xrefsFrom", "From this"], ["callTree", "Calls"], ["searchLike", "Alike"]),
+    all,
+    seg("breakpoint", "Break", ["breakpoint", "Toggle"], ["bpCondition", "Condition"], ["bpLog", "Log"], ["bpHardware", "Hardware"], ["runTo", "Run here"], ["emulate", "Emulate"]),
+    back_,
+    seg("copyAddr", "Copy", ["copyAddr", "Address"], ["copyBytes", "Bytes"], ["copyInsn", "Line"], ["copyName", "Name"], ["copyListing", "Function"]),
+  ] : [
+    seg("renameVar", "Rename", ["renameVar", "Variable"], ["rename", "Function"], ["mapVar", "Same as…"], ["splitVar", "Split"]),
+    seg("comment", "Comment", ["comment", "Line end"], ["commentPseudo", "Block"], ["commentFunc", "Function"]),
+    follow,
+    seg("refs", "Refs", ["refs", "To this"], ["fieldRefs", "To field"], ["callTree", "Calls"]),
+    all,
+    seg("setType", "Type", ["setType", "Set type"], ["signature", "Signature"], ["toStructPtr", "Structure"], ["newStructVar", "New struct"], ["pseudoNumber", "Number"]),
+    back_,
+    seg("copyLine", "Copy", ["copyLine", "Line"], ["copyFunction", "Function"], ["copyAddr", "Address"]),
+  ], code ? { title: clean(r.m), note: sel.slice(2) } : { title: fn ? clean(fn.name) : "", note: "" });
 }
 // ---- what to do with an item in a list ----
 
@@ -2470,7 +2505,7 @@ for (const [v, open_] of [[listing, codeMenu], [pseudo, codeMenu], [list, null]]
   // The menu key has no pointer position; open beside the row instead.
   const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : v.root.querySelector(".row.sel, .row.pc")?.getBoundingClientRect();
   // With a pointer, code gets the ring of actions; the menu key gets the list.
-  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); (e.clientX || e.clientY ? marking : (p) => open_(p, v === listing ? "listing" : "pseudo"))(at); } else { v.select(i >= 0 ? i : v.sel, false); quiet(itemMenu(at, r)); }
+  if (open_) { if (i >= 0 && r.a) choose(r.a, v === listing ? "listing" : "pseudo"); const view_ = v === listing ? "listing" : "pseudo"; if ((e.clientX || e.clientY) && !e.shiftKey) marking(at, view_); else open_(at, view_); } else { v.select(i >= 0 ? i : v.sel, false); quiet(itemMenu(at, r)); }
 });
 peek("[data-go]", async (t) => {
   const p = await ask({ do: "peek", addr: t.dataset.go }, true), pic = { function: "function", import: "import", string: "string", code: "read", data: "bytes" }[p.kind];
@@ -2523,7 +2558,8 @@ async function show(i) {
   band.set(await ask({ do: "map", bins: 1400 }));
   document.title = `${clean(i.title)} · repX`;
   $("filter").value = "";
-  pane("details");
+  // On the program's desk Details is behind the pseudo-C, and stays there.
+  if (view !== "program") pane("details");
   await fill();
   if (i.start) { await load(i.start, i.start); await references(i.start); }
   if (which === "project") quiet(fill());
@@ -2569,8 +2605,9 @@ try {
   const look = await api.settings();
   // The theme's own choices, and those that belong to this page.
   kept = look;
-  desks = look.ui?.desks || {};
-  view = DESKTOPS[look.ui?.view] ? look.ui.view : "read";
+  const same = look.ui?.desksOf === DESKS;
+  desks = (same && look.ui.desks) || {};
+  view = same && DESKTOPS[look.ui.view] ? look.ui.view : "program";
   const keep = () => api.keep(kept);
   // Theme and sound choices are kept together, each without losing the other.
   const remember = (s) => { kept = { ...kept, ...s }; keep(); };

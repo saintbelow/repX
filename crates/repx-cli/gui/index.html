@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="table.css">
   <script type="module" src="app.js"></script>
 </head>
-<body data-view="read">
+<body data-view="program">
   <header id="bar">
     <span class="mark" aria-label="repX"><svg viewBox="0 0 28 28" aria-hidden="true"><path class="m1" d="M5 5l18 18"/><path class="m2" d="M23 5l-6.2 6.2M11.2 16.8L5 23"/></svg><b class="rx-bloom">repX</b></span>
     <div id="file"></div>
@@ -35,7 +35,6 @@
 
   <main id="desk" hidden>
     <div id="where-bar">
-      <div id="heading"><svg class="ic" data-ic="function" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 3h16v18H4z"/><path d="M15.5 4.5c-2.8-1-4 .8-4.4 3.5l-1.5 8.5c-.5 2.7-1.9 4-4.4 3M7 10.5h8.5"/></svg><h1 id="name" class="rx-bloom"></h1><span id="facts"></span></div>
       <div id="run" role="toolbar" aria-label="Debugger" hidden>
         <span class="state"><i class="rx-lamp" id="lamp"></i><b id="mode" class="rx-label"></b><span id="reason" role="status"></span></span>
         <span class="keys-group">
@@ -120,7 +119,7 @@
     </div>
   </section>
 
-  <footer id="foot"><span id="status" role="status"></span><span id="where"></span><span class="keys"><kbd>Enter</kbd> follow <kbd>Esc</kbd> back <kbd>x</kbd> xrefs <kbd>n</kbd> rename <kbd>;</kbd> comment <kbd>F2</kbd> breakpoint</span></footer>
+  <footer id="foot"><span id="status" role="status"></span><div id="heading"><svg class="ic" data-ic="function" viewBox="0 0 24 24" aria-hidden="true"><path class="t" d="M4 3h16v18H4z"/><path d="M15.5 4.5c-2.8-1-4 .8-4.4 3.5l-1.5 8.5c-.5 2.7-1.9 4-4.4 3M7 10.5h8.5"/></svg><h1 id="name" class="rx-bloom"></h1><span id="facts"></span></div><span id="where"></span><span class="keys"><kbd>Enter</kbd> follow <kbd>Esc</kbd> back <kbd>x</kbd> xrefs <kbd>n</kbd> rename <kbd>;</kbd> comment <kbd>F2</kbd> breakpoint</span></footer>
 
   <dialog id="prompt"><form method="dialog"><label id="prompt-label" for="prompt-input"></label><input id="prompt-input" class="rx-field" autocomplete="off" spellcheck="false"><p id="prompt-error" role="alert"></p><div><button class="rx-key" value="cancel" formnovalidate>Cancel</button><button value="ok" class="rx-key primary">Save</button></div></form></dialog>
   <dialog id="finder" aria-label="Go to, or run a command"><form id="goto"><input id="goto-input" class="rx-field" role="combobox" aria-expanded="true" aria-controls="found" aria-label="Function, address or command" placeholder="Function, address or command" autocomplete="off" spellcheck="false"></form><ul id="found" role="listbox"></ul></dialog>

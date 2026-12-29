@@ -5,9 +5,6 @@
 // press, drag and release chooses; the right button works on the bar, as on an
 // Amiga; F10, or Alt with a letter, reaches it by keyboard. A menu marked `app`
 // is the name at the left, as the application menu is on a Mac.
-//
-// `markingMenu` is the radial menu: a ring of actions at the pointer, chosen
-// by a flick in their direction.
 import { icon } from "./liquid.js";
 import { play } from "./sound.js";
 
@@ -232,99 +229,4 @@ export function menuBar(host, menus, { extras = [] } = {}) {
   addEventListener("keyup", (e) => { if (e.key === "Alt") bar.classList.remove("alt"); });
 
   return { bar, close, refresh: () => { if (open >= 0) show(open); } };
-}
-
-/**
- * The radial menu: up to eight actions on a ring at the pointer, starting at
- * the top and going round clockwise. Pointing in an action's direction picks
- * it, so with practice it is a flick: press, move, let go. A click works too,
- * and Escape or a click elsewhere closes it. `items` are
- * { name, icon, act, off }; a missing one leaves its place empty.
- */
-let ring = null;
-export function markingMenu(at, items) {
-  ring?.close();
-  // Keep the whole ring on screen; its middle stays where it opened if it can.
-  at = { x: Math.min(Math.max(at.x, 150), innerWidth - 150), y: Math.min(Math.max(at.y, 104), innerHeight - 104) };
-  const R = 86, DEAD = 20, box = el("div", "rx-marking"), hub = el("i", "hub"), line = el("i", "line");
-  box.setAttribute("popover", "manual");
-  box.setAttribute("role", "menu");
-  box.setAttribute("aria-label", "Actions");
-  box.style.left = `${at.x}px`;
-  box.style.top = `${at.y}px`;
-  box.append(line, hub);
-  const chips = items.slice(0, 8).map((it, k) => {
-    if (!it) return null;
-    const b = el("button", "chip", icon(it.icon), el("span", "", it.name));
-    b.type = "button";
-    b.disabled = !!it.off;
-    b.setAttribute("role", "menuitem");
-    b.addEventListener("click", () => pick(k));
-    b.style.transitionDelay = `${k * 14}ms`;
-    box.append(b);
-    return { b, it, deg: k * 45 };
-  });
-  document.body.append(box);
-  box.showPopover();
-  // Each chip sits outside the ring, its nearer edge on it, so none overlap.
-  for (const c of chips.filter(Boolean)) {
-    const a = (c.deg * Math.PI) / 180, sx = Math.sin(a), sy = -Math.cos(a), w = c.b.offsetWidth, h = c.b.offsetHeight;
-    c.b.style.left = `${sx * (R + (Math.abs(sx) * w) / 2) - w / 2}px`;
-    c.b.style.top = `${sy * (R + (Math.abs(sy) * h) / 2) - h / 2}px`;
-  }
-  requestAnimationFrame(() => box.classList.add("in"));
-  play("menu");
-  let hot = -1, moved = false, done = false;
-  const aim = (x, y) => {
-    const dx = x - at.x, dy = y - at.y, d = Math.hypot(dx, dy);
-    line.style.width = `${Math.min(d, R)}px`;
-    line.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
-    let k = -1;
-    if (d > DEAD) {
-      moved = true;
-      k = Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360 / 45) % 8;
-      if (!chips[k] || chips[k].b.disabled) k = -1;
-    }
-    if (k === hot) return;
-    hot = k;
-    chips.forEach((c, n) => c?.b.classList.toggle("hot", n === k));
-    if (k >= 0) play("dial");
-  };
-  function pick(k) {
-    const c = chips[k];
-    if (!c || c.b.disabled || done) return;
-    done = true;
-    close();
-    c.it.act();
-  }
-  const onMove = (e) => aim(e.clientX, e.clientY);
-  // Letting go after a flick chooses; letting go where it opened keeps it.
-  const onUp = () => { if (moved && hot >= 0) pick(hot); };
-  const onDown = (e) => { if (!e.target.closest?.(".rx-marking")) close(); };
-  const onKey = (e) => {
-    if (e.key === "Escape") close();
-    else if (e.key === "Enter" && hot >= 0) pick(hot);
-    else return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  };
-  addEventListener("pointermove", onMove);
-  addEventListener("pointerup", onUp, { capture: true });
-  addEventListener("pointerdown", onDown, { capture: true });
-  addEventListener("keydown", onKey, { capture: true });
-  addEventListener("blur", close);
-  function close() {
-    if (ring !== api) return;
-    ring = null;
-    removeEventListener("pointermove", onMove);
-    removeEventListener("pointerup", onUp, { capture: true });
-    removeEventListener("pointerdown", onDown, { capture: true });
-    removeEventListener("keydown", onKey, { capture: true });
-    removeEventListener("blur", close);
-    if (box.matches(":popover-open")) box.hidePopover();
-    box.remove();
-  }
-  const api = { close };
-  ring = api;
-  return api;
 }

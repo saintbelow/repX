@@ -7760,7 +7760,7 @@ export const FEATURES = [
 },
 {
 "area": "ui",
-"name": "Status band: file, format, architecture, size, SHA-256, analysis state and session clock",
+"name": "Status bar: analysis state, where the file is read, its format and processor",
 "test": "gui:ops.status",
 "m": ""
 },
@@ -7772,7 +7772,7 @@ export const FEATURES = [
 },
 {
 "area": "ui",
-"name": "Telemetry bar: functions, cross-references, coverage, warnings and the debugger's state",
+"name": "Status bar: functions, cross-references, coverage, warnings and the debugger's state",
 "test": "gui:ops.telemetry",
 "m": ""
 },
@@ -7814,7 +7814,7 @@ export const FEATURES = [
 },
 {
 "area": "windows",
-"name": "Overview board: the whole file on one screen when it opens",
+"name": "Overview board: the whole file on one screen, in a window of its own",
 "test": "gui:ops.board",
 "m": ""
 },
@@ -11033,6 +11033,48 @@ export const FEATURES = [
 "name": "A letter picks the next item that starts with it in a menu",
 "test": "gui:shell.submenus",
 "m": "Any desktop program"
+},
+{
+"area": "ui",
+"name": "A ring of eight actions at the pointer on code, each chosen by a flick in its direction",
+"test": "gui:shell.radial",
+"m": "Maya: marking menus"
+},
+{
+"area": "ui",
+"name": "A second ring behind each action of the radial menu, with the rest of its kind",
+"test": "gui:shell.radial",
+"m": "Maya: nested marking menus"
+},
+{
+"area": "ui",
+"name": "The radial menu by keyboard: arrows go round, Space opens the second ring, digits choose",
+"test": "gui:shell.radial",
+"m": "-"
+},
+{
+"area": "ui",
+"name": "Both rings of the radial menu stay inside the window at its edges",
+"test": "gui:shell.radial",
+"m": "-"
+},
+{
+"area": "windows",
+"name": "A file opens on trees, listing, pseudo-C and tables together",
+"test": "gui:shell.desk",
+"m": "Ghidra: CodeBrowser"
+},
+{
+"area": "windows",
+"name": "Layouts like Ghidra, IDA and x64dbg, one choice each",
+"test": "gui:shell.desk",
+"m": "IDA: Windows, Load desktop"
+},
+{
+"area": "ui",
+"name": "Right-click the toolbar to choose its groups",
+"test": "gui:shell.desk",
+"m": "IDA: toolbar context menu"
 },
 {
 "area": "commands",

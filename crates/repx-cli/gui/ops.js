@@ -1,18 +1,14 @@
-// The console around the code: a status band along the top, telemetry along
-// the bottom, toolbars that show what applies to the view in front of the
-// analyst, and an idle card in any pane with nothing to show yet. The overview
-// board is board.js. Every reading comes from the open file or the session;
-// nothing here moves unless something real is happening.
-import { calm, icon, toast } from "./liquid.js";
+// Around the desk: the status bar along the bottom, a toolbar that shows what
+// applies to the desk in front of the analyst, and a card in any window with
+// nothing to show yet. The overview board is board.js. Every reading comes from
+// the open file or the session; nothing here moves unless something happens.
+import { calm, icon } from "./liquid.js";
 import { keys } from "./menubar.js";
-import { TOOLBARS } from "./catalog.js";
 import { Board } from "./board.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null && k !== false)); return e; };
 const clean = (s) => String(s ?? "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "·");
-const pad = (n) => String(n).padStart(2, "0");
-const hms = (s) => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 export const size = (n) => (n >= 1 << 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 1 << 20 ? `${(n / 2 ** 20).toFixed(1)} MB` : n >= 1 << 10 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`);
 
 /**
@@ -91,20 +87,12 @@ export class Ops {
    */
   constructor(ui) {
     this.ui = ui;
-    this.t0 = Date.now();
     this.mode = "standby";
     this.recent = [];
     this.waitFor = null;
-    // The board opens for a file the analyst opens, and for the first one
-    // shown; moving between a project's files goes straight to the code.
-    this.fresh = true;
     this.board = new Board({ ...ui, ops: this });
-    // Showing any other panel leaves the board, when it fills the desk.
-    const dock = ui.dock(), show = dock.show.bind(dock);
-    // (While a file opens, the workspace brings Details forward behind it.)
-    dock.show = (id) => { if (id !== "overview" && !(this.loading && id === "details")) this.unboard(); return show(id); };
-    this.band();
     this.telemetry();
+    this.band();
     setInterval(() => this.clock(), 1000);
     this.clock();
     // The name in the heading changes when a function opens: keep it as a
@@ -115,57 +103,40 @@ export class Ops {
     new MutationObserver(() => this.debugState()).observe($("run"), { attributes: true, childList: true, subtree: true, characterData: true });
     // Panes come and go as the dock is drawn; their contents change.
     let soon = 0;
-    new MutationObserver(() => { if (!soon) soon = requestAnimationFrame(() => { soon = 0; this.tabs(); this.idle(); this.boarded(); }); }).observe($("dockhost"), { childList: true, subtree: true });
+    new MutationObserver(() => { if (!soon) soon = requestAnimationFrame(() => { soon = 0; this.idle(); }); }).observe($("dockhost"), { childList: true, subtree: true });
     for (const e of ["pointerup", "keyup"]) addEventListener(e, () => requestAnimationFrame(() => requestAnimationFrame(() => this.reasons())));
-    this.captions();
     this.context();
     this.debugState();
   }
 
-  // ---- the status band ----
+  // ---- the status bar ----
 
+  /** At the left of the status bar: where the file is read, how far the
+      analysis is, and what kind of program it is. */
   band() {
     const lamp = el("i", "os-lamp");
-    this.s = {
-      lamp, word: el("b", "os-word", "STANDBY"), bar: el("span", "os-bar", el("i")),
-      file: el("b", "exact", "—"), format: el("b", "", "—"), arch: el("b", "", "—"), size: el("b", "", "—"),
-      hash: el("b", "", "—"), clock: el("b", "", "00:00:00"), utc: el("b", "", "—"),
-    };
-    const session = el("span", "os-cell os-session", el("i", "os-lamp"), el("b", "", "LOCAL SESSION"), el("span", "", "OFFLINE"));
-    this.s.where = session.querySelector("b");
-    session.title = "repX reads the file on this computer and sends nothing anywhere.";
-    session.firstChild.dataset.s = "nominal";
-    const hash = el("button", "os-cell os-hash", el("em", "", "SHA-256"), this.s.hash);
-    hash.type = "button";
-    hash.dataset.k = "hash";
-    hash.title = "The file's hashes; click to copy SHA-256";
-    hash.addEventListener("click", () => { if (this.hashes?.sha256) navigator.clipboard?.writeText(this.hashes.sha256).then(() => toast("SHA-256 copied", { icon: "copy", kind: "good", ms: 1600 }), () => {}); });
-    const state = cell("state", "ANALYSIS", lamp, this.s.word, this.s.bar);
-    state.classList.add("os-state");
+    this.s = { lamp, word: el("b", "os-word", "Ready"), bar: el("span", "os-bar", el("i")), format: el("b", "", ""), arch: el("b", "", "") };
+    const state = el("span", "os-cell os-state", lamp, this.s.word, this.s.bar);
     state.setAttribute("role", "status");
     state.setAttribute("aria-live", "polite");
-    const box = el("div", "", session,
-      cell("file", "FILE", this.s.file), cell("format", "FMT", this.s.format), cell("arch", "ARCH", this.s.arch), cell("size", "SIZE", this.s.size),
-      hash, state, el("span", "os-fill"),
-      el("span", "os-cell os-keys", el("kbd", "", keys("Ctrl K")), el("span", "", "COMMAND")),
-      cell("clock", "SESSION", this.s.clock), cell("utc", "UTC", this.s.utc));
+    const session = el("span", "os-cell os-session", el("b", "", "Local"));
+    session.title = "repX reads the file on this computer and sends nothing anywhere.";
+    this.s.where = session.firstChild;
+    const kind = el("span", "os-cell os-kind", this.s.format, this.s.arch);
+    kind.title = "The file's format, and the processor it is for";
+    const box = el("div", "", state, session, kind);
     box.id = "ops-status";
+    box.setAttribute("role", "group");
     box.setAttribute("aria-label", "Session status");
-    this.s.keys = box.querySelector(".os-keys");
-    this.s.keys.title = "Go to anything, or run any command";
-    this.s.keys.addEventListener("click", () => this.ui.command("goto"));
-    $("bar").after(box);
+    $("foot").prepend(box);
     this.setState("standby");
   }
 
   clock() {
-    const now = new Date();
-    this.s.clock.textContent = hms(Math.floor((Date.now() - this.t0) / 1000));
-    this.s.utc.textContent = `${pad(now.getUTCHours())}:${pad(now.getUTCMinutes())}:${pad(now.getUTCSeconds())}Z`;
     // Served by repx gui on this computer, or running inside the page.
-    const where = this.ui.server() || !this.ui.info() ? "LOCAL SESSION" : "IN-BROWSER SESSION";
+    const where = this.ui.server() || !this.ui.info() ? "Local" : "In the browser";
     if (this.s.where.textContent !== where) this.s.where.textContent = where;
-    if (this.mode === "analyzing") this.s.word.textContent = `ANALYZING ${Math.floor((Date.now() - this.since) / 1000)} S`;
+    if (this.mode === "analyzing") this.s.word.textContent = `Analyzing, ${Math.floor((Date.now() - this.since) / 1000)} s`;
   }
 
   /** standby, analyzing, survey (with k of n), complete or degraded. */
@@ -174,7 +145,7 @@ export class Ops {
     const sig = { standby: "idle", analyzing: "live", survey: "live", complete: "nominal", degraded: "caution" }[mode];
     this.s.lamp.dataset.s = sig;
     this.s.bar.parentElement.dataset.s = mode;
-    this.s.word.textContent = { standby: "STANDBY", analyzing: "ANALYZING", survey: `SURVEY ${k}/${n}`, complete: "COMPLETE", degraded: "COMPLETE · PARTIAL" }[mode];
+    this.s.word.textContent = { standby: "Ready", analyzing: "Analyzing", survey: `Survey ${k}/${n}`, complete: "Analyzed", degraded: "Analyzed in part" }[mode];
     this.s.bar.firstChild.style.width = mode === "survey" ? `${Math.round((k / Math.max(1, n)) * 100)}%` : mode === "complete" || mode === "degraded" ? "100%" : "0%";
     this.s.bar.parentElement.title = {
       standby: "No file is open.", analyzing: "repX is reading the file and finding its functions.",
@@ -184,33 +155,25 @@ export class Ops {
   }
 
   /** A file is being read. */
-  busy(name) {
+  busy() {
     this.since = Date.now();
-    this.fresh = true;
     this.setState("analyzing");
-    this.s.file.textContent = clean(name);
     this.clock();
   }
 
   /** The file couldn't be opened, or opening is over. */
   done() {
-    this.fresh = false;
     if (this.mode !== "analyzing") return;
     // Still analyzing when opening is over: the file wasn't opened.
-    this.s.file.textContent = this.info ? clean(this.info.title) : "—";
     this.setState(this.info ? "complete" : "standby");
   }
 
   /** Back to the opening screen: nothing is open. */
   closed() {
     this.info = null;
-    this.loading = false;
-    this.hashes = null;
     this.board.reset();
     this.setState("standby");
-    for (const k of ["format", "arch", "size", "hash"]) this.s[k].textContent = "—";
-    this.s.file.textContent = "—";
-    this.s.file.parentElement.title = "No file is open";
+    for (const k of ["format", "arch"]) this.s[k].textContent = "";
     if ($("where")) $("where").textContent = "";
     this.tele(null);
     this.context();
@@ -221,50 +184,16 @@ export class Ops {
     // Recent places are addresses in one file.
     if (this.info?.hash !== i.hash) this.recent = [];
     this.info = i;
-    this.hashes = null;
-    this.s.file.textContent = clean(i.title);
-    this.s.file.parentElement.title = clean(i.title);
     this.s.format.textContent = clean(i.format);
     this.s.arch.textContent = clean(i.arch);
-    tick(this.s.size, i.size, size);
-    this.s.hash.textContent = "…";
     this.tele(i);
     this.context();
-    // The board comes forward, unless the analyst is debugging.
     this.waitFor = i.start || null;
-    this.loading = true;
-    if (this.fresh && this.ui.view() !== "debug") this.boardUp();
-    this.fresh = false;
-  }
-
-  /** The board fills the desk; Escape, or going anywhere, puts it back. */
-  boardUp() {
-    const dock = this.ui.dock();
-    dock.show("overview");
-    const g = [...document.querySelectorAll("#dockhost .dock-group")].find((x) => x.node?.a === "overview");
-    if (g && !g.classList.contains("max")) dock.max(g);
-    this.boardMax = !!g;
-  }
-
-  unboard() {
-    if (!this.boardMax) return;
-    this.boardMax = false;
-    if (document.querySelector("#dockhost .dock-group.max")?.node?.a === "overview") this.ui.dock().unmax();
-  }
-
-  /** A tab picked over the full board leaves it full size no longer. */
-  boarded() {
-    if (!this.boardMax) return;
-    const g = document.querySelector("#dockhost .dock-group.max");
-    if (g?.node?.a === "overview") return;
-    this.boardMax = false;
-    this.ui.dock().unmax();
   }
 
   /** The file and its first function are open: survey it. */
   async loaded(i) {
     this.waitFor = null;
-    this.loading = false;
     await this.board.survey(i);
   }
 
@@ -274,14 +203,6 @@ export class Ops {
     else this.setState(failed ? "degraded" : "complete");
   }
 
-  /** The file's hashes, once read. */
-  hashed(h) {
-    this.hashes = h;
-    this.s.hash.textContent = h?.sha256 ? `${h.sha256.slice(0, 8)}…${h.sha256.slice(-4)}` : "—";
-    const hash = this.s.hash.parentElement;
-    hash.title = h ? `MD5 ${h.md5}\nSHA-1 ${h.sha1}\nSHA-256 ${h.sha256}\nClick to copy SHA-256` : "";
-  }
-
   moved() {
     const f = this.ui.fn();
     if (!f) return;
@@ -289,10 +210,9 @@ export class Ops {
     // The first function of a new file loads behind the board; any other
     // brings the code forward.
     if (this.waitFor) { if (f.addr === this.waitFor) this.waitFor = null; return; }
-    const dock = this.ui.dock();
-    if (!dock.visible("overview")) return;
-    this.unboard();
-    if (dock.where("overview")?.t.includes("listing")) dock.show("listing");
+    const dock = this.ui.dock(), beside = dock.visible("overview") && dock.where("overview")?.t;
+    const code = beside && ["program", "listing"].find((p) => beside.includes(p));
+    if (code) dock.show(code);
   }
 
   // ---- telemetry ----
@@ -301,12 +221,12 @@ export class Ops {
     const g = () => el("i", "ot-gauge", el("i"));
     this.t = {
       funcs: el("b", "", "—"), named: el("small", "", ""), xrefs: el("b", "", "—"), cov: el("b", "", "—"), gauge: g(),
-      warn: el("b", "", "—"), notes: el("small", "", ""), dbg: el("b", "", "IDLE"), dlamp: el("i", "os-lamp"),
+      warn: el("b", "", "—"), notes: el("small", "", ""), dbg: el("b", "", "Idle"), dlamp: el("i", "os-lamp"),
     };
     const t = this.t;
     const box = el("div", "",
-      cell("funcs", "FUNCS", t.funcs, t.named), cell("xrefs", "XREFS", t.xrefs), cell("cov", "COVERAGE", t.cov, t.gauge),
-      cell("warn", "WARN", t.warn, t.notes), cell("dbg", "DBG", t.dlamp, t.dbg));
+      cell("funcs", "Functions", t.funcs, t.named), cell("xrefs", "References", t.xrefs), cell("cov", "Coverage", t.cov, t.gauge),
+      cell("warn", "Warnings", t.warn, t.notes), cell("dbg", "Debugger", t.dlamp, t.dbg));
     box.id = "ops-tele";
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "Telemetry");
@@ -324,7 +244,7 @@ export class Ops {
   tele(i) {
     const t = this.t;
     tick(t.funcs, i ? i.functions : null);
-    t.named.textContent = i ? `${(i.named ?? 0).toLocaleString()} NAMED` : "";
+    t.named.textContent = i ? `${(i.named ?? 0).toLocaleString()} named` : "";
     tick(t.xrefs, i ? i.xrefs ?? null : null);
     if (!i) {
       tick(t.cov, null); tick(t.warn, null);
@@ -346,30 +266,19 @@ export class Ops {
     }
     if (warn != null) {
       tick(t.warn, warn);
-      t.notes.textContent = notice ? `+${notice} NOTICE${notice === 1 ? "" : "S"}` : "";
+      t.notes.textContent = notice ? `+${notice} notice${notice === 1 ? "" : "s"}` : "";
       t.warn.parentElement.dataset.s = warn ? "caution" : "nominal";
     }
   }
 
   debugState() {
     const mode = document.body.dataset.session, on = $("lamp")?.dataset.on;
-    const word = !mode ? "IDLE" : `${mode.toUpperCase()} · ${{ go: "RUNNING", stop: "PAUSED", end: "ENDED" }[on] || "READY"}`;
+    const word = !mode ? "Idle" : `${mode[0].toUpperCase()}${mode.slice(1)}, ${{ go: "running", stop: "paused", end: "ended" }[on] || "ready"}`;
     if (this.t.dbg.textContent !== word) this.t.dbg.textContent = word;
     this.t.dlamp.dataset.s = !mode ? "idle" : on === "go" ? "live" : on === "end" ? "alert" : "caution";
   }
 
   // ---- toolbars ----
-
-  /** Each group of tools says what it is. */
-  captions() {
-    for (const g of document.querySelectorAll("#toolbar .group")) {
-      if (g.querySelector(".tb-cap")) continue;
-      const label = TOOLBARS.find(([id]) => id === g.dataset.bar)?.[1] || g.dataset.bar;
-      const c = el("span", "tb-cap", label);
-      c.setAttribute("aria-hidden", "true");
-      g.prepend(c);
-    }
-  }
 
   /** Show the groups of tools that apply here, and say why the rest wait. */
   context() {
@@ -416,17 +325,6 @@ export class Ops {
 
   // ---- panes ----
 
-  /** Every panel's tab carries a short ID, as a console labels its displays. */
-  tabs() {
-    const ids = [...this.ui.dock().panels.keys()];
-    for (const t of document.querySelectorAll(".dock-tab[data-panel]")) {
-      // The board is display zero; the rest are numbered as registered.
-      const n = t.dataset.panel === "overview" ? 0 : ids.indexOf(t.dataset.panel) + 1;
-      const pid = n >= 0 ? `P${pad(n)}` : "";
-      if (t.dataset.pid !== pid) t.dataset.pid = pid;
-    }
-  }
-
   /** Put an idle card over each pane that has nothing to show. */
   idle() {
     if (!this.ui.info()) return;
@@ -461,7 +359,6 @@ export class Ops {
   idleCard(id, panel) {
     const p = this.ui.dock().panels.get(id);
     const [what, fill] = IDLE[id] || [panel.querySelector("p.dim")?.textContent || "This pane fills in when there is something to show.", []];
-    const n = [...this.ui.dock().panels.keys()].indexOf(id) + 1;
     const acts = fill.filter(([c]) => this.ui.available(c)).map(([c, label]) => {
       const b = el("button", "rx-key", label, this.ui.keysOf(c) ? el("kbd", "", keys(this.ui.keysOf(c))) : null);
       b.type = "button";
@@ -476,10 +373,10 @@ export class Ops {
       return b;
     });
     const card = el("div", "ops-idle",
-      el("div", "oi-head", icon(p.pic || "info"), el("b", "", p.title), el("span", "oi-id", n ? `P${pad(n)}` : ""), el("span", "oi-state", DEBUG_PANES.has(id) ? "NO SESSION" : "IDLE")),
+      el("div", "oi-head", icon(p.pic || "info"), el("b", "", p.title), el("span", "oi-state", DEBUG_PANES.has(id) ? "No session" : "Empty")),
       el("p", "oi-what", what),
-      acts.length ? el("div", "oi-row", el("em", "", "TO FILL IT"), ...acts, el("span", "oi-or", "or ", el("kbd", "", keys("Ctrl K")), " and a command's name")) : null,
-      places.length ? el("div", "oi-row", el("em", "", "RECENT"), ...places) : null);
+      acts.length ? el("div", "oi-row", el("em", "", "To fill it"), ...acts, el("span", "oi-or", "or ", el("kbd", "", keys("Ctrl K")), " and a command's name")) : null,
+      places.length ? el("div", "oi-row", el("em", "", "Recent"), ...places) : null);
     card.dataset.panel = id;
     card.dataset.recent = this.recentKey();
     card.setAttribute("role", "note");

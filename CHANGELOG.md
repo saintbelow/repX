@@ -9,19 +9,24 @@
   signals. Its palettes are Console, Day shift and High contrast; asking the
   system for more contrast picks High contrast. Modern, CRT and Analog stay in
   Settings.
-  - A status band: the session, the file, its format, architecture, size and
-    SHA-256, the analysis state with its progress, and the session clock.
-  - Telemetry along the bottom: functions, cross-references, coverage,
-    warnings and the debugger's state, counting up as they change.
-  - The overview board, filling the desk when a file is opened: facts and
-    hashes, key readings, entropy across the file, a section map, imports by
-    capability, findings by severity, hidden strings and API hashes,
-    constants, exceptions, signatures matched and the largest functions. Every
-    card opens the window it summarizes.
-  - Toolbars show the groups that apply to the view, each labelled, and a tool
-    that can't be used says why.
+  - A file opens on one desk: the program tree, symbol tree and types at the
+    left, the listing beside the pseudo-C, and tables along the bottom. View ▸
+    Layout ▸ Layouts has arrangements like Ghidra's, IDA's and x64dbg's.
+  - One status bar: the analysis state with its progress, format and
+    processor, functions, references, coverage, warnings, the debugger's state
+    and the place at the caret.
+  - The overview board, a window beside the listing: facts and hashes, key
+    readings, entropy across the file, a section map, imports by capability,
+    findings by severity, hidden strings and API hashes, constants,
+    exceptions, signatures matched and the largest functions. Every card opens
+    the window it summarizes.
+  - The toolbar shows the groups that apply to the view, a tool that can't be
+    used says why, and a right-click chooses the groups.
   - A pane with nothing to show says what it will show, how to fill it, and
-    the places visited lately. Panel tabs carry short IDs.
+    the places visited lately.
+- The radial menu on code is a solid ring with a second ring behind most of its
+  actions: rest on Comment for line end, repeatable, before, after, plate and
+  function. Its hub names what is pointed at and its shortcut.
   - `{"do":"info"}` counts every cross-reference.
 - **View ▸ Program** (`5`): the whole program as one listing, as Ghidra's
   Listing shows it. Every section in address order, with its functions under

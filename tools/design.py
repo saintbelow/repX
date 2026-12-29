@@ -318,7 +318,7 @@ def main():
     for where in ("crates/repx-cli/gui", "site"):
         files[f"{where}/themes.css"] = css(t)
         files[f"{where}/themes.js"] = js(t)
-        for name in ("theme.js", "liquid.js", "fluid.js", "sound.js", "menubar.js"):
+        for name in ("theme.js", "liquid.js", "fluid.js", "sound.js", "menubar.js", "radial.js"):
             files[f"{where}/{name}"] = f"// {NOTICE.replace('tokens.json', name)}\n" + source(name)
         files[f"{where}/icons.js"] = (f"// {NOTICE.replace('tokens.json', 'icons.json')}\nexport const ICONS = {json.dumps(icons(), indent=0)};\n"
                                       f"export const BADGES = {json.dumps(BADGES)};\nexport const PIXELS = {json.dumps(pixel, indent=0)};\n")

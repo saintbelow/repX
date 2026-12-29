@@ -125,9 +125,9 @@ breakpoints, the catalog, 51 CPUs and the start screen</summary>
 | [![Modern, light](docs/media/theme-light.webp)](docs/media/theme-light.webp) | [![CRT, phosphor](docs/media/theme-crt.webp)](docs/media/theme-crt.webp) | [![Analog, bench](docs/media/theme-analog.webp)](docs/media/theme-analog.webp) |
 
 The default, Ops, is a console for long shifts: graphite surfaces, hairline rules,
-tabular figures, a status band and telemetry, and an overview board when a file
-opens. Its palettes are Console, Day shift and High contrast, which the system's
-request for more contrast picks.
+tabular figures, and trees, listing, pseudo-C and tables together on one desk. Its
+palettes are Console, Day shift and High contrast, which the system's request for
+more contrast picks.
 
 The GUI, the terminal interface and the website share the themes. In the GUI each also
 has its own menu bar and its own sounds: a flat strip and short ticks for Ops, glass

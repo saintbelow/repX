@@ -76,7 +76,6 @@ export class Board {
       const n = (s) => d.findings.findings.filter((f) => f.severity === s).length;
       ops.readings({ warn: n("warn"), notice: n("notice") });
     }
-    if (name === "file" && d.file) ops.hashed(d.file);
   }
 
   /** The panel came into view. */

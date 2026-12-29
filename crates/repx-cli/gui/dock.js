@@ -30,7 +30,7 @@ export class Dock {
     this.zone.hidden = true;
     document.body.append(this.zone);
     host.classList.add("dock-host");
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && this.host.querySelector(".dock-group.max") && !document.querySelector(".rx-pop:popover-open, dialog[open]")) { this.unmax(); e.stopPropagation(); } }, true);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && this.host.querySelector(".dock-group.max") && !document.querySelector(".rx-pop:popover-open:not(.rx-peek), .rx-radial, dialog[open]")) { this.unmax(); e.stopPropagation(); } }, true);
   }
 
   /** Make a view available as a panel. `home` names a panel to open beside. */

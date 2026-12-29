@@ -42,6 +42,7 @@ const ASSETS: &[(&str, &str, &str)] = &assets![
     "fluid.js": JS,
     "icons.js": JS,
     "menubar.js": JS,
+    "radial.js": JS,
     "sound.js": JS,
     "sounds.js": JS,
     "theme.js": JS,

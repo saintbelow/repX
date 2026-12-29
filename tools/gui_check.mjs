@@ -1649,9 +1649,11 @@ scenario("a11y", async (p) => {
 const survey = (p) => p.wait("document.querySelector('#ops-status .os-state')?.dataset.s === 'complete'");
 
 scenario("ops.board", async (p) => {
-  // A file opens onto its overview, full size, and the survey completes.
+  // The overview is a window like any other, and the survey completes.
   await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
-  await p.wait("!!document.querySelector('#dockhost .dock-group.max #pane-overview')");
+  await p.command("program");
+  await p.command("overview");
+  await p.wait("!!document.querySelector('.dock-tab[data-panel=overview][aria-selected=true]') && !document.querySelector('#dockhost.has-max')");
   await survey(p);
   const cards = await p.js("[...document.querySelectorAll('#pane-overview .ob-card')].map((c) => c.dataset.card)");
   for (const c of ["entropy", "sections", "findings", "caps", "hidden", "consts", "eh", "sigs", "largest"]) assert(cards.includes(c), `no ${c} card: ${cards}`);
@@ -1660,8 +1662,6 @@ scenario("ops.board", async (p) => {
   const hidden = await p.text("#pane-overview [data-card=hidden]");
   assert(hidden.includes("cmd.exe /c whoami") && hidden.includes("LoadLibraryA"), `hidden: ${hidden}`);
   assert(await p.js("document.querySelector('#pane-overview .ob-entropy').width > 0"), "the entropy strip is drawn");
-  // Every panel's tab carries a short ID; the board is P00.
-  assert(await p.js("document.querySelector('.dock-tab[data-panel=overview]').dataset.pid === 'P00'"), "panel IDs");
   // Every card opens its window, and the board steps back for it.
   const opens = { hidden: "hidden", findings: "findings", consts: "consts", eh: "exceptions", sigs: "sigs", entropy: "entropy", sections: "structure" };
   for (const [card, panel] of Object.entries(opens)) {
@@ -1671,29 +1671,23 @@ scenario("ops.board", async (p) => {
   await p.js("document.querySelector('#pane-overview [data-card=caps] .ob-open').click()");
   await p.wait("document.querySelector('[data-list=imports]').getAttribute('aria-selected') === 'true'");
   await p.command("funcs");
-  // 0 brings the board back, full size; going to code leaves it for the listing.
+  // 0 brings the board back; going to code leaves it for the listing.
   await p.press("0");
-  await p.wait("!!document.querySelector('#dockhost .dock-group.max #pane-overview')");
+  await p.wait("!!document.querySelector('.dock-tab[data-panel=overview][aria-selected=true]')");
   await p.js("[...document.querySelectorAll('#pane-overview [data-card=largest] .go')].find((b) => b.textContent === 'resolve').click()");
-  await p.wait("document.getElementById('name').textContent === 'resolve' && !!document.querySelector('.dock-tab[data-panel=listing][aria-selected=true]')");
+  await p.wait("document.getElementById('name').textContent === 'resolve' && !!document.querySelector('.dock-tab:is([data-panel=listing], [data-panel=program])[aria-selected=true]')");
 });
 
 scenario("ops.status", async (p) => {
   await dropFixture(p, "obfus_x64.dll", "obfus_x64.dll");
   await survey(p);
   const t = await p.text("#ops-status");
-  for (const want of ["LOCAL SESSION", "OFFLINE", "obfus_x64.dll", "PE", "x86-64", "COMPLETE"]) assert(t.includes(want), `the band lacks ${want}: ${t}`);
-  // The hash shown is the file's own SHA-256.
-  const sha = (await p.js("window.repxAsk({ do: 'info-file' })")).sha256;
-  assert((await p.text("#ops-status [data-k=hash] b")).startsWith(sha.slice(0, 8)), "the SHA-256");
-  // The session clock runs.
-  const before = await p.text("#ops-status [data-k=clock] b");
-  await sleep(1150);
-  assert((await p.text("#ops-status [data-k=clock] b")) !== before, "the clock ticks");
-  // Back at the opening screen, nothing is open and the band says so.
+  for (const want of ["Local", "PE", "x86-64", "Analyzed"]) assert(t.includes(want), `the status bar lacks ${want}: ${t}`);
+  assert(await p.js("document.getElementById('foot').contains(document.getElementById('ops-status'))"), "it is in the status bar");
+  // Back at the opening screen, nothing is open and the bar says so.
   await p.command("closeProject");
   await p.wait("!document.getElementById('welcome').hidden");
-  assert((await p.text("#ops-status .os-state")).includes("STANDBY"), "standby");
+  assert((await p.text("#ops-status .os-state")).includes("Ready"), "nothing open");
   await p.wait("document.querySelector('#welcome .recent .pick')");
   await p.click("#welcome .recent .pick", "Check project");
   await p.wait("document.getElementById('file').textContent.includes('Check project')");
@@ -1707,13 +1701,13 @@ scenario("ops.telemetry", async (p) => {
   assert(/^\d+%$/.test(await p.text("#ops-tele [data-k=cov] b")), "coverage");
   assert(await p.js("window.repxAsk({ do: 'findings' }).then((f) => document.querySelector('#ops-tele [data-k=warn] b').textContent === String(f.findings.filter((x) => x.severity === 'warn').length))"), "warnings");
   // The debugger's state follows a session.
-  assert((await p.text("#ops-tele [data-k=dbg]")).includes("IDLE"), "idle");
+  assert((await p.text("#ops-tele [data-k=dbg]")).includes("Idle"), "idle");
   await p.command("emulate");
   await p.wait("document.body.dataset.session");
-  await p.wait("!document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('IDLE')");
+  await p.wait("!document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('Idle')");
   await p.command("end");
   await p.wait("!document.body.dataset.session");
-  await p.wait("document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('IDLE')");
+  await p.wait("document.querySelector('#ops-tele [data-k=dbg]').innerText.includes('Idle')");
   await p.command("read");
 });
 
@@ -1732,7 +1726,7 @@ scenario("ops.toolbars", async (p) => {
   assert(s.includes("debug"), `debug: ${s}`);
   await p.command("read");
   // Every group is labelled, and a tool that can't be used says why.
-  assert(await p.js("[...document.querySelectorAll('#toolbar .group')].every((g) => g.querySelector('.tb-cap')?.textContent)"), "every group is labelled");
+  assert(await p.js("[...document.querySelectorAll('#toolbar .group')].every((g) => g.getAttribute('aria-label'))"), "every group is labelled");
   const why = await p.js("(() => { const b = [...document.querySelectorAll('#toolbar .group:not(.ctx-off) .tool')].find((b) => b.disabled); return b ? `${b.dataset.tip}|${b.getAttribute('aria-description')}` : ''; })()");
   assert(/: .+\|Unavailable: .+/.test(why), `a disabled tool: ${why}`);
 });
@@ -1743,7 +1737,7 @@ scenario("ops.idle", async (p) => {
   // With no session, the debugger's panes say what they will show and how to fill them.
   await p.wait("!!document.querySelector('#dockhost .ops-idle[data-panel=memory]')");
   const t = await p.text("#dockhost .ops-idle[data-panel=memory]");
-  for (const want of ["MEMORY", "NO SESSION", "TO FILL IT", "Emulate this function", "RECENT", "conn_fd"]) assert(t.includes(want), `the idle card lacks ${want}: ${t}`);
+  for (const want of ["Memory", "No session", "To fill it", "Emulate this function", "Recent", "conn_fd"]) assert(t.includes(want), `the idle card lacks ${want}: ${t}`);
   // Its button does what it says, and the pane fills.
   await p.js("[...document.querySelectorAll('#dockhost .ops-idle[data-panel=memory] button')].find((b) => b.textContent.includes('Emulate')).click()");
   await p.wait("document.body.dataset.session");
