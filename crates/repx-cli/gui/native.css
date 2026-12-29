@@ -1,0 +1,17 @@
+/* The page in a desktop program's window (native.js sets data-desktop). It
+   behaves as a program's window does: labels and controls aren't text to
+   select, nothing springs past its ends, and the pointer stays an arrow. */
+:root[data-desktop], :root[data-desktop] body {
+  -webkit-user-select: none; user-select: none;
+  overscroll-behavior: none; -webkit-touch-callout: none;
+}
+:root[data-desktop] * { overscroll-behavior: none; }
+:root[data-desktop] :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; }
+:root[data-desktop] :is(img, a) { -webkit-user-drag: none; }
+/* The menu bar is the system's, so the page's own name goes with its bar. */
+:root[data-menus="host"] #bar .mark { display: none; }
+/* The top row is the window's title bar: room for its buttons, and for the
+   file's icon, which the window draws. */
+/* As tall as the system makes one, so its buttons sit in the middle. */
+:root[data-desktop="mac"] { --title: 40px; }
+:root[data-proxy] #bar #file { padding-left: 22px; }

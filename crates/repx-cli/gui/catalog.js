@@ -11018,6 +11018,48 @@ export const FEATURES = [
 },
 {
 "area": "ui",
+"name": "Right-click never offers a browser's menu; a text field offers Cut, Copy, Paste and Select All",
+"test": "ci:desktop",
+"m": "Any desktop program"
+},
+{
+"area": "ui",
+"name": "The Mac window has no reload, history, printing, page zoom, or links and text to drag out",
+"test": "ci:desktop",
+"m": "Any desktop program"
+},
+{
+"area": "ui",
+"name": "The workspace comes back with its file if the process drawing it ends",
+"test": "ci:desktop",
+"m": "Any desktop program"
+},
+{
+"area": "ui",
+"name": "The Mac's own menu bar holds every repX command, with its keys, ticks and what is off",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
+"name": "About, Settings, Services, Hide and Quit in the repX menu, and the system's search in Help",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
+"name": "Edit ▸ Select All, Cut, Copy and Paste reach the text field being typed in, and letters stay with it",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
+"name": "The page's top row is the window's title bar, with room for its buttons and the open file's icon",
+"test": "ci:desktop",
+"m": "Any Mac program"
+},
+{
+"area": "ui",
 "name": "Context menus with menus inside them, by pointer and by keyboard",
 "test": "gui:shell.submenus",
 "m": "Ghidra: popup menu groups; IDA: popup submenus"

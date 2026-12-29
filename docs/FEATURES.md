@@ -12,7 +12,7 @@ instruction family decoded and checked against LLVM, an analysis, a decompiler
 construct, a debugger action, a call in the scripting API. The target of 10,000 is
 what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 
-**1,459 ready, 191 planned so far, toward 10,000.**
+**1,466 ready, 191 planned so far, toward 10,000.**
 
 | Area | Ready | Planned so far | Target |
 |---|---:|---:|---:|
@@ -27,9 +27,9 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Scripting | 11 | 0 | 800 |
 | Import and export | 42 | 1 | 250 |
 | Search and diff | 17 | 0 | 250 |
-| Interface | 71 | 1 | 300 |
+| Interface | 78 | 1 | 300 |
 | repX's own | 3 | 5 | 300 |
-| **All** | **1,459** | **191** | **10,000** |
+| **All** | **1,466** | **191** | **10,000** |
 
 ## Commands and actions
 
@@ -1723,6 +1723,13 @@ what IDA, Ghidra, x64dbg and radare2 have between them, counted that way.
 | Listing option: each instruction's p-code under it, registers named (View ▸ Listing ▸ P-code) | ready | Ghidra Listing ▸ Display PCode |
 | A name taken back gives the file's own name back | ready | Ghidra Undo |
 | Colour icons, each hue from the theme's palette | ready |  |
+| Right-click never offers a browser's menu; a text field offers Cut, Copy, Paste and Select All | ready | Any desktop program |
+| The Mac window has no reload, history, printing, page zoom, or links and text to drag out | ready | Any desktop program |
+| The workspace comes back with its file if the process drawing it ends | ready | Any desktop program |
+| The Mac's own menu bar holds every repX command, with its keys, ticks and what is off | ready | Any Mac program |
+| About, Settings, Services, Hide and Quit in the repX menu, and the system's search in Help | ready | Any Mac program |
+| Edit ▸ Select All, Cut, Copy and Paste reach the text field being typed in, and letters stay with it | ready | Any Mac program |
+| The page's top row is the window's title bar, with room for its buttons and the open file's icon | ready | Any Mac program |
 | Context menus with menus inside them, by pointer and by keyboard | ready | Ghidra: popup menu groups; IDA: popup submenus |
 | Ticks in context menus for what is on | ready | Ghidra: toggle actions |
 | A letter picks the next item that starts with it in a menu | ready | Any desktop program |
